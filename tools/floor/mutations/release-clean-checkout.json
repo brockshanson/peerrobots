@@ -1,0 +1,106 @@
+[
+  {
+    "label": "untracked hiding config cannot evade release refusal",
+    "file": "tools/release/regen-goldens.sh",
+    "find": "status --porcelain=v1 --untracked-files=all --ignore-submodules=none)\" \\\n    || fail 'cannot inspect source cleanliness'",
+    "replace": "status --porcelain=v1 --untracked-files=no --ignore-submodules=none)\" \\\n    || fail 'cannot inspect source cleanliness'",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-regen-goldens.test.js"
+    ],
+    "expect_fail": [
+      "release transcript regeneration refuses tracked and untracked dirt despite hiding configuration"
+    ]
+  },
+  {
+    "label": "setup receives frozen SHA while tag input retains tag name",
+    "file": "tools/release/regen-goldens.sh",
+    "find": "export PEER_DEMO_MAIN_REF=\"$SHA\"",
+    "replace": "export PEER_DEMO_MAIN_REF=\"$TAG\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-regen-goldens.test.js"
+    ],
+    "expect_fail": [
+      "release transcript regeneration preserves the tag name and freezes both sources for lightweight and annotated tags"
+    ]
+  },
+  {
+    "label": "rendering requires exact checkout identity",
+    "file": "tools/release/regen-goldens.sh",
+    "find": "[ \"$(git -C \"$source\" rev-parse --verify HEAD)\" = \"$SHA\" ]",
+    "replace": "[ -n \"$(git -C \"$source\" rev-parse --verify HEAD)\" ]",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-regen-goldens.test.js"
+    ],
+    "expect_fail": [
+      "release transcript regeneration refuses moved tags, wrong checkouts and dirty checkouts before recording"
+    ]
+  },
+  {
+    "label": "status query failure cannot count as clean",
+    "file": "tools/release/regen-goldens.sh",
+    "find": "|| fail 'cannot inspect source cleanliness'",
+    "replace": "|| true # mutation: swallow status error",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-regen-goldens.test.js"
+    ],
+    "expect_fail": [
+      "release transcript regeneration fails closed when source status cannot be inspected"
+    ]
+  },
+  {
+    "label": "real helper validates both sources before first build",
+    "file": "demos/build-fixture.sh",
+    "find": "for source in \"$ROOT/src\" \"$ROOT/src-main\"; do",
+    "replace": "for source in \"$ROOT/src\"; do",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-regen-goldens.test.js"
+    ],
+    "expect_fail": [
+      "real demo helper release boundary (no build or provider) rejects moved tag and wrong checkout before any build"
+    ]
+  },
+  {
+    "label": "real helper notices tag movement during checkout",
+    "file": "demos/build-fixture.sh",
+    "find": "[ \"$(git -C \"$REPO\" rev-parse --verify \"refs/tags/$TAG^{commit}\")\" = \"$EXPECTED_SHA\" ]",
+    "replace": "[ -n \"$(git -C \"$REPO\" rev-parse --verify \"refs/tags/$TAG^{commit}\")\" ]",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-regen-goldens.test.js"
+    ],
+    "expect_fail": [
+      "real demo helper release boundary (no build or provider) rejects moved tag and wrong checkout before any build"
+    ]
+  },
+  {
+    "label": "candidate checkout required before any regeneration writes",
+    "file": "tools/release/regen-goldens.sh",
+    "find": "[ \"$(git -C \"$REPO\" rev-parse --verify 'HEAD^{commit}')\" = \"$SHA\" ]",
+    "replace": "[ -n \"$(git -C \"$REPO\" rev-parse --verify 'HEAD^{commit}')\" ]",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-regen-goldens.test.js"
+    ],
+    "expect_fail": [
+      "release transcript regeneration refuses a different clean HEAD before fixture or golden writes"
+    ]
+  },
+  {
+    "label": "recheck original checkout after fixture build before recording",
+    "file": "tools/release/regen-goldens.sh",
+    "find": "check_source\nbash \"$REPO/demos/verify.sh\" --update",
+    "replace": ": # mutation: omit final source custody check\nbash \"$REPO/demos/verify.sh\" --update",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-regen-goldens.test.js"
+    ],
+    "expect_fail": [
+      "release transcript regeneration rechecks original checkout custody after fixture build before recording"
+    ]
+  }
+]

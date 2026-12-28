@@ -1,0 +1,15 @@
+[
+  {
+    "label": "an agy apply can reach the operator's live $HOME configuration even when another host uses a throwaway config directory. Suppressing the receipt append leaves an otherwise successful rehearsal indistinguishable from an isolated one, so the warning must survive every applyOne return path and preserve the existing manual-step message.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "\t\tif warning := nonIsolableHostWarning(planned, s.Host); warning != \"\" {\n\t\t\te.Message = appendEntryMessage(e.Message, warning)\n\t\t}",
+    "replace": "\t\tif warning := \"\"; false { // MUTATION: suppress the non-isolable-host receipt warning\n\t\t\te.Message = appendEntryMessage(e.Message, warning)\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/apply_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApply_NonIsolableHostWarnsInReceiptEvenWithOtherHostsIsolated"
+    ]
+  }
+]

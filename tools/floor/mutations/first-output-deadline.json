@@ -1,0 +1,122 @@
+[
+  {
+    "label": "the raw stream observation must reach the first-output callback even when the provider line is undecodable",
+    "file": "internal/peer/driver/provstream/provstream.go",
+    "find": "\tif firstOutput != nil {\n\t\tt.firstOutputOnce.Do(func() {",
+    "replace": "\tif false { // MUTATION: raw output never reaches the supervisor\n\t\tt.firstOutputOnce.Do(func() {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/provstream/first_output_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/provstream.TestFirstOutputCallbackObservesRawOutputOnce"
+    ]
+  },
+  {
+    "label": "first_output_at is sticky; a later provider line cannot rewrite the first observation time",
+    "file": "internal/peer/supervisor/supervisor.go",
+    "find": "\tif s.stopped || s.firstOutputAt != \"\" {",
+    "replace": "\tif s.stopped { // MUTATION: every line moves first_output_at forward",
+    "runner": "go",
+    "specs": [
+      "internal/peer/supervisor/first_output_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/supervisor.TestFirstOutputFactsAreDurableAndSticky"
+    ]
+  },
+  {
+    "label": "ask must hand the live lease callback to the driver engagement",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\tengagement.FirstOutput = lease.firstOutput",
+    "replace": "\tengagement.FirstOutput = nil // MUTATION: ask output cannot reach its lease",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/first_output_wiring_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskAndHireWireFirstOutputIntoTheLiveLease/ask"
+    ]
+  },
+  {
+    "label": "hire must hand the live lease callback to the driver engagement",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tengagement.FirstOutput = lease.firstOutput",
+    "replace": "\tengagement.FirstOutput = nil // MUTATION: hire output cannot reach its lease",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/first_output_wiring_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskAndHireWireFirstOutputIntoTheLiveLease/hire"
+    ]
+  },
+  {
+    "label": "crossing the configured deadline with no first output must create no_seat_output in decoded CLI JSON",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif elapsed < deadline {\n\t\treturn\n\t}",
+    "replace": "\tif elapsed >= deadline { // MUTATION: overdue seats are suppressed\n\t\treturn\n\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/first_output_test.go",
+      "internal/peer/status/boundary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestFirstOutputDeadlineSurfacesSlowSeatAndIgnoresPromptSeat"
+    ]
+  },
+  {
+    "label": "watch must emit the closed no_seat_output reason instead of hiding the status attention fact",
+    "file": "cmd/peer/watch_cmd.go",
+    "find": "\tif s.AttentionReason == status.AttentionNoSeatOutput {\n\t\treturn reasonNoSeatOutput\n\t}",
+    "replace": "\tif s.AttentionReason == status.AttentionNoSeatOutput {\n\t\treturn \"\" // MUTATION: status sees the condition but watch drops it\n\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/first_output_test.go",
+      "cmd/peer/watch_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestFirstOutputDeadlineSurfacesSlowSeatAndIgnoresPromptSeat",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReasonEnumIsClosed/a_first-output_deadline_pushes_attention"
+    ]
+  },
+  {
+    "label": "a timed-out Copilot setup version probe must not be collapsed into generic unavailable wording",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\tcase \"copilot\":\n\t\t\t\tif errors.Is(setupVersionErr, context.DeadlineExceeded) {",
+    "replace": "\t\t\tcase \"copilot\":\n\t\t\t\tif false { // MUTATION: the setup helper's timeout is swallowed",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestVersionProbeTimeoutIsDistinctForEverySeat"
+    ]
+  },
+  {
+    "label": "a timed-out Gemini setup version probe must not be collapsed into generic unavailable wording",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\tcase \"gemini\":\n\t\t\t\tif errors.Is(setupVersionErr, context.DeadlineExceeded) {",
+    "replace": "\t\t\tcase \"gemini\":\n\t\t\t\tif false { // MUTATION: the setup helper's timeout is swallowed",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestVersionProbeTimeoutIsDistinctForEverySeat"
+    ]
+  },
+  {
+    "label": "the short watch help must say that a quiet engagement also gets a line",
+    "file": "cmd/peer/default_help.go",
+    "find": "finishes, fails or goes quiet.",
+    "replace": "finishes or fails.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract/watch_help"
+    ]
+  }
+]

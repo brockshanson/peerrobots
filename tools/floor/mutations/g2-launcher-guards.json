@@ -1,0 +1,171 @@
+[
+  {
+    "label": "the shared final spawn boundary must recognize AWS names as credential-shaped even when a driver-specific allowlist regresses",
+    "file": "internal/peer/driver/spawn_env.go",
+    "find": "\tif strings.HasPrefix(name, \"AWS_\") {\n\t\treturn true\n\t}\n",
+    "replace": "\tif false { // MUTATION: AWS credentials bypass the final spawn ban\n\t\treturn true\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestFinalizeSpawnEnv_RejectsEveryCredentialShape"
+    ]
+  },
+  {
+    "label": "Codex Resume must refuse the final environment guard before handing a child process to Runner",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tguardedEnv, err := d.spawnEnvFinalizer(d.Seat(), spawnEnv)\n\tif err != nil {\n\t\tfailure, _ := resumeFailure(\"driver_contract_violation\", err.Error())\n\t\treturn failure, err\n\t}\n",
+    "replace": "\tguardedEnv := spawnEnv\n\terr = nil // MUTATION: Codex Resume ignores the final spawn guard\n\tif err != nil {\n\t\tfailure, _ := resumeFailure(\"driver_contract_violation\", err.Error())\n\t\treturn failure, err\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/env_forge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeAndResume_RefuseFinalSpawnEnvError"
+    ]
+  },
+  {
+    "label": "Codex Invoke must refuse the final environment guard before handing a child process to Runner",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tguardedEnv, err := d.spawnEnvFinalizer(d.Seat(), spawnEnv)\n\tif err != nil {\n\t\tfailure, _ := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(), envelope.StatusError,\n\t\t\t\"driver_contract_violation\", err.Error())\n\t\treturn failure, err\n\t}\n",
+    "replace": "\tguardedEnv := spawnEnv\n\terr = nil // MUTATION: Codex Invoke ignores the final spawn guard\n\tif err != nil {\n\t\tfailure, _ := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(), envelope.StatusError,\n\t\t\t\"driver_contract_violation\", err.Error())\n\t\treturn failure, err\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/env_forge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeAndResume_RefuseFinalSpawnEnvError"
+    ]
+  },
+  {
+    "label": "Gemini Resume must refuse the final environment guard before handing a child process to Runner",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tguardedEnv, err := d.spawnEnvFinalizer(d.Seat(), env)\n\tif err != nil {\n\t\tfail := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(), envelope.StatusError, \"driver_contract_violation\", err.Error())\n\t\tfail.Continuation = resumeContinuation\n\t\treturn fail, err\n\t}\n",
+    "replace": "\tguardedEnv := env\n\terr = nil // MUTATION: Gemini Resume ignores the final spawn guard\n\tif err != nil {\n\t\tfail := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(), envelope.StatusError, \"driver_contract_violation\", err.Error())\n\t\tfail.Continuation = resumeContinuation\n\t\treturn fail, err\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvokeAndResume_RefuseFinalSpawnEnvError"
+    ]
+  },
+  {
+    "label": "Gemini Invoke must refuse the final environment guard before handing a child process to Runner",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tguardedEnv, err := d.spawnEnvFinalizer(d.Seat(), env)\n\tif err != nil {\n\t\treturn d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n\t\t\tenvelope.StatusError, \"driver_contract_violation\", err.Error()), err\n\t}\n",
+    "replace": "\tguardedEnv := env\n\terr = nil // MUTATION: Gemini Invoke ignores the final spawn guard\n\tif err != nil {\n\t\treturn d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n\t\t\tenvelope.StatusError, \"driver_contract_violation\", err.Error()), err\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvokeAndResume_RefuseFinalSpawnEnvError"
+    ]
+  },
+  {
+    "label": "Claude's shared run path must propagate a final spawn guard refusal through both Invoke and Resume",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tenv, err := d.finalSpawnEnv()\n\tif err != nil {\n\t\treturn nil, err, nil\n\t}\n",
+    "replace": "\tenv, _ := d.finalSpawnEnv() // MUTATION: Claude ignores the final spawn guard error\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_forge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeAndResume_RefuseFinalSpawnEnvError"
+    ]
+  },
+  {
+    "label": "Copilot's shared invoke path must refuse the final environment guard before handing a child process to Runner",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tguardedEnv, err := d.spawnEnvFinalizer(d.Seat(), env)\n\tif err != nil {\n\t\treturn d.failure(e, started, time.Now().UTC(), \"driver_contract_violation\", err.Error(), fallback), err\n\t}\n",
+    "replace": "\tguardedEnv := env\n\terr = nil // MUTATION: Copilot ignores the final spawn guard\n\tif err != nil {\n\t\treturn d.failure(e, started, time.Now().UTC(), \"driver_contract_violation\", err.Error(), fallback), err\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeAndResume_RefuseFinalSpawnEnvError"
+    ]
+  },
+  {
+    "label": "doctor probes must scrub credential-shaped parent environments before exec rather than inheriting them",
+    "file": "internal/peer/doctor/probe.go",
+    "find": "\tenv, err := driver.FinalizeSpawnEnv(\"doctor\", append(os.Environ(), extra...))\n\tif err != nil {\n\t\tvar secretErr *driver.SecretEnvError\n\t\tif !errors.As(err, &secretErr) {\n\t\t\treturn \"\", err\n\t\t}\n\t\tprobeCredentialEnvNotice.Do(func() {\n\t\t\tfmt.Fprintln(os.Stderr, \"peer doctor: credential-shaped variables were removed from probe environments\")\n\t\t})\n\t}\n",
+    "replace": "\t_ = driver.FinalizeSpawnEnv // MUTATION: doctor inherits credential-shaped environment variables\n\t_ = errors.As\n\tenv := append(os.Environ(), extra...)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestProbe_ScrubsCredentialEnvironmentBeforeExec"
+    ]
+  },
+  {
+    "label": "credential exceptions must remain empty until an explicitly protected seat exception is approved",
+    "file": "internal/peer/driver/spawn_env_allowlist.go",
+    "find": "\t\"codex\":   {},\n",
+    "replace": "\t\"codex\":   {\"OPENAI_API_KEY\": {}}, // MUTATION: an unapproved credential exception\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSpawnEnvExceptions_EmptyToday"
+    ]
+  },
+  {
+    "label": "Claude New must bind the shared real spawn-environment finalizer",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\treturn &Driver{cfg: cfg, platform: platform, spawnEnvFinalizer: driver.FinalizeSpawnEnv}\n",
+    "replace": "\treturn &Driver{cfg: cfg, platform: platform, spawnEnvFinalizer: func(_ driver.SeatID, env []string) ([]string, error) { return env, nil }} // MUTATION: Claude New bypasses the real finalizer\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_forge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestNew_RefusesCredentialAfterSeatEnvironmentBuilder"
+    ]
+  },
+  {
+    "label": "Codex New must bind the shared real spawn-environment finalizer",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\td := &Driver{cfg: cfg, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit}\n",
+    "replace": "\td := &Driver{cfg: cfg, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: func(_ driver.SeatID, env []string) ([]string, error) { return env, nil }, startSplit: startSplit} // MUTATION: Codex New bypasses the real finalizer\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/env_forge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestNew_RefusesCredentialAfterSeatEnvironmentBuilder"
+    ]
+  },
+  {
+    "label": "Copilot New must bind the shared real spawn-environment finalizer",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\td := &Driver{cfg: cfg, homes: map[string]*scopedHome{}, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startJob: startJob}\n",
+    "replace": "\td := &Driver{cfg: cfg, homes: map[string]*scopedHome{}, startJob: startJob, spawnEnvFinalizer: func(_ driver.SeatID, env []string) ([]string, error) { return env, nil }} // MUTATION: Copilot New bypasses the real finalizer\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestNew_RefusesCredentialAfterSeatEnvironmentBuilder"
+    ]
+  },
+  {
+    "label": "Gemini New must bind the shared real spawn-environment finalizer",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\td := &Driver{cfg: cfg, spawnEnvFinalizer: driver.FinalizeSpawnEnv}\n",
+    "replace": "\td := &Driver{cfg: cfg, spawnEnvFinalizer: func(_ driver.SeatID, env []string) ([]string, error) { return env, nil }} // MUTATION: Gemini New bypasses the real finalizer\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNew_RefusesCredentialAfterSeatEnvironmentBuilder"
+    ]
+  }
+]

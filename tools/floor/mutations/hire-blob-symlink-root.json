@@ -1,0 +1,42 @@
+[
+  {
+    "label": "a hire blob opens when its recorded path and the state root differ only by a symlink",
+    "file": "internal/peer/resultread/page.go",
+    "find": "dir, err := physicalDir(filepath.Dir(path))",
+    "replace": "dir, err := filepath.Abs(filepath.Dir(path))",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestOpenResponseBlobAcrossSymlinkedRoot"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/physical_test.go"
+    ]
+  },
+  {
+    "label": "the status schema accepts the v2 status_version a hire row carries",
+    "file": "schemas/peer-status.v1.json",
+    "find": "\"pattern\": \"^v[12]:[0-9a-f]+$\"",
+    "replace": "\"pattern\": \"^v1:[0-9a-f]+$\"",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireStatusMatchesStatusSchema"
+    ],
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ]
+  },
+  {
+    "label": "the schema-version gate still recognises status_version as a fingerprint, not semver",
+    "file": "schemas/peer-status.v1.json",
+    "find": "\"pattern\": \"^v[12]:[0-9a-f]+$\"",
+    "replace": "\"pattern\": \"^v1:[0-9a-f]+$\"",
+    "expect_fail": [
+      "schema version convention peer-status.v1.json does not carry TWO competing signals for its own version",
+      "schema version convention peer-status.v1.json version values parse as semver"
+    ],
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ]
+  }
+]

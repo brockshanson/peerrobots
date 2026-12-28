@@ -1,0 +1,54 @@
+[
+  {
+    "label": "a failing cassette-tagged replay test must fail the WHOLE floor, not just its own \"cassette\" stamp key",
+    "file": "tools/floor/floor.sh",
+    "find": "          tail -40 \"$CASSETTE_TEST_STDERR\" >&2\n          CASSETTE_STATUS=\"failed\"\n          OVERALL_OK=0",
+    "replace": "          tail -40 \"$CASSETTE_TEST_STDERR\" >&2\n          CASSETTE_STATUS=\"failed\"\n          :",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-cassette.test.js"
+    ],
+    "expect_fail": [
+      "floor.sh go_test_cassette phase a failing cassette test fails the WHOLE floor, not just its own \"cassette\" key — the control for the disabling mutant"
+    ]
+  },
+  {
+    "label": "the cassette phase must actually pass -tags cassette to go test, or the gated replay file never compiles in and the phase passes having run nothing",
+    "file": "tools/floor/floor.sh",
+    "find": "          signed_out home-cassette \"$GO_BIN_RESOLVED\" test -count=1 -tags cassette -json \"${CASSETTE_PKGS[@]}\"",
+    "replace": "          signed_out home-cassette \"$GO_BIN_RESOLVED\" test -count=1 -json \"${CASSETTE_PKGS[@]}\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-cassette.test.js"
+    ],
+    "expect_fail": [
+      "floor.sh go_test_cassette phase a failing cassette test fails the WHOLE floor, not just its own \"cassette\" key — the control for the disabling mutant"
+    ]
+  },
+  {
+    "label": "discovery must find a package whose test file set only grows under -tags cassette — a mutant that makes it find nothing disables the phase on every repo",
+    "file": "tools/floor/cassette_packages.py",
+    "find": "        if files - base.get(import_path, set())",
+    "replace": "        if False",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-cassette.test.js"
+    ],
+    "expect_fail": [
+      "tools/floor/cassette_packages.py — discovery (positive and negative control) finds only the package whose test file is gated by //go:build cassette"
+    ]
+  },
+  {
+    "label": "empty discovery must be cross-checked against an independent grep for //go:build cassette files, or a broken discovery (bad diff logic, a mis-renamed tag seen by go list but not by the file content, etc.) passes silently with status skipped_no_packages",
+    "file": "tools/floor/floor.sh",
+    "find": "        if [ \"$CASSETTE_CONSTRAINT_COUNT\" -gt 0 ]; then",
+    "replace": "        if false; then",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-cassette.test.js"
+    ],
+    "expect_fail": [
+      "floor.sh go_test_cassette phase empty discovery that CONTRADICTS the independent grep control (a file still carries //go:build cassette) fails the WHOLE floor instead of passing silently"
+    ]
+  }
+]

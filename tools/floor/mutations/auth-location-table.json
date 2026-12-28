@@ -1,0 +1,300 @@
+[
+  {
+    "label": "agy 1.5.30's unified-session file disappears from its darwin auth-location row, so a scoped HOME loses the session the provider reads before it can answer.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\t\t{Kind: File, Path: \".gemini/antigravity-unified-session\", Staging: LinkOrCopy, Role: Credential},\n",
+    "replace": "\t\t// MUTATION: unified session omitted\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/authloc_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestRows_EachSeatPlatformCell",
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestLookupHelpers"
+    ]
+  },
+  {
+    "label": "agy 1.5.32's required unified-session marker disappears from its darwin auth-location row, so the scoped HOME can no longer require the file agy uses to select its Keychain session.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\t\t{Kind: File, Path: \".gemini/antigravity-unified-session\", Staging: Link, Role: State, Required: true},\n",
+    "replace": "\t\t// MUTATION: 1.5.32 required marker omitted\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/authloc_test.go",
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestRows_EachSeatPlatformCell",
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestLookupHelpers",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPreflightSignIn1532RequiresMarkerAndKeychain"
+    ]
+  },
+  {
+    "label": "agy 1.6.0's required unified-session marker disappears from its darwin auth-location row, so the scoped HOME can no longer require the file agy uses to select its Keychain session.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\t{Seat: SeatGemini, Platform: PlatformDarwin, Versions: VersionRange{MinInclusive: \"1.6.0\", MaxExclusive: \"1.6.1\"}, Evidence: SourceConfirmed, Locations: []Location{\n\t\t{Kind: Keychain, Path: \"gemini/antigravity-unified\", Staging: Link, Role: Credential, Required: true},\n\t\t{Path: \".gemini/antigravity-unified-session\", Kind: File, Staging: Link, Role: State, Required: true},\n",
+    "replace": "\t{Seat: SeatGemini, Platform: PlatformDarwin, Versions: VersionRange{MinInclusive: \"1.6.0\", MaxExclusive: \"1.6.1\"}, Evidence: SourceConfirmed, Locations: []Location{\n\t\t{Kind: Keychain, Path: \"gemini/antigravity-unified\", Staging: Link, Role: Credential, Required: true},\n\t\t// MUTATION: 1.6.0 required marker omitted\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/authloc_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestRows_EachSeatPlatformCell",
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestLookupHelpers",
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestGeminiDarwin160SelectsConfirmedLayout"
+    ]
+  },
+  {
+    "label": "Rows stops copying its nested Locations slice, letting a caller rewrite the canonical auth location table.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\t\tout[i].Locations = append([]Location(nil), row.Locations...)\n",
+    "replace": "\t\t// MUTATION: rows exposes canonical locations\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/authloc_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestRowsAndFindReturnIndependentLocations"
+    ]
+  },
+  {
+    "label": "FindForVersion stops copying Locations before returning its row, so a caller can rewrite the canonical auth location table.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\tmatch.Locations = append([]Location(nil), match.Locations...)\n",
+    "replace": "\t// MUTATION: FindForVersion exposes canonical locations\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/authloc_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestRowsAndFindReturnIndependentLocations"
+    ]
+  },
+  {
+    "label": "the Gemini scoped home stops staging the table-owned auth files, leaving agy 1.5.30's session files outside the redirected HOME.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif err := sh.linkAuthFiles(realHome, agyVersion); err != nil {\n",
+    "replace": "\tif err := error(nil); err != nil { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNewScopedHomeStagesDarwinAuthFilesByAgyVersion",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNewScopedHomeStagesOnlyLinuxAuthFile"
+    ]
+  },
+  {
+    "label": "agy 1.5.32's unified-session marker falls back to a copy when a link cannot be made, violating its link-only layout.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tcase authloc.Link:\n\t\t\tmethod, err = linkOnly(src, dst)\n",
+    "replace": "\t\tcase authloc.Link:\n\t\t\tmethod, err = linkOrCopy(src, dst) // MUTATION: copies OAuth material on link failure\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNewScopedHome1532RefusesCopyFallbackForMarkerFile"
+    ]
+  },
+  {
+    "label": "the legacy LinkOrCopy auth layout retains its private-copy fallback when symlinks are unavailable.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tcase authloc.LinkOrCopy:\n\t\t\tmethod, err = linkOrCopy(src, dst)\n",
+    "replace": "\t\tcase authloc.LinkOrCopy:\n\t\t\tmethod, err = linkOnly(src, dst) // MUTATION: remove the private-copy fallback\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linkfile_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNewScopedHome_NoSymlinkPrivilege"
+    ]
+  },
+  {
+    "label": "prepareFence ignores the resolved agy version and uses the pinned scoped-home layout, so legacy agy 1.5.30 cannot see its token or credential-user-scope file.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tsh, err := newScopedHomeForVersion(mode, realHome, addDir, d.authLocationVersion())\n",
+    "replace": "\tsh, err := newScopedHome(mode, realHome, addDir) // MUTATION: use the legacy auth layout\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPrepareFenceStages1530AuthLayout"
+    ]
+  },
+  {
+    "label": "a directory at a Gemini auth location bypasses the regular-file guard and is staged into the scoped HOME.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tif !info.Mode().IsRegular() {\n",
+    "replace": "\t\tif false && !info.Mode().IsRegular() { // MUTATION: permit directory auth paths\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNewScopedHomeRejectsNonRegularAuthPath"
+    ]
+  },
+  {
+    "label": "Darwin agy 1.5.31 remains in the legacy credential range; moving its upper boundary down drops a known layout.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\t{Seat: SeatGemini, Platform: PlatformDarwin, Versions: VersionRange{MaxExclusive: \"1.5.32\"}, Evidence: SourceConfirmed, Locations: []Location{\n",
+    "replace": "\t{Seat: SeatGemini, Platform: PlatformDarwin, Versions: VersionRange{MaxExclusive: \"1.5.31\"}, Evidence: SourceConfirmed, Locations: []Location{ // MUTATION: exclude 1.5.31\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/authloc_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestGeminiDarwin1531SelectsLegacyLayout"
+    ]
+  },
+  {
+    "label": "agy 1.5.32 treats its empty unified-session marker as a credential payload, rejecting the measured empty marker before a Keychain lookup.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\t\treturn location.Role == authloc.State || info.Size() > 0\n",
+    "replace": "\t\treturn info.Size() > 0 // MUTATION: marker must be non-empty\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPreflightSignIn1532RequiresMarkerAndKeychain"
+    ]
+  },
+  {
+    "label": "agy 1.5.32 skips the Keychain item probe, so its marker alone incorrectly passes sign-in preflight and doctor.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\t\treturn keychainItemExists(ctx, withHome(environ(), home), location.Path, keychainProbe)\n",
+    "replace": "\t\treturn true // MUTATION: skip Keychain item probe\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPreflightSignIn1532RequiresMarkerAndKeychain",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGemini1532RequiresMarkerAndKeychainDescriptor",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPreflightSignIn_RecognizesDarwinKeychainDescriptor"
+    ]
+  },
+  {
+    "label": "a required Gemini state marker is accepted without a required credential, so state alone can pass sign-in preflight.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\tif required {\n\t\tif !requiredCredential {\n\t\t\treturn []string{\"credential descriptor\"}\n\t\t}\n\t\treturn missing\n\t}\n",
+    "replace": "\tif required {\n\t\tif !requiredCredential && false { // MUTATION: accept required state as credential evidence\n\t\t\treturn []string{\"credential descriptor\"}\n\t\t}\n\t\treturn missing\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCredentialLocationsInRowVisible_RequiredStateIsNotCredential"
+    ]
+  },
+  {
+    "label": "Gemini's Keychain visibility check must replace the inherited HOME with its scoped HOME.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\t\treturn keychainItemExists(ctx, withHome(environ(), home), location.Path, keychainProbe)\n",
+    "replace": "\t\treturn keychainItemExists(ctx, environ(), location.Path, keychainProbe) // MUTATION: inherit HOME\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPreflightSignIn_RecognizesDarwinKeychainDescriptor"
+    ]
+  },
+  {
+    "label": "Gemini's security metadata lookup must preserve the scoped environment on its command.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\tcmd.Env = env\n",
+    "replace": "\t_ = env // MUTATION: inherit the process environment\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFindGenericPasswordMetadataUsesDescriptorOnlyArguments"
+    ]
+  },
+  {
+    "label": "Gemini's spawn preflight reads the real HOME rather than its scoped HOME, allowing an unstaged descriptor to pass.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\tif missing := missingCredentialLocations(ctx, sh.Root, row, d.cfg.Environ, d.cfg.KeychainItemProbe); len(missing) == 0 {\n",
+    "replace": "\tif missing := missingCredentialLocations(ctx, d.cfg.RealHome, row, d.cfg.Environ, d.cfg.KeychainItemProbe); len(missing) == 0 { // MUTATION: inspect the real HOME\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPreflightSignIn1532RequiresMarkerAndKeychain"
+    ]
+  },
+  {
+    "label": "Gemini's Keychain lookup drops the account selector, allowing a service-only match.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\t\targs = append(args, \"-a\", account)\n",
+    "replace": "\t\targs = append(args, account) // MUTATION: omit the account selector\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFindGenericPasswordMetadataUsesDescriptorOnlyArguments"
+    ]
+  },
+  {
+    "label": "Gemini's Keychain metadata lookup adds -w and reads a credential secret.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\t\targs = append(args, \"-a\", account)\n",
+    "replace": "\t\targs = append(args, \"-a\", account, \"-w\") // MUTATION: read the secret\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFindGenericPasswordMetadataUsesDescriptorOnlyArguments"
+    ]
+  },
+  {
+    "label": "Gemini's Keychain metadata lookup adds -g and emits credential attributes beyond the presence check.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\t\targs = append(args, \"-a\", account)\n",
+    "replace": "\t\targs = append(args, \"-a\", account, \"-g\") // MUTATION: request extra attributes\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFindGenericPasswordMetadataUsesDescriptorOnlyArguments"
+    ]
+  },
+  {
+    "label": "Doctor's default Gemini descriptor check loses the configured Darwin platform and selects the wrong auth row.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\treturn gemini.CredentialDescriptorPresentWithKeychainProbe(ctx, realHome, d.Platform, version, d.GeminiKeychainProbe)\n",
+    "replace": "\t\t\treturn gemini.CredentialDescriptorPresentWithKeychainProbe(ctx, realHome, \"linux\", version, d.GeminiKeychainProbe) // MUTATION: lose configured platform\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiDoesNotUseStaleCredentialLayout",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGemini1532RequiresMarkerAndKeychainDescriptor"
+    ]
+  },
+  {
+    "label": "Doctor's default Gemini descriptor check loses the installed agy version and selects the legacy auth row.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\treturn gemini.CredentialDescriptorPresentWithKeychainProbe(ctx, realHome, d.Platform, version, d.GeminiKeychainProbe)\n",
+    "replace": "\t\t\treturn gemini.CredentialDescriptorPresentWithKeychainProbe(ctx, realHome, d.Platform, \"1.5.30\", d.GeminiKeychainProbe) // MUTATION: lose installed version\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiDoesNotUseStaleCredentialLayout",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGemini1532RequiresMarkerAndKeychainDescriptor"
+    ]
+  }
+]

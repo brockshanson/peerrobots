@@ -1,0 +1,3 @@
+peer wait: missing engagement id (peer status lists them)
+usage: peer wait <id> [--timeout <duration>] [--json]
+peer help wait

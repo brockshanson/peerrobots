@@ -1,0 +1,2 @@
+usage: peer completion <bash|zsh|fish|powershell>
+peer help completion

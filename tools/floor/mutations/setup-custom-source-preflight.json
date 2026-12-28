@@ -1,0 +1,93 @@
+[
+  {
+    "label": "custom source must be checked before any mutation",
+    "file": "internal/peer/setup/apply.go",
+    "find": "if err := preflightBridgeMCP(env, pl, &opts); err != nil {",
+    "replace": "if err := func() error { return nil }(); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestBridgeMCPPreflightRefusesBeforeMutation"
+    ]
+  },
+  {
+    "label": "MCP confirmation must execute before EffectNone",
+    "file": "internal/peer/setup/apply.go",
+    "find": "if s.Kind == \"mcp_bridge_confirm\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestBridgeMCPConfirmationChecksAfterInstall"
+    ]
+  },
+  {
+    "label": "installation must reuse the source validated by preflight",
+    "file": "internal/peer/setup/bridge_mcp.go",
+    "find": "if opts.payloadSource != nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestBridgeMCPSourceResolvedOnce"
+    ]
+  },
+  {
+    "label": "verify must reject disabled bridge registration",
+    "file": "internal/peer/setup/bridge_mcp.go",
+    "find": "h.BridgeRegistration != pluginpkg.RegistrationEnabled",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestBridgeMCPPlanApplyVerify"
+    ]
+  },
+  {
+    "label": "verify must inspect the actual installed peer stanza",
+    "file": "internal/peer/setup/bridge_mcp.go",
+    "find": "if err == nil {\n\t\t\terr = checkPeerMCP(data)\n\t\t}",
+    "replace": "if err == nil {\n\t\t\t_ = data\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestBridgeMCPPlanApplyVerify"
+    ]
+  },
+  {
+    "label": "non-dry install without central config must refuse",
+    "file": "cmd/peer/main.go",
+    "find": "this command only prints the setup; pass --dry-run\\n\")\n\t\treturn exitRefused",
+    "replace": "this command only prints the setup; pass --dry-run\\n\")\n\t\treturn exitOK",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/install_mcp_remedy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestInstallMCPPortableNoConfig"
+    ]
+  },
+  {
+    "label": "matching file must be loaded by Codex manifest",
+    "file": "internal/peer/setup/bridge_mcp.go",
+    "find": "if doc.MCP != \"./.mcp.json\" && doc.MCP != \".mcp.json\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestBridgeMCPCodexManifestBinding"
+    ]
+  }
+]

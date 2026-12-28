@@ -1,0 +1,94 @@
+[
+  {
+    "label": "hire's TMPDIR becomes the worktree's PARENT \u2014 measured on agy 1.3.0 linux to leave the worktree read-only to the sandboxed shell while the parent turns writable",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tdir := filepath.Join(s.Workspace, peerTmpRelDir)\n",
+    "replace": "\t\tdir := filepath.Dir(s.Workspace) // MUTATION: an ancestor, not the worktree\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetLinuxTmpDir"
+    ]
+  },
+  {
+    "label": "hire's Linux TMPDIR goes back to the worktree itself \u2014 agy's droppings and every seat mktemp land in the worktree's git status, one `git add -A` from a harvested commit",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tdir := filepath.Join(s.Workspace, peerTmpRelDir)\n",
+    "replace": "\t\tdir := s.Workspace // MUTATION: the worktree itself\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetLinuxTmpDir",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxTmpExcludedFromGit_LinkedWorktree"
+    ]
+  },
+  {
+    "label": "ExcludeFromGit writes a linked worktree's exclude to its own gitdir, which git never reads \u2014 the hire TMPDIR, marker and agent all show as untracked",
+    "file": "internal/peer/seatfile/exclude.go",
+    "find": "base, rel = filepath.Dir(filepath.Dir(admin)), \".\"",
+    "replace": "base, rel = admin, \".\" // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxTmpExcludedFromGit_LinkedWorktree"
+    ]
+  },
+  {
+    "label": "Env stops writing the chosen TMPDIR \u2014 agy falls back to /tmp, which its Linux shell sandbox mounts read-write and its write_file tool exempts",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tout = append(out, \"TMPDIR=\"+s.TmpDir)\n",
+    "replace": "\t\t// MUTATION: TMPDIR dropped from the spawn env\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetLinuxTmpDir"
+    ]
+  },
+  {
+    "label": "toolOmissionArgs drops features.apps=false \u2014 codex_apps' search_service.web_run reaches the web while net-mediated still reads enforced (measured 2/2 on codex-cli 0.149.1 linux)",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\targs := []string{\"-c\", webSearch, \"-c\", appsOmitFlag}",
+    "replace": "\targs := []string{\"-c\", webSearch} // MUTATION: apps flag dropped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexInvoke_ArgvCarriesTheOmissionFlag"
+    ]
+  },
+  {
+    "label": "the bwrap prefix stops binding /dev/null over the Docker socket, so agy binds the live socket into the hire shell again",
+    "file": "internal/peer/driver/outerfence/linux.go",
+    "find": "\targs := []string{\"--dev-bind\", \"/\", \"/\", \"--unshare-pid\", \"--proc\", \"/proc\", \"--die-with-parent\"}\n\tfor _, p := range readonly {\n\t\targs = append(args, \"--ro-bind\", p, p)\n\t}\n\tfor _, mask := range masks {\n\t\targs = append(args, \"--ro-bind\", \"/dev/null\", mask)\n\t}\n",
+    "replace": "\targs := []string{\"--dev-bind\", \"/\", \"/\", \"--unshare-pid\", \"--proc\", \"/proc\", \"--die-with-parent\"}\n\tfor _, p := range readonly {\n\t\targs = append(args, \"--ro-bind\", p, p)\n\t}\n\tfor _, mask := range masks {\n\t\t_ = mask // MUTATION: socket left unmasked\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildLinuxSpawn"
+    ]
+  },
+  {
+    "label": "a hire engagement with a Docker socket and no bwrap spawns bare instead of refusing",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tif mode == fenceWorkspaceWrite || guard.Reachable {\n\t\t\treturn outerSpawn{}, fmt.Errorf(",
+    "replace": "\t\tif false { // MUTATION: never refuse\n\t\t\treturn outerSpawn{}, fmt.Errorf(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildLinuxSpawn"
+    ]
+  }
+]

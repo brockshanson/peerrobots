@@ -1,0 +1,35 @@
+{
+  "voices": 2,
+  "voice_engagement_ids": [
+    "eng_gv1",
+    "eng_gv2"
+  ],
+  "gate_claimed_by": null,
+  "winner_engagement_id": null,
+  "stuck": true,
+  "stuck_reason": "voice eng_gv2 minting 5400s, no process, no lease",
+  "voice_detail": [
+    {
+      "engagement_id": "eng_gv1",
+      "state": "idle",
+      "terminal": true,
+      "branch": "hire/codex-eng_gv1",
+      "lease_state": null,
+      "pid": null,
+      "has_output": false,
+      "failure_reason": null,
+      "age_seconds": 5400
+    },
+    {
+      "engagement_id": "eng_gv2",
+      "state": "minting",
+      "terminal": false,
+      "branch": "hire/codex-eng_gv2",
+      "lease_state": "never_started",
+      "pid": null,
+      "has_output": false,
+      "failure_reason": null,
+      "age_seconds": 5400
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "bypassing the lease-less mint evidence path strands a worktree whose old same-host mint pid is provably dead",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\t\tif lease == nil && row.State == registry.StateMinting {",
+    "replace": "\t\tif false { // MUTATION: ignore lease-less mint origin evidence",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/worktree_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapEngagementWorktrees_LeaseLessMintingNeedsOldDeadLocalOrigin"
+    ]
+  }
+]

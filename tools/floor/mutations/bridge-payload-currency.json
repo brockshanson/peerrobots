@@ -1,0 +1,209 @@
+[
+  {
+    "label": "detection that keys on the contract version alone calls a bridge with changed files current, which is the v0.34.0->v0.35.0 failure.",
+    "file": "internal/peer/setup/payload_digest.go",
+    "find": "if h.Bridge.PayloadDigest == want {",
+    "replace": "if true { // MUTATION: ignore the payload digest",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestChangedPayloadUnderTheSameContractIsReplaced",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestBridgeWithoutAPayloadDigestIsReplacedOnce"
+    ]
+  },
+  {
+    "label": "replacing the tree without re-registering leaves the host loading its cached copy of the old one.",
+    "file": "internal/peer/setup/plan.go",
+    "find": "if bridgeTreeWillBeReplaced(host) {",
+    "replace": "if false { // MUTATION: never refresh an enabled registration",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestChangedPayloadUnderTheSameContractIsReplaced"
+    ]
+  },
+  {
+    "label": "installing over an enabled registration is not measured to refresh the host's cache; the old registration must be taken down first.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "err == nil && reg == pluginpkg.RegistrationEnabled {",
+    "replace": "err == nil && false && reg == pluginpkg.RegistrationEnabled { // MUTATION: skip the take-down",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestChangedPayloadUnderTheSameContractIsReplaced"
+    ]
+  },
+  {
+    "label": "a host that reports enabled while loading a stale cached copy must fail the register step, not pass it.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "if installed == loaded {",
+    "replace": "if true { // MUTATION: trust 'enabled' alone",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestHostThatKeepsAStaleCacheIsNotReportedCurrent"
+    ]
+  },
+  {
+    "label": "an emitted bridge with no payload digest stamped reads as drift forever and can never be confirmed current.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "err = stampPayloadDigest(pluginOut, digest)",
+    "replace": "err = nil; _ = digest // MUTATION: do not stamp the emitted bridge",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplyStampsThePayloadDigestDetectionExpects",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestChangedPayloadUnderTheSameContractIsReplaced"
+    ]
+  },
+  {
+    "label": "the Codex tree route must stamp the shipped tree's digest too, or every Codex bridge is permanently stale.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "err = stampPayloadDigest(pluginDir, digest)",
+    "replace": "err = nil; _ = digest; _ = pluginDir // MUTATION: do not stamp the codex tree",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestCodexTreeInstallStampsTheShippedTreesDigest"
+    ]
+  },
+  {
+    "label": "verify on a drifted bridge must name the payload, not repeat 'skew matched', which reads as healthy.",
+    "file": "internal/peer/setup/verify.go",
+    "find": "if host.Bridge.PayloadDrift {",
+    "replace": "if false { // MUTATION: drop the payload message",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestChangedPayloadUnderTheSameContractIsReplaced"
+    ]
+  },
+  {
+    "label": "a digest over paths alone cannot see changed file contents, which is exactly what v0.35.0 changed.",
+    "file": "internal/peer/pluginpkg/digest.go",
+    "find": "fmt.Fprintf(h, \"%s\\x00%s\\x00\", p, hex.EncodeToString(sum[:]))",
+    "replace": "_ = sum; fmt.Fprintf(h, \"%s\\x00\", p) // MUTATION: ignore contents",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestChangedPayloadUnderTheSameContractIsReplaced",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestHostThatKeepsAStaleCacheIsNotReportedCurrent"
+    ]
+  },
+  {
+    "label": "a reinstall that fails after the old registration was taken down must say the host lost it; the journal cannot restore a host registration.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "if result.Outcome == OutcomeFailed && result.State != StateStale {",
+    "replace": "if false { // MUTATION: hide the lost registration",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestFailedReinstallAfterTakeDownSaysTheHostLostItsRegistration"
+    ]
+  },
+  {
+    "label": "Validate must enforce the schema's payload_digest shape, or a malformed stamp passes as current.",
+    "file": "internal/peer/bridge/bridge.go",
+    "find": "if !ok || !hashutil.ValidSHA256Hex(digest) {",
+    "replace": "if !ok && !hashutil.ValidSHA256Hex(digest) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestValidateRejectsAMalformedPayloadDigest"
+    ]
+  },
+  {
+    "label": "Claude marks an uninstalled plugin's cache .orphaned_at instead of deleting it; counting that leftover as the installed bridge makes a fresh reinstall skip the tree and fail. The marker only decides when the host's registration is unknown (an absent registration already ignores caches), so the proof runs there.",
+    "file": "internal/peer/setup/detect.go",
+    "find": "\t\t\tif orphaned {",
+    "replace": "\t\t\tif false && orphaned { // MUTATION: count orphaned caches",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/payload_digest_test.go",
+      "internal/peer/setup/apply_test.go",
+      "internal/peer/setup/detect_test.go",
+      "internal/peer/setup/plan_test.go",
+      "internal/peer/setup/register_test.go",
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/setup/schema_test.go",
+      "internal/peer/setup/bridge_evidence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestOrphanedCacheIgnoredWhenRegistrationUnknown"
+    ]
+  }
+]

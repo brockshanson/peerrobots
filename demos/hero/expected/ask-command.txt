@@ -1,0 +1,1 @@
+peer ask codex "Find bugs" --attach cart.go

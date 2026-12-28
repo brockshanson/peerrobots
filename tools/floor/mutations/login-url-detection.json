@@ -1,0 +1,166 @@
+[
+  {
+    "label": "a stderr login URL must cancel the seat and become the typed signed-out outcome, rather than waiting for an interactive browser flow.",
+    "file": "internal/peer/driver/signin/signin.go",
+    "find": "\tif matched {\n\t\treturn &LoginURLError{}\n\t}\n",
+    "replace": "\tif false && matched { // MUTATION: login URL loses its typed outcome\n\t\treturn &LoginURLError{}\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/signin/signin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/signin.TestWatch_FakeSeatLoginURLStopsUnderFiveSeconds"
+    ]
+  },
+  {
+    "label": "BROWSER is a Linux-only no-op guard; an ambient browser command must never reach a seat.",
+    "file": "internal/peer/driver/signin/signin.go",
+    "find": "\tif platform == \"linux\" {\n\t\tout = append(out, \"BROWSER=\"+BrowserNoop)\n\t}\n",
+    "replace": "\tif false && platform == \"linux\" { // MUTATION: omit Linux browser no-op\n\t\tout = append(out, \"BROWSER=\"+BrowserNoop)\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/signin/signin_test.go",
+      "internal/peer/driver/claude/claude_test.go",
+      "internal/peer/driver/codex/codex_test.go",
+      "internal/peer/driver/copilot/copilot_test.go",
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/signin.TestBrowserNoopEnv_IsLinuxOnlyAndReplacesAmbientValue",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSecretsEnv_BrowserNoopRehearsalAndSpawn",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_BrowserNoopRehearsalAndSpawn",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestBrowserNoop_HireRehearsalAndSpawn",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFinalizeFence_BrowserNoopRehearsalAndSpawn"
+    ]
+  },
+  {
+    "label": "Codex's real runner must surface the watched login URL instead of the generic killed-process error.",
+    "file": "internal/peer/driver/codex/runner.go",
+    "find": "\t\terr := cmd.Wait()\n\t\treturn stdout.Bytes(), watcher.Result(err)\n\t}\n\n\tstdoutPipe, err := cmd.StdoutPipe()",
+    "replace": "\t\terr := cmd.Wait()\n\t\treturn stdout.Bytes(), err // MUTATION: discard watched login URL\n\t}\n\n\tstdoutPipe, err := cmd.StdoutPipe()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/runner_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestExecRunner_LoginURLCancelsFakeSeat"
+    ]
+  },
+  {
+    "label": "Claude's real runner must surface the watched login URL when the roster reader sees no stdout.",
+    "file": "internal/peer/driver/claude/runner.go",
+    "find": "\t\t\tcase waitErr != nil:\n\t\t\t\treturn nil, watcher.Result(&notStartedError{fmt.Errorf(\"claude: process exited before producing any output: %w\", waitErr)})",
+    "replace": "\t\t\tcase waitErr != nil:\n\t\t\t\treturn nil, &notStartedError{fmt.Errorf(\"claude: process exited before producing any output: %w\", waitErr)} // MUTATION: discard watched login URL",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/runner_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestExecRunner_LoginURLCancelsFakeSeat"
+    ]
+  },
+  {
+    "label": "Copilot's real runner must surface the watched login URL without a stream tap.",
+    "file": "internal/peer/driver/copilot/runner.go",
+    "find": "\t\terr := cmd.Wait()\n\t\treturn stdout.Bytes(), watcher.Result(err)\n\t}\n\tstdout, err := cmd.StdoutPipe()",
+    "replace": "\t\terr := cmd.Wait()\n\t\treturn stdout.Bytes(), err // MUTATION: discard watched login URL\n\t}\n\tstdout, err := cmd.StdoutPipe()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/runner_loginurl_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestExecRunner_LoginURLCancelsFakeSeat"
+    ]
+  },
+  {
+    "label": "Gemini's real runner must surface the watched login URL after draining its pipe.",
+    "file": "internal/peer/driver/gemini/runner.go",
+    "find": "\tif copyErr != nil {\n\t\tif tap != nil {\n\t\t\ttap.RecordScannerError(copyErr)\n\t\t} else if waitErr == nil {\n\t\t\twaitErr = copyErr\n\t\t}\n\t}\n\treturn captured, watcher.Result(waitErr)\n}",
+    "replace": "\tif copyErr != nil {\n\t\tif tap != nil {\n\t\t\ttap.RecordScannerError(copyErr)\n\t\t} else if waitErr == nil {\n\t\t\twaitErr = copyErr\n\t\t}\n\t}\n\t_ = watcher // MUTATION: discard watched login URL\n\treturn captured, waitErr\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/runner_loginurl_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestExecRunner_LoginURLCancelsFakeSeat"
+    ]
+  },
+  {
+    "label": "Codex must classify the typed login error as seat_signed_out while preserving JSONL agent text already captured.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\tif signin.IsLoginURLError(runErr) {\n\t\t\treturn d.loginURLFailure(e, model, startedAt, endedAt, res, signin.Message, continuationFallback)\n\t\t}\n",
+    "replace": "\t\tif false && signin.IsLoginURLError(runErr) { // MUTATION: login URL becomes generic failure\n\t\t\treturn d.loginURLFailure(e, model, startedAt, endedAt, res, signin.Message, continuationFallback)\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestFinishInvocation_LoginURLPreservesCapturedJSONPayload"
+    ]
+  },
+  {
+    "label": "Claude must classify the typed login error as seat_signed_out while retaining parsed stream-json text.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\tif signin.IsLoginURLError(runErr) {\n\t\t\tfail := d.buildFailureEnvelope(e, model, startedAt, endedAt, envelope.StatusError, signin.Code, signin.Message)\n",
+    "replace": "\t\tif false && signin.IsLoginURLError(runErr) { // MUTATION: login URL becomes generic failure\n\t\t\tfail := d.buildFailureEnvelope(e, model, startedAt, endedAt, envelope.StatusError, signin.Code, signin.Message)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/claude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestFinishInvoke_LoginURLPreservesCapturedWirePayload"
+    ]
+  },
+  {
+    "label": "Copilot must classify a watched login URL as seat_signed_out and retain its streamed assistant payload.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tif signin.IsLoginURLError(runErr) {\n\t\t\treturn d.failureWithPayload(e, started, ended, signin.Code, signin.Message, result, continuationPtr), nil\n\t\t}\n",
+    "replace": "\t\tif false && signin.IsLoginURLError(runErr) { // MUTATION: login URL becomes generic failure\n\t\t\treturn d.failureWithPayload(e, started, ended, signin.Code, signin.Message, result, continuationPtr), nil\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvoke_LoginURLErrorPreservesJSONPayload"
+    ]
+  },
+  {
+    "label": "Gemini must classify the typed login error as seat_signed_out while retaining a captured JSON response.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\tif signin.IsLoginURLError(runErr) {\n\t\t\tfail := d.buildFailureEnvelope(e, model, startedAt, endedAt, envelope.StatusError, signin.Code, signin.Message)\n",
+    "replace": "\t\tif false && signin.IsLoginURLError(runErr) { // MUTATION: login URL becomes generic failure\n\t\t\tfail := d.buildFailureEnvelope(e, model, startedAt, endedAt, envelope.StatusError, signin.Code, signin.Message)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFinishInvoke_LoginURLPreservesCapturedWirePayload"
+    ]
+  },
+  {
+    "label": "Gemini's bounded re-auth response sentinel must share the seat_signed_out machine code with stderr login URLs.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\tfail := d.buildFailureEnvelope(e, model, startedAt, endedAt, envelope.StatusError, signin.Code,\n\t\t\t\"agy needs re-auth: its OAuth token can't refresh headless (response body is the re-auth prompt, not a review)\")",
+    "replace": "\t\tfail := d.buildFailureEnvelope(e, model, startedAt, endedAt, envelope.StatusError, \"seat_unavailable\", // MUTATION: re-auth diverges from login URL code\n\t\t\t\"agy needs re-auth: its OAuth token can't refresh headless (response body is the re-auth prompt, not a review)\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvoke_ReauthBlob_IsSeatSignedOut"
+    ]
+  },
+  {
+    "label": "Gemini's non-SUCCESS authentication sentinel must use the shared seat_signed_out code and remedy.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\tif agySignedOut(agyEnv.Error, stderr) {\n\t\t\tmsg, code = agySignedOutMessage, signin.Code\n\t\t} else if msg == \"\" {\n",
+    "replace": "\t\tif agySignedOut(agyEnv.Error, stderr) {\n\t\t\tmsg, code = agySignedOutMessage, \"seat_unavailable\" // MUTATION: signed-out agy loses its typed outcome\n\t\t} else if msg == \"\" {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/signin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvoke_SignedOutAgy_NamesTheRemedy"
+    ]
+  }
+]

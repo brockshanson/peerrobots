@@ -1,0 +1,59 @@
+[
+  {
+    "label": "the capability document goes back to the plugin ROOT instead of bridge.CapabilityDocumentPath \u2014 a valid document sitting where detection does not walk, which is the exact defect: apply reports the bridge installed and verify, on the same machine, reports it absent.",
+    "file": "internal/peer/pluginpkg/emit.go",
+    "find": "\tdst := filepath.Join(outDir, filepath.FromSlash(bridge.CapabilityDocumentPath))",
+    "replace": "\tdst := filepath.Join(outDir, \"bridge-capability.json\") // MUTATION: valid document, invisible location",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/roundtrip_test.go",
+      "internal/peer/pluginpkg/capability_test.go",
+      "internal/peer/pluginpkg/emit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplyThenDetectFindsTheBridge",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestEmittedCapabilityDocIsHonest",
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestEmitWritesCapabilityDocAtContractPath",
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestEmitWithoutHostVersionSaysUnknown"
+    ]
+  },
+  {
+    "label": "apply stops passing the FROZEN plan's measured host version, so the emitted document's host.version is a sentinel where a measurement was available \u2014 the document describes a host nobody looked at.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "pluginpkg.WithHostVersion(plannedHostVersion(planned, host))",
+    "replace": "pluginpkg.WithHostVersion(\"\" /* MUTATION: measurement dropped */)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/roundtrip_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestEmittedCapabilityDocIsHonest"
+    ]
+  },
+  {
+    "label": "Emit stops refusing a host with no CapabilityDecls entry and falls through to a zero-value declaration \u2014 the 'helpful default' that ships a plugin claiming nothing, which is how an undetectable bridge gets emitted without anyone deciding to.",
+    "file": "internal/peer/pluginpkg/emit.go",
+    "find": "\tdecl, ok := CapabilityDecls[host]\n\tif !ok {",
+    "replace": "\tdecl, ok := CapabilityDecls[host]\n\tif false { // MUTATION: refusal removed\n\t\t_ = ok",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pluginpkg/capability_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestEmitRefusesHostWithoutCapabilityDecl"
+    ]
+  },
+  {
+    "label": "the contract constant moves and the checked-in Codex document does not follow \u2014 the hand-maintained bridge drifts off the one path detection walks, which is exactly the state that shipped before this fix (a conforming document nothing could find). The Codex test must be anchored to bridge.CapabilityDocumentPath, not to a hard-coded path that would keep passing.",
+    "file": "internal/peer/bridge/bridge.go",
+    "find": "const CapabilityDocumentPath = \".peerrobots/bridge-capability.json\"",
+    "replace": "const CapabilityDocumentPath = \".peerrobots/capability.json\" // MUTATION: constant moved, package left behind",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/codex_packaging_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestCodexPluginCapabilityDocConforms"
+    ]
+  }
+]

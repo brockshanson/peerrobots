@@ -1,0 +1,15 @@
+[
+  {
+    "label": "harvest must merge its terminal transition with fields a concurrent writer changes while Capture I/O holds its stale pre-capture snapshot",
+    "file": "internal/peer/driver/harness/harvest.go",
+    "find": "\tif _, err := registry.Update(opts.RegistryRoot, entry.EngagementID, func(r *registry.Row) error {\n\t\tr.State = finalState\n\t\tr.Turns = env.Turn\n\t\tr.LastTurnAt = &capturedAt\n\t\treturn nil\n\t}); err != nil {",
+    "replace": "\trow.State = finalState\n\trow.Turns = env.Turn\n\trow.LastTurnAt = &capturedAt\n\tif err := registry.Save(opts.RegistryRoot, row); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/harvest_update_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestHarvestOnSubagentStop_UpdatePreservesConcurrentRowFields"
+    ]
+  }
+]

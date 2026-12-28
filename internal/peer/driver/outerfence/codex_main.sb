@@ -1,0 +1,20 @@
+(version 1)
+(allow default)
+
+(deny process-exec*)
+(allow process-exec*
+  (require-all (literal (param "PROGRAM")) (process-path "/usr/bin/sandbox-exec")))
+(allow process-exec*
+  (require-all (literal (param "HELPER")) (process-path (param "PROGRAM"))))
+
+(deny file-read-data (subpath (param "USER_HOME")))
+(allow file-read-data (path-ancestors (param "WORKTREE")))
+(deny file-read-data file-write* (subpath (param "WORKTREE")))
+(deny file-read-metadata
+  (require-all (subpath (param "WORKTREE")) (require-not (literal (param "WORKTREE")))))
+(allow file-read-data
+  (subpath (param "CODEX_HOME"))
+  (subpath (string-append (param "USER_HOME") "/Library/Keychains"))
+  (literal (param "SIGN_IN")))
+(allow file-write* (subpath (param "CODEX_HOME")) (literal (param "SIGN_IN")))
+(deny file-read-data (subpath "/System/Volumes/Data"))

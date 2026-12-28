@@ -1,0 +1,8 @@
+codex  gpt-5.6-terra  12s                  unreviewed  pct6ma
+─────────────────────────────────────────────────────────────
+Two bugs.
+1. cart.go:42 lets a coupon be applied twice.
+2. cart.go:57 rounds the total before tax.
+─────────────────────────────────────────────────────────────
+3,401 tokens  $0.0083 list
+not enforced  secrets

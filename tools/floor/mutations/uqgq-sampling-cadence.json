@@ -1,0 +1,15 @@
+[
+  {
+    "label": "uqgq: idle effect-observation sampling is capped at eight renewals",
+    "file": "internal/peer/supervisor/supervisor.go",
+    "find": "\treturn renewalCount&(renewalCount-1) == 0 || renewalCount%maxPowerOfTwoBackoffRenewals == 0\n",
+    "replace": "\treturn renewalCount&(renewalCount-1) == 0\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/supervisor/uqgq_sampling_cadence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/supervisor.TestUQGQSamplingCadenceStaysBoundedDuringIdleRun"
+    ]
+  }
+]

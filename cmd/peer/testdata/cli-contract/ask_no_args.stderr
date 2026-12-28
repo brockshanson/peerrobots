@@ -1,0 +1,3 @@
+peer ask: missing request: peer ask <seat> "<request>", - or --brief-file <path>
+usage: peer ask <seat> "<request>" [flags]
+peer help ask

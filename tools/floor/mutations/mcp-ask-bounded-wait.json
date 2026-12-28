@@ -1,0 +1,148 @@
+[
+  {
+    "label": "boundedWait: a bounded wait that runs out is an answer, the CLI's running receipt with the engagement id; presenting it as a tool failure makes the agent retry and spend a second ask",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "pageDecodeErr == nil && page[\"kind\"] == \"timeout\" {",
+    "replace": "pageDecodeErr == nil && page[\"kind\"] == \"never\" /* MUTATION (boundedWait) */ {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go",
+      "cmd/peer/mcp_ask_wait_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitTimeoutReturnsTheCLIReceipt",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPAskWaitSecondsAgainstTheRealCLI"
+    ]
+  },
+  {
+    "label": "boundedWait: the default wait must stay under Codex's 60 s tool timeout, or a Codex host times out every slow peer_ask on its own",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "const defaultAskWaitSeconds = 45",
+    "replace": "const defaultAskWaitSeconds = 60 // MUTATION (boundedWait)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitDefaultStaysUnderCodexToolTimeout",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitArgvIsDetachThenResultWait"
+    ]
+  },
+  {
+    "label": "boundedWait/detachedCancel: a synchronous peer_ask must bound its wait by wait_seconds; ignoring it blocks past what the caller asked for, and a host timeout kills the call",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "return s.callTimedAsk(ctx, argv, wait), nil",
+    "replace": "return s.callTimedAsk(ctx, argv, maxAskWaitSeconds+0*wait), nil // MUTATION (boundedWait): wait_seconds ignored",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitArgvIsDetachThenResultWait"
+    ]
+  },
+  {
+    "label": "boundedWait: peer wait running out (exit 6) is the status at the deadline, an answer; treating it as a failure turns every long-poll that outlives its wait into an error",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "waitRanOut := toolName == peerStatusTool.Name && args[0] == \"wait\" && decodeErr == nil && exitCode(err) == exitAskWaitTimeout",
+    "replace": "waitRanOut := false // MUTATION (boundedWait)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestStatusWaitRoutesThroughPeerWait"
+    ]
+  },
+  {
+    "label": "boundedWait: a synchronous ask's CLI child cannot be interrupted once started, so a cancel that already landed must keep it from starting",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\tif !s.notCancelledYet(ctx) {\n\t\treturn errorResult(\"peer: cancelled by the client before it started\")\n\t}\n\tstarted := time.Now()",
+    "replace": "\t_ = s.notCancelledYet(ctx) // MUTATION (boundedWait)\n\tstarted := time.Now()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestTimedAskCancelBeforeClaimNeverStartsChild"
+    ]
+  },
+  {
+    "label": "boundedWait (review): the seat lands in the CLI's argv before \"--\"; unchecked, \"--brief-file=/x\" reads a file outside the allowlist into the provider's brief and \"codex,claude\" starts an untracked fan-out",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t} else if !validAskSeat(args.Seat) {\n",
+    "replace": "\t} else if false && !validAskSeat(args.Seat) { // MUTATION (boundedWait)\n",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskSeatIsCheckedBeforeTheCLI"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ]
+  },
+  {
+    "label": "boundedWait/detachedCancel (review): the answer is read back for the engagement --detach minted, never the latest one",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "readArgv := []string{\"result\", id, \"--json\", \"--wait\"",
+    "replace": "readArgv := []string{\"result\", \"--latest\", \"--json\", \"--wait\"",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitReadsBackTheMintedEngagement"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ]
+  },
+  {
+    "label": "boundedWait (review): an error after admission still carries the engagement id; dropping it loses the only handle on what was spent",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\t\tif id != \"\" && !strings.Contains(text, id) {\n",
+    "replace": "\t\tif false && id != \"\" && !strings.Contains(text, id) { // MUTATION (boundedWait)\n",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitErrorWithIDNamesIt"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ]
+  },
+  {
+    "label": "boundedWait (review): the CLI rejects --timeout with --detach; wait_seconds with detach=true must be refused, not silently dropped",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tif args.Detach && args.WaitSeconds != nil {\n",
+    "replace": "\tif false && args.Detach && args.WaitSeconds != nil { // MUTATION (boundedWait)\n",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitWithDetachIsRefused"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ]
+  },
+  {
+    "label": "boundedWait (review): a timeout receipt with no id or hint gives the agent nothing to poll and must be an error",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\t\tif hint == \"\" || page[\"engagement_id\"] != id {\n",
+    "replace": "\t\tif len(hint) < 0 { // MUTATION (boundedWait)\n",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitReceiptWithoutIDOrHintIsError"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ]
+  },
+  {
+    "label": "boundedWait (review): a failed read-back of a captured answer must still name the engagement so peer_result can recover it",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "could not be read back; use peer_result id %s (%s)\", id, cliFailureText(",
+    "replace": "could not be read back (%s)\", /* MUTATION (boundedWait) */ cliFailureText(",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitReadBackFailureNamesTheEngagement"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ]
+  }
+]

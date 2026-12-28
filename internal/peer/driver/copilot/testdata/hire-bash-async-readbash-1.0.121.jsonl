@@ -1,0 +1,5 @@
+{"type":"session.tool_baseline","data":{"tools":[{"name":"bash","deferred":false},{"name":"apply_patch","deferred":false},{"name":"view","deferred":false},{"name":"rg","deferred":false},{"name":"glob","deferred":false}]}}
+{"type":"tool.execution_start","data":{"toolCallId":"call_fixture_bash","toolName":"bash","arguments":{"command":"npm ci --no-audit --no-fund","initial_wait":30,"mode":"sync"}}}
+{"type":"tool.execution_complete","data":{"toolCallId":"call_fixture_bash","success":true,"result":{"content":"<command with shellId: 4 is still running after 30 seconds>","structuredContent":{"shellId":"4"}}}}
+{"type":"tool.execution_start","data":{"toolCallId":"00000000-0000-4000-8000-000000000004","toolName":"read_bash","arguments":{"shellId":"4","delay":0}}}
+{"type":"tool.execution_complete","data":{"toolCallId":"00000000-0000-4000-8000-000000000004","success":true,"result":{"content":"<shellId: 4 completed with exit code 1>","structuredContent":{"shellId":"4"}}}}

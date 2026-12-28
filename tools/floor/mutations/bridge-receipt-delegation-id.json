@@ -1,0 +1,28 @@
+[
+  {
+    "label": "receipt Validate rejects a malformed delegation_id",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "if r.DelegationID != \"\" && !idgen.ValidDelegationID(r.DelegationID) {",
+    "replace": "if false && r.DelegationID != \"\" && !idgen.ValidDelegationID(r.DelegationID) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateDelegationID"
+    ]
+  },
+  {
+    "label": "receipt delegation_id keeps its invariant equivalence class",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "`json:\"delegation_id,omitempty\" equivalence:\"invariant\"`",
+    "replace": "`json:\"delegation_id,omitempty\" equivalence:\"host-variant\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/equivalence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReflectedEquivalenceAllowlist"
+    ]
+  }
+]

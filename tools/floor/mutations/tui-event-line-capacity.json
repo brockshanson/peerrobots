@@ -1,0 +1,64 @@
+[
+  {
+    "label": "peer-tui must read a line the event writer can validly emit",
+    "file": "cmd/peer-tui/main.go",
+    "find": "scanner.Buffer(make([]byte, 0, 64*1024), event.ReaderMaxLineBytes)",
+    "replace": "scanner.Buffer(make([]byte, 0, 64*1024), 64*1024) // MUTATION: strand a valid writer line",
+    "runner": "go",
+    "specs": ["cmd/peer-tui/strict_decode_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer-tui.TestLoadEventsFileReadsWriterMaxLine"]
+  },
+  {
+    "label": "status must digest a line the event writer can validly emit",
+    "file": "internal/peer/status/query.go",
+    "find": "scanner.Buffer(make([]byte, 0, 64*1024), pevent.ReaderMaxLineBytes)",
+    "replace": "scanner.Buffer(make([]byte, 0, 64*1024), 64*1024) // MUTATION: strand a valid writer line",
+    "runner": "go",
+    "specs": ["internal/peer/status/query_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/status.TestDigestByEngagementReadsWriterMaxLine"]
+  },
+  {
+    "label": "the public reader ceiling must remain above long valid event records",
+    "file": "internal/peer/event/event.go",
+    "find": "const ReaderMaxLineBytes = 4 * MaxLineBytes",
+    "replace": "const ReaderMaxLineBytes = 64 * 1024 // MUTATION: reject long valid event records",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/workflow_test.go",
+      "internal/peer/event/oracle_live_test.go",
+      "internal/peer/event/writer_concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestWorkflowEventRecordsReadsWriterMaxLine",
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestLiveStreamReaderAcceptsLargeRecord",
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWriterConcurrency_LongLineNonInterleaving"
+    ]
+  },
+  {
+    "label": "codex must not revive the retracted AF_UNIX-unmeasured services claim",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": "AF_UNIX (both measured default-deny under the same Seatbelt bit) — ",
+    "replace": "AF_UNIX unmeasured (MUTATION: withdrawn) — ",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/codex_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestFence_ServicesSlat_UpgradedToEnforced"]
+  },
+  {
+    "label": "codex Env must remove a non-allowlisted ambient secret before spawn",
+    "file": "internal/peer/driver/codex/env.go",
+    "find": "if envallow.Has(secretsAllowlistSet, name) && !envallow.Has(workspaceForcedEnv, name) {",
+    "replace": "if (envallow.Has(secretsAllowlistSet, name) && !envallow.Has(workspaceForcedEnv, name)) || name != \"\" { // MUTATION: pass every ambient variable",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/env_probe_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexEnvAllowlistRejectsCanaryWithoutSeat"]
+  },
+  {
+    "label": "an agy version-probe timeout must stay unmeasured",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "if err != nil {\n\t\treturn \"\"\n\t}\n\tv = normalizeAgyVersion(string(out))",
+    "replace": "if err != nil {\n\t\treturn \"MUTATION: timeout became a version\"\n\t}\n\tv = normalizeAgyVersion(string(out))",
+    "runner": "go",
+    "specs": ["internal/peer/driver/gemini/detectversion_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDetectAgyVersion_TimesOut"]
+  }
+]

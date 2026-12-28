@@ -1,0 +1,2 @@
+peer: unknown verb "bogus-verb"
+usage: peer <verb> [args]; see peer help

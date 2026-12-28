@@ -1,0 +1,30 @@
+[
+  {
+    "label": "isolation is ignored, so an isolated run writes the host-wide seat-paths file.",
+    "file": "internal/peer/setup/plan.go",
+    "find": "\tif len(set) == 0 {\n\t\treturn unchanged(s)\n\t}",
+    "replace": "\tif true {\n\t\treturn unchanged(s)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/hostwide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSeatPathsSkippedWhenIsolated",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSeatPathsIncludedOnRequestOrWhenNotIsolated",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSeatPathsStepTargetsBothPlatformShapes"
+    ]
+  },
+  {
+    "label": "--include-host-wide is ignored, so an isolated operator cannot opt back in.",
+    "file": "internal/peer/setup/plan.go",
+    "find": "\tif env.IncludeHostWide {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/hostwide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSeatPathsIncludedOnRequestOrWhenNotIsolated"
+    ]
+  }
+]

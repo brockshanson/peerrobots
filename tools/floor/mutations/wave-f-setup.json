@@ -1,0 +1,171 @@
+[
+  {
+    "label": "F3: installed bridge MCP must freeze the resolved absolute command",
+    "file": "internal/peer/setup/command.go",
+    "find": "entry[\"command\"] = command",
+    "replace": "entry[\"command\"] = \"peer\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSetupFreezesAbsoluteMCPAndSeatPaths"
+    ]
+  },
+  {
+    "label": "F6: all-hosts includes each detected host without private Beads capability",
+    "file": "internal/peer/setup/preset.go",
+    "find": "if p == PresetAllHosts {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestAllHostsIncludesOnlyPresentHosts"
+    ]
+  },
+  {
+    "label": "F3: additive frozen command provenance must remain in emitted plan schema",
+    "file": "internal/peer/setup/plan.go",
+    "find": "json:\"peer_command_source,omitempty\"",
+    "replace": "json:\"-\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSchemaMatchesPlanShape"
+    ]
+  },
+  {
+    "label": "F3 fixture helper still observes a genuinely empty runtime installation",
+    "file": "internal/peer/setup/detect.go",
+    "find": "c := Component{Name: \"peer\", State: StateAbsent}",
+    "replace": "c := Component{Name: \"peer\", State: StatePresent}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/detect_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestDetectEmptyMachine"
+    ]
+  },
+  {
+    "label": "F3: a usable saved executable must win GUI PATH lookup",
+    "file": "internal/peer/seatpaths/paths.go",
+    "find": "return p\n}",
+    "replace": "return \"\"\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatpaths/paths_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatpaths.TestSavedExecutableAndStaleFallback"
+    ]
+  },
+  {
+    "label": "F3: root GUI launches use durable config storage without cwd mutation",
+    "file": "internal/peer/stateroot/fallback.go",
+    "find": "return filepath.Join(root, \"peerrobots\", \"state\")",
+    "replace": "return \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/fallback_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestNoRepoFallbackDurableConfig"
+    ]
+  },
+  {
+    "label": "F3: codex spawn consumes setup-recorded executable",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "name := d.Command(\"codex\", d.cfg.Getenv)\n\tpinned, pinErr := driver.PinCodexSeatExecutable(name, d.cfg.Runner)\n\tif pinErr != nil {\n\t\treturn d.buildFailureEnvelope(",
+    "replace": "name := \"codex\"\n\tpinned, pinErr := driver.PinCodexSeatExecutable(name, d.cfg.Runner)\n\tif pinErr != nil {\n\t\treturn d.buildFailureEnvelope(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/setup_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeUsesSetupExecutable"
+    ]
+  },
+  {
+    "label": "F3: codex version probe measures setup-recorded spawn binary",
+    "file": "internal/peer/driver/codex/versioncheck.go",
+    "find": "seatpaths.Command(\"codex\", getenv)",
+    "replace": "func() string { _ = seatpaths.Command; return \"codex\" }()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/setup_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestVersionProbeUsesSetupExecutable"
+    ]
+  },
+  {
+    "label": "F3: claude spawn consumes setup-recorded executable",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "name := d.Command(\"claude\", d.cfg.Getenv)\n\tpinned, err := driver.PinNativeSeatExecutable(string(d.Seat()), name, d.cfg.Runner)\n",
+    "replace": "name := \"claude\"\n\tpinned, err := driver.PinNativeSeatExecutable(string(d.Seat()), name, d.cfg.Runner)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setup_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeUsesSetupExecutable"
+    ]
+  },
+  {
+    "label": "F3: agy setup path is shared by probe and bound spawn",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "if p := seatpaths.Saved(\"agy\", getenv); p != \"\" {",
+    "replace": "if p := seatpaths.Saved(\"agy\", getenv); p != \"\" && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/setup_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetupAgyPathAndExplicitOverride"
+    ]
+  },
+  {
+    "label": "F3/F5: plan displays agy installed-versus-measured disclosure",
+    "file": "cmd/peer-setup/main.go",
+    "find": "fmt.Fprintf(w, \"%-11s %s\\n\", h.ID, note)",
+    "replace": "fmt.Fprintf(w, \"%-11s %s\\n\", h.ID, \"\")\n\t\t\t\t_ = note",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/path_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestPlanPrintsAbsoluteCommandAndAgyDisclosure"
+    ]
+  },
+  {
+    "label": "F6: printing manual snippet never claims actual host registration",
+    "file": "internal/peer/mcpinstall/mcpinstall.go",
+    "find": "Outcome: OutcomeNoConfig, ServerName: ServerName, PreviewJSON:",
+    "replace": "Outcome: OutcomeWritten, ServerName: ServerName, PreviewJSON:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpinstall/mcpinstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinstall.TestManualRegistrationNeverWritesPrivateTable"
+    ]
+  },
+  {
+    "label": "F3: apply refuses a detected seat executable moving after plan",
+    "file": "internal/peer/setup/apply.go",
+    "find": "add(\"host.\"+p.ID+\".command_path\", p.CommandPath, o.CommandPath)",
+    "replace": "// MUTANT: omit detected executable drift",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplyRefusesSeatExecutableDrift"
+    ]
+  }
+]

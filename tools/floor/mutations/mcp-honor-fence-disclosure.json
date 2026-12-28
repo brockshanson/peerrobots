@@ -1,0 +1,29 @@
+[
+  {
+    "label": "an honor-only fence must be named in the MCP text block; reporting every limit as enforced hides the downgrade from a watching human.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tif len(f.honor) == 0 {\n\t\treturn \"every requested limit enforced; file reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy\"",
+    "replace": "\tif true {\n\t\treturn \"every requested limit enforced; file reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy\" // MUTATION: drop the honor disclosure",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAnswerReceiptAllFieldsPresentAndAbsent",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHonorSlatsReachTheTextBlock"
+    ]
+  },
+  {
+    "label": "elapsed_ms must come from the envelope stamps; dropping it leaves every receipt reading Elapsed: unavailable.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\t\tElapsedMS:          ElapsedOf(env),\n",
+    "replace": "\t\tElapsedMS:          nil, // MUTATION: never derive elapsed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/elapsed_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestBaseDerivesElapsedFromEnvelopeStamps"
+    ]
+  }
+]

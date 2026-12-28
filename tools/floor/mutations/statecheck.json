@@ -1,0 +1,31 @@
+[
+  {
+    "label": "statecheck: the default failpoint build starts reading PEER_FAILPOINT, so ordinary binaries change behaviour",
+    "file": "internal/peer/failpoint/failpoint_default.go",
+    "find": "package failpoint\n\nfunc Hit(string) {}",
+    "replace": "package failpoint\n\nimport \"os\"\n\nfunc Hit(string) { os.Unsetenv(\"PEER_FAILPOINT\") }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/failpoint/failpoint_default_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/failpoint.TestDefaultBuildIgnoresEnvironment"
+    ]
+  },
+  {
+    "label": "statecheck: ArchiveLoserIn stops retiring the loser, so the shared nudge-vs-archive race leaves a live row",
+    "file": "internal/peer/reaper/reaper.go",
+    "find": "\t\tr.State = registry.StateRetired\n\t\tr.RetireReason = &reasonCopy\n",
+    "replace": "\t\tr.RetireReason = &reasonCopy\n",
+    "runner": "go",
+    "tags": [
+      "stress"
+    ],
+    "specs": [
+      "internal/peer/statecheck/statecheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/statecheck.TestConcurrentRegistryStateMachine"
+    ]
+  }
+]

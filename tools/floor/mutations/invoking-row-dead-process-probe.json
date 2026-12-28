@@ -1,0 +1,11 @@
+[
+  {
+    "label": "the probe is unreachable while the lease is unexpired — reintroducing the unconditional early return means a dead pid under an unexpired lease keeps reporting invoking for the rest of the TTL",
+    "file": "internal/peer/supervisor/evaluator.go",
+    "find": "\tif now.Before(expiresAt) {\n\t\t// an unexpired lease used to short-circuit here\n\t\t// unconditionally, so a supervisor reaped mid-run reported\n\t\t// \"invoking\" for the rest of the TTL — the probe exists and is\n\t\t// cheap, but sat unreachable behind this branch. Probe now, but\n\t\t// land on suspect, never abandoned: the TTL exists so callers do\n\t\t// not have to trust a probe alone (a just-forked child, or a pid\n\t\t// not yet visible to the prober, would otherwise be killed off by\n\t\t// a false negative). suspect is a report, never an authority\n\t\t// because it makes the disagreement between the lease\n\t\t// and the pid visible without letting probe evidence alone\n\t\t// authorize anything beyond expiry, same caution bias as D5.\n\t\tif probe != nil && !probe(lease.Pid) {\n\t\t\treturn StateSuspect\n\t\t}\n\t\treturn StateInvoking\n\t}",
+    "replace": "\tif now.Before(expiresAt) {\n\t\treturn StateInvoking  // MUTATION: probe unreachable again while unexpired\n\t}",
+    "runner": "go",
+    "specs": ["internal/peer/supervisor/evaluator_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/supervisor.TestEvaluateLadder"]
+  }
+]

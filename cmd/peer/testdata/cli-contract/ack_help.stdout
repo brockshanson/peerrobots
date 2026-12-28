@@ -1,0 +1,11 @@
+usage: peer ack <id>... [--undo]
+       peer ack --all [--undo]
+
+  --all       every finished engagement; running ones are skipped
+  --undo      put it back on the list; --unack does the same
+  -h, --help  show this message
+
+Mark finished work as seen. It leaves peer status and peer watch.
+
+More: peer help ack --long
+Exit codes: peer help exit-codes

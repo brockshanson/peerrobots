@@ -1,0 +1,74 @@
+[
+  {
+    "label": "a per-voice @model overrides the global and environment model resolver inputs",
+    "file": "cmd/peer/main.go",
+    "find": "if voice.Model != \"\" {\n\t\t\tvoiceModel = voice.Model\n\t\t}",
+    "replace": "if false {\n\t\t\tvoiceModel = voice.Model\n\t\t}",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_voice_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskPanelPerVoiceModelsExternalTestimonyAndSynthesis"]
+  },
+  {
+    "label": "synthesis refuses rather than laundering one surviving voice into a panel conclusion",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "if current.Total.Answered < 2 {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_voice_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskPanelSynthesisRefusesWithFewerThanTwoAnswers"]
+  },
+  {
+    "label": "external testimony never converts a provider failure into exit 0",
+    "file": "cmd/peer/ask_panel.go",
+    "find": "return \"testimony\"",
+    "replace": "return \"answered\"",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_voice_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskPanelSynthesisNamesFailedVoiceAndExternalTestimonyDoesNotCount"]
+  },
+  {
+    "label": "synthesis capacity is reserved before provider voices can spend",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "plan, err = engage.MintAskPanelWithSynthesis(context.Background(), options, launchers, external, synthesis)",
+    "replace": "plan, err = engage.MintAskPanel(context.Background(), options, launchers, external)",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_voice_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskPanelSynthesisBudgetIsReservedBeforeProvidersRun"]
+  },
+  {
+    "label": "a known oversized synthesis prompt is refused before providers spend",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "if composeErr != nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_voice_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskPanelSynthesisRejectsKnownOversizeInputBeforeProvidersRun"]
+  },
+  {
+    "label": "a synthesis capture failure is persisted rather than disappearing after the panel spent",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "stored.Status = string(result.Envelope.Status)",
+    "replace": "stored.Status = \"success\"",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_voice_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskPanelSynthesisCaptureFailureIsRecordedAndReported"]
+  },
+  {
+    "label": "a panel never inherits a temporary --at worktree",
+    "file": "cmd/peer/main.go",
+    "find": "if atRef != \"\" && (target.Panel || len(target.Voices) != 1) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_voice_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskVoiceUsageErrors"]
+  },
+  {
+    "label": "persona @ characters remain distinct from the per-voice model suffix",
+    "file": "cmd/peer/ask_voice.go",
+    "find": "strings.LastIndexByte(r, '@')",
+    "replace": "strings.IndexByte(r, '@')",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_voice_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskVoiceParserKeepsAtInPersona"]
+  }
+]

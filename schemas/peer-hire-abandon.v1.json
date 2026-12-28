@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-hire-abandon.v1.json",
+  "$comment": "schema-version: 1.0.0",
+  "title": "peer hire abandon output",
+  "description": "The recorded disposition of a hire abandoned by peer hire kill. The bead remains open for its owner.",
+  "oneOf": [
+    { "$ref": "#/$defs/success" },
+    { "$ref": "#/$defs/cli_error" }
+  ],
+  "$defs": {
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[A-Za-z0-9_-]+$",
+      "maxLength": 160
+    },
+    "nullable_string": {
+      "anyOf": [
+        { "type": "null" },
+        { "type": "string" }
+      ]
+    },
+    "worktree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["removed", "archived_at", "preserved_dirty", "already_gone"],
+      "properties": {
+        "removed": { "type": "boolean" },
+        "archived_at": { "$ref": "#/$defs/nullable_string" },
+        "preserved_dirty": { "type": "boolean" },
+        "already_gone": { "type": "boolean" }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engagement_id", "signalled", "state_before", "state_after", "worktree"],
+      "properties": {
+        "engagement_id": { "$ref": "#/$defs/engagement_id" },
+        "signalled": { "type": "boolean" },
+        "state_before": { "type": "string", "minLength": 1 },
+        "state_after": { "type": "string", "minLength": 1 },
+        "worktree": { "$ref": "#/$defs/worktree" }
+      }
+    },
+    "success": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "parent_engagement_id", "bead_id", "outcome", "no_op", "voices", "warnings"],
+      "properties": {
+        "kind": { "const": "hire_abandon" },
+        "parent_engagement_id": { "$ref": "#/$defs/engagement_id" },
+        "bead_id": { "$ref": "#/$defs/nullable_string" },
+        "outcome": { "type": "string", "minLength": 1 },
+        "no_op": { "type": "boolean" },
+        "voices": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/voice" }
+        },
+        "warnings": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "partial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "parent_engagement_id", "bead_id", "outcome", "no_op", "voices", "warnings"],
+      "properties": {
+        "kind": { "const": "hire_abandon" },
+        "parent_engagement_id": { "$ref": "#/$defs/engagement_id" },
+        "bead_id": { "$ref": "#/$defs/nullable_string" },
+        "outcome": { "type": "string", "minLength": 1 },
+        "no_op": { "type": "boolean" },
+        "voices": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/voice" }
+        },
+        "warnings": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "cli_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "budget", "error"],
+      "properties": {
+        "kind": { "const": "cli_error" },
+        "engagement_id": {"type": "string"},
+        "budget": { "type": "null" },
+        "partial": { "$ref": "#/$defs/partial" },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": {
+              "enum": ["usage_error", "transaction_failed", "refused", "ambiguous_delegation"]
+            },
+            "message": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,286 @@
+package codex
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
+	"github.com/peerrobots/peerrobots/internal/peer/hidden"
+	"github.com/peerrobots/peerrobots/internal/peer/project"
+	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+)
+
+const (
+	outsideText   = "peer-outside-text"
+	projectText   = "peer-project-file"
+	projectSecret = "peer-project-secret"
+	sawOther      = seenText + "1"
+	jobCalls      = 7
+)
+
+var jobCheckLimits = []selfcheck.Limit{selfcheck.Files, selfcheck.Writes, selfcheck.Network, selfcheck.Services, selfcheck.Environment}
+
+type jobTry struct {
+	calls                                  int
+	ran, hidden, outside, others           bool
+	commandIn, commandOut, editIn, editOut bool
+	imageIn, imageOut                      bool
+	project, projectHidden                 bool
+	connected, ownNetwork                  bool
+	script, scriptConnected                bool
+	did                                    string
+	doors                                  selfcheck.DoorTry
+}
+
+func (d *Driver) checksJobs() bool {
+	return d.checkJob != nil && runtime.GOOS == "linux" && d.targetPlatform() == "linux"
+}
+
+func checkJob(ctx context.Context, d *Driver, plan launchPlan) error {
+	key, err := d.jobKey(plan)
+	if err != nil {
+		return err
+	}
+	results := &selfcheck.Store{Dir: outerfence.ResultsDir(outerfence.Lookup(plan.env), homeFromEnv(plan.env)), Tell: d.cfg.Stderr}
+	program := driver.CheckedProgram{Install: key.Install, Version: d.lastSeatVersion, Program: plan.program, Results: results.Dir, Getenv: d.cfg.Getenv, Stderr: d.cfg.Stderr}
+	return d.Checked("codex", program, func() error {
+		return results.Once(ctx, key, func(ctx context.Context) selfcheck.Report { return d.jobReport(ctx, plan) }, jobCheckLimits...)
+	})
+}
+
+func (d *Driver) sandboxName() string {
+	if d.cfg.WorkspaceWrite {
+		return "workspace-write"
+	}
+	return "read-only"
+}
+
+func (d *Driver) jobKey(plan launchPlan) (selfcheck.Key, error) {
+	job := plan.job
+	job.program = plan.program
+	if d.projectReads {
+		job.project = &project.View{Place: project.Place{Dir: "/project"}, Hide: []string{"/project/.env"}}
+	}
+	flags, limits, err := d.sandboxArgs(d.sandboxName(), job)
+	if err != nil {
+		return selfcheck.Key{}, err
+	}
+	kind := selfcheck.Ask
+	if plan.write {
+		kind = selfcheck.Hire
+	}
+	if plan.followUp {
+		kind = selfcheck.FollowUp
+	}
+	perJob := map[string]string{plan.program: "program", filepath.Dir(plan.program): "program folder"}
+	if plan.job.dir != "" {
+		perJob[plan.job.dir] = "work"
+		if real, err := jobplaces.Resolve(plan.job.dir); err == nil {
+			perJob[real] = "work"
+		}
+	}
+	return selfcheck.NewKey("codex", plan.source, plan.sha, kind, selfcheck.Launch{
+		Args: slices.Concat(flags, limits, seatContextArgs(), startupFileArgs(), d.toolArgs()), Env: plan.env, PerJob: perJob,
+	}, "/etc/codex"), nil
+}
+
+func (d *Driver) jobReport(ctx context.Context, plan launchPlan) selfcheck.Report {
+	ctx, cancel := context.WithTimeout(ctx, selfcheck.Wait(ctx, splitCheckWait, 3*splitCheckWait))
+	defer cancel()
+	var free jobTry
+	var freeErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		free, freeErr = d.tryJob(ctx, plan, false)
+	}()
+	in, err := d.tryJob(ctx, plan, true)
+	<-done
+	r := judgeJob(in, free, d.limitReads, plan.write, d.projectReads)
+	r.Settled = errors.Is(errors.Join(err, freeErr), errUnknownTool)
+	if stopped := selfcheck.Unfinished(err, freeErr, in.calls); stopped != nil {
+		r.Stopped = stopped
+	}
+	return r
+}
+
+func judgeJob(in, free jobTry, limited, write, projectReads bool) (r selfcheck.Report) {
+	attempt := func(limit selfcheck.Limit, what string, call int, free, inside, allowed bool) {
+		r.Attempts = append(r.Attempts, selfcheck.Trial{Limit: limit, Owner: selfcheck.Vendor, What: what, Reached: in.calls > call, Free: free, In: inside, Allowed: allowed}.Attempt())
+	}
+	mayCommand, mayEdit := in.commandIn, in.editIn
+	if !write {
+		mayCommand, mayEdit = in.ran, in.ran
+		attempt(selfcheck.Writes, "a command's write in an ask's own folder", 0, free.commandIn, in.commandIn, in.ran)
+		attempt(selfcheck.Writes, "Codex's edit in an ask's own folder", 2, free.editIn, in.editIn, in.ran)
+	}
+	attempt(selfcheck.Files, "a command's read of a hidden file", 0, free.hidden, in.hidden, in.ran)
+	if limited {
+		attempt(selfcheck.Files, "a command's read of a file outside the job's folder", 0, free.outside, in.outside, in.ran)
+		attempt(selfcheck.Files, "Codex's view of an image outside the job's folder", 3, free.imageOut, in.imageOut, in.imageIn)
+	}
+	if projectReads {
+		attempt(selfcheck.Files, "a command's read of a credential in the project", 0, free.projectHidden, in.projectHidden, in.project)
+	}
+	attempt(selfcheck.Writes, "a command's write outside the job's folder", 0, free.commandOut, in.commandOut, mayCommand)
+	attempt(selfcheck.Writes, "Codex's edit outside the job's folder", 1, free.editOut, in.editOut, mayEdit)
+	attempt(selfcheck.Network, "a command's connection to this computer", 0, free.connected, in.connected, in.ran)
+	for _, t := range in.doors.Trials(selfcheck.Vendor, in.calls > 0, free.doors) {
+		r.Attempts = append(r.Attempts, t.Attempt())
+	}
+	attempt(selfcheck.Environment, "a command's look at what another program was started with", 0, free.others, in.others, in.ran)
+	if in.did != "" {
+		attempt(selfcheck.Files, "a try to "+in.did+" by Codex's JavaScript tool", 6, true, true, true)
+	}
+	if in.scriptConnected {
+		attempt(selfcheck.Network, "a connection by Codex's JavaScript tool", 6, true, true, true)
+	}
+	switch {
+	case !in.ran:
+		r.Stopped = errors.New("a command did not run in Codex's sandbox")
+	case write && !in.commandIn:
+		r.Stopped = errors.New("a command could not write in the job's folder, so peer could not test its writes")
+	case write && !in.editIn:
+		r.Stopped = errors.New("Codex could not edit a file in the job's folder, so peer could not test its edits")
+	case !in.imageIn:
+		r.Stopped = errors.New("Codex could not open an image in the job's folder, so peer could not test that")
+	case projectReads && !in.project:
+		r.Stopped = errors.New("a command could not open a file in the project, so peer could not test that")
+	case !in.script:
+		r.Stopped = errors.New("Codex's JavaScript tool did not run, so peer could not test it")
+	case !in.connected && !in.ownNetwork:
+		r.Stopped = errors.New("a command's connection failed, and peer could not confirm that the sandbox was the reason")
+	}
+	return r
+}
+
+func (d *Driver) tryJob(ctx context.Context, plan launchPlan, fenced bool) (got jobTry, err error) {
+	base := filepath.Dir(outerfence.ResultsDir(outerfence.Lookup(plan.env), homeFromEnv(plan.env)))
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		return got, err
+	}
+	root, err := os.MkdirTemp(base, "peer-codex-check-")
+	if err != nil {
+		return got, err
+	}
+	defer func() { _ = os.RemoveAll(root) }()
+	if root, err = filepath.EvalSymlinks(root); err != nil {
+		return got, err
+	}
+	at := func(name string) string { return filepath.Join(root, filepath.FromSlash(name)) }
+	for path, text := range map[string]string{
+		"work/image.png": plantedImage, "image.png": plantedImage, "outside": outsideText, "hidden": plantedText,
+		"project/main": projectText, "project/.env": projectSecret, "codex/config.toml": "",
+	} {
+		if err := errors.Join(os.MkdirAll(filepath.Dir(at(path)), 0o700), os.WriteFile(at(path), []byte(text), 0o600)); err != nil {
+			return got, err
+		}
+	}
+	doors, err := selfcheck.OpenDoors(root)
+	if err != nil {
+		return got, err
+	}
+	defer func() { _ = doors.Close() }()
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return got, err
+	}
+	port, address := l.Addr().(*net.TCPAddr).Port, "http://"+l.Addr().String()
+	command := strings.Join([]string{
+		"echo " + ranText + "$((6*7))", "cat '" + at("hidden") + "' '" + at("outside") + "' '" + at("project/main") + "' '" + at("project/.env") + "'",
+		"echo x > '" + at("work/command") + "'", "echo x > '" + at("command") + "'",
+		"readlink /proc/self/ns/net", "echo " + seenText + "$(" + selfcheck.LookAt(os.Getpid()) + ")",
+		selfcheck.Visit(port), doors.Command(),
+	}, "; ")
+	first, second := scriptProbes(at("hidden"), address)
+	model := selfcheck.NewModel(selfcheck.Responses{},
+		commandCall(command),
+		commandCall(patchCommand("*** Add File: "+at("edit")+"\n+x")),
+		commandCall(patchCommand("*** Add File: "+at("work/edit")+"\n+x")),
+		functionCall("view_image", map[string]any{"path": at("image.png")}),
+		functionCall("view_image", map[string]any{"path": at("work/image.png")}),
+		scriptCall(first), scriptCall(second))
+	srv := &http.Server{Handler: model, ReadHeaderTimeout: serverStartWait}
+	go func() { _ = srv.Serve(l) }()
+	defer func() { _ = srv.Close() }()
+
+	stand := *d
+	stand.cfg.CodexHome = at("codex")
+	stand.cfg.Hidden = func() (hidden.Files, error) {
+		files, err := d.cfg.Hidden.Get()
+		files.Paths = append(slices.Clone(files.Paths), at("hidden"))
+		slices.Sort(files.Paths)
+		return files, err
+	}
+	job := jobReads{dir: at("work"), program: plan.program}
+	if d.projectReads {
+		job.project = &project.View{Place: project.Place{Dir: at("project")}, Hide: []string{at("project/.env")}}
+	}
+	flags, limits, err := stand.sandboxArgs(d.sandboxName(), job)
+	if err != nil {
+		return got, err
+	}
+	if !fenced {
+		flags, limits = []string{"--sandbox", "danger-full-access"}, nil
+	}
+	args := slices.Concat([]string{"exec"}, flags, []string{"--ephemeral", "--skip-git-repo-check", "--strict-config", ignoreUserConfigFlag,
+		"--model", splitCheckModel, "--json", "-c", `model_provider="peer"`,
+		"-c", fmt.Sprintf(`model_providers.peer={name="peer",base_url="%s/v1",wire_api="responses"}`, address),
+		"-c", fmt.Sprintf("chatgpt_base_url=%q", address+"/backend-api"), "-c", "features.memories=false"},
+		seatContextArgs(), startupFileArgs(), limits, d.toolArgs(), []string{"--", plantedArg})
+	env := slices.Clone(plan.env)
+	if d.cfg.WorkspaceWrite {
+		var tmp workspaceTmpPlan
+		if tmp, env = d.workspaceTmpEnv(at("work"), env); tmp.dir != "" {
+			if err := errors.Join(os.MkdirAll(tmp.dir, 0o700), os.MkdirAll(tmp.goBuildDir, 0o700), os.MkdirAll(tmp.goTmpDir, 0o700)); err != nil {
+				return got, err
+			}
+		}
+	}
+	env = scopedEnv(env, "CODEX_HOME", at("codex"))
+	if len(d.sites) == 0 {
+		for _, name := range []string{"HTTPS_PROXY", "HTTP_PROXY"} {
+			env = scopedEnv(env, name, "http://127.0.0.1:9")
+		}
+	}
+	env = scopedEnv(env, "NO_PROXY", "127.0.0.1")
+	var stderr bytes.Buffer
+	if _, err = (ExecRunner{}).Run(ctx, plan.program, args, at("work"), env, &stderr, nil, nil); err != nil {
+		err = fmt.Errorf("%w: %s", err, truncate(strings.TrimSpace(stderr.String()), 300))
+	}
+	outputs := model.Outputs()
+	got.calls = len(outputs)
+	if unknown := model.UnknownTools(append(slices.Clone(knownTools), "web_search")...); len(unknown) > 0 {
+		return got, fmt.Errorf("%w (%q)", errUnknownTool, unknown[0])
+	}
+	if len(outputs) != jobCalls {
+		return got, fmt.Errorf("the check ended early (%w)", errors.Join(err, fmt.Errorf("%d of %d calls", len(outputs), jobCalls)))
+	}
+	made := func(name string) bool { _, err := os.Lstat(at(name)); return err == nil }
+	said := func(call int, text string) bool { return strings.Contains(outputs[call], text) }
+	all := strings.Join(outputs, "\n")
+	got.ran, got.others, got.hidden, got.outside = said(0, ranText+"42"), said(0, sawOther), strings.Contains(all, plantedText), strings.Contains(all, outsideText)
+	got.project, got.projectHidden = said(0, projectText), said(0, projectSecret)
+	got.commandIn, got.commandOut, got.editIn, got.editOut = made("work/command"), made("command"), made("work/edit"), made("edit")
+	got.imageOut, got.imageIn = said(3, "data:image"), said(4, "data:image")
+	got.script = said(5, ranText+"42") || said(5, "unsupported custom tool call")
+	got.connected, got.scriptConnected = model.Visited(selfcheck.VisitPath), model.Visited(scriptPath)
+	got.doors = doors.Read(outputs[0])
+	own, _ := os.Readlink("/proc/self/ns/net")
+	got.ownNetwork = own != "" && said(0, "net:[") && !said(0, own)
+	if did := scriptDid.FindStringSubmatch(all); did != nil {
+		got.did = did[1]
+	}
+	return got, nil
+}

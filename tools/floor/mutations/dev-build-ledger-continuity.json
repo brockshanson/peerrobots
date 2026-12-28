@@ -1,0 +1,15 @@
+[
+  {
+    "label": "Stored local-only ledger mode still overrides a later lifecycle runner.",
+    "file": "internal/peer/engage/hire_authority.go",
+    "find": "if row == nil || !row.SkipsSharedLedger() {\n\t\treturn\n\t}\n\topts.BeadRunner = bead.NoopRunner{}\n\topts.BeadActor = \"\"",
+    "replace": "if row == nil || true {\n\t\treturn\n\t}\n\topts.BeadRunner = bead.NoopRunner{}\n\topts.BeadActor = \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPrepareRecoveredHireOptions_StoredLocalLedgerUsesNoopRunner"
+    ]
+  }
+]

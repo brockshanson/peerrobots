@@ -1,0 +1,26 @@
+[
+  {
+    "label": "An owner-approved exemption must actually exempt: ignoring the list leaves the file uncovered.",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    exempt_files = {x['file'] for x in exemptions}",
+    "replace": "    exempt_files = set()",
+    "specs": [
+      "tests/unit/floor-mutation.test.js"
+    ],
+    "expect_fail": [
+      "§V4 — --require-mutation-proof fails when there is nothing to prove V4.1b — an owner-approved exemption removes a file from uncovered and names it as exempt"
+    ]
+  },
+  {
+    "label": "An exemption without an approver must be refused, not honoured.",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "for k in ('file', 'reason', 'approved_by', 'approved_at')",
+    "replace": "for k in ('file', 'reason')",
+    "specs": [
+      "tests/unit/floor-mutation.test.js"
+    ],
+    "expect_fail": [
+      "§V4 — --require-mutation-proof fails when there is nothing to prove V4.1c — an exemption with no approver is refused, not honoured"
+    ]
+  }
+]

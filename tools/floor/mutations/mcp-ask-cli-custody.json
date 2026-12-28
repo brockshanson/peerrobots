@@ -1,0 +1,124 @@
+[
+  {
+    "label": "peer_ask structuredContent is the ask --json object with its admission custody",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\tif hasBudget {\n\t\tpage[\"budget\"] = budget\n\t}\n\ts.progress(ctx, fmt.Sprintf(\"Engagement %s finished",
+    "replace": "\tif hasBudget {\n\t\t_ = budget // MUTATION: the ask object loses its admission custody\n\t}\n\ts.progress(ctx, fmt.Sprintf(\"Engagement %s finished",
+    "specs": [
+      "internal/peer/mcpserver/ask_object_test.go",
+      "internal/peer/mcpserver/cli_emulator_test.go",
+      "cmd/peer/mcp_ask_wait_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskStructuredContentIsTheAskJSONObject",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPAskWaitSecondsAgainstTheRealCLI"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "CLI result objects retain the plain-language receipt for structuredContent-only hosts",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\t\tReceipt:            receipt,\n",
+    "replace": "\t\tReceipt:            func() Receipt { _ = receipt; return Receipt{} }(), // MUTATION: receipt dropped from the shared object\n",
+    "specs": [
+      "internal/peer/resultjson/resultjson_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestBaseReceiptDistinguishesCapturedAndUncapturedTurns"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "peer_result always requests a host-sized page",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\t\targv = append(argv, \"--max-bytes\", strconv.Itoa(max))\n",
+    "replace": "\t\tif a.MaxBytes != 0 {\n\t\t\targv = append(argv, \"--max-bytes\", strconv.Itoa(max))\n\t\t}\n",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReadToolsReuseCLIAndPreserveErrors"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "peer_steer runs peer nudge --json",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\t\treturn []string{\"nudge\", \"--json\", a.ID, \"--\", a.Message}, nil",
+    "replace": "\t\treturn []string{\"nudge\", a.ID, \"--\", a.Message}, nil",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReadToolsReuseCLIAndPreserveErrors"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "doctor's not-ready exit is an answer, not a tool error",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "if err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {",
+    "replace": "if err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult {",
+    "specs": [
+      "cmd/peer/mcp_wave_f_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPDetachedLifecycleAndReadSurface"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "resource locators refuse unknown query keys",
+    "file": "internal/peer/mcpserver/resources.go",
+    "find": "\t\t\tif key != \"offset\" && key != \"max_bytes\" && key != \"expected_sha256\" {",
+    "replace": "\t\t\tif false {",
+    "specs": [
+      "internal/peer/mcpserver/resources_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestResourceLocatorsMapToTheCLIObjectsThatAnswerThem"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a result locator resolves to the same page object",
+    "file": "internal/peer/mcpserver/resources.go",
+    "find": "\t\tif v := q.Get(\"max_bytes\"); v != \"\" {\n\t\t\targv = append(argv, \"--max-bytes\", v)",
+    "replace": "\t\tif v := q.Get(\"max_bytes\"); false && v != \"\" {\n\t\t\targv = append(argv, \"--max-bytes\", v)",
+    "specs": [
+      "internal/peer/mcpserver/resources_test.go",
+      "cmd/peer/mcp_wave_f_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestResourceLocatorsMapToTheCLIObjectsThatAnswerThem",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPDetachedLifecycleAndReadSurface"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "tools/list advertises exactly the five CLI-backed tools",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "tools := []tool{s.withWorkdir(peerAskTool), s.withWorkdir(peerStatusTool), s.withWorkdir(peerResultTool), s.withWorkdir(peerSteerTool), peerDoctorTool}",
+    "replace": "tools := []tool{s.withWorkdir(peerAskTool), s.withWorkdir(peerStatusTool), s.withWorkdir(peerResultTool), s.withWorkdir(peerSteerTool)}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/description_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskDescriptionIsPlainLanguageWithoutTrackerResidue"
+    ]
+  },
+  {
+    "label": "output schemas bundle the CLI schema a host cannot fetch",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tid := strings.SplitN(ref, \"#\", 2)[0]\n\tif !strings.HasPrefix(id, schemaIDPrefix) {",
+    "replace": "\tid := strings.SplitN(ref, \"#\", 2)[0]\n\tif true || !strings.HasPrefix(id, schemaIDPrefix) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/output_schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestEveryAdvertisedOutputSchemaCompilesStandalone"
+    ]
+  }
+]

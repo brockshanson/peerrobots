@@ -1,0 +1,1 @@
+{"argv": ["re:^--prompt=", "re:^--resume="], "stdout_file": "turn2.jsonl", "exit": 0}

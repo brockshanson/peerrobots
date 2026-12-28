@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/fence.v1.json",
+  "$comment": "schema-version: 3.2.0. sample-ref0013 settles the family version convention a decision doc \u00a75.1 flagged as enforced by nothing. THE RULE: the filename and $id are a FROZEN NAMESPACE, never bumped for a content change \u2014 four other schemas $ref this URL, so bumping it is a rename with cross-schema blast radius, not a version signal. Every schema carries exactly ONE version signal instead. A DOCUMENT schema (envelope, engagement, event, lease, setup-plan, receipt, bridge-capability, inline-result) carries it as an instance field whose `examples` array pins the current value \u2014 that is the convention already in force and it is left alone. A FRAGMENT schema (this one, fence-request, bridge-intent) has no document of its own to put a field on, and adding a required one would be a MAJOR bump on every schema that embeds it; fragments therefore carry `x-schema-version` on the schema document, as an annotation validators ignore. Enforced by tests/unit/schema-conformance.test.js, which requires every schema in the family to have exactly one such signal and to parse as semver. THIS SCHEMA\u2019S NUMBER, reconstructed from its own recorded history rather than invented: 1.0.0 initial; 2.0.0 MAJOR (sample-ref0208, `unknown` added to every mode enum); 3.0.0 MAJOR (sample-ref0207, `git-remote` dropped from `required` and `properties`); 3.1.0 MINOR (sample-ref0013, optional additive `sub_claims`); 3.2.0 MINOR (sample-ref0252, optional additive `honor_reason` on $defs/slat and $defs/sub_claim, the same MINOR-additive trade made for `sub_claims`).",
+  "title": "Peer Robots Fence Profile",
+  "description": "A per-resource profile the driver enforces AND PRINTS AT SPAWN. See docs/design/peer-contracts.md §5. A fence is not a posture word: v1 of the greenfield design called a git worktree 'contained' and all three council seats blocked on it, because a worktree isolates tracked files in one repo and nothing else — not the shared Dolt server, not local services, not ~/.claude, not sibling repos, not git push, and the symlinked .venv/.env actively reconnect the supposedly quarantined seat. Each slat below therefore carries its own enforcement honesty.",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": ["fs", "ledger", "net", "services", "secrets"],
+  "properties": {
+    "fs": {
+      "allOf": [{"$ref": "#/$defs/slat"}],
+      "properties": {
+        "mode": {
+          "enum": ["readonly", "worktree", "live", "unknown"],
+          "description": "readonly = no writes anywhere. worktree = writes confined to the engagement's own git worktree (the filesystem slat, registry state — never merely an environment variable in the spawning shell). live = the working checkout. unknown = no run occurred to determine a mode; never a valid Request mode."
+        }
+      }
+    },
+    "ledger": {
+      "allOf": [{"$ref": "#/$defs/slat"}],
+      "properties": {
+        "mode": {
+          "enum": ["none", "read", "write", "unknown"],
+          "description": "The shared Dolt/bd server. The orchestrator is the sole status writer, so a hired seat should be `read` or `none`; `write` means the seat can mutate beads other sessions are reading. `unknown` = no run occurred to determine a mode; distinct from the legitimate grant `none`."
+        }
+      }
+    },
+    "net": {
+      "allOf": [{"$ref": "#/$defs/slat"}],
+      "properties": {
+        "mode": {
+          "enum": ["deny", "allow", "unknown"],
+          "description": "deny = the seat may not open network connections from this host. allow = it may. unknown = no run occurred to determine a mode. SCOPE, and read it before trusting `deny`: this slat governs NETWORK TRANSPORTS ON THIS HOST. Two things it does not cover, both measured. (1) Local data movement: git's local and file:// transports move repo data under a full network deny without opening a socket, and the sandbox's read grant leaves the source readable (sample-ref0121 darwin, sample-ref0177 Linux) - that residue is governed by `fs`. (2) Provider-mediated READ: a seat's provider-side web tool fetches from provider infrastructure, off-host, so `deny` cannot reach it; it has been measured retrieving git smart-HTTP wire-protocol content from a public host (sample-ref0207, 2026-08-24). Write through that channel is neither demonstrated nor disproven. Until sample-ref0207 a separate `git-remote` slat carried these concerns; it was dropped because every enforcement it claimed was borrowed from `fs` or `net`, and because it named a tool where every other slat names a resource. MAJOR bump: `git-remote` is gone from `required` and from `properties`. MINOR bump (sample-ref0013, 2026-08-29): this slat is the first to carry `sub_claims` (see $defs/slat), which decompose it into `net-local` and `net-mediated` — the two halves this one description has been carrying in prose since sample-ref0207, now machine-readable. The parent triple here is unchanged and remains the summary; the sub-claims are where the halves' differing enforcement, and the differing PARTY that holds it, are stated."
+        }
+      }
+    },
+    "services": {
+      "allOf": [{"$ref": "#/$defs/slat"}],
+      "properties": {
+        "mode": {
+          "enum": ["deny", "allow", "unknown"],
+          "description": "Local ports, daemons, LaunchAgents. Distinct from `net` because the damage a seat can do to a running homelab is not outbound traffic. `unknown` = no run occurred to determine a mode."
+        }
+      }
+    },
+    "secrets": {
+      "allOf": [{"$ref": "#/$defs/slat"}],
+      "properties": {
+        "mode": {
+          "enum": ["deny", "inherit", "unknown"],
+          "description": "`.env` files, keychains, agent sockets. Named as its own slat because the old handoff worktree symlinked .venv and .env INTO the quarantine so verify commands would work — reconnecting the contained seat to shared credentials by design, which is exactly the gap a fence has to make visible. `unknown` = no run occurred to determine a mode."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "slat": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["mode", "enforcement"],
+      "properties": {
+        "mode": {"type": "string"},
+        "enforcement": {
+          "type": "string",
+          "enum": ["enforced", "honor", "brokered"],
+          "description": "THE HONEST HALF. `enforced` means the driver has a structural mechanism — a sandbox parameter, a tool allowlist — that makes violation impossible. `honor` means the slat is declared and NOT enforced; the seat is asked, not prevented. `brokered` (docs/design/brokered-enforcement.md §4.1, D11) means the seat cannot perform the operation at all, and the orchestrator performs it on the seat's behalf, outside the sandbox — strictly stronger than `honor` (nothing is trusted) and strictly different from `enforced` (the capability IS exercised, by a party the fence does not cover). A `brokered` slat MUST name its broker in `detail`. Any profile containing a single `honor` slat must print a warning at spawn, and `peer hire` refuses a brief whose stated targets exceed the enforced set. Greenfield P2: if the guarantee matters it is structural, and where it cannot be, the vocabulary itself says so rather than a footnote in a table cell. The three states form a lattice, `enforced ≥ brokered ≥ honor` (D12): a driver may downgrade a slat along that chain (e.g. `enforced` to `honor`, or `brokered` to `honor`) when a probe disappoints; any upgrade — including `honor` to `brokered` — requires review, because claiming a broker exists when none is wired is the same class of lie as claiming an unpassed sandbox parameter."
+        },
+        "honor_reason": {
+          "type": "string",
+          "enum": ["unset", "unbuilt", "unmeasured", "underived", "structural"],
+          "description": "sample-ref0252: WHY an `honor` slat is honor rather than enforced, machine-readable instead of buried unevenly in `detail` prose. Optional additive, MINOR bump (3.2.0) — every existing enforced/brokered instance and every earlier honor instance stays valid without it. Go's fence.CheckHonorReasons obliges the pairing this schema does not (same JSON-permits/Go-obliges trade `enforced_by` made): `enforcement: honor` MUST carry this field (except `mode: unknown`, the DegenerateProfile refusal placeholder); any other enforcement MUST NOT. Five values, one line each: `unset` = a lever exists in the vendor's CLI or this driver's own surface and was never pulled for this slat (the sample-ref0096 shape: net-local on claude read honor for its whole history until argv was added). `unbuilt` = no mechanism exists for this cell at all — no sandbox for the slat, or the vendor exposes no capability-omission lever for provider-mediated egress (\"unbuilt upstream\" is still unbuilt). `unmeasured` = a mechanism is wired and no probe has produced a clean leg for it on this host, including when a provenance gate (agy version, platform, env rehearsal) collapsed the ceiling before the probe could run — the gate is named in `detail`. `underived` = the slat is not a primitive; its word is a function of other slats' words, so no independent class applies — zero members since sample-ref0207 dropped git-remote, pinned by TestHonorReasonTally. `structural` = there is no lever of ANY kind, not merely no lever of the kind that was looked for — zero members, pinned by the same test. THE STRUCTURAL SENTENCE, stated once so nobody has to re-derive it under pressure: `structural` means no lever of any kind, not no lever of the kind you were looking for — it read as filled for several hours on 2026-08-23 (net-mediated, sample-ref0252 comments) before a same-day retraction found the omission lever, and a wrong assignment here is exactly the kind of over-claim that would be very hard to dislodge once written into a schema."
+        },
+        "detail": {
+          "type": ["string", "null"],
+          "description": "Human-readable specifics printed at spawn, e.g. the worktree path for fs, or the mechanism backing an `enforced` claim."
+        },
+        "sub_claims": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"$ref": "#/$defs/sub_claim"},
+          "description": "OPTIONAL decomposition of this slat into its named halves, when one Mode/Enforcement/Detail triple cannot describe it honestly. Added by sample-ref0013 implementing the decision on sample-ref0086 (Option B, asymmetric) — MINOR bump: optional, additive, and every existing profile stays valid with it absent. THE ASYMMETRY IS PART OF THE DECISION: this lands on the profile/ceiling side only, and fence-request.v1.json gains nothing, because a request is the CALLER's document and the system must either honor it or refuse it with a typed violation. No caller can control net-mediated on any seat today — codex's config key for it is inert under --strict-config (measured, sample-ref0184) and gemini exposes no lever at all — so a required request field for it could be neither honored nor refused. Only `net` decomposes today; the decomposable set is closed in code (internal/peer/fence/fence.go, subClaimNames) for the same reason `required` above is closed. A PARTIAL decomposition is invalid by minItems: naming the enforced half and staying silent about the other reads as a complete account and is not one. Two roll-up rules bind a decomposed slat to its parent and are checked by fence.CheckSubClaims, not by this schema: no sub-claim may declare a mode more permissive than the parent's, and the parent may claim no more enforcement than its WEAKEST half on the enforced >= brokered >= honor lattice."
+        }
+      }
+    },
+    "sub_claim": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["name", "mode", "enforcement", "enforced_by"],
+      "description": "One named half of a decomposed slat. It carries the parent's own Mode/Enforcement/Detail vocabulary plus the two axes a parent triple cannot: WHO enforces, and WHAT the mode is scoped to.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": ["net-local", "net-mediated"],
+          "description": "net-local = the seat's own process egress from this host, the connection a sandbox can see and a kernel can refuse. net-mediated = the provider's server-side web tool fetching from provider infrastructure; it rides the same connection as the model call itself, so no process-boundary mechanism on this host can reach it (measured: an outer network-deny wrapper permissive enough to let the seat function is permissive enough to let the tool fetch, sample-ref0086). The only mechanism that DOES reach it is capability omission — never emitting the tool — which makes net-mediated `unbuilt` upstream on two of three seats, NOT structural. That distinction is the single most re-derived fact in this repo: `structural` means no lever of any kind, not no lever of the kind you were looking for."
+        },
+        "mode": {
+          "type": "string",
+          "description": "MEANS EXACTLY WHAT IT MEANS ON THE PARENT SLAT: the DECLARED POSTURE, not what the seat can actually reach. A half that is asked for `deny` and reaches the network anyway is `deny` with enforcement `honor` — the same way every honor slat in this schema already reads. Recording it as `allow` would invert the vocabulary. Must be one of the parent slat's own mode values, and never more permissive than the parent declares."
+        },
+        "enforcement": {
+          "$ref": "#/$defs/slat/properties/enforcement",
+          "description": "Same three states, same lattice, same honesty obligation as the parent slat's `enforcement`."
+        },
+        "honor_reason": {
+          "$ref": "#/$defs/slat/properties/honor_reason",
+          "description": "Same five-value vocabulary as the parent slat's `honor_reason`, but on THIS half: a sub-claim is a primitive by construction, so `underived` MUST NOT appear here (fence.CheckHonorReasons). Required exactly when this sub-claim's own `enforcement` is `honor`; MUST be absent otherwise."
+        },
+        "enforced_by": {
+          "type": "string",
+          "enum": ["none", "peer", "provider"],
+          "description": "WHO holds the mechanism, as distinct from `enforcement`, which says WHAT KIND of claim it is. Deliberately NOT a lattice: `peer` and `provider` are not ordered against each other, and strength is `enforcement`'s axis. none = no mechanism of any kind, and it is the only honest pairing for `honor`. peer = a mechanism THIS codebase wires and can point at in its own source (a sandbox flag, an argv tool denylist, an omitted capability); it covers OS-level mechanisms too, since the question is who chose and wired it, not which kernel executes it. provider = a mechanism the model vendor operates on its own infrastructure (Anthropic's domain-scoped permission rules, codex's network_proxy) — a real constraint that `honor` would understate, and one we cannot audit from here, which is why it is named rather than folded into `peer`. This value exists so that codex's network_proxy graduating out of experimental is a VALUE CHANGE rather than a second schema migration."
+        },
+        "scope": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "description": "Narrows `mode` to a named set of targets — hosts or domains, for net. Absent or empty means unscoped, which is what every sub-claim in the tree is today. It ships UNPOPULATED on purpose: `mode` is a plain string and can never say 'allow, scoped to these hosts', sample-ref0188 is the bead that will need to, and landing the shape without this field would require a second migration through the same files. A scope nobody enforces is prose, so a non-empty scope requires an `enforced_by` other than `none` (checked by fence.CheckSubClaims)."
+        },
+        "detail": {
+          "type": ["string", "null"],
+          "description": "This half's own evidence, under the same discipline as the parent's: the mechanism backing an enforced claim, or the measurement that found there is none."
+        }
+      }
+    }
+  }
+}

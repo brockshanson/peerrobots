@@ -1,0 +1,15 @@
+[
+  {
+    "label": "pageLinks: a paged answer must link its next page; without the link a host that clips inline text has no way to the rest.",
+    "file": "internal/peer/mcpserver/resource_link.go",
+    "find": "\tif next, ok := structured[\"next\"].(map[string]interface{}); ok {\n",
+    "replace": "\tif next, ok := structured[\"next\"].(map[string]interface{}); ok && false { // MUTATION: no next-page link\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/resource_link_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestResultLinksNameThisPageAndTheNext"
+    ]
+  }
+]

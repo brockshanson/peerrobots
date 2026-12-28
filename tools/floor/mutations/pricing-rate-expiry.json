@@ -1,0 +1,94 @@
+[
+  {
+    "label": "a rate row past its ValidUntil must stop pricing. If the expiry check is dropped, a promotional or stale rate keeps writing a confident estimate after the vendor changed it.",
+    "file": "internal/peer/pricing/pricing.go",
+    "find": "return err != nil || now.After(until.Add(24*time.Hour))",
+    "replace": "return err != nil || until.IsZero() // MUTATION: expiry ignored",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pricing/pricing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestOf_StaleRatesAreWithheld"
+    ]
+  },
+  {
+    "label": "claude reports cache reads and writes beside input, codex and gemini inside it. If the claude normalization is dropped, a panel's token total undercounts the claude voice by its whole cached prefix.",
+    "file": "internal/peer/pricing/pricing.go",
+    "find": "return counts{uncached: *u.Input, cachedRead: val(u.CacheRead), cacheWrite: val(u.CacheWrite), output: *u.Output}, conv, true",
+    "replace": "return counts{uncached: *u.Input, output: *u.Output}, conv, true // MUTATION: claude cache dropped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pricing/pricing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestOf_PanelVoices"
+    ]
+  },
+  {
+    "label": "a codex seat must not inherit the caller repo's AGENTS.md. If seatContextArgs ships empty, the argv pins fail before any live run is needed.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\treturn []string{\"-c\", \"project_doc_max_bytes=0\", \"-c\", \"project_root_markers=[]\"}\n",
+    "replace": "\treturn nil // MUTATION: repo AGENTS.md back in seat context\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go",
+      "internal/peer/driver/codex/resume_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_AdminRequirementsRetainedBySeatArgv"
+    ]
+  },
+  {
+    "label": "the input-volume probe must measure the turn's request, not codex's generate:false prewarm (37 KB of the 113 KB prefix). Taking the first frame with input under-reports the prefix by two thirds.",
+    "file": "internal/peer/driver/codex/input_volume_probe_test.go",
+    "find": "if bytes.Contains(line, []byte(`\"input\"`)) && len(line) > len(best) {",
+    "replace": "if bytes.Contains(line, []byte(`\"input\"`)) && best == nil { // MUTATION: first frame wins",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/input_volume_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTurnRequestFrame_SkipsPrewarm"
+    ]
+  },
+  {
+    "label": "every seat needs a token-counting convention. If one is missing, that seat's results silently lose their token total and estimate.",
+    "file": "internal/peer/pricing/pricing.go",
+    "find": "\t\"gemini\":  {inputIncludesCache: true, priceFromTokens: true},\n",
+    "replace": "\t// MUTATION: gemini convention removed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pricing/pricing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestConventions_CoverEverySeat"
+    ]
+  },
+  {
+    "label": "a null estimate must say why. If the withheld reason is never set, a reader cannot tell expired rates from an unpriced model or a provider figure.",
+    "file": "internal/peer/pricing/pricing.go",
+    "find": "\tif c.ListEquivalentMicros == nil {\n\t\tc.EstimateWithheld = &why\n",
+    "replace": "\tif false { // MUTATION: reason dropped\n\t\tc.EstimateWithheld = &why\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pricing/pricing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestOf_WithheldSaysWhy"
+    ]
+  },
+  {
+    "label": "peer doctor must announce rate rows that are ending, or estimates go null with no warning.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tr.RateNotices = pricing.Notices(deps.Now())\n",
+    "replace": "\tr.RateNotices = []pricing.RateNotice{} // MUTATION: notices dropped\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectRateNoticesNeverAffectReady"
+    ]
+  }
+]

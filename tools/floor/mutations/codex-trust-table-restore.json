@@ -1,0 +1,44 @@
+[
+  {
+    "label": "restore never reverts the trust tables, so codex's trusted grant stays in the operator's config.toml.",
+    "file": "internal/peer/driver/codex/trust_guard.go",
+    "find": "\tout, reverted := revertProjectTables(string(g.before), string(after), g.eligible)",
+    "replace": "\tout, reverted := string(after), []string(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/trust_guard_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustGuard_RevertsAddedGrantByteExact",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustGuard_RemovesFileCodexCreated",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustGuard_RestoresExplicitUntrusted",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustGuard_PreservesConcurrentUnrelatedEdits"
+    ]
+  },
+  {
+    "label": "eligibility stops checking ancestry, so a table for a path BELOW the workdir is reverted too.",
+    "file": "internal/peer/driver/codex/trust_guard.go",
+    "find": "if err == nil && rel != \".\" && !strings.HasPrefix(rel, \"..\") && !filepath.IsAbs(rel) {",
+    "replace": "if err == nil && rel != \".\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/trust_guard_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustGuard_EligibleIsAncestry"
+    ]
+  },
+  {
+    "label": "the main repository root is not eligible, so a hire in a linked worktree (where codex trusts the origin repo's root) keeps the grant. Found by the 2026-11-04 live confirm.",
+    "file": "internal/peer/driver/codex/trust_guard.go",
+    "find": "\tif main := mainRepoRoot(workdir); main != \"\" {",
+    "replace": "\tif main := mainRepoRoot(workdir); false && main != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/trust_guard_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustGuard_LinkedWorktreeRevertsMainRoot"
+    ]
+  }
+]

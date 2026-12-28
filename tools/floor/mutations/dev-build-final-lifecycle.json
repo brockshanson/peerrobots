@@ -1,0 +1,15 @@
+[
+  {
+    "label": "A reap must never send a local-only dev-build parent to the shared ledger.",
+    "file": "internal/peer/reaper/parent.go",
+    "find": "if parent.BeadID == nil || parent.SkipsSharedLedger() {",
+    "replace": "if parent.BeadID == nil { // MUTATION: local-only parent uses the shared runner",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireReap_DevBuildParentSkipsSharedLedger"
+    ]
+  }
+]

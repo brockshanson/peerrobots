@@ -1,0 +1,15 @@
+[
+  {
+    "label": "J offline proof: routine fence checks cannot authorize authenticated Codex catalogue capture",
+    "file": "internal/peer/driver/codex/net_omission_probe_test.go",
+    "find": "return getenv(\"PEER_TEST_CODEX_REQUEST_CAPTURE\") == \"1\"",
+    "replace": "return getenv(\"PEER_TEST_CODEX_REQUEST_CAPTURE\") == \"1\" || requireFenceProbesEnabled(getenv)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/net_omission_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestRequestCaptureRequiresExplicitNetworkOptIn"
+    ]
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "label": "a group SIGTERM that ends the whole tree before the probes is reported as nothing signalled",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\t\treturn groupSignaled || treeSignaled, true, err\n",
+    "replace": "\t\treturn false && groupSignaled || treeSignaled, true, err\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_group_race_unix_test.go",
+      "internal/peer/engage/lease_record_helper_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestKillVoiceProcess_GroupSignalCountsWhenTreeDiesFirst"
+    ]
+  }
+]

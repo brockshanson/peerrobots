@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the detected-runtime branch fires whenever peer-setup has no usable sibling and PATH already resolved peer to an absolute path (the common Linuxbrew case) \u2014 without the rewrite, the frozen plan and MCP config keep the versioned keg and break on the next `brew upgrade`, exactly the bug this whole fix exists to close",
+    "file": "internal/peer/setup/command.go",
+    "find": "\t\treturn brewpath.Stable(filepath.Clean(d.Runtime.Path)), \"detected peer on PATH\"",
+    "replace": "\t\treturn filepath.Clean(d.Runtime.Path), \"detected peer on PATH\" // MUTATION: detected-runtime branch skips the Homebrew opt-path rewrite",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestResolvePeerCommandPrefersHomebrewOptPathFromDetectedRuntime"
+    ]
+  }
+]

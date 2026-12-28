@@ -1,0 +1,38 @@
+[
+  {
+    "label": "V10 self-application: --expect scalar comparison blinded \u2014 a mismatch never fails",
+    "file": "tools/floor/floor.sh",
+    "find": "    if [ \"$JEST_TESTS\" -ne \"$EXPECT_ARG\" ]; then",
+    "replace": "    if false; then",
+    "specs": [
+      "tests/unit/floor-counts.test.js"
+    ],
+    "expect_fail": [
+      "floor --expect (\u00a7V1-V3) V2 \u2014 --expect fails in BOTH directions, not just when the count drops"
+    ]
+  },
+  {
+    "label": "V10 self-application: expect_fail-subset check dropped \u2014 any nonzero exit counts as killed (test-mutate.mjs:356's exact gap, resurrected) \u2014 anchor re-pinned 2026-10-18 after a later rewrite of run_mutant for shared baselines / parallel workers",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "                missing_expected = [name for name in entry.get('expect_fail', []) if name not in failing]",
+    "replace": "                missing_expected = []",
+    "specs": [
+      "tests/unit/floor-mutation.test.js"
+    ],
+    "expect_fail": [
+      "\u00a7V4 \u2014 --require-mutation-proof fails when there is nothing to prove V4.3 \u2014 specs go red, but the pre-registered expect_fail test is NOT among the failures: fails"
+    ]
+  },
+  {
+    "label": "V10 self-application: restoration skipped \u2014 a mutated file is left on disk instead of restored byte-identically \u2014 anchor re-pinned 2026-10-18 after a later rewrite of run_mutant for shared baselines / parallel workers",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "            try:\n                with open(copy_path, 'w') as f:\n                    f.write(copy_original)\n                with open(copy_path) as f:\n                    restored = f.read()\n",
+    "replace": "            try:\n                pass  # V10 mutation: restore intentionally skipped\n                with open(copy_path) as f:\n                    restored = f.read()\n",
+    "specs": [
+      "tests/unit/floor-mutation.test.js"
+    ],
+    "expect_fail": [
+      "\u00a7V6 \u2014 restoration is proven under failure, not only under success restoration holds after a KILLED mutation (the success path) too"
+    ]
+  }
+]

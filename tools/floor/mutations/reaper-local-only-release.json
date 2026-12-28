@@ -1,0 +1,28 @@
+[
+  {
+    "label": "A local-only (dev-build/internal-no-bead) parent's SkipsSharedLedger() must short-circuit releaseParentBead before it ever reaches the real bead runner, or a local-only row's release gets sent to the shared ledger it has no business touching.",
+    "file": "internal/peer/reaper/parent.go",
+    "find": "if parent.BeadID == nil || parent.SkipsSharedLedger() {",
+    "replace": "if parent.BeadID == nil { // MUTATION: a local-only parent's release reaches the shared runner",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepParentedHires_AllAbandoned_LocalOnlyRowNeverFalselyClaimsRelease"
+    ]
+  },
+  {
+    "label": "A --local-only sweep (PEER_HIRE_NO_BEAD=1) must preserve a parent that still owns a real shared-ledger bead rather than terminalizing it out from under its real owner.",
+    "file": "internal/peer/reaper/parent.go",
+    "find": "if opts.LocalOnly && !parent.SkipsSharedLedger() {",
+    "replace": "if false { // MUTATION: local-only sweep no longer preserves a tracked hire",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepParentedHires_LocalOnlyPreservesTrackedHire"
+    ]
+  }
+]

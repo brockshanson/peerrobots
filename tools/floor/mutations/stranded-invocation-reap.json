@@ -1,0 +1,45 @@
+[
+  {
+    "label": "F-01: reversing the abandoned-lease verdict either leaves a proved-dead invocation live or terminalizes an unproven row.",
+    "file": "internal/peer/reaper/stranded.go",
+    "find": "\t\tif supervisor.Evaluate(row, lease, now, opts.Probe, opts.Host) != supervisor.StateAbandoned {\n\t\t\tcontinue\n\t\t}\n",
+    "replace": "\t\tif supervisor.Evaluate(row, lease, now, opts.Probe, opts.Host) == supervisor.StateAbandoned { // MUTATION: abandon the proved-dead row\n\t\t\tcontinue\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/stranded_test.go",
+      "cmd/peer/reap_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepStrandedInvocations_TerminalizesOnlyProvenDeadLeaf",
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepStrandedInvocations_RecoversAssignedArtifactToConfiguredBlobRoot",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunReap_StrandedInvocationAppearsOnJSONAndHumanSurfaces"
+    ]
+  },
+  {
+    "label": "F-01: stranded sweep rechecks both the row snapshot and current lease while it owns the row lock.",
+    "file": "internal/peer/reaper/stranded.go",
+    "find": "\t\t\tif !standaloneInvokingRow(current) || current.Turns != snapTurns || valueOrEmpty(current.Workdir) != snapWorkdir {\n\t\t\t\treturn errStrandedInvocationRaced\n\t\t\t}\n\t\t\tcurrentLease, err := supervisor.LoadLease(opts.LeaseDir, id)\n\t\t\tif err != nil {\n\t\t\t\treturn fmt.Errorf(\"reload lease under registry lock: %w\", err)\n\t\t\t}\n\t\t\tif supervisor.Evaluate(current, currentLease, now, opts.Probe, opts.Host) != supervisor.StateAbandoned {\n\t\t\t\treturn errStrandedInvocationRaced\n\t\t\t}\n",
+    "replace": "\t\t\t_ = snapTurns\n\t\t\t_ = snapWorkdir\n\t\t\tif !standaloneInvokingRow(current) { // MUTATION: stale sweep snapshot can terminalize a new invocation\n\t\t\t\treturn errStrandedInvocationRaced\n\t\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/stranded_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepStrandedInvocations_DoesNotTerminalizeNudgedInvocation",
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepStrandedInvocations_RechecksLeaseUnderRegistryLock"
+    ]
+  },
+  {
+    "label": "F-01: a terminalization update failure reaches reap's transaction-error surface.",
+    "file": "internal/peer/reaper/stranded.go",
+    "find": "\t\t\t\tdetail := fmt.Sprintf(\"terminalize: %v\", err)\n\t\t\t\tresult.Errors = append(result.Errors, StrandedInvocationSweepError{EngagementID: id, Err: detail})\n",
+    "replace": "\t\t\t\t// MUTATION: update failure is logged but concealed from the reap result\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/stranded_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepStrandedInvocations_ReportsTerminalizationUpdateErrors"
+    ]
+  }
+]

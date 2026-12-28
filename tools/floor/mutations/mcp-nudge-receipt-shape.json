@@ -1,0 +1,28 @@
+[
+  {
+    "label": "nudge --json must not invent ask-admission custody",
+    "file": "cmd/peer/main.go",
+    "find": "\t\treturn writeCompletedTurn(stdout, stderr, result, false)",
+    "replace": "\t\treturn writeCompletedTurn(stdout, stderr, result, true)",
+    "specs": [
+      "cmd/peer/nudge_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeJSONIsTheResultObjectForTheResumedTurn"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "nudge --json must write the resumed turn, not the human rendering",
+    "file": "cmd/peer/main.go",
+    "find": "\tif jsonOut {\n\t\treturn writeCompletedTurn(stdout, stderr, result, false)\n\t}\n",
+    "replace": "",
+    "specs": [
+      "cmd/peer/nudge_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeJSONIsTheResultObjectForTheResumedTurn"
+    ],
+    "runner": "go"
+  }
+]

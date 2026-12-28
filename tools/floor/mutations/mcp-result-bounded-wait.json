@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a peer_result wait that runs out is the CLI's running receipt; treating exit 6 as a failure turns 'still running' into a tool error.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\tif toolName == peerResultTool.Name && hasArg(args, \"--wait\") && decodeErr == nil && exitCode(err) == exitAskWaitTimeout && structured[\"kind\"] == \"timeout\" {",
+    "replace": "\tif false { // MUTATION: wait timeout becomes a tool error",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/result_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerResultWaitTimeoutIsAReceiptNotAnError"
+    ]
+  }
+]

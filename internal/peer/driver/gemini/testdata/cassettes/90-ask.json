@@ -1,0 +1,1 @@
+{"argv": ["-p", "--disable-slash-commands", "--output-format", "--print-timeout", "--sandbox", "--agent"], "stdout_file": "benign.json.txt", "exit": 0}

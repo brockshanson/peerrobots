@@ -1,0 +1,94 @@
+[
+  {
+    "label": "claude version drift must still be detected; a mismatch warns, but only if Drifted is actually computed.",
+    "file": "internal/peer/driver/claude/version.go",
+    "find": "Drifted: relation != version.Equal, platform",
+    "replace": "Drifted: relation != relation, platform",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/docmatrix_test.go",
+      "internal/peer/driver/claude/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestCheckClaudeVersion"
+    ]
+  },
+  {
+    "label": "the local net half's OS sandbox must stay wired on darwin — dropping it from measuredPlatforms silently reopens the half this driver claims is enforced, with no argv to back it.",
+    "file": "internal/peer/driver/claude/sandbox.go",
+    "find": "var measuredPlatforms = map[string]bool{\"darwin\": true, \"linux\": true}",
+    "replace": "var measuredPlatforms = map[string]bool{\"linux\": true} // MUTATION: darwin no longer measured",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/net_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeFence_Net_LocalHalfWasUnsetAndIsNoLonger"
+    ]
+  },
+  {
+    "label": "doctor must select Claude's Windows measurement rather than silently disclosing the macOS pin on a native Windows host.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tdrift := claude.CheckClaudeVersionFor(s.Version, deps.Platform)\n\t\t\t\tmeasuredVer, measuredDate, measuredPlatform := claude.MeasurementFor(deps.Platform)\n",
+    "replace": "\t\t\t\tdrift := claude.CheckClaudeVersionFor(s.Version, \"darwin\") // MUTATION: discard the Windows measurement\n\t\t\t\tmeasuredVer, measuredDate, measuredPlatform := claude.MeasurementFor(\"darwin\")\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectClaudeWindowsDriftNamesWindowsMeasurement"
+    ]
+  },
+  {
+    "label": "Fence must compare the probed Claude version with the measurement for its configured platform. Replacing d.platform with darwin leaves a Windows host silently comparing to the macOS pin.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tversion := CheckClaudeVersionFor(probe(), d.platform)",
+    "replace": "\tversion := CheckClaudeVersionFor(probe(), \"darwin\") // MUTATION: discard the configured platform",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnUntestedClaudeOnWindowsHoldsNoLimit"
+    ]
+  },
+  {
+    "label": "Claude's user-facing How text must name the measurement for the configured platform; Windows cannot retain the macOS 2.1.352 provenance sentence.",
+    "file": "internal/peer/driver/claude/ceiling_text.go",
+    "find": "\tversion, date, _ := MeasurementFor(platform)",
+    "replace": "\tversion, date, _ := MeasurementFor(\"darwin\") // MUTATION: Windows prose names the macOS measurement",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeHowUsesThePlatformMeasurement"
+    ]
+  },
+  {
+    "label": "The offline Windows sandbox branch must remain fail-closed: it must prove no sandbox argv and honor/unset/none claims before the live probe skips.",
+    "file": "internal/peer/driver/claude/sandbox_probe_test.go",
+    "find": "\tif sandboxEnforced(platform) {\n\t\treturn \"\", nil\n\t}",
+    "replace": "\tif true { // MUTATION: every platform skips before validating the absent-sandbox branch\n\t\treturn \"\", nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestShippedSandboxSkipReason"
+    ]
+  },
+  {
+    "label": "The sandbox-probe skip guard must inspect the net claim Fence actually ships. Mutating the Fence assignment to another platform must turn the Windows skip into a refusal instead of leaving an unreachable helper claim green.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tceiling[fence.SlatNet] = netProfile(closure, d.platform)",
+    "replace": "\tceiling[fence.SlatNet] = netProfile(closure, \"darwin\") // MUTATION: shipped Windows net claim ignores its platform",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestShippedSandboxSkipReason"
+    ]
+  }
+]

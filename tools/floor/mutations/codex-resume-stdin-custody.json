@@ -1,0 +1,15 @@
+[
+  {
+    "label": "Codex Resume keeps subprocess stdin at the null device instead of forwarding an open parent input stream",
+    "file": "internal/peer/driver/codex/runner.go",
+    "find": "\t// Without a prompt for it, cmd.Stdin stays nil: os/exec connects it to the\n\t// null device. `codex exec` blocks forever on an open non-TTY stdin.\n",
+    "replace": "\tcmd.Stdin = bytes.NewBufferString(\"MUTATION: stdin was not null\") // MUTATION: Resume subprocess does not receive null stdin\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/runner_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestResume_WiresNullStdinAndParsesSubprocessJSON"
+    ]
+  }
+]

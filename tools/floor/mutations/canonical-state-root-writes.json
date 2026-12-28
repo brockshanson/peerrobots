@@ -1,0 +1,42 @@
+[
+  {
+    "label": "default writes must land only under the canonical state root",
+    "file": "internal/peer/event/event.go",
+    "find": "logDir = stateroot.Path(\"events\")",
+    "replace": "logDir = filepath.Join(reporoot.Resolve(), LegacyLogDir)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/newwriter_default_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestNewWriter_DefaultLogDir"
+    ]
+  },
+  {
+    "label": "blocked canonical state fails rather than claiming relocation success",
+    "file": "internal/peer/event/event.go",
+    "find": "return nil, fmt.Errorf(\"event: mkdir %s: %w\", abs, err)",
+    "replace": "return nil, nil // MUTATION: hide blocked canonical root",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/newwriter_default_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestNewWriter_DefaultUnwritableFails",
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestNewWriter_ExplicitLogDirNeverFallsBack"
+    ]
+  },
+  {
+    "label": "nonempty canonical stream wins, otherwise legacy history stays visible without writes",
+    "file": "internal/peer/event/event.go",
+    "find": "if info, err := os.Stat(def); err == nil && info.Size() > 0 {",
+    "replace": "if info, err := os.Stat(def); err == nil && info.Size() >= 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/stateroot_history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestLegacyHistoryReadOnlyUntilCanonicalNonempty"
+    ]
+  }
+]

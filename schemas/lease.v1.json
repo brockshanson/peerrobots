@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/lease.v1.json",
+  "title": "Peer Robots Engagement Lease",
+  "description": "The sidecar liveness record an in-process renewal goroutine writes for one engagement, disjoint from schemas/engagement.v1.json's registry row (same registry root, same engagement_id key, its own file — internal/peer/supervisor). engagement.v1.json is closed (unevaluatedProperties:false) and validated against REAL engage.Ask output by tests/integration/peer-ask-artifact-conformance.test.js; a lease field on that row would redden the floor because production output would become schema-invalid, not because a fixture went stale. This schema exists so the lease can be added WITHOUT touching engagement.v1.json at all. State derived from a lease (invoking/suspect/abandoned/unknown-liveness/...) is NEVER stored on this record or on the row: internal/peer/supervisor.Evaluate computes it fresh on every read (R-L2). This schema describes only recorded evidence. 1.1.0 added nullable provider_pid/provider_child_seen_at. 1.2.0 adds nullable provider_started_at/first_output_at so a live peer supervisor can be distinguished from a provider that has not emitted a byte. Older leases remain valid unchanged.",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": [
+    "lease_schema_version",
+    "engagement_id",
+    "pid",
+    "host",
+    "clock_source",
+    "renewed_at",
+    "lease_expires_at",
+    "lease_ttl_seconds",
+    "renewal_count"
+  ],
+  "properties": {
+    "lease_schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "1.0.0: initial version. 1.1.0 added nullable provider_pid/provider_child_seen_at. 1.2.0 added nullable provider_started_at/first_output_at.",
+      "examples": ["1.2.0"]
+    },
+    "engagement_id": {
+      "type": "string",
+      "description": "The join key to the registry row this lease attests. Same value, same ULID shape as engagement.v1.json's engagement_id.",
+      "examples": ["eng_01jq4z8k7m3fa9x2vb6ncwe6ch"]
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The renewing process's pid (os.Getpid()). Under the accepted in-process design, this is the `peer` process itself, not the provider — a SIGKILL of `peer` can therefore orphan a running provider child; this is an accepted, documented cost (budget-and-reaper.md §5.2, as amended), not an oversight."
+    },
+    "host": {
+      "type": "string",
+      "description": "The hostname that wrote this lease (os.Hostname()). Comparability is HOST IDENTITY, not server/local: a lease is comparable only on the host that wrote it. A reader on a different host must report unknown-liveness rather than compare clocks across independent machines."
+    },
+    "clock_source": {
+      "type": "string",
+      "enum": ["local", "server"],
+      "description": "Recorded for forward-compatibility with a future fleet ledger (peer-deployment.md §7.1, out of this lane's scope). Every lease this lane writes is \"local\" — there is no ledger server in this transaction. Comparability is decided by `host`, not by this field."
+    },
+    "renewed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this renewal was written, from the SAME clock that computed lease_expires_at (an injected clock in tests, wall time in production)."
+    },
+    "lease_expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "renewed_at + lease_ttl_seconds. Self-contained: a reader never needs to re-derive expiry from a separate TTL constant, matching the same rule schemas/event.v2.json's lease_renewed_data.lease_expires_at states."
+    },
+    "lease_ttl_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The TTL THIS lease was renewed with, not a compiled-in default — a supervisor started with an overridden TTL (tests; a future --lease-ttl flag) must be readable from its own sidecar."
+    },
+    "renewal_count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Monotonic within one lease's lifetime; 1 is the first (synchronous) renewal Start() performs before returning."
+    },
+    "provider_pid": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "MINOR 1.1.0, additive nullable. The provider CHILD process's pid — codex/agy/claude — as opposed to `pid` above, which is peer's own. Recorded by the Runner at cmd.Start() and threaded to the supervisor via Handle.SetProviderPid, which performs one immediate out-of-cycle lease rewrite so this is durable within milliseconds of spawn, not up to one RenewInterval later. Null/absent means no child pid has been recorded yet — a pre-spawn window, a hire/detach path whose driver predates this bead, or a lease written before 1.1.0. Same pid-reuse caveat as `pid` above : a false 'alive' probe against this value may only ever move a liveness verdict toward caution, never authorize reaping — see supervisor.Evaluate's caution-only rung for provider_child_seen_at. A single pid probe can never attest a process TREE — whether the provider forks grandchildren or daemonizes is unmeasured and out of scope; this field says one recorded pid was seen alive at a point in time, nothing about its descendants."
+    },
+    "provider_started_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "MINOR 1.2.0, additive nullable. The instant Runner reported cmd.Start success for provider_pid. Stable for the lease lifetime; it is the baseline for the first-output deadline. Null/absent means no provider start was recorded, including leases from before 1.2.0."
+    },
+    "provider_child_seen_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "MINOR 1.1.0, additive nullable. The third clock (docs/design/owner-decisions-2026-08-31-observation-surface.md §6.1), alongside `renewed_at` (the peer clock) and the event log's decoded-event timestamp (the progress clock): the last renewal at which a probe of `provider_pid` reported it alive. Sticky — it advances forward only when the probe succeeds and is never cleared or regressed by a failed probe, so it always reads 'child last confirmed alive at T', never a false negative from one missed tick. Null/absent when no provider_pid has ever probed alive (including when provider_pid itself is null). This field is evidence only: nothing computes a verdict from it here, and no reader may render a verdict word (e.g. 'stuck', 'orphaned') from its presence or absence — see docs/design/owner-decisions-2026-08-31-observation-surface.md §4/§6.2's discipline, which this field is bound by identically."
+    },
+    "first_output_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "MINOR 1.2.0, additive nullable. The first instant peer observed raw stdout at a provider stream parser, including a newline-only record. Sticky and idempotent. Null/absent means no output has been observed or the driver/lease predates 1.2.0; it never means the provider is dead."
+    }
+  }
+}

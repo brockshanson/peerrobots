@@ -1,0 +1,3 @@
+peer result: pass --raw or --json, not both
+usage: peer result <id> [flags]
+peer help result

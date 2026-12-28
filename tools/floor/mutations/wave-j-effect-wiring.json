@@ -1,0 +1,15 @@
+[
+  {
+    "label": "Wave J effect producer: fail to register common Ask/Hire/Nudge event observer",
+    "file": "internal/peer/engage/ask.go",
+    "find": "clearObserver := events.SetEffectObserver(row.EngagementID, func() interface{} {",
+    "replace": "clearObserver := events.SetEffectObserver(\"eng_other\", func() interface{} {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/wave_j_effect_wiring_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWaveJEffectProducerWiring"
+    ]
+  }
+]

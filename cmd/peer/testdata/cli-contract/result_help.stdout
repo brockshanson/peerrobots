@@ -1,0 +1,20 @@
+usage: peer result <id> [flags]
+       peer result --latest [flags]
+
+  --latest               newest saved answer; it may not be the run you mean
+  --turn <n>             read turn n (default: the last)
+  --wait <duration>      wait for the answer first
+  --raw                  the saved bytes only, for pipes
+  --json                 one JSON object
+  --ack                  also mark it as seen
+  --findings             print the findings list as JSON
+  --metadata-only        with --json: leave the answer out
+  --max-bytes <n>        with --json: at most n bytes of the answer
+  --offset <b>           with --json: start at byte b
+  --expected-sha256 <h>  with --json: refuse if the answer changed
+  -h, --help             show this message
+
+To find an id: peer status --all.
+
+More: peer help result --long
+Exit codes: peer help exit-codes

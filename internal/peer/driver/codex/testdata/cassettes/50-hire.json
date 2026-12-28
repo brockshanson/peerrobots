@@ -1,0 +1,1 @@
+{"argv": ["exec", "--json", "default_permissions=\"peer\"", "permissions.peer={extends=\":workspace\",filesystem={\":slash_tmp\"=\"read\"},network={enabled=false}}"], "stdout_file": "ok.jsonl", "exit": 0}

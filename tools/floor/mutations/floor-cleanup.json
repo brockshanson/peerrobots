@@ -1,0 +1,54 @@
+[
+  {
+    "label": "floor must remove its workdir after every exit path, including a trapped signal",
+    "file": "tools/floor/floor.sh",
+    "find": "  rm -rf \"$WORKDIR\"\n",
+    "replace": "  :\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-cleanup.test.js"
+    ],
+    "expect_fail": [
+      "floor scratch cleanup passing and failing phases leave no caller TMPDIR residue"
+    ]
+  },
+  {
+    "label": "floor must trap TERM so signal cleanup restores active mutation work before removing its workdir",
+    "file": "tools/floor/floor.sh",
+    "find": "trap 'on_signal 143' TERM\n",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-cleanup.test.js"
+    ],
+    "expect_fail": [
+      "floor scratch cleanup SIGTERM restores an active mutation, removes the workdir, and kills its child group"
+    ]
+  },
+  {
+    "label": "the mutation engine must install its interrupt handlers so an in-flight tracked mutation is restored after TERM",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "for _signal_kind in _runner_signal_kinds:\n    signal.signal(_signal_kind, interrupted)\n",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-cleanup.test.js"
+    ],
+    "expect_fail": [
+      "floor scratch cleanup SIGTERM restores an active mutation, removes the workdir, and kills its child group"
+    ]
+  },
+  {
+    "label": "floor refuses to run when the short WORKDIR base is unwritable instead of falling back to the caller TMPDIR, so every fenced lane with a long TMPDIR loses the floor",
+    "file": "tools/floor/floor.sh",
+    "find": "  if [ \"$WORKDIR_BASE\" != \"$CALLER_TMPDIR\" ]; then",
+    "replace": "  if false; then",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-cleanup.test.js"
+    ],
+    "expect_fail": [
+      "floor scratch cleanup an unwritable short base falls back to the caller TMPDIR"
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "an explicit Go build-fail event refuses a non-compiling mutant",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        if action == 'build-fail':\n",
+    "replace": "        if action == 'build-fail-disabled':\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-build-failure.test.js"
+    ],
+    "expect_fail": [
+      "mutation engine compiler receipts explicit Go build failure retains its compiler diagnostic"
+    ]
+  }
+]

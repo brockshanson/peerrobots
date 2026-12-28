@@ -1,0 +1,15 @@
+[
+  {
+    "label": "GOCACHE and GOTMPDIR must never cross from the parent environment; accepting either lets an ask seat inherit a caller-selected cache path outside any worktree",
+    "file": "internal/peer/driver/codex/env.go",
+    "find": "\t\tif envallow.Has(secretsAllowlistSet, name) && !envallow.Has(workspaceForcedEnv, name) {\n\t\t\tout = append(out, kv)\n\t\t}",
+    "replace": "\t\tif envallow.Has(secretsAllowlistSet, name) { // MUTATION: parent Go cache values cross the boundary\n\t\t\tout = append(out, kv)\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexEnv_DropsParentGoCaches"
+    ]
+  }
+]

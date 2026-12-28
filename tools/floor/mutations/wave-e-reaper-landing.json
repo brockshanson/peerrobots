@@ -1,0 +1,270 @@
+[
+  {
+    "label": "wave E1: unknown base cannot silently become ahead zero",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "return Status{Dirty: dirty, StatusOutput: out}, fmt.Errorf(\"worktree: compare %s against %s: %w\", branchName, baseRef, err)",
+    "replace": "return Status{Dirty: dirty, StatusOutput: out}, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/landing_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapLandedContentAndConservativePreservation"
+    ]
+  },
+  {
+    "label": "wave E1: nonignored dirt is preserved before archive",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if st.Dirty {",
+    "replace": "if st.Dirty && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/landing_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapLandedContentAndConservativePreservation"
+    ]
+  },
+  {
+    "label": "wave E1: unmerged landed work needs exact tree proof to retire",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if err == nil {\n\t\t\tlanding, proofBase, code, why = proof, c.base, c.code, c.why",
+    "replace": "if true {\n\t\t\tlanding, proofBase, code, why = proof, c.base, c.code, c.why",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/landing_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapLandedContentAndConservativePreservation"
+    ]
+  },
+  {
+    "label": "wave E1: exact per-path object and presence differences cannot be treated as landed",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "if afterOK != landedOK || after != landed {",
+    "replace": "if (afterOK != landedOK || after != landed) && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/landing_reap_test.go",
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapLandedContentAndConservativePreservation",
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapCustomMergeDriverCannotCertifyUnlandedBytes",
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestLandingRawPathsAndTypeChanges"
+    ]
+  },
+  {
+    "label": "wave E1: ambiguous fork points do not authorize deletion",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "if len(fork) != 1 {",
+    "replace": "if len(fork) == 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestLandingProofRefusesAmbiguousForks"
+    ]
+  },
+  {
+    "label": "wave E1: archive must contain the exact proved branch tip",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "err != nil || strings.TrimSpace(archived) != p.branchOID+\" \"+p.branchRef {",
+    "replace": "false && (err != nil || strings.TrimSpace(archived) != p.branchOID+\" \"+p.branchRef) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDestroyLandedRejectsArchiveForOlderTip"
+    ]
+  },
+  {
+    "label": "wave E1: archive custody hashes are rechecked before conditional deletion",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "if err != nil || sha != artifact.sha {",
+    "replace": "if err != nil || sha != artifact.sha && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDestroyLandedRejectsChangedCustody"
+    ]
+  },
+  {
+    "label": "wave E1: prepared transaction verifies actual target ref identity",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "if p.baseRef != \"\" {",
+    "replace": "if p.baseRef != \"\" && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDestroyLandedRejectsChangedCustody",
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestLandedTransactionLocksRefsAndAbortsRemovalFailure"
+    ]
+  },
+  {
+    "label": "wave E1: base HEAD symbolic route cannot change under an equal object id",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "if err != nil || sym != p.baseHead {",
+    "replace": "if err != nil || sym != p.baseHead && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDestroyLandedRejectsChangedCustody"
+    ]
+  },
+  {
+    "label": "wave E1: removal failure aborts rather than committing branch deletion",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "if err := remove(ctx, root); err != nil {",
+    "replace": "if err := remove(ctx, root); err != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestLandedTransactionLocksRefsAndAbortsRemovalFailure"
+    ]
+  },
+  {
+    "label": "wave E1: assume-unchanged index flags forbid cleanup",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "record[0] >= 'a' && record[0] <= 'z'",
+    "replace": "record[0] >= 'a' && record[0] <= 'z' && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestLandedFinalGateRejectsHiddenIndexDirt"
+    ]
+  },
+  {
+    "label": "wave E1: skip-worktree index flags forbid cleanup",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "record[0] == 'S'",
+    "replace": "record[0] == 'S' && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestLandedFinalGateRejectsHiddenIndexDirt"
+    ]
+  },
+  {
+    "label": "wave E1: final deletion rechecks authoritative dirt",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "if err != nil || strings.TrimSpace(status) != \"\" {",
+    "replace": "if (err != nil || strings.TrimSpace(status) != \"\") && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestLandedFinalGateRejectsHiddenIndexDirt",
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestAuthoritativeStatusCommandErrorsRefuse",
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestAuthoritativeStatusIncludesHiddenUntrackedAndSubmoduleDirt"
+    ]
+  },
+  {
+    "label": "wave E1: authoritative status overrides hidden untracked configuration",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "\"--porcelain\", \"--untracked-files=all\")",
+    "replace": "\"--porcelain\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestAuthoritativeStatusIncludesHiddenUntrackedAndSubmoduleDirt"
+    ]
+  },
+  {
+    "label": "wave E1: authoritative status counts a nested repository as dirt",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "\tnested, err := nestedRepositories(ctx, path)\n\tif err != nil {\n\t\treturn \"\", err\n\t}\n\tfor _, rel := range nested {\n",
+    "replace": "\tnested, err := nestedRepositories(ctx, path)\n\tif err != nil {\n\t\treturn \"\", err\n\t}\n\tfor _, rel := range nested[:0] {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestAuthoritativeStatusIncludesHiddenUntrackedAndSubmoduleDirt"
+    ]
+  },
+  {
+    "label": "wave E1: initial inspection uses index-aware authoritative status",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "out, err := authoritativeStatus(ctx, path)",
+    "replace": "out, err := run(ctx, path, \"git\", \"status\", \"--porcelain\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/landing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestLandedFinalGateRejectsHiddenIndexDirt",
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestAuthoritativeStatusCommandErrorsRefuse",
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestAuthoritativeStatusIncludesHiddenUntrackedAndSubmoduleDirt"
+    ]
+  },
+  {
+    "label": "wave E1: ahead reads physical ancestry despite replacement refs",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "runPhysicalGit(ctx, aheadDir, \"rev-list\", \"--count\", \"--end-of-options\", baseRef",
+    "replace": "run(ctx, aheadDir, \"git\", \"rev-list\", \"--count\", \"--end-of-options\", baseRef",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/landing_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapLandedContentAndConservativePreservation"
+    ]
+  },
+  {
+    "label": "wave E1: landing compares physical target objects despite replacements",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "runPhysicalGit(ctx, root, \"ls-tree\", \"-r\"",
+    "replace": "run(ctx, root, \"git\", \"ls-tree\", \"-r\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/landing_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapLandedContentAndConservativePreservation"
+    ]
+  },
+  {
+    "label": "wave E1: fork proof ignores replacement ancestry",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "runPhysicalGit(ctx, root, \"merge-base\", \"--all\"",
+    "replace": "run(ctx, root, \"git\", \"merge-base\", \"--all\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/landing_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapLandedContentAndConservativePreservation"
+    ]
+  },
+  {
+    "label": "wave E1: physical reads disable legacy grafts including inherited overrides",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "[]string{\"GIT_GRAFT_FILE=\" + os.DevNull, \"GIT_NO_REPLACE_OBJECTS=1\"}",
+    "replace": "nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/landing_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapGraftsCannotHideUnlandedAncestry"
+    ]
+  }
+]

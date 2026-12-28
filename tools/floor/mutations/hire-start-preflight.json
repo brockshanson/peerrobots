@@ -1,0 +1,44 @@
+[
+  {
+    "label": "the start-capability preflight is skipped, so a repository with no beads ledger (or an unwritable worktree root) is admitted, charged a unit and then fails opaquely as hire_start_unavailable.",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "\tif err := runtime.CheckStart(ctx); err != nil {\n\t\treturn nil, err\n\t}",
+    "replace": "\t_ = runtime.CheckStart",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_preflight_test.go",
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireWithoutLedgerRefusesBeforeAdmission",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireUnwritableWorktreeRootRefusesBeforeAdmission"
+    ]
+  },
+  {
+    "label": "listing goes back to a bd-binary check, so peer_hire is advertised where a call can only be refused.",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "\t_, err := preparePlannedHire(context.Background(), hireAuthorityFromEnv(getenv))\n\treturn err == nil",
+    "replace": "\ta := hireAuthorityFromEnv(getenv)\n\treturn a != nil && hireauth.CheckLocalCapability(context.Background(), a.Config) == nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_preflight_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireWithoutLedgerRefusesBeforeAdmission",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireBadBaseRefusesBeforeAdmission"
+    ]
+  },
+  {
+    "label": "ProbeLedger accepts any successful bd exit, so a bd that answers without a beads project passes the preflight.",
+    "file": "internal/peer/bead/bound.go",
+    "find": "if json.Unmarshal([]byte(out), &c) != nil || strings.TrimSpace(c.Database) == \"\" {",
+    "replace": "if _ = json.Unmarshal([]byte(out), &c); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundProbeLedgerIsReadOnlyAndNeedsADatabase"
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+.git
+.peer-tmp
+.agents
+.codex
+.claude
+node_modules
+coverage
+bin
+tools/stranger-lab/results
+**/__pycache__

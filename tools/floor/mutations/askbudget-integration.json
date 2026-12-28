@@ -1,0 +1,83 @@
+[
+  {
+    "label": "B2 preparation must acquire admission before effects",
+    "file": "internal/peer/engage/ask.go",
+    "find": "opts.budget, err = admitAsk(ctx, opts, engagementID)",
+    "replace": "opts.budget, err = nil, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_test.go",
+      "cmd/peer/ask_budget_test.go",
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskAdmissionBeforeEveryPreparationEffect",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskCLIDenialBeforeSpawnAcrossWaitModes"
+    ]
+  },
+  {
+    "label": "B2 charged preparation orphan retains custody",
+    "file": "internal/peer/engage/ask.go",
+    "find": "if opts.budget != nil {",
+    "replace": "if false && opts.budget != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskAdmissionRetainedOnPreparationFailure"
+    ]
+  },
+  {
+    "label": "B2 recovery may only lookup the original ticket",
+    "file": "internal/peer/engage/ask.go",
+    "find": "opts.budget, e = lookupAskBudget(ctx, opts, engagementID)",
+    "replace": "opts.budget, e = admitAsk(ctx, opts, engagementID)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskResumeLookupNeverReadmits"
+    ]
+  },
+  {
+    "label": "B2 explicit off must reach human output",
+    "file": "cmd/peer/ask_budget.go",
+    "find": "if b == nil {",
+    "replace": "if b == nil || (b.Decision != nil && b.Decision.Mode == \"off\") {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskCLIWrappedCodesAndOffDisclosure"
+    ]
+  },
+  {
+    "label": "B2 known custody survives timeout lookup failure",
+    "file": "cmd/peer/ask_timeout.go",
+    "find": "Cause: budgetErr, Budget: b, EngagementID: id",
+    "replace": "Cause: budgetErr, Budget: nil, EngagementID: id",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskTimeoutCorruptLookupRetainsOriginalCustody"
+    ]
+  },
+  {
+    "label": "B2 typed capacity denial has distinct exit",
+    "file": "cmd/peer/ask_budget.go",
+    "find": "code = exitRefused",
+    "replace": "code = exitTransactionError",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskCLIWrappedCodesAndOffDisclosure"
+    ]
+  }
+]

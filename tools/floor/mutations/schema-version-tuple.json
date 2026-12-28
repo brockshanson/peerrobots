@@ -1,0 +1,41 @@
+[
+  {
+    "label": "actual tuple examples must satisfy their closed tagged definition",
+    "file": "tests/unit/fence-subclaims.test.js",
+    "find": "valid(v) && typeof v?.version",
+    "replace": "true && typeof v?.version",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "schema version convention structured document examples satisfy the actual tagged version definition"
+    ]
+  },
+  {
+    "label": "tagged definition must be closed, complete and unambiguous",
+    "file": "tests/unit/fence-subclaims.test.js",
+    "find": "    if (def.additionalProperties !== false || JSON.stringify(Object.keys(properties).sort()) !== '[\"encoding\",\"version\"]' ||\n        JSON.stringify([...(def.required ?? [])].sort()) !== '[\"encoding\",\"version\"]' ||\n        typeof properties.encoding?.const !== 'string' || properties.encoding.const.length === 0 ||\n        typeof properties.version?.const !== 'string' || !SEMVER.test(properties.version.const)) return false;",
+    "replace": "    if (false && (def.additionalProperties !== false || JSON.stringify(Object.keys(properties).sort()) !== '[\"encoding\",\"version\"]' ||\n        JSON.stringify([...(def.required ?? [])].sort()) !== '[\"encoding\",\"version\"]' ||\n        typeof properties.encoding?.const !== 'string' || properties.encoding.const.length === 0 ||\n        typeof properties.version?.const !== 'string' || !SEMVER.test(properties.version.const))) return false;",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "schema version convention structured document definitions cannot admit an open or ambiguous tuple"
+    ]
+  },
+  {
+    "label": "scalar semver remains strict",
+    "file": "tests/unit/fence-subclaims.test.js",
+    "find": "typeof v === 'string' && SEMVER.test(v)",
+    "replace": "typeof v === 'string'",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "schema version convention scalar semver and fragment signal rules remain explicit"
+    ]
+  }
+]

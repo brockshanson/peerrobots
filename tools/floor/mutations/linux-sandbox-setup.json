@@ -1,0 +1,720 @@
+[
+  {
+    "label": "a Claude that says why it did not start is quoted",
+    "file": "internal/peer/driver/claude/roster.go",
+    "find": "said = truncate(strings.Join(rec.Errors, \"; \"), 1000)",
+    "replace": "said = \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAClaudeThatCannotStartItsSandboxSaysWhatIsMissing"
+    ]
+  },
+  {
+    "label": "a missing sandbox is not retried",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "errors.Is(err, errUnclosed) || isNoSandbox(err)",
+    "replace": "errors.Is(err, errUnclosed)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAClaudeThatCannotStartItsSandboxSaysWhatIsMissing"
+    ]
+  },
+  {
+    "label": "a sandbox inside bubblewrap that does not start is noticed",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "if errors.As(err, &exit) {",
+    "replace": "if false && errors.As(err, &exit) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestNestedBlockedNamesOnlyASandboxThatStopsAnother"
+    ]
+  },
+  {
+    "label": "a bubblewrap that never starts is another problem",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "\"/bin/true\")...).Run() != nil {\n\t\treturn nil",
+    "replace": "\"/bin/true\")...).Run() != nil {\n\t\treturn nestedError{program}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestNestedBlockedNamesOnlyASandboxThatStopsAnother"
+    ]
+  },
+  {
+    "label": "a Gemini job stops where no sandbox nests",
+    "file": "internal/peer/driver/gemini/readlimit.go",
+    "find": "if err := linuxNestedCheck(); err != nil {",
+    "replace": "if err := linuxNestedCheck(); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAComputerThatStopsNestedSandboxesIsNamed"
+    ]
+  },
+  {
+    "label": "a Gemini permission without bubblewrap must be loaded",
+    "file": "internal/peer/driver/gemini/linux_userns.go",
+    "find": " && !appArmorLoaded(\"peerrobots-agy\")",
+    "replace": " && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAGrantWithoutBubblewrapMustBeLoaded"
+    ]
+  },
+  {
+    "label": "a Copilot hire needs git",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "required := []string{\"git\"}",
+    "replace": "required := []string{}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hiretools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireNeedsGitButNotGo"
+    ]
+  },
+  {
+    "label": "a Copilot hire does not need Go",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "required := []string{\"git\"}",
+    "replace": "required := []string{\"git\", \"go\"}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hiretools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireNeedsGitButNotGo"
+    ]
+  },
+  {
+    "label": "doctor lists what Claude's sandbox needs",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "why != \"\" && deps.Platform == \"linux\"",
+    "replace": "false && deps.Platform == \"linux\" && why+fix != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectSaysWhenASeatsSandboxCannotStartOnLinux"
+    ]
+  },
+  {
+    "label": "doctor lists a seat whose second sandbox is stopped",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "nests && deps.Platform == \"linux\"",
+    "replace": "nests && deps.Platform == \"none\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectSaysWhenASeatsSandboxCannotStartOnLinux"
+    ]
+  },
+  {
+    "label": "setup installs socat for Claude",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "claude && err != nil",
+    "replace": "false && claude && err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuInstallsWhatClaudeNeeds"
+    ]
+  },
+  {
+    "label": "setup never adds a second bubblewrap profile",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "\t} else {\n\t\tbwrap = \"\"\n",
+    "replace": "\t} else {\n\t\tbwrap = bwrap + \"\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuNeverAddsASecondBubblewrapProfile"
+    ]
+  },
+  {
+    "label": "setup unloads its older permission after an upgrade",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": "st.stale = grantBwrap != st.BwrapPath",
+    "replace": "st.stale = false && grantBwrap != st.BwrapPath",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuNeverAddsASecondBubblewrapProfile"
+    ]
+  },
+  {
+    "label": "a profile that is switched off does not count",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": "err == nil || f.IsDir()",
+    "replace": "err == nil && name == \"\" || f.IsDir()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuNeverAddsASecondBubblewrapProfile"
+    ]
+  },
+  {
+    "label": "setup unloads only what is loaded",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "if e.loaded(\"peerrobots-bwrap\") {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuUnloadsOnlyAPermissionThatIsLoaded"
+    ]
+  },
+  {
+    "label": "setup takes back a permission that stops bubblewrap",
+    "file": "cmd/peer-setup/ubuntu_cmd.go",
+    "find": "len(undo) > 0",
+    "replace": "len(undo) > 99",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/ubuntu_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestUbuntuTakesBackAPermissionThatStopsBubblewrap"
+    ]
+  },
+  {
+    "label": "doctor prints Claude's own reason",
+    "file": "cmd/peer/doctor_human.go",
+    "find": "cmp.Or(s.SandboxWhy, ",
+    "replace": "cmp.Or(\"\", ",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorTellsWhatClaudesSandboxNeeds"
+    ]
+  },
+  {
+    "label": "setup replaces an older copy of bubblewrap",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "have == \"\" || have != fileSHA256(e.path(seatpaths.SystemBwrap))",
+    "replace": "have == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuKeepsTheBubblewrapCopyCurrentAndPrivate"
+    ]
+  },
+  {
+    "label": "setup copies bubblewrap where only its profile stops nesting",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "!st.stale && !nests {",
+    "replace": "!st.stale {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuKeepsTheBubblewrapCopyCurrentAndPrivate"
+    ]
+  },
+  {
+    "label": "setup deletes a copy that nothing needs",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "!nests && have != \"\"",
+    "replace": "false && have != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuKeepsTheBubblewrapCopyCurrentAndPrivate"
+    ]
+  },
+  {
+    "label": "the copy is not for a group that others belong to",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "shared = shared || member != \"\" && member != name",
+    "replace": "shared = shared || false && member != name",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuKeepsTheBubblewrapCopyCurrentAndPrivate"
+    ]
+  },
+  {
+    "label": "the copy is not for a group that is another person's main one",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "shared = shared || len(f) > 3",
+    "replace": "shared = shared || false && len(f) > 3",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuKeepsTheBubblewrapCopyCurrentAndPrivate"
+    ]
+  },
+  {
+    "label": "a profile file without AppArmor does not count",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": "os.Stat(e.path(\"/sys/kernel/security/apparmor\")); err != nil",
+    "replace": "os.Stat(e.path(\"/sys/kernel/security/apparmor\")); err != nil && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuNeverAddsASecondBubblewrapProfile"
+    ]
+  },
+  {
+    "label": "an older copy of bubblewrap is refused",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "!bytes.Equal(ours, system)",
+    "replace": "!bytes.Equal(ours, system) && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheBubblewrapCopyIsUsedOnlyWhileItIsCurrent"
+    ]
+  },
+  {
+    "label": "the copy stands in only for the system's bubblewrap",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "real != systemBwrap && real != bwrapCopy ||",
+    "replace": "real == \"\" ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheBubblewrapCopyIsUsedOnlyWhileItIsCurrent"
+    ]
+  },
+  {
+    "label": "a Gemini ask keeps its read limit when the copy is older",
+    "file": "internal/peer/driver/gemini/linuxview.go",
+    "find": " || bwrapRefused() != nil)",
+    "replace": ")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnUnusableBubblewrapStopsEveryGeminiJob"
+    ]
+  },
+  {
+    "label": "a Gemini job never starts without the outdated copy",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "if outerfence.BwrapRefused(err) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnUnusableBubblewrapStopsEveryGeminiJob"
+    ]
+  },
+  {
+    "label": "doctor looks at the Linux setup it was given, not at the computer",
+    "file": "cmd/peer/doctor.go",
+    "find": "Now: doctorNow, LinuxSetup: doctorLinuxSetup})\n\tif doctorRehearse",
+    "replace": "Now: doctorNow})\n\tif doctorRehearse",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorReportsTheLinuxSetupItWasGiven"
+    ]
+  },
+  {
+    "label": "setup checks bubblewrap's folder before it copies anything there",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "if err := e.refuseDestination(\"bwrap\", seatpaths.BwrapCopy); err != nil {",
+    "replace": "if err := e.refuseDestination(\"bwrap\", seatpaths.BwrapCopy); err != nil && copied {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuCopiesNothingIntoAFolderOthersCanChange"
+    ]
+  },
+  {
+    "label": "setup checks agy's folder before it copies anything there",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "if err := e.refuseDestination(\"agy\", agyRootCopy); err != nil {",
+    "replace": "if err := e.refuseDestination(\"agy\", agyRootCopy); err != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuCopiesNothingIntoAFolderOthersCanChange"
+    ]
+  },
+  {
+    "label": "a bubblewrap copy that everyone can run is replaced",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": " || info.Mode().Perm()&0o007 != 0 {",
+    "replace": " || info != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuKeepsTheBubblewrapCopyCurrentAndPrivate"
+    ]
+  },
+  {
+    "label": "peer-setup apparmor checks who owns the bubblewrap copy",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": "if err := e.refuseAttachmentPath(\"bwrap\", grantBwrap); err != nil {",
+    "replace": "if err := e.refuseAttachmentPath(\"bwrap\", grantBwrap); err != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuKeepsTheBubblewrapCopyCurrentAndPrivate"
+    ]
+  },
+  {
+    "label": "a rule that runs bubblewrap is not a profile for it",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": "(?:\\s+(?:(?:flags|xattrs)=)?\\([^)]*\\))*\\s*\\{`)",
+    "replace": "[ \\t{]`)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestARuleThatRunsBubblewrapIsNotAProfileForIt"
+    ]
+  },
+  {
+    "label": "setup finds Copilot through PEER_COPILOT_BIN",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "name == \"copilot\" && p != \"\"",
+    "replace": "name == \"copilot\" && p == \"never\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuFindsCopilotWherePeerDoes"
+    ]
+  },
+  {
+    "label": "an old bubblewrap copy on PATH is refused too",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "real != systemBwrap && real != bwrapCopy",
+    "replace": "real != systemBwrap",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheBubblewrapCopyIsUsedOnlyWhileItIsCurrent"
+    ]
+  },
+  {
+    "label": "a bubblewrap copy that does not start refuses the Copilot job",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "err == nil || outerfence.BwrapRefused(err) }",
+    "replace": "err == nil || err == outerfence.ErrBwrapOutdated }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestABrokenBubblewrapCopyNeverMeansNoSandbox"
+    ]
+  },
+  {
+    "label": "setup keeps the permission's file while the permission is loaded",
+    "file": "cmd/peer-setup/ubuntu_cmd.go",
+    "find": "\t\t\t\t\tbreak\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/ubuntu_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestUbuntuTakesBackAPermissionThatStopsBubblewrap"
+    ]
+  },
+  {
+    "label": "setup takes a PEER_COPILOT_BIN that names no program as Copilot",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "p, _ = e.LookPath(p)\n\t\t\treturn p",
+    "replace": "return p",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuFindsCopilotWherePeerDoes"
+    ]
+  },
+  {
+    "label": "a folder or plain file named like a tool opens its project to a limited job",
+    "file": "internal/peer/driver/jobplaces/jobplaces.go",
+    "find": "!info.Mode().IsRegular() || platform != \"windows\" && info.Mode()&0o111 == 0",
+    "replace": "info == nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/jobplaces_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestToolsLeaveOutFoldersThatHoldSignIns"
+    ]
+  },
+  {
+    "label": "a bubblewrap copy that does not start is not skipped",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "return starting(bwrapCopy)",
+    "replace": "return bwrapCopy, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestABubblewrapThatDoesNotStartIsNeverSkipped"
+    ]
+  },
+  {
+    "label": "the system's bubblewrap is not skipped when it does not start",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "return starting(path)",
+    "replace": "return path, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestABubblewrapThatDoesNotStartIsNeverSkipped"
+    ]
+  },
+  {
+    "label": "a Gemini job stops for a bubblewrap that does not start",
+    "file": "internal/peer/driver/gemini/linuxview.go",
+    "find": "_, err := bwrapLookPath(); outerfence.BwrapRefused(err)",
+    "replace": "_, err := bwrapLookPath(); err == outerfence.ErrBwrapOutdated",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnUnusableBubblewrapStopsEveryGeminiJob"
+    ]
+  },
+  {
+    "label": "setup repairs a permission that no longer lets the copy start",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": " || have != \"\" && !e.bwrapStarts(bwrap)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuKeepsTheBubblewrapCopyCurrentAndPrivate"
+    ]
+  },
+  {
+    "label": "a Gemini job goes by an old answer about bubblewrap and starts without it",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "!guard.Reachable && err != nil {",
+    "replace": "!guard.Reachable && !linuxBwrapProber().OK {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxAskAlwaysUsesBwrapWhenItStarts"
+    ]
+  },
+  {
+    "label": "a bubblewrap in a relative PATH folder counts as missing",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "return err != nil && !errors.Is(err, exec.ErrNotFound)",
+    "replace": "return err == ErrBwrapOutdated || err == ErrBwrapBlocked",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestABubblewrapThatDoesNotStartIsNeverSkipped"
+    ]
+  },
+  {
+    "label": "a Copilot ask starts without the sandbox though bubblewrap is back",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "d.wantsSandbox() && linuxSandboxStarts()",
+    "replace": "false && linuxSandboxStarts()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart"
+    ]
+  },
+  {
+    "label": "one Copilot launch goes by two answers about bubblewrap",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif d.linuxSandbox == nil {",
+    "replace": "\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart"
+    ]
+  },
+  {
+    "label": "Gemini remembers a failed bubblewrap check",
+    "file": "internal/peer/driver/gemini/linux_userns.go",
+    "find": "\tp := runBwrapProbe()\n",
+    "replace": "\tusernsProbeOnce.Do(func() { usernsProbeCached = runBwrapProbe() })\n\tp := usernsProbeCached\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAFailedBubblewrapCheckIsNotRemembered"
+    ]
+  },
+  {
+    "label": "a bubblewrap that goes away during a job counts as never installed",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "_, seen := bwrapSeen.Load(path); seen {",
+    "replace": "_, seen := bwrapSeen.Load(path); false && seen {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestABubblewrapThatDoesNotStartIsNeverSkipped"
+    ]
+  },
+  {
+    "label": "a bubblewrap that this user may not run counts as missing",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "err != nil || info.Mode().IsRegular()",
+    "replace": "err != nil || false && info.Mode().IsRegular()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestABubblewrapThatDoesNotStartIsNeverSkipped"
+    ]
+  },
+  {
+    "label": "a Copilot ask with nothing to limit is refused over bubblewrap",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "d.cfg.Platform == \"linux\" && d.wantsSandbox() && linux",
+    "replace": "d.linuxSandbox != nil && linux",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart"
+    ]
+  },
+  {
+    "label": "a disk error while looking for bubblewrap counts as missing",
+    "file": "internal/peer/driver/outerfence/nested.go",
+    "find": "!gone && (err != nil || info",
+    "replace": "!gone && err == nil && (info",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/nested_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestABubblewrapThatDoesNotStartIsNeverSkipped"
+    ]
+  },
+  {
+    "label": "a Gemini job starts bare though bubblewrap came back",
+    "file": "internal/peer/driver/gemini/linuxview.go",
+    "find": "return err == nil || outerfence.BwrapRefused(err)",
+    "replace": "return outerfence.BwrapRefused(err)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnAskStopsWhenBubblewrapComesBackDuringItsStart"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a background job starts though bubblewrap's folder means another place to it",
+    "file": "cmd/peer/main.go",
+    "find": "errors.Is(err, exec.ErrDot)",
+    "replace": "false && errors.Is(err, exec.ErrDot)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/worker_executable_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestABackgroundJobDoesNotStartWhenBubblewrapIsInARelativeFolder"
+    ]
+  },
+  {
+    "label": "a hire goes on without bubblewrap when its worktree's .git file cannot be read",
+    "file": "internal/peer/driver/outerfence/sockets_linux_masks.go",
+    "find": " || err != nil && !errors.Is(err, fs.ErrNotExist) {",
+    "replace": " || false && !errors.Is(err, fs.ErrNotExist) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildLinuxSpawn"
+    ]
+  }
+]

@@ -1,0 +1,71 @@
+[
+  {
+    "label": "ask must refuse a seat whose write boundary would only be honoured, as hire does; this is the behaviour before the fix.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif err == nil && !unfenced && granted[fence.SlatFS].Enforcement == fence.Honor && !runsUntested(launcher) {\n",
+    "replace": "\tif false { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_fence_gate_test.go",
+      "internal/peer/engage/ask_kill_test.go",
+      "internal/peer/engage/artifact_gate_test.go",
+      "internal/peer/reaper/reaper_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskRefusesASeatWhoseFenceCollapsedOnVersionDrift"
+    ]
+  },
+  {
+    "label": "ask's --unfenced is the only way past the refusal.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif err == nil && !unfenced && granted[fence.SlatFS].Enforcement == fence.Honor && !runsUntested(launcher) {\n",
+    "replace": "\tif err == nil && granted[fence.SlatFS].Enforcement == fence.Honor && !runsUntested(launcher) { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_fence_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskRunsADriftedSeatOnlyWhenUnfenced"
+    ]
+  },
+  {
+    "label": "--unfenced needs --confirm-unfenced on ask too.",
+    "file": "cmd/peer/result_findings.go",
+    "find": "\tif unfenced != confirmed {\n",
+    "replace": "\tif false && unfenced != confirmed { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_unfenced_test.go",
+      "cmd/peer/ask_artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExtractAskUnfencedFlags"
+    ]
+  },
+  {
+    "label": "a detached --at worker must resolve the same root as its parent, or it never removes the worktree.",
+    "file": "cmd/peer/main.go",
+    "find": "\"PEER_WORKFLOW_PENDING_ROOT\", \"PEER_ASK_AT_WORKTREE_ROOT\", \"PEERROBOTS_LOG_DIR\"} {",
+    "replace": "\"PEER_WORKFLOW_PENDING_ROOT\", \"PEERROBOTS_LOG_DIR\"} {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_unfenced_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskAtWorktreeRootOverride"
+    ]
+  },
+  {
+    "label": "peer_ask must not accept an unfenced argument.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\tFindings       bool            `json:\"findings\"`\n",
+    "replace": "\t\tFindings       bool            `json:\"findings\"`\n\t\tUnfenced       bool            `json:\"unfenced\"` // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/findings_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerAskNeverPassesUnfenced"
+    ]
+  }
+]

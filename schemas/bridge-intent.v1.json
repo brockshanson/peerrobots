@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/bridge-intent.v1.json",
+  "$comment": "schema-version: 1.0.0. FRAGMENT schema: versioned by this annotation rather than by an instance field, per the convention recorded on fence.v1.json.",
+  "title": "Peer Robots Bridge Intent Exchange",
+  "description": "One request or one response crossing the bridge boundary, for any of the five universal intents (consult, delegate, observe, steer, harvest — docs/design/bridge-contract.md §2/§5). A host's wire framing (MCP tools/call, argv, anything else) is a projection of this shape; the contract is that the SEMANTICS here survive the projection. The non-negotiable inherited from mcpserver §6.2, generalized: a refusal or failure is a typed error response, never a success-shaped result whose content describes what went wrong.",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["bridge_intent_version", "kind", "intent", "params"],
+      "properties": {
+        "bridge_intent_version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "1.0.0.",
+          "examples": ["1.0.0"]
+        },
+        "kind": { "const": "request" },
+        "intent": {
+          "type": "string",
+          "enum": ["consult", "delegate", "observe", "steer", "harvest"]
+        },
+        "params": {
+          "description": "Per-intent parameters; the intent/params pairing is enforced by the allOf conditionals below."
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "intent": { "const": "consult" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/consultParams" } } } },
+        { "if": { "properties": { "intent": { "const": "delegate" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/delegateParams" } } } },
+        { "if": { "properties": { "intent": { "const": "observe" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/observeParams" } } } },
+        { "if": { "properties": { "intent": { "const": "steer" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/steerParams" } } } },
+        { "if": { "properties": { "intent": { "const": "harvest" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/harvestParams" } } } }
+      ]
+    },
+    "consultParams": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["seat", "request"],
+      "description": "Exactly the existing peer_ask input schema (mcpserver.go), unchanged — acceptance criterion 2's no-regression mapping. Seat membership is validated against the bridge's declared seat list (seat_unknown), not enumerated here.",
+      "properties": {
+        "seat": { "type": "string" },
+        "request": { "type": "string", "minLength": 1 },
+        "model": {
+          "type": "string",
+          "description": "Optional explicit model; short-circuits env resolution per askseat.ResolveModel precedence (settled, CLAUDE.md §Choosing a model per call)."
+        }
+      }
+    },
+    "delegateParams": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["seat", "brief"],
+      "description": "peer hire's surface. ledger-effect: requires the host environment to pass the hire ledger gate; a sandboxed host that cannot reach bd refuses this tool at the capability layer, which is a conforming narrowing, not a failure.",
+      "properties": {
+        "seat": { "type": "string" },
+        "brief": { "type": "string", "minLength": 1 },
+        "model": { "type": "string" },
+        "voices": { "type": "integer", "minimum": 1, "default": 1 },
+        "parent_bead_id": { "type": "string" },
+        "base_ref": { "type": "string" },
+        "unfenced": { "type": "boolean", "default": false },
+        "confirm_unfenced": { "type": "boolean", "default": false }
+      }
+    },
+    "observeParams": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "description": "Empty = all engagements; engagement_id = one.",
+      "properties": {
+        "engagement_id": { "type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$" }
+      }
+    },
+    "steerParams": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["engagement_id", "action"],
+      "description": "One intent, two actions (bridge-contract.md §2): nudge persists an intervention into a live engagement's thread; promote extends tenure. Lifecycle validation (non-terminal target, continuation-scope rule) is Peer's — a bridge never pre-judges it, it relays lifecycle_invalid.",
+      "properties": {
+        "engagement_id": { "type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$" },
+        "action": { "type": "string", "enum": ["nudge", "promote"] },
+        "message": { "type": "string", "description": "The intervention text. Required for nudge; meaningless for promote." },
+        "bead_id": { "type": "string", "description": "Optional owning bead for promote (G3): engage.Promote warns that a promoted engagement without a bead has no owner once it returns resumable, so the bridge surface must be able to supply one. Meaningless for nudge." }
+      },
+      "allOf": [
+        { "if": { "properties": { "action": { "const": "nudge" } } }, "then": { "required": ["message"] } }
+      ]
+    },
+    "harvestParams": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["engagement_id"],
+      "properties": {
+        "engagement_id": { "type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["bridge_intent_version", "kind", "ok"],
+      "properties": {
+        "bridge_intent_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "kind": { "const": "response" },
+        "intent": { "type": "string", "enum": ["consult", "delegate", "observe", "steer", "harvest"], "description": "Required on ok:true responses (enforced below). Optional on errors (G11): an intent_unsupported error answers a request whose intent string is outside this enum, so the response cannot be forced to echo it." },
+        "ok": { "type": "boolean" },
+        "result": { "description": "Present iff ok. Per-intent shape via the conditionals below." },
+        "error": { "$ref": "#/$defs/error" },
+        "degraded": {
+          "type": "array",
+          "description": "Explicit partial-fulfillment notes (bridge-contract.md §5): informational, never a substitute for a typed error, never an unannounced fallback. Example: an observe served from the registry while the event log was missing.",
+          "items": {
+            "type": "object",
+            "unevaluatedProperties": false,
+            "required": ["capability", "reason"],
+            "properties": {
+              "capability": { "type": "string" },
+              "reason": { "type": "string", "maxLength": 256 }
+            }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "ok": { "const": true } }, "required": ["ok"] }, "then": { "required": ["intent", "result"], "not": { "required": ["error"] } }, "else": { "required": ["error"], "not": { "required": ["result"] } } },
+        { "if": { "properties": { "ok": { "const": true }, "intent": { "const": "consult" } }, "required": ["ok", "intent"] }, "then": { "properties": { "result": { "$ref": "https://peerrobots/schemas/inline-result.v1.json" } } } },
+        { "if": { "properties": { "ok": { "const": true }, "intent": { "const": "delegate" } }, "required": ["ok", "intent"] }, "then": { "properties": { "result": { "$ref": "#/$defs/delegateResult" } } } },
+        { "if": { "properties": { "ok": { "const": true }, "intent": { "const": "observe" } }, "required": ["ok", "intent"] }, "then": { "properties": { "result": { "$ref": "#/$defs/observeResult" } } } },
+        { "if": { "properties": { "ok": { "const": true }, "intent": { "const": "steer" } }, "required": ["ok", "intent"] }, "then": { "properties": { "result": { "$ref": "#/$defs/steerResult" } } } },
+        { "if": { "properties": { "ok": { "const": true }, "intent": { "const": "harvest" } }, "required": ["ok", "intent"] }, "then": { "properties": { "result": { "$ref": "#/$defs/harvestResult" } } } }
+      ]
+    },
+    "error": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["code", "message"],
+      "description": "The closed error taxonomy (bridge-contract.md §5). code is Peer/bridge-authored and load-bearing; message is diagnostic text relayed verbatim to the caller as the explanation they asked for.",
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "capability_unsupported",
+            "intent_unsupported",
+            "seat_unknown",
+            "fence_refusal",
+            "provider_failed",
+            "lifecycle_invalid",
+            "not_found",
+            "transaction_failed",
+            "precondition_failed"
+          ]
+        },
+        "message": { "type": "string" },
+        "capability": {
+          "type": "string",
+          "description": "Required companion for capability_unsupported: which declared-false capability the call needed."
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "code": { "const": "capability_unsupported" } }, "required": ["code"] }, "then": { "required": ["capability"] } }
+      ]
+    },
+    "delegateResult": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["receipt"],
+      "description": "The durable receipt plus, when voices succeeded, their inline bodies — matching peer hire's stdout contract (bead id, then winner bodies).",
+      "properties": {
+        "receipt": { "$ref": "https://peerrobots/schemas/engagement-receipt.v1.json" },
+        "inline_results": {
+          "type": "array",
+          "items": { "$ref": "https://peerrobots/schemas/inline-result.v1.json" }
+        }
+      }
+    },
+    "observeResult": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["engagements"],
+      "description": "A projection of internal/peer/status — the canonical read model. disposition is Snapshot.Disposition's closed set and the ONE classification; a bridge deriving its own triage from lease or registry state is non-conforming.",
+      "properties": {
+        "engagements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "unevaluatedProperties": false,
+            "required": ["engagement_id", "name", "verb", "seat", "state", "disposition"],
+            "properties": {
+              "engagement_id": { "type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$" },
+              "name": { "type": "string" },
+              "verb": { "type": "string", "enum": ["ask", "council", "hire", "harness"] },
+              "seat": { "type": "string" },
+              "state": { "type": "string", "description": "registry.State token." },
+              "disposition": { "type": "string", "enum": ["needs-you", "active", "stale", "recent"] },
+              "last_event_type": { "type": "string", "description": "Boundary-admitted event type token, or the '(unadmitted)' constant." },
+              "last_event_at": { "type": "string", "description": "Boundary-admitted RFC3339 timestamp, or the '(unadmitted)' constant." },
+              "elapsed_seconds": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "steerResult": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["engagement_id", "action", "applied"],
+      "properties": {
+        "engagement_id": { "type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$" },
+        "action": { "type": "string", "enum": ["nudge", "promote"] },
+        "applied": { "const": true, "description": "A steer that was not applied is an error response (lifecycle_invalid), never applied:false." }
+      }
+    },
+    "harvestResult": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["receipt"],
+      "properties": {
+        "receipt": { "$ref": "https://peerrobots/schemas/engagement-receipt.v1.json" },
+        "inline_result": { "$ref": "https://peerrobots/schemas/inline-result.v1.json" }
+      }
+    }
+  }
+}

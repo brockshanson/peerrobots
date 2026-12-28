@@ -1,0 +1,54 @@
+[
+  {
+    "label": "the --json error guard is bypassed, so a verb that fails without its own cli_error leaves MCP only 'exit status 5'.",
+    "file": "cmd/peer/json_error_guard.go",
+    "find": "if !jsonErrorGuardVerbs[verb] || !hasJSONFlag(args) {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/json_error_guard_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJSONVerbsAlwaysWriteOneObjectOnFailure"
+    ]
+  },
+  {
+    "label": "the guard fires on plain-text failures too, adding JSON a human did not ask for.",
+    "file": "cmd/peer/json_error_guard.go",
+    "find": "func hasJSONFlag(args []string) bool {\n",
+    "replace": "func hasJSONFlag(args []string) bool {\n\treturn true\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/json_error_guard_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestGuardLeavesNonJSONFailuresAlone"
+    ]
+  },
+  {
+    "label": "CLI-only advice (peer status, PEER_DEBUG) reaches MCP callers verbatim.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "func mcpAdvice(message string) string { return mcpAdviceReplacer.Replace(message) }",
+    "replace": "func mcpAdvice(message string) string { return message }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/cli_error_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCLIErrorTextReachesMCPInToolTerms"
+    ]
+  },
+  {
+    "label": "positionals followed by help lose the help route",
+    "file": "cmd/peer/main.go",
+    "find": "if !delimited && (last == \"--help\" || last == \"-h\")",
+    "replace": "if !delimited && false && (last == \"--help\" || last == \"-h\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract"
+    ]
+  }
+]

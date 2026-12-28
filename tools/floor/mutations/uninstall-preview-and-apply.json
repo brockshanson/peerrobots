@@ -1,0 +1,145 @@
+[
+  {
+    "label": "uninstall with no --apply is a PREVIEW — the whole 'non-destructive by default' claim is this branch, and a preview that reported correctly while deleting anyway would pass every assertion about its own output",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tif !opts.Apply {\n\t\te.Outcome = OutcomeUnchanged\n\t\te.State = StatePresent",
+    "replace": "\tif false { // MUTATION: the preview branch is dead, every run removes\n\t\te.Outcome = OutcomeUnchanged\n\t\te.State = StatePresent",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallPreviewChangesNothing"
+    ]
+  },
+  {
+    "label": "a run that removed neither the tree nor a registration reports UNCHANGED, not applied — this is stage B's defect in the recovery verb, and two runs both claiming to have mutated the machine make the receipt diff worthless as evidence",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tif removedTree || unreg.Changed() {\n\t\te.Outcome = OutcomeApplied",
+    "replace": "\tif true { // MUTATION: removing nothing reports a mutation\n\t\te.Outcome = OutcomeApplied",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallApplyIsIdempotent"
+    ]
+  },
+  {
+    "label": "a tree that has drifted from the receipt is REFUSED — it holds edits peer-setup did not make, and deleting it is the one mistake this verb cannot take back",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tif drifted && !opts.Force {",
+    "replace": "\tif false { // MUTATION: drift no longer stops a removal",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallRefusesADriftedTree"
+    ]
+  },
+  {
+    "label": "the removal path is DERIVED, never read from the receipt — trusting a receipt's path is what turns a hand-edited or tampered artifact into an arbitrary-deletion primitive, and the bound is the whole meaning of --reset-scope",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "func bridgeRemovalPath(env Env, r Receipt, host string) (string, error) {\n\t_ = r\n\treturn bridgeInstallDir(env, host)\n}",
+    "replace": "func bridgeRemovalPath(env Env, r Receipt, host string) (string, error) {\n\t// MUTATION: the receipt gets to name what is deleted\n\tfor _, e := range r.Entries {\n\t\tif e.Host != host {\n\t\t\tcontinue\n\t\t}\n\t\tfor _, t := range e.Targets {\n\t\t\tif t.Path != \"\" {\n\t\t\t\treturn t.Path, nil\n\t\t\t}\n\t\t}\n\t}\n\treturn bridgeInstallDir(env, host)\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallNeverLeavesTheBridgeDirectory"
+    ]
+  },
+  {
+    "label": "--reset-scope mcp produces a REPORTED entry with a remedy — mcpinstall has no reverse edit, and a scope the operator asked for that produced no entry at all reads as 'there was nothing to do'",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tif opts.Scope.includesMCP() {\n\t\tout.Entries = append(out.Entries, mcpRemovalIsManual(env, r))\n\t}",
+    "replace": "\tif false { // MUTATION: the mcp scope becomes a silent no-op\n\t\tout.Entries = append(out.Entries, mcpRemovalIsManual(env, r))\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallMCPIsReportedNotPerformed"
+    ]
+  },
+  {
+    "label": "an unknown --reset-scope is an ERROR, never a fall-back to the default — 'evertyhing' quietly meaning 'bridges' is a removal the operator did not ask for, in the one verb where that matters most",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tnames := make([]string, 0, len(KnownResetScopes()))",
+    "replace": "\treturn ScopeBridges, nil // MUTATION: a typo silently becomes the default\n\tnames := make([]string, 0, len(KnownResetScopes()))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestParseResetScopeRefusesTheUnknown"
+    ]
+  },
+  {
+    "label": "an uninstall that found nothing SAYS so, and says what it will never touch — silence and 'there was nothing to remove' are different facts, and only one of them is reassuring to someone mid-recovery",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tif len(out.Entries) == 0 {",
+    "replace": "\tif false { // MUTATION: the empty case returns an empty receipt",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallWithNothingInstalledSaysSo"
+    ]
+  },
+  {
+    "label": "the TTY journey builds its plan through the SAME state machine as --preset — the acceptance criterion is that the two modes yield equivalent plans, and a journey that grew a builder of its own would produce an artifact whose digest apply then rejects",
+    "file": "cmd/peer-setup/journey.go",
+    "find": "func (c journeyChoice) plan(env setup.Env, d setup.Detection) (setup.Plan, error) {\n\treturn setup.BuildPlan(env, d, c.Preset)\n}",
+    "replace": "func (c journeyChoice) plan(env setup.Env, d setup.Detection) (setup.Plan, error) {\n\t// MUTATION: the interactive path quietly plans something else\n\treturn setup.BuildPlan(env, d, setup.PresetStandalone)\n}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/journey_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestTTYAndFlagPlansAreIdentical"
+    ]
+  },
+  {
+    "label": "with no terminal the journey refuses BEFORE huh and names the flag form — the rehearsal pinned that version and status degrade honestly under env -i, and dying inside a form library is also non-zero, so exit code alone proves nothing",
+    "file": "cmd/peer-setup/journey.go",
+    "find": "\tif !haveTTY() {",
+    "replace": "\tif false { // MUTATION: the guard is gone; failure moves inside huh",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/journey_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestJourneyDegradesWithoutATTY"
+    ]
+  },
+  {
+    "label": "`journey --preset X` is REFUSED, not silently honoured — the flag and the verb say contradictory things, and picking one for the user is how they learn the wrong model of the tool",
+    "file": "cmd/peer-setup/journey.go",
+    "find": "\tif f.preset != \"\" {",
+    "replace": "\tif false { // MUTATION: --preset is accepted and quietly dropped",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/journey_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestJourneyRefusesPresetRatherThanIgnoringIt"
+    ]
+  },
+  {
+    "label": "journey asks the Windows console",
+    "file": "cmd/peer-setup/journey.go",
+    "find": "if goos == \"windows\" {",
+    "replace": "if goos == \"none\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/journey_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestJourneyOnWindowsAsksTheConsole"
+    ]
+  }
+]

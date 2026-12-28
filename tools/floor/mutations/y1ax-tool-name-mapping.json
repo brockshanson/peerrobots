@@ -1,0 +1,70 @@
+[
+  {
+    "label": "y1ax: captured Gemini write_to_file retains TargetFile as a path-shaped status fact",
+    "file": "internal/peer/driver/gemini/telemetry.go",
+    "find": "case \"write_to_file\":\n\t\treturn toolParameter(params, \"TargetFile\")",
+    "replace": "case \"write_to_file\":\n\t\treturn \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/telemetry_test.go",
+      "internal/peer/driver/gemini/y1ax_tool_name_mapping_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTelemetryMapper_AgyToolCaptureMatchesStatusFixture",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestY1axGeminiRecognizedToolWireMapping"
+    ]
+  },
+  {
+    "label": "y1ax: captured Gemini read_file retains its documented Path key",
+    "file": "internal/peer/driver/gemini/telemetry.go",
+    "find": "case \"read_file\":\n\t\treturn toolParameter(params, \"Path\", \"path\")",
+    "replace": "case \"read_file\":\n\t\treturn \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/y1ax_tool_name_mapping_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestY1axGeminiRecognizedToolWireMapping"
+    ]
+  },
+  {
+    "label": "y1ax: a complete Gemini DONE frame overrides partial ACTIVE parameters",
+    "file": "internal/peer/driver/gemini/telemetry.go",
+    "find": "for key, value := range doneParams {\n\t\t\tparameters[key] = value\n\t\t}",
+    "replace": "for key, value := range doneParams {\n\t\t\tif false {\n\t\t\t\tparameters[key] = value\n\t\t\t}\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/y1ax_tool_name_mapping_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestY1axGeminiRecognizedToolWireMapping"
+    ]
+  },
+  {
+    "label": "y1ax: recorded Codex file_change completions map to path-shaped status facts",
+    "file": "internal/peer/driver/codex/telemetry.go",
+    "find": "case \"command_execution\", \"file_change\":\n\t\t\treturn m.mapToolCompleted(head.Item)",
+    "replace": "case \"command_execution\":\n\t\t\treturn m.mapToolCompleted(head.Item)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/y1ax_tool_name_mapping_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestY1axCodexRecordedFileChangeWireMapping"
+    ]
+  },
+  {
+    "label": "y1ax: status admits the file path emitted by the Gemini mapper",
+    "file": "internal/peer/status/query.go",
+    "find": "if input.FilePath != \"\" {\n\t\treturn input.FilePath, true\n\t}\n\tif input.Parameters.TargetFile != \"\" {\n\t\treturn input.Parameters.TargetFile, true\n\t}\n\treturn \"\", false",
+    "replace": "return \"\", false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/y1ax_tool_name_mapping_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestY1axGeminiGoldenWireReplaySurfacesRecentCalls",
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestY1axCodexFileChangeGoldenWireReplaySurfacesRecentCalls"
+    ]
+  }
+]

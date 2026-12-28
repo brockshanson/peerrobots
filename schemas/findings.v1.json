@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/findings.v1.json",
+  "$comment": "Versioned by schema_version. Stability: within v1 a field is never removed, renamed or narrowed; new optional fields and enum values arrive as MINOR versions, and anything else is a new schema (peer-findings.v2).",
+  "title": "Peer Robots structured findings",
+  "description": "What `peer result <engagement-id> --findings` prints: the findings a verify-style answer reported, parsed from the single fenced json block that `peer ask --findings` asks the seat to end with. The raw answer is never edited; response names it by digest. A deploy gate reads status first: parsed with an empty findings array means the seat reported none, while unparseable and no_answer carry findings null, so neither can be mistaken for a clean result.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "schema_version", "engagement_id", "turn", "status", "response", "findings"],
+  "properties": {
+    "schema": { "const": "peer-findings.v1" },
+    "schema_version": { "description": "1.0.0: the first version.", "type": "string", "pattern": "^1\\.\\d+\\.\\d+$", "examples": ["1.0.0"] },
+    "engagement_id": { "type": "string", "minLength": 1 },
+    "turn": { "type": "integer", "minimum": 1 },
+    "status": {
+      "description": "parsed: findings holds every finding (possibly none). unparseable: the answer had no single valid findings block; error says why. no_answer: the turn captured no response.",
+      "enum": ["parsed", "unparseable", "no_answer"]
+    },
+    "error": { "description": "Why the answer could not be parsed. Present exactly when status is not parsed.", "type": "string", "minLength": 1 },
+    "response": {
+      "description": "The raw answer the findings came from, unchanged in its blob. Null when status is no_answer.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sha256", "bytes"],
+          "properties": {
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "bytes": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ]
+    },
+    "findings": {
+      "description": "Null unless status is parsed.",
+      "oneOf": [
+        { "type": "null" },
+        { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "parsed" } } },
+      "then": { "properties": { "findings": { "type": "array" }, "response": { "type": "object" } }, "not": { "required": ["error"] } },
+      "else": { "required": ["error"], "properties": { "findings": { "type": "null" } } }
+    }
+  ],
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "file", "line", "claim"],
+      "properties": {
+        "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+        "file": { "description": "Repo-relative path, or null when the claim has no file.", "type": ["string", "null"], "minLength": 1 },
+        "line": { "description": "1-based line in file, or null. Never set without a file.", "type": ["integer", "null"], "minimum": 1 },
+        "claim": { "type": "string", "minLength": 1 },
+        "evidence": { "type": "string" },
+        "confidence": { "enum": ["high", "medium", "low"] }
+      }
+    }
+  }
+}

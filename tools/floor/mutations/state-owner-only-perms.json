@@ -1,0 +1,43 @@
+[
+  {
+    "label": "an older 0644 stream heals on its next write \u2014 without the tighten call every install made before the 0600 default stays readable forever",
+    "file": "internal/peer/event/event.go",
+    "find": "\tif err := stateroot.Tighten(w.path); err != nil {",
+    "replace": "\tif err := error(nil); err != nil { // MUTATION: existing stream never tightened",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/perms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestAppendTightensExistingStream"
+    ]
+  },
+  {
+    "label": "Tighten actually drops group and other bits \u2014 a no-op Tighten leaves every pre-existing root and stream readable while every caller believes it healed them",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "\treturn os.Chmod(path, perm&^0o077)\n",
+    "replace": "\treturn nil // MUTATION: Tighten tightens nothing\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/perms_test.go",
+      "internal/peer/event/perms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestEnsureTightensExistingRoot",
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestAppendTightensExistingStream"
+    ]
+  },
+  {
+    "label": "Ensure tightens a root that already exists \u2014 MkdirAll leaves an existing directory's mode alone, so without this call every root created before the 0700 default stays listable",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "\tif err := Tighten(root); err != nil {",
+    "replace": "\tif err := error(nil); err != nil { // MUTATION: existing root never tightened",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/perms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestEnsureTightensExistingRoot"
+    ]
+  }
+]

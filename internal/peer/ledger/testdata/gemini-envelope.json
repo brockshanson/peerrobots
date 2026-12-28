@@ -1,0 +1,37 @@
+{
+  "envelope_version": "2.0.0",
+  "engagement_id": "eng_01kzcht5c3wj0dbhm5v0wvvghk",
+  "turn": 1,
+  "seat": "gemini",
+  "driver_tier": "process",
+  "status": "success",
+  "continuation": {
+    "kind": "conversation",
+    "id": "57a5f521-1365-4d95-afef-65d947023a6c"
+  },
+  "model": {
+    "requested": "gemini-3.6-flash-low",
+    "observed": "Gemini 3.6 Flash (Low)",
+    "verification": "observed",
+    "source": "agy_log_file"
+  },
+  "usage": {
+    "availability": "reported",
+    "input": 47333,
+    "output": 2102,
+    "thinking": 0,
+    "cache_read": 159092,
+    "cache_write": null,
+    "cost_micros": null
+  },
+  "fence": {},
+  "fence_basis": "applied",
+  "response": {
+    "sha256": "d976a7e7ec495e4c20ab1c3f7b61bde3a5eaf78e9ff7bfa2afa8b8783e163b5e",
+    "store": "peerrobots-blobs",
+    "blob_path": ".peerrobots/blobs/sha256/d976a7e7ec495e4c20ab1c3f7b61bde3a5eaf78e9ff7bfa2afa8b8783e163b5e.raw",
+    "bytes": 6073
+  },
+  "started_at": "2026-08-06T22:06:29Z",
+  "ended_at": "2026-08-06T22:06:44Z"
+}

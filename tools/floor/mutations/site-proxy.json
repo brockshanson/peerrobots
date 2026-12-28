@@ -1,0 +1,119 @@
+[
+  {
+    "label": "the proxy needs its password",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "[]byte(want)) != 1 {",
+    "replace": "[]byte(want)) == 2 { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/siteproxy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestEverythingElseIsRefused"
+    ]
+  },
+  {
+    "label": "the proxy allows listed sites only",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "if !slices.Contains(p.cfg.Hosts, host) {",
+    "replace": "if len(p.cfg.Hosts) == 0 { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/siteproxy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestEverythingElseIsRefused"
+    ]
+  },
+  {
+    "label": "the proxy allows port 443 only",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "if err != nil || port != \"443\" {",
+    "replace": "if err != nil || port == \"\" { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/siteproxy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestEverythingElseIsRefused"
+    ]
+  },
+  {
+    "label": "the proxy refuses a site that answers with a private address",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "\t\tif !public(a) {",
+    "replace": "\t\tif !a.IsValid() { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/siteproxy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestEverythingElseIsRefused"
+    ]
+  },
+  {
+    "label": "closing the proxy cuts open tunnels",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "\tfor c := range p.open {\n\t\t_ = c.Close()\n\t}\n",
+    "replace": "\t// MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/siteproxy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestCloseCutsOpenTunnels"
+    ]
+  },
+  {
+    "label": "a site on this machine's own network is dialed",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "if onNetwork(nearby, a) {",
+    "replace": "if onNetwork(nearby, a) && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/limits_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestThisMachinesOwnNetworksAreRefused"
+    ]
+  },
+  {
+    "label": "unfinished connections are not capped",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "newCappedListener(l, maxConnections)",
+    "replace": "newCappedListener(l, 100*maxConnections)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/limits_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestUnfinishedConnectionsAreCapped"
+    ]
+  },
+  {
+    "label": "a closed connection keeps its slot",
+    "file": "internal/peer/siteproxy/limits.go",
+    "find": "\tdefer c.release()\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/limits_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestUnfinishedConnectionsAreCapped"
+    ]
+  },
+  {
+    "label": "one silent address holds up the rest",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "time.Duration(i) * dialStagger",
+    "replace": "time.Duration(i) * setupTimeout",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/limits_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestASilentAddressDoesNotHoldUpTheOthers"
+    ]
+  }
+]

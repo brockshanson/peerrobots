@@ -1,0 +1,77 @@
+[
+  {
+    "label": "A failpoint selector with @N fires on the Nth hit only; counting every hit as a match fires the first one.",
+    "file": "internal/peer/failpoint/failpoint_enabled.go",
+    "find": "\thit := occurrenceCounter.bySpec[spec] == occurrence\n",
+    "replace": "\thit := occurrenceCounter.bySpec[spec] >= 1 || occurrence < 0 // MUTATION: every hit fires\n",
+    "runner": "go",
+    "tags": [
+      "failpoint"
+    ],
+    "specs": [
+      "internal/peer/failpoint/failpoint_enabled_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/failpoint.TestOccurrenceSelectorFiresOnlyOnSelectedHit"
+    ]
+  },
+  {
+    "label": "A crashed registry.Create leaves its lock; once that lock is stale a later Create of the same id must take it over instead of failing forever.",
+    "file": "internal/peer/registry/registry.go",
+    "find": "\t\t} else if ops.staleTakeover {\n",
+    "replace": "\t\t} else if false && ops.staleTakeover { // MUTATION: stale locks are never broken\n",
+    "runner": "go",
+    "tags": [
+      "failpoint"
+    ],
+    "specs": [
+      "internal/peer/statecheck/create_failpoint_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/statecheck.TestCreateCrashBeforePublishRecoversAfterStaleLock"
+    ]
+  },
+  {
+    "label": "Each registry write failpoint must be wired where the sweep crashes the process; a dropped Hit after the rename leaves that crash case unexercised and the sweep must notice.",
+    "file": "internal/peer/registry/registry.go",
+    "find": "afterRename := func() { failpoint.Hit(failpoint.RegistryUpdateAfterRename) }",
+    "replace": "afterRename := func() { /* MUTATION: after-rename failpoint removed */ }",
+    "runner": "go",
+    "tags": [
+      "failpoint",
+      "stress"
+    ],
+    "specs": [
+      "internal/peer/statecheck/sweep_failpoint_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/statecheck.TestSweepFailpoints"
+    ]
+  },
+  {
+    "label": "The parent sweep reads only registry rows, and a row that vanishes between ReadDir and Load is skipped. With both guards gone, a lease sidecar removed mid-sweep becomes a load error.",
+    "file": "internal/peer/reaper/parent.go",
+    "find": "\t\tif e.IsDir() || !registry.IsRowFileName(name) {\n\t\t\tcontinue\n\t\t}\n\t\tid := name[:len(name)-len(\".json\")]\n\t\trow, err := opts.loadRow(opts.RegistryRoot, id)\n\t\tif err != nil {\n\t\t\tif errors.Is(err, fs.ErrNotExist) {\n\t\t\t\tcontinue\n\t\t\t}",
+    "replace": "\t\tif e.IsDir() || len(name) < 5 || name[len(name)-5:] != \".json\" { // MUTATION: sidecars are rows\n\t\t\tcontinue\n\t\t}\n\t\tid := name[:len(name)-len(\".json\")]\n\t\trow, err := opts.loadRow(opts.RegistryRoot, id)\n\t\tif err != nil {\n\t\t\tif false && errors.Is(err, fs.ErrNotExist) { // MUTATION: a vanished entry is a load error\n\t\t\t\tcontinue\n\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/statecheck/parent_sweep_finding_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/statecheck.TestParentSweepIgnoresDisappearedLeaseSidecar"
+    ]
+  },
+  {
+    "label": "A mutation entry's build tags must reach go test; dropping them runs the untagged package, where a build-tagged spec does not exist.",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    if tags:\n        cmd += ['-tags', ','.join(tags)]\n",
+    "replace": "    if tags:\n        pass  # MUTATION: tags dropped\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms tagged Go entries pass their build tags and get their own baseline"
+    ]
+  }
+]

@@ -1,0 +1,145 @@
+[
+  {
+    "label": "the threat model cites a test that does not exist.",
+    "file": "docs/reference/threat-model.md",
+    "find": "`internal/peer/engage/attachments_test.go:TestAttachmentOutsideWorkspaceNamesGivenPathAndResolvedRoot`",
+    "replace": "`internal/peer/engage/attachments_test.go:TestAttachmentOutsideWorkspaceRenamed`",
+    "runner": "go",
+    "specs": [
+      "security_docs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots.TestThreatModelRowsCiteRunnableTests"
+    ]
+  },
+  {
+    "label": "a mitigated threat row cites no test.",
+    "file": "docs/reference/threat-model.md",
+    "find": "| mitigated | `internal/peer/denygate/denygate_test.go:TestInsecurePermissionsRefuseStart`. Unix only. |",
+    "replace": "| mitigated | Unix only. |",
+    "runner": "go",
+    "specs": [
+      "security_docs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots.TestThreatModelRowsCiteRunnableTests"
+    ]
+  },
+  {
+    "label": "the release renames its SBOM and the download guide still names the old file.",
+    "file": "tools/release/attest.py",
+    "find": "SBOM_NAME = 'SBOM.spdx.json'",
+    "replace": "SBOM_NAME = 'peer.spdx.json'",
+    "runner": "go",
+    "specs": [
+      "security_docs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots.TestSecurityDocsNameTheAttestedReleaseFiles"
+    ]
+  },
+  {
+    "label": "attest accepts a linked module that go.sum at the release commit does not list.",
+    "file": "tools/release/attest.py",
+    "find": "if (dep['path'], dep['version'], dep['sum']) not in go_sum:",
+    "replace": "if False:  # MUTATION",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest refuses a module that is not in go.sum at the release commit"
+    ]
+  },
+  {
+    "label": "attest accepts a release file whose hash no longer matches SHA256SUMS.",
+    "file": "tools/release/attest.py",
+    "find": "if sha256_file(dist / name) != digest:",
+    "replace": "if False:  # MUTATION",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest refuses a release directory whose SHA256SUMS does not match"
+    ]
+  },
+  {
+    "label": "attest accepts a binary whose build info names another platform than its archive.",
+    "file": "tools/release/attest.py",
+    "find": "if (goos, goarch) != (m.group(1), m.group(2)):",
+    "replace": "if False:  # MUTATION",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest refuses a binary built for another platform than its archive"
+    ]
+  },
+  {
+    "label": "attest accepts the unstamped repository URL outside a rehearsal.",
+    "file": "tools/release/attest.py",
+    "find": "        if not allow_placeholders:\n",
+    "replace": "        if False:  # MUTATION\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest refuses an unstamped repository URL unless rehearsing"
+    ]
+  },
+  {
+    "label": "the SBOM is stamped with the wall clock instead of the release commit time.",
+    "file": "tools/release/attest.py",
+    "find": "creationInfo=dict(created=iso(epoch)",
+    "replace": "creationInfo=dict(created=iso(time.time())",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest writes an SBOM and provenance that cover every release file"
+    ]
+  },
+  {
+    "label": "provenance leaves the SBOM out of its subjects.",
+    "file": "tools/release/attest.py",
+    "find": "if p.name not in (SUMS_NAME, SIG_NAME, PROVENANCE_NAME)]",
+    "replace": "if p.name not in (SUMS_NAME, SIG_NAME, PROVENANCE_NAME, SBOM_NAME)]",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest writes an SBOM and provenance that cover every release file"
+    ]
+  },
+  {
+    "label": "attest accepts a release tag whose signature git cannot verify.",
+    "file": "tools/release/attest.py",
+    "find": "    tag_evidence = verify_tag(repo, tag)",
+    "replace": "    tag_evidence = ''  # MUTATION: unsigned release tag accepted",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest refuses an unsigned release tag before writing artifacts"
+    ]
+  },
+  {
+    "label": "attest emits an SPDX document without its required data license.",
+    "file": "tools/release/attest.py",
+    "find": "return dict(spdxVersion='SPDX-2.3', dataLicense='CC0-1.0', SPDXID='SPDXRef-DOCUMENT',",
+    "replace": "return dict(spdxVersion='SPDX-2.3', SPDXID='SPDXRef-DOCUMENT',",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest writes an SBOM and provenance that cover every release file"
+    ]
+  }
+]

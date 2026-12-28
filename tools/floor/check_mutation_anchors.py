@@ -1,0 +1,567 @@
+#!/usr/bin/env python3
+"""Fail when a mutation table's source anchor no longer matches exactly once.
+
+This is deliberately separate from mutate_engine.py. The engine validates an
+anchor only for entries selected by a changed test file; this checker scans the
+whole table on every floor run, so a dormant entry cannot rot invisibly.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+# See mutate_engine.py: isolated Python intentionally has no ambient module
+# path, so the sibling module is named explicitly rather than relying on cwd.
+script_dir = os.path.dirname(os.path.abspath(__file__))
+if script_dir not in sys.path:
+    sys.path.insert(0, script_dir)
+from mutation_anchors import check_anchor
+
+def package_dir(relpath):
+    directory = os.path.dirname(relpath) or "."
+    normalized = os.path.normpath(directory).replace(os.sep, "/")
+    return "." if normalized == "." else "./" + normalized
+
+
+def is_go_source(entry):
+    return isinstance(entry.get("file"), str) and entry["file"].endswith(".go")
+
+
+def configured_go_bin():
+    """Match floor's mutation runner precedence when invoked directly too."""
+    return os.environ.get("FLOOR_MUTATE_GO_CMD") or os.environ.get("GO_BIN") or "go"
+
+
+def resolve_entry_cwd(repo_root, entry):
+    """Resolve the engine's optional, repo-confined working directory."""
+    root = os.path.realpath(repo_root)
+    rel = entry.get("cwd")
+    if rel in (None, "", "."):
+        return root
+    if not isinstance(rel, str) or os.path.isabs(rel):
+        raise ValueError("entry cwd must be a repo-relative path")
+    resolved = os.path.realpath(os.path.join(root, rel))
+    if resolved != root and not resolved.startswith(root + os.sep):
+        raise ValueError(f"entry cwd {rel!r} escapes the repo root")
+    if not os.path.isdir(resolved):
+        raise ValueError(f"entry cwd {rel!r} is not a directory under the repo root")
+    return resolved
+
+
+def go_targets(repo_root, entry, entry_cwd=None):
+    file_path = entry["file"]
+    if not isinstance(file_path, str):
+        raise ValueError("Go entry file must be a path string")
+    root = os.path.realpath(repo_root)
+    entry_cwd = entry_cwd or resolve_entry_cwd(root, entry)
+    paths = [file_path] if is_go_source(entry) else []
+    specs = entry.get("specs", [])
+    if not isinstance(specs, list) or not all(isinstance(spec, str) for spec in specs):
+        raise ValueError("Go entry specs must be an array of paths")
+    paths.extend(specs)
+    targets = []
+    for relpath in paths:
+        directory = os.path.realpath(os.path.join(root, os.path.dirname(relpath) or "."))
+        target = os.path.relpath(directory, entry_cwd).replace(os.sep, "/")
+        if target == ".":
+            target = "."
+        elif not target.startswith("."):
+            target = "./" + target
+        if target not in targets:
+            targets.append(target)
+    if not targets:
+        raise ValueError("Go entry needs a Go source file or at least one spec")
+    return tuple(sorted(targets))
+
+
+class ToolchainFailure(Exception):
+    """A compiler could not run, so no individual mutant is to blame."""
+
+    def __init__(self, tool, error):
+        super().__init__(error)
+        self.tool = tool
+        self.error = error
+
+
+def first_line(result, tool):
+    lines = (result.stderr or "").splitlines() + (result.stdout or "").splitlines()
+    if tool == "node":
+        for line in lines:
+            stripped = line.strip()
+            if re.match(r"^\w*Error: ", stripped):
+                return stripped
+    elif tool == "go":
+        for line in lines:
+            stripped = line.strip()
+            if re.match(r"^\S+\.go:\d+:\d+: ", stripped):
+                return stripped
+    diagnostics = [
+        line.strip()
+        for line in lines
+        if line.strip() and ": " in line and not line.startswith(("go:", "FAIL "))
+    ]
+    return diagnostics[0] if diagnostics else next(
+        (line.strip() for line in lines if line.strip()),
+        "compiler exited without diagnostic output",
+    )
+
+
+def compile_go(repo_root, entry, mutated=None, goos=None):
+    try:
+        root = os.path.realpath(repo_root)
+        entry_cwd = resolve_entry_cwd(root, entry)
+        compile_cwd = os.path.realpath(entry_cwd)
+        targets = go_targets(root, entry, compile_cwd)
+        go_bin = configured_go_bin()
+        env = dict(os.environ)
+        env["PWD"] = compile_cwd
+        if goos:
+            env["GOOS"] = goos
+        with tempfile.TemporaryDirectory(prefix="mutation-anchor-compile-") as temp_dir:
+            overlay_path = None
+            if mutated is not None:
+                source_path = os.path.realpath(os.path.join(root, entry["file"]))
+                mutated_path = os.path.realpath(os.path.join(temp_dir, os.path.basename(entry["file"])))
+                with open(mutated_path, "w", encoding="utf-8") as mutated_file:
+                    mutated_file.write(mutated)
+                overlay_path = os.path.join(temp_dir, "overlay.json")
+                with open(overlay_path, "w", encoding="utf-8") as overlay_file:
+                    json.dump({"Replace": {source_path: mutated_path}}, overlay_file)
+            for index, target in enumerate(targets):
+                output_dir = os.path.join(temp_dir, f"package-{index}")
+                os.mkdir(output_dir)
+                command = [go_bin, "test", "-c", "-o", output_dir + os.sep, "-vet=off"]
+                if entry.get("tags"):
+                    command.extend(["-tags", ",".join(entry["tags"])])
+                if overlay_path is not None:
+                    command.extend(["-overlay", overlay_path])
+                command.append(target)
+                result = subprocess.run(
+                    command,
+                    cwd=compile_cwd,
+                    capture_output=True,
+                    text=True,
+                    timeout=600,
+                    env=env,
+                )
+                if result.returncode != 0:
+                    return first_line(result, "go")
+    except FileNotFoundError as exc:
+        raise ToolchainFailure("go", f"go toolchain is unavailable: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ToolchainFailure("go", f"go toolchain timed out: {exc}") from exc
+    except (KeyError, OSError, TypeError, UnicodeError, ValueError, subprocess.SubprocessError) as exc:
+        return str(exc)
+    return None
+
+
+def compile_javascript(repo_root, entry, mutated):
+    suffix = os.path.splitext(entry.get("file", ""))[1].lower()
+    if entry.get("runner", "jest") != "jest" or suffix not in (".js", ".mjs", ".cjs"):
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="mutation-anchor-check-") as temp_dir:
+            source_path = os.path.join(temp_dir, "mutated" + suffix)
+            is_module = suffix == ".js" and javascript_module(repo_root, entry["file"])
+            if is_module:
+                with open(os.path.join(temp_dir, "package.json"), "w", encoding="utf-8") as package_file:
+                    json.dump({"type": "module"}, package_file)
+            with open(source_path, "w", encoding="utf-8") as source_file:
+                source_file.write(mutated)
+            result = subprocess.run(
+                ["node", "--check", source_path],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+    except FileNotFoundError as exc:
+        raise ToolchainFailure("node", f"node toolchain is unavailable: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ToolchainFailure("node", f"node toolchain timed out: {exc}") from exc
+    except (KeyError, OSError, TypeError, UnicodeError, ValueError, json.JSONDecodeError, subprocess.SubprocessError) as exc:
+        return str(exc)
+    return None if result.returncode == 0 else first_line(result, "node")
+
+
+def compile_python(mutated):
+    """Syntax-check a Python mutant in scratch space, never in the source tree."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="mutation-anchor-py-check-") as temp_dir:
+            source_path = os.path.join(temp_dir, "mutated.py")
+            with open(source_path, "w", encoding="utf-8") as source_file:
+                source_file.write(mutated)
+            result = subprocess.run(
+                [sys.executable, "-m", "py_compile", source_path],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+    except FileNotFoundError as exc:
+        raise ToolchainFailure("python", f"python toolchain is unavailable: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ToolchainFailure("python", f"python toolchain timed out: {exc}") from exc
+    except (OSError, TypeError, UnicodeError, ValueError, subprocess.SubprocessError) as exc:
+        return str(exc)
+    return None if result.returncode == 0 else first_line(result, "python")
+
+
+def host_goos(entry_cwd):
+    """Ask the same selected Go binary that will compile the mutant."""
+    try:
+        result = subprocess.run(
+            [configured_go_bin(), "env", "GOOS"],
+            cwd=entry_cwd,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env={**os.environ, "PWD": entry_cwd},
+        )
+    except FileNotFoundError as exc:
+        raise ToolchainFailure("go", f"go toolchain is unavailable: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ToolchainFailure("go", f"go toolchain timed out: {exc}") from exc
+    if result.returncode != 0:
+        raise ToolchainFailure("go", f"go toolchain could not report GOOS: {first_line(result, 'go')}")
+    return result.stdout.strip()
+
+
+def javascript_module(repo_root, relpath):
+    root = os.path.realpath(repo_root)
+    directory = os.path.realpath(os.path.join(root, os.path.dirname(relpath)))
+    while os.path.commonpath((root, directory)) == root:
+        package_path = os.path.join(directory, "package.json")
+        try:
+            with open(package_path, encoding="utf-8") as package_file:
+                return json.load(package_file).get("type") == "module"
+        except FileNotFoundError:
+            pass
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"cannot read {package_path}: {exc}") from exc
+        parent = os.path.dirname(directory)
+        if parent == directory or os.path.commonpath((root, parent)) != root:
+            break
+        directory = parent
+    return False
+
+
+def changed_paths(repo_root, base_ref):
+    """Return the candidate paths since base_ref, or raise a named failure.
+
+    Compile-checking every registered mutant is useful at release time, but it
+    is needlessly expensive for a lane.  The lane claim concerns the code and
+    tests it changed, so select an entry when either its guarded source file
+    or one of the specs it relies on changed in the candidate range.
+    """
+    result = subprocess.run(
+        ["git", "-C", repo_root, "diff", "--name-only", f"{base_ref}...HEAD"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        detail = first_line(result, "git")
+        raise ValueError(f"cannot determine paths changed since {base_ref}: {detail}")
+    return {path for path in result.stdout.splitlines() if path}
+
+
+def entry_changed(entry, paths):
+    """Whether an entry's guarded file or any declared spec changed."""
+    return entry.get("file") in paths or bool(set(entry.get("specs", [])) & paths)
+
+
+def check(repo_root, compile_mutants=False, changed_since=None):
+    """Return a stable result for every invalid, non-unique, or duplicate table entry."""
+    mutation_dir = os.path.join(repo_root, "tools", "floor", "mutations")
+    failures = []
+    checked = 0
+    go_groups = {}
+    failed_toolchains = set()
+    declarations = {}
+    changed = None
+    compile_checked = 0
+
+    if changed_since is not None:
+        try:
+            changed = changed_paths(repo_root, changed_since)
+        except ValueError as exc:
+            return {
+                "ok": False,
+                "checked": checked,
+                "compile": bool(compile_mutants),
+                "compile_scope": "changed",
+                "compile_checked": compile_checked,
+                "rotted": [{"table": "<git>", "label": "changed-entry selection", "error": str(exc)}],
+            }
+
+    def record_toolchain_failure(failure):
+        if failure.tool in failed_toolchains:
+            return
+        failed_toolchains.add(failure.tool)
+        failures.append({
+            "table": "<toolchain>",
+            "label": failure.tool,
+            "error": failure.error,
+        })
+
+    if not os.path.isdir(mutation_dir):
+        return {
+            "ok": True,
+            "checked": checked,
+            "rotted": failures,
+            "compile": bool(compile_mutants),
+            "compile_scope": "changed" if changed is not None else ("all" if compile_mutants else "none"),
+            "compile_checked": compile_checked,
+        }
+
+    for filename in sorted(os.listdir(mutation_dir)):
+        if not filename.endswith(".json"):
+            continue
+        table_path = os.path.join(mutation_dir, filename)
+        try:
+            with open(table_path, encoding="utf-8") as table_file:
+                entries = json.load(table_file)
+        except (OSError, json.JSONDecodeError) as exc:
+            failures.append(
+                {
+                    "table": filename,
+                    "label": "<table>",
+                    "error": f"cannot load mutation table: {exc}",
+                }
+            )
+            continue
+
+        if not isinstance(entries, list):
+            failures.append(
+                {
+                    "table": filename,
+                    "label": "<table>",
+                    "error": "mutation table must contain an array of entries",
+                }
+            )
+            continue
+
+        for index, entry in enumerate(entries):
+            checked += 1
+            label = entry.get("label", "<unlabeled>") if isinstance(entry, dict) else "<invalid entry>"
+            if not isinstance(entry, dict):
+                failures.append(
+                    {
+                        "table": filename,
+                        "label": label,
+                        "error": f"entry {index} is not an object",
+                    }
+                )
+                continue
+
+            signature = json.dumps(entry, sort_keys=True, separators=(",", ":"))
+            first = declarations.get(signature)
+            if first is not None:
+                failures.append({
+                    "table": filename,
+                    "label": label,
+                    "error": f"duplicate mutation already declared in {first[0]} entry {first[1]}",
+                })
+                continue
+            declarations[signature] = (filename, index + 1)
+
+            anchor = check_anchor(repo_root, entry)
+            if anchor["error"]:
+                failure = {
+                    "table": filename,
+                    "label": label,
+                    "error": anchor["error"],
+                }
+                if anchor.get("file") is not None:
+                    failure["file"] = anchor["file"]
+                if "matches" in anchor:
+                    failure["matches"] = anchor["matches"]
+                failures.append(failure)
+                continue
+
+            should_compile_entry = compile_mutants and (changed is None or entry_changed(entry, changed))
+            if not should_compile_entry:
+                continue
+            compile_checked += 1
+            replace = entry.get("replace")
+            if not isinstance(replace, str):
+                failures.append({
+                    "table": filename,
+                    "label": label,
+                    "error": "mutant does not compile",
+                    "detail": "entry needs a string replace field",
+                })
+                continue
+            runner = entry.get("runner", "jest")
+            if runner == "go":
+                try:
+                    entry_cwd = resolve_entry_cwd(repo_root, entry)
+                    go_targets(repo_root, entry, entry_cwd)
+                except (KeyError, ValueError) as exc:
+                    failures.append({
+                        "table": filename,
+                        "label": label,
+                        "error": "mutant does not compile",
+                        "detail": str(exc),
+                    })
+                    continue
+                goos = entry.get("goos")
+                system = re.search(r"_(windows|linux|darwin)\.go$", entry["file"])
+                compile_goos = system[1] if system else None
+                if goos:
+                    try:
+                        compile_goos = host_goos(entry_cwd)
+                    except ToolchainFailure as exc:
+                        record_toolchain_failure(exc)
+                        continue
+                    if compile_goos not in goos:
+                        continue
+                source_package = (
+                    ("source", os.path.realpath(os.path.join(repo_root, os.path.dirname(entry["file"]) or ".")))
+                    if is_go_source(entry)
+                    else ("specs", go_targets(repo_root, entry, entry_cwd))
+                )
+                go_groups.setdefault((entry_cwd, compile_goos, source_package, tuple(entry.get("tags") or ())), []).append((filename, label, entry, anchor["original"]))
+            else:
+                suffix = os.path.splitext(entry.get("file", ""))[1].lower()
+                if suffix == ".py":
+                    if "python" in failed_toolchains:
+                        continue
+                    try:
+                        baseline = compile_python(anchor["original"])
+                    except ToolchainFailure as exc:
+                        record_toolchain_failure(exc)
+                        continue
+                    if baseline:
+                        continue
+                    try:
+                        detail = compile_python(anchor["original"].replace(entry["find"], replace))
+                    except ToolchainFailure as exc:
+                        record_toolchain_failure(exc)
+                        continue
+                elif "node" in failed_toolchains:
+                    continue
+                else:
+                    try:
+                        baseline = compile_javascript(repo_root, entry, anchor["original"])
+                    except ToolchainFailure as exc:
+                        record_toolchain_failure(exc)
+                        continue
+                    if baseline:
+                        continue
+                    mutated = anchor["original"].replace(entry["find"], replace)
+                    try:
+                        detail = compile_javascript(repo_root, entry, mutated)
+                    except ToolchainFailure as exc:
+                        record_toolchain_failure(exc)
+                        continue
+                if detail:
+                    failures.append({
+                        "table": filename,
+                        "label": label,
+                        "error": "mutant does not compile",
+                        "detail": detail,
+                    })
+
+    for (entry_cwd, compile_goos, _, _), entries in go_groups.items():
+        if "go" in failed_toolchains:
+            continue
+        baseline_entry = dict(entries[0][2])
+        baseline_entry["specs"] = list(dict.fromkeys(
+            spec for _, _, entry, _ in entries for spec in entry.get("specs", [])
+        ))
+        try:
+            baseline = compile_go(repo_root, baseline_entry, goos=compile_goos)
+        except ToolchainFailure as exc:
+            record_toolchain_failure(exc)
+            continue
+        if baseline:
+            for filename, label, _, _ in entries:
+                failures.append({
+                    "table": filename,
+                    "label": label,
+                    "error": "baseline does not compile",
+                    "detail": baseline,
+                })
+            continue
+        source_entry = next(((entry, original) for _, _, entry, original in entries if is_go_source(entry)), None)
+        if source_entry:
+            entry, original = source_entry
+            try:
+                control = compile_go(repo_root, entry, original + "\nconst mutationOverlayPositiveControl =\n", goos=compile_goos)
+            except ToolchainFailure as exc:
+                record_toolchain_failure(exc)
+                continue
+            if control is None:
+                for filename, label, candidate, _ in entries:
+                    if is_go_source(candidate):
+                        failures.append({
+                            "table": filename,
+                            "label": label,
+                            "error": "overlay positive control did not fail",
+                            "detail": "Go did not reject a deliberately invalid overlay; mutation compilation is untrustworthy",
+                        })
+                continue
+        for filename, label, entry, original in entries:
+            if not is_go_source(entry):
+                continue
+            mutated = original.replace(entry["find"], entry["replace"])
+            try:
+                detail = compile_go(repo_root, entry, mutated, goos=compile_goos)
+            except ToolchainFailure as exc:
+                record_toolchain_failure(exc)
+                break
+            if detail:
+                failures.append({
+                    "table": filename,
+                    "label": label,
+                    "error": "mutant does not compile",
+                    "detail": detail,
+                })
+
+    result = {
+        "ok": not failures,
+        "checked": checked,
+        "rotted": failures,
+        "compile": bool(compile_mutants),
+        "compile_scope": "changed" if changed is not None else ("all" if compile_mutants else "none"),
+        "compile_checked": compile_checked,
+    }
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true", help="emit the result object as JSON")
+    parser.add_argument("--compile", action="store_true", help="check that each mutant compiles without modifying the source tree")
+    parser.add_argument(
+        "--changed-since",
+        metavar="BASE",
+        help="with --compile, compile only entries whose source file or specs changed since BASE",
+    )
+    parser.add_argument("repo_root", nargs="?", default=".", help="repository root (default: current directory)")
+    args = parser.parse_args()
+
+    if args.changed_since and not args.compile:
+        parser.error("--changed-since requires --compile")
+
+    result = check(os.path.abspath(args.repo_root), args.compile, args.changed_since)
+    if args.json:
+        print(json.dumps(result, indent=2, sort_keys=True))
+    elif result["ok"]:
+        print(f"mutation anchors: ok ({result['checked']} entries checked)")
+
+    if not result["ok"]:
+        for failure in result["rotted"]:
+            detail = f": {failure['detail']}" if failure.get("detail") else ""
+            print(
+                f"mutation anchors: {failure['table']} [{failure['label']}]: {failure['error']}{detail}",
+                file=sys.stderr,
+            )
+
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

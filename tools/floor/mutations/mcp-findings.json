@@ -1,0 +1,47 @@
+[
+  {
+    "label": "peer_ask must pass --findings when findings is true.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tif args.Findings {\n\t\targv = append(argv, \"--findings\")\n\t}\n",
+    "replace": "",
+    "runner": "go",
+    "specs": ["internal/peer/mcpserver/findings_tool_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerAskPassesFindingsOnlyWhenAsked"]
+  },
+  {
+    "label": "an unparseable findings document is an answer, not a tool error.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "&& !metadataOnlyRecordedResult && !findingsResult &&",
+    "replace": "&& !metadataOnlyRecordedResult && !(findingsResult && false) &&",
+    "runner": "go",
+    "specs": ["internal/peer/mcpserver/findings_tool_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerResultFindingsReturnsTheDocumentFaithfully"]
+  },
+  {
+    "label": "only a findings document may pass a failed exit through; any other failure stays an error.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "&& decodeErr == nil && structured[\"schema\"] == findings.Schema",
+    "replace": "&& decodeErr == nil && findings.Schema != \"\"",
+    "runner": "go",
+    "specs": ["internal/peer/mcpserver/findings_tool_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerResultFindingsNeverLaundersAnUnrelatedFailure"]
+  },
+  {
+    "label": "findings takes no paging arguments.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\t\t\t\treturn nil, errors.New(\"findings takes no paging arguments\")\n",
+    "replace": "\t\t\t\t_ = 0 // MUTATION\n",
+    "runner": "go",
+    "specs": ["internal/peer/mcpserver/findings_tool_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerResultFindingsRefusesPaging"]
+  },
+  {
+    "label": "peer_result's output schema must admit findings.v1.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "OutputSchema: cliOutputSchema(peerAskOutputSchemaRef, peerFindingsOutputSchemaRef),",
+    "replace": "OutputSchema: cliOutputSchema(peerAskOutputSchemaRef),",
+    "runner": "go",
+    "specs": ["internal/peer/mcpserver/presentation_contract_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolContractsDeclareOutputSchemasAndAnnotations"]
+  }
+]

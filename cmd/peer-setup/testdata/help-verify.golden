@@ -1,0 +1,13 @@
+usage: peer-setup verify [--preset <name>] [--receipt <path>] [--json]
+
+Check this machine's capabilities and write a receipt of the methods,
+commands, and outcomes. Runs the capabilities it checks.
+
+  --preset <name>     standalone | claude | codex | all-hosts
+                      (default: whatever detect recommends here)
+  --receipt <path>    receipt destination
+                      (default: ~/.peerrobots/setup-receipt.json); a receipt
+                      apply wrote there is kept, not replaced
+  --json              machine-readable receipt
+
+An unhealthy or unauthorized capability returns exit 5.

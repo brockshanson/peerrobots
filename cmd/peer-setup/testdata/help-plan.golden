@@ -1,0 +1,13 @@
+usage: peer-setup plan [--preset <name>] [--out <path>] [--include-host-wide] [--json]
+
+Compute an install plan. Changes nothing except the requested artifact.
+The artifact carries a digest; apply refuses a plan edited after writing.
+Always runs the installed host CLIs, as detect --probe does.
+
+  --preset <name>     standalone | claude | codex | all-hosts
+                      (default: whatever detect recommends here)
+  --out <path>        write the frozen plan artifact
+  --include-host-wide when CLAUDE_CONFIG_DIR or CODEX_HOME isolates the run,
+                      still record seat paths in the host-wide file GUI-launched
+                      peer reads (skipped by default)
+  --json              machine-readable plan

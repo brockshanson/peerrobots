@@ -1,0 +1,15 @@
+[
+  {
+    "label": "`peer install mcp` prints the command a user pastes into their own host config \u2014 if it stops rewriting os.Executable's result to the opt path, the printed snippet carries the versioned Cellar path and the pasted config breaks on the next `brew upgrade`",
+    "file": "cmd/peer/main.go",
+    "find": "\tcommand = brewpath.Stable(command)",
+    "replace": "\t_ = brewpath.Stable(command) // MUTATION: runInstallMCP skips the Homebrew opt-path rewrite",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/install_mcp_remedy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestInstallMCPUsesHomebrewOptPathNotVersionedKeg"
+    ]
+  }
+]

@@ -1,0 +1,3 @@
+Two bugs.
+1. cart.go:42 lets a coupon be applied twice.
+2. cart.go:57 rounds the total before tax.

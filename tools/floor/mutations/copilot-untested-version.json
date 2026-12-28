@@ -1,0 +1,67 @@
+[
+  {
+    "label": "a Copilot hire on Windows, measured on no version, must not start as merely untested.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": " || (d.cfg.Platform == \"windows\" && !d.cfg.WorkspaceWrite)",
+    "replace": " || d.cfg.Platform == \"windows\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestUntestedVersionWarningOnlyWhenTheVersionIsTheOnlyProblem"
+    ]
+  },
+  {
+    "label": "an unreadable Copilot version is not merely an untested one.",
+    "file": "internal/peer/driver/copilot/versioncheck.go",
+    "find": "\tif installed == \"\" || installed == copilotVersionMeasured {\n\t\treturn \"\"",
+    "replace": "\tif installed == copilotVersionMeasured {\n\t\treturn \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestUntestedVersionWarningOnlyWhenTheVersionIsTheOnlyProblem"
+    ]
+  },
+  {
+    "label": "the stored Copilot result must carry the untested-version warning.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif env != nil && d.untested != \"\" {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestEveryTurnOnAnUntestedVersionCarriesTheWarning"
+    ]
+  },
+  {
+    "label": "the advice names the tested Copilot version",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\"Run npm install -g @github/copilot@\"+copilotVersionMeasured+\", or",
+    "replace": "\"Run copilot update\"+\", or",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestUntestedVersionWarningOnlyWhenTheVersionIsTheOnlyProblem"
+    ]
+  },
+  {
+    "label": "an agy newer than the tested one is not told to update",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tif v.Newer {\n\t\tfix = ",
+    "replace": "\tif false { // MUTATION\n\t\tfix = ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestUntestedVersionWarningOnlyWhenTheVersionIsTheOnlyProblem"
+    ]
+  }
+]

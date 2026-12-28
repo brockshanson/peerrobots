@@ -1,0 +1,626 @@
+[
+  {
+    "label": "x8xt land: the landed voice is removed by default",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "case v.EngagementID == plan.voice.EngagementID && !keep:",
+    "replace": "case false && v.EngagementID == plan.voice.EngagementID && !keep:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_HappyPaths"
+    ]
+  },
+  {
+    "label": "x8xt land: --keep-worktree keeps the landed voice",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "case v.EngagementID == plan.voice.EngagementID && !keep:",
+    "replace": "case v.EngagementID == plan.voice.EngagementID:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_HappyPaths"
+    ]
+  },
+  {
+    "label": "x8xt land: the landed branch is deleted with git branch -d",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := landDeleteContained(ctx, preview.RepositoryRoot, ref, current, preview.BaseRef, baseOID); err != nil {",
+    "replace": "if err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_HappyPaths"
+    ]
+  },
+  {
+    "label": "x8xt land: a dirty or refused removal keeps the worktree and land still succeeds",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "entry.Message = \"kept: changed after archiving: \" + err.Error()\n\t\t\treturn nil",
+    "replace": "return err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_GitRefusalKeepsTheLandedWorktreeWithAReason"
+    ]
+  },
+  {
+    "label": "x8xt land: a crash after removal resumes into the branch delete",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "entry.Detail, entry.Archive = \"absent_archived\", prior.Archive\n\t\tif tree.Disposition == \"archive_and_remove\" {",
+    "replace": "entry.Detail, entry.Archive = \"absent_archived\", prior.Archive\n\t\tif false && tree.Disposition == \"archive_and_remove\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_CrashBetweenRemovalAndBranchDeleteResumes"
+    ]
+  },
+  {
+    "label": "x8xt land: only an untracked response marker is removed",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if _, err := os.Lstat(marker); err == nil && tracked == \"\" {",
+    "replace": "if _, err := os.Lstat(marker); err == nil && (tracked == \"\" || true) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_hire_closeout_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPHireCloseoutE2E"
+    ]
+  },
+  {
+    "label": "x8xt reap: a branch on another non-hire local branch is merged",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if refs, err := worktree.DirectNonHireBranches(ctx, opts.RepoRoot, tip); err == nil && len(refs) > 0 {",
+    "replace": "if refs, err := worktree.DirectNonHireBranches(ctx, opts.RepoRoot, tip); err == nil && len(refs) > 0 && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneVerdicts"
+    ]
+  },
+  {
+    "label": "x8xt reap: a branch with no commits beyond its recorded base is removable",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "err == nil && count == \"0\" {",
+    "replace": "err == nil && count == \"never\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneVerdicts"
+    ]
+  },
+  {
+    "label": "x8xt reap: unmerged worktrees are kept without --force",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\t\tif !opts.Force {\n",
+    "replace": "\t\tif false {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneVerdicts"
+    ]
+  },
+  {
+    "label": "x8xt reap: --force deletes the bundled unmerged branch",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if err := reapDeleteWithPins(ctx, opts.RepoRoot, \"refs/heads/\"+branch, tip, pins); err != nil {",
+    "replace": "if err := error(nil); err != nil || len(pins) < 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneVerdicts"
+    ]
+  },
+  {
+    "label": "x8xt reap: a dirty tree is kept even with --force",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\tif st.Dirty {\n",
+    "replace": "\tif st.Dirty && !opts.Force {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneVerdicts"
+    ]
+  },
+  {
+    "label": "x8xt reap: --dry-run changes nothing",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\tif opts.DryRun {\n",
+    "replace": "\tif false && opts.DryRun {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneDryRunChangesNothingAndASecondRunIsANoOp"
+    ]
+  },
+  {
+    "label": "x8xt reap: every entry reports its size on disk",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "SizeBytes: reapDirSize(path)}",
+    "replace": "SizeBytes: 0}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneVerdicts"
+    ]
+  },
+  {
+    "label": "x8xt reap: terminal MCP hires are reaped",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if preserveMCPCustody(opts.RegistryRoot, row) {\n\t\tif !row.State.Terminal() {",
+    "replace": "if preserveMCPCustody(opts.RegistryRoot, row) {\n\t\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3MCPReapersPreserveCustody"
+    ]
+  },
+  {
+    "label": "x8xt mcp: a removed landed worktree is a successful land",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "status != \"kept\" && status != \"absent\" && status != \"removed\"",
+    "replace": "status != \"kept\" && status != \"absent\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLandAcceptUsesSealedPreviewID"
+    ]
+  },
+  {
+    "label": "x8xt r2: HEAD resolves in the repo root's own worktree",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\tif opts.BaseRef == \"HEAD\" {\n\t\tif ref, err := reapGit(",
+    "replace": "\tif false && opts.BaseRef == \"HEAD\" {\n\t\tif ref, err := reapGit(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneResolvesHEADInTheRepoRootWorktree"
+    ]
+  },
+  {
+    "label": "x8xt r2: the unmerged reason names the nearest non-hire branch",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "err == nil && convErr == nil && n < ahead {",
+    "replace": "err == nil && convErr == nil && false && n < ahead {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneNamesTheNearestBranchAndProvesContentAgainstIt"
+    ]
+  },
+  {
+    "label": "x8xt r2: landed content is also proved against the nearest branch",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\tif nearest != opts.BaseRef {\n",
+    "replace": "\tif false && nearest != opts.BaseRef {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneNamesTheNearestBranchAndProvesContentAgainstIt"
+    ]
+  },
+  {
+    "label": "x8xt r2: --force rechecks the checkout after archiving",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if err := reapCheckoutOnTip(ctx, opts.RepoRoot, path, branch, tip); err != nil {\n\t\t\tentry.Outcome = WorktreeReapSkipped",
+    "replace": "if err := error(nil); err != nil {\n\t\t\tentry.Outcome = WorktreeReapSkipped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneForceRefusesABranchThatMovedAfterArchiving"
+    ]
+  },
+  {
+    "label": "x8xt r2: --force deletes the branch only at its archived tip",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "fmt.Fprintf(&script, \"delete %s %s\\n\", ref, tip)",
+    "replace": "fmt.Fprintf(&script, \"delete %s\\n\", ref)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneForceRefusesABranchThatMovedAfterArchiving"
+    ]
+  },
+  {
+    "label": "x8xt r2: a terminal MCP hire needs confirmed stop evidence",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if why := reapMCPStopUnconfirmed(opts, row); why != \"\" {",
+    "replace": "if why := \"\"; why != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3MCPReapSkipsTerminalVoicesWithoutConfirmedStop"
+    ]
+  },
+  {
+    "label": "x8xt r2: status probes take no optional locks",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "runPhysicalGit(ctx, path, \"--no-optional-locks\", \"-c\", \"core.untrackedCache=false\", \"status\"",
+    "replace": "runPhysicalGit(ctx, path, \"-c\", \"core.untrackedCache=false\", \"status\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneDryRunLeavesTheWorktreeIndexAlone"
+    ]
+  },
+  {
+    "label": "x8xt r2: a removed landed worktree's receipt says where its ignored files are",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\t\tentry.Message = \"removed; its files, ignored files included, are in \" + prior.Archive.TarPath\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_HappyPaths"
+    ]
+  },
+  {
+    "label": "x8xt r3: land refuses hidden tracked bytes at the final removal boundary",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := worktree.RefuseHiddenOrDirty(ctx, preview.RepositoryRoot, tree.Path); err != nil {",
+    "replace": "if err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_TrackedBytesHiddenAfterArchivingKeepTheWorktree"
+    ]
+  },
+  {
+    "label": "x8xt r3: forced reap refuses hidden tracked bytes at the final removal boundary",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if err := worktree.RefuseHiddenOrDirty(ctx, opts.RepoRoot, path); err != nil {",
+    "replace": "if err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneForceRefusesTrackedBytesHiddenAfterArchiving"
+    ]
+  },
+  {
+    "label": "x8xt r3: forced reap rechecks that the lane ref is direct before deleting it",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if err := reapRefIsDirect(ctx, opts.RepoRoot, \"refs/heads/\"+branch); err != nil {\n\t\t\tentry.Outcome = WorktreeReapSkipped",
+    "replace": "if err := error(nil); err != nil {\n\t\t\tentry.Outcome = WorktreeReapSkipped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneForceRechecksTheLaneRefBeforeDeleting"
+    ]
+  },
+  {
+    "label": "x8xt r3: a terminal MCP hire needs a recorded worker-stopped fact",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\tif stopped == nil {\n",
+    "replace": "\tif false && stopped == nil {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3MCPReapWaitsForTheWorkerStoppedFact"
+    ]
+  },
+  {
+    "label": "x8xt r3: a worker publishes its stopped fact after its supervisor handle stops",
+    "file": "internal/peer/engage/ask.go",
+    "find": "if err := supervisor.RecordWorkerStopped(opts.RegistryRoot, row.EngagementID, time.Now()); err != nil && opts.Stderr != nil {",
+    "replace": "if err := error(nil); err != nil && opts.Stderr != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3MCPReapWaitsForTheWorkerStoppedFact"
+    ]
+  },
+  {
+    "label": "peer reap --dry-run must not be parsed as a live reap; treating it as --force-free live mode removes worktrees during a listing",
+    "file": "cmd/peer/reap_cmd.go",
+    "find": "\t\tcase \"--dry-run\":\n\t\t\tflag = &parsed.DryRun\n",
+    "replace": "\t\tcase \"--dry-run\":\n\t\t\tflag = new(bool)\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/reap_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunReap_DryRunThenReapMatchSchema"
+    ]
+  },
+  {
+    "label": "x8xt r4: kill refuses hidden tracked bytes before removing a voice worktree",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if err := worktree.RefuseHiddenOrDirty(ctx, opts.RepoRoot, *row.Workdir); err != nil {",
+    "replace": "if err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRemoveVoiceWorktreeRefusesHiddenTrackedBytes"
+    ]
+  },
+  {
+    "label": "x8xt bundles: an unmerged lane gets a thin bundle of only its unique commits",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "revs = append(revs, \"^\"+base[1])",
+    "replace": "_ = base",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/archive_thin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDoInWritesAThinBundleOfOnlyTheUniqueCommits"
+    ]
+  },
+  {
+    "label": "x8xt bundles: a lane another branch contains gets no bundle",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "\tif containedIn != \"\" {\n\t\tbundlePath = \"\"\n\t} else {",
+    "replace": "\tif false {\n\t\tbundlePath = \"\"\n\t} else {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/archive_thin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDoInSkipsTheBundleWhenAnotherBranchContainsTheTip"
+    ]
+  },
+  {
+    "label": "x8xt bundles: landed cleanup atomically verifies the containing branch it relied on",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "\t\tprotocol += \"verify \" + archive.ContainedIn + \" \" + archive.ContainedInOID + \"\\n\"\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/archive_thin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDestroyLandedRefusesWhenTheContainingBranchMoved"
+    ]
+  },
+  {
+    "label": "x8xt bundles: land recovery re-checks the containing branch instead of a bundle",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if contained, err := landIsAncestor(ctx, repoRoot, prior.HeadOID, prior.Archive.ContainedIn); err != nil || !contained {",
+    "replace": "if contained, err := landIsAncestor(ctx, repoRoot, prior.HeadOID, prior.Archive.ContainedIn); err != nil || (!contained && false) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_RecoveryRefusesWhenTheContainingBranchNoLongerHoldsTheTip"
+    ]
+  },
+  {
+    "label": "x8xt thin: an unmerged lane must keep a bundle of its unique commits; dropping it leaves the lane's commits nowhere",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "\tif containedIn != \"\" {\n\t\tbundlePath = \"\"\n",
+    "replace": "\tif true {\n\t\tbundlePath = \"\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/worktree_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDo_PreservesBundleAndUntrackedContent_W9"
+    ]
+  },
+  {
+    "label": "x8xt thin: forced deletion atomically pins every branch the thin bundle's prerequisites need",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\t\tfmt.Fprintf(&script, \"verify %s %s\\n\", pin[0], pin[1])\n",
+    "replace": "\t\t_ = pin\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneForceKeepsTheLaneWhenTheBundlePrerequisiteLosesItsBranch"
+    ]
+  },
+  {
+    "label": "x8xt thin: land deletes the lane only while the base still holds it, in one transaction",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "fmt.Sprintf(\"verify %s %s\\n\", baseRef, baseOID) + ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_LaneDeletionHoldsTheContainingBranch"
+    ]
+  },
+  {
+    "label": "x8xt thin: a symbolic alias of a lane is not custody",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "if len(fields) == 2 && !strings.HasPrefix(fields[0], \"refs/heads/hire/\") {",
+    "replace": "if len(fields) >= 2 && !strings.HasPrefix(fields[0], \"refs/heads/hire/\") {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/archive_thin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDoInBundlesALaneReachableOnlyThroughASymbolicAlias"
+    ]
+  },
+  {
+    "label": "x8xt thin: kill reuses an archive only after verifying its manifest",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if _, verifyErr := worktree.VerifyArchiveManifest(ctx, opts.RepoRoot, manifest); verifyErr != nil {",
+    "replace": "if verifyErr := error(nil); verifyErr != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestExistingKillArchiveRequiresAVerifiedManifest"
+    ]
+  },
+  {
+    "label": "x8xt thin r3: prerequisite containment is computed against one ref snapshot",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "\"merge-base\", \"--is-ancestor\", fields[0], ref[1]",
+    "replace": "\"merge-base\", \"--is-ancestor\", fields[0], ref[0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/archive_thin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestBundlePrerequisitePinsUseOneRefSnapshot"
+    ]
+  },
+  {
+    "label": "x8xt thin r3: landed cleanup pins a thin bundle's prerequisites in its transaction",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "\t\t\tprotocol += \"verify \" + pin[0] + \" \" + pin[1] + \"\\n\"\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/archive_thin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDestroyLandedVerifiesThinBundlePrerequisitePins"
+    ]
+  },
+  {
+    "label": "x8xt thin r3: land's git ignores replace refs and grafts",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "append([]string{\"--no-optional-locks\", \"--no-replace-objects\", \"-c\", seatfile.NoHooks, \"-C\", dir}, args...)...)\n\tcmd.Env = append(os.Environ(), \"GIT_NO_REPLACE_OBJECTS=1\", \"GIT_GRAFT_FILE=\"+os.DevNull)",
+    "replace": "append([]string{\"--no-optional-locks\", \"-C\", dir}, args...)...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_ReplaceRefsCannotFakeContainmentForBranchDeletion"
+    ]
+  },
+  {
+    "label": "x8xt thin r3: reap refuses a repository with grafts",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if err := worktree.UnsafeHistory(ctx, opts.RepoRoot); err != nil {\n\t\treturn nil, fmt.Errorf(\"reaper: %w\", err)",
+    "replace": "if err := worktree.UnsafeHistory(ctx, opts.RepoRoot); err != nil && false {\n\t\treturn nil, fmt.Errorf(\"reaper: %w\", err)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneRefusesARepositoryWithGrafts"
+    ]
+  },
+  {
+    "label": "x8xt thin r3: land keeps the landed worktree in a repository with grafts",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := worktree.UnsafeHistory(ctx, preview.RepositoryRoot); err != nil {",
+    "replace": "if err := worktree.UnsafeHistory(ctx, preview.RepositoryRoot); err != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_GraftsKeepTheLandedWorktree"
+    ]
+  },
+  {
+    "label": "x8xt thin r3: kill refuses removal in a repository with grafts",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if err := worktree.UnsafeHistory(ctx, opts.RepoRoot); err != nil {\n\t\treturn result, err",
+    "replace": "if err := worktree.UnsafeHistory(ctx, opts.RepoRoot); err != nil && false {\n\t\treturn result, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRemoveVoiceWorktreeRefusesARepositoryWithGrafts"
+    ]
+  },
+  {
+    "label": "x8xt thin r3: landed cleanup refuses when no branch holds a bundle prerequisite",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "\t\tpins, err := BundlePrerequisitePins(ctx, root, archive.BundlePath)\n\t\tif err != nil {\n\t\t\treturn finishError(\"prepare\", err)\n\t\t}",
+    "replace": "\t\tpins, _ := BundlePrerequisitePins(ctx, root, archive.BundlePath)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/prune_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapPruneLandedContentPinsThinBundlePrerequisites"
+    ]
+  },
+  {
+    "label": "x8xt thin r3: a HEAD-based landing proof does not double-verify the branch HEAD names",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "if pin[0] == p.baseRef || (p.baseRef == \"HEAD\" && pin[0] == p.baseHead) {",
+    "replace": "if pin[0] == p.baseRef {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/archive_thin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDestroyLandedWithAThinBundleAgainstHEAD"
+    ]
+  },
+  {
+    "label": "x8xt thin r4: a no-bundle archive on the base ref requires the base to still be at the containing OID",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "} else if archive.ContainedInOID != p.baseRefOID {",
+    "replace": "} else if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/archive_thin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestDestroyLandedRefusesAnABAMoveOfTheContainingBase"
+    ]
+  }
+]

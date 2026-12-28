@@ -1,0 +1,15 @@
+[
+  {
+    "label": "review asks keep every changed post-change text file alongside review.diff",
+    "file": "cmd/peer/ask_review.go",
+    "find": "\tfor i, path := range postPaths {\n\t\tdata, err := reviewPostChangeBytes(workspace, review.EndCommit, head, path)",
+    "replace": "\tfor i, path := range []string{} { // MUTATION: drop post-change attachments\n\t\tdata, err := reviewPostChangeBytes(workspace, review.EndCommit, head, path)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_review_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskReviewAttachesDiffPostChangeFilesAndNotesBinary"
+    ]
+  }
+]

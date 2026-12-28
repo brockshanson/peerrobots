@@ -1,0 +1,184 @@
+[
+  {
+    "label": "a stored file with other bytes is refused",
+    "file": "internal/peer/seatstore/store.go",
+    "find": "\t\tcase sha != want:",
+    "replace": "\t\tcase sha != want && false: // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestEveryKindOfChangeIsRefused"
+    ]
+  },
+  {
+    "label": "a copy that changed while its version was read is not kept",
+    "file": "internal/peer/seatstore/store.go",
+    "find": "\tif err := st.Verify(); err != nil {\n\t\treturn Entry{}, err\n\t}\n\te := st.Entry\n",
+    "replace": "\te := st.Entry // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestKeepRefusesACopyThatChangedWhileItsVersionWasRead"
+    ]
+  },
+  {
+    "label": "an untested version is kept only when asked",
+    "file": "cmd/peer/seat_cmd.go",
+    "find": "\tif !ok && !p.acceptUntested {",
+    "replace": "\tif false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/seat_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSeatStoreUpgradeRollbackRemove"
+    ]
+  },
+  {
+    "label": "a stored agy must have its recorded bytes when it starts",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\tb.wantSHA = want\n",
+    "replace": "\t_ = want // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestStoredAgyNeverFallsBackToPATH"
+    ]
+  },
+  {
+    "label": "a changed stored package does not start on a later turn",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif err := stored.Verify(); err != nil {",
+    "replace": "\tif err := error(nil); err != nil { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestStoredCopilotRunsItsOwnPackageAndNode"
+    ]
+  },
+  {
+    "label": "a checked copy is saved without peer's marker",
+    "file": "internal/peer/seatstore/store.go",
+    "find": " || rel == agyfreeze.OwnerFile {",
+    "replace": " { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/store_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestACodexSavedFromACheckedCopyRunsAgain"
+    ]
+  },
+  {
+    "label": "a copy saved with the marker can be copied again",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "err == nil && rel == OwnerFile {",
+    "replace": "false && err == nil { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/store_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestACodexSavedWithTheMarkerRunsOnlyWithItsOwnFiles"
+    ]
+  },
+  {
+    "label": "only the top-level marker is left out of a copy",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "if _, err := os.Lstat(dst); err == nil && rel == OwnerFile {",
+    "replace": "if filepath.Base(rel) == OwnerFile { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/store_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestACodexSavedWithTheMarkerRunsOnlyWithItsOwnFiles"
+    ]
+  },
+  {
+    "label": "a marker saved in an entry does not count as a change",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "saved != \"\" && copied[agyfreeze.OwnerFile] == \"\"",
+    "replace": "false && saved != \"\" /* MUTATION */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/store_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestACodexSavedWithTheMarkerRunsOnlyWithItsOwnFiles"
+    ]
+  },
+  {
+    "label": "a saved copy with the marker still has its other files checked",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\t\tcopied[agyfreeze.OwnerFile] = saved\n",
+    "replace": "\t\treturn nil // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/store_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestACodexSavedWithTheMarkerRunsOnlyWithItsOwnFiles"
+    ]
+  },
+  {
+    "label": "a Codex from OpenAI's installer starts",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "if CodexAlias(srcRoot, src) {",
+    "replace": "if CodexAlias(srcRoot, \"\") {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestCodexFromOpenAIsInstallerIsPinnedAndSaved"
+    ]
+  },
+  {
+    "label": "a Codex from OpenAI's installer is saved",
+    "file": "internal/peer/seatstore/store.go",
+    "find": "case agyfreeze.CodexAlias(src, p):",
+    "replace": "case agyfreeze.CodexAlias(src, \"\"):",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestCodexFromOpenAIsInstallerIsPinnedAndSaved"
+    ]
+  },
+  {
+    "label": "only a link at the top of the package is left out",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "if path != filepath.Join(root, \"codex\") {",
+    "replace": "if filepath.Base(path) != \"codex\" {",
+    "runner": "go",
+    "specs": [
+      "internal/agyfreeze/codex_alias_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/agyfreeze.TestOnlyTheLinkOfOpenAIsInstallerIsLeftOut"
+    ]
+  },
+  {
+    "label": "only a link to the package's own program is left out",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "return err == nil && target == \"bin/codex\"",
+    "replace": "return err == nil && target != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/agyfreeze/codex_alias_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/agyfreeze.TestOnlyTheLinkOfOpenAIsInstallerIsLeftOut"
+    ]
+  }
+]

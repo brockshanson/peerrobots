@@ -1,0 +1,1 @@
+{"argv": ["re:^--prompt=cassette:signed-out"], "stdout_file": "signed-out.stdout", "stderr_file": "signed-out.stderr", "exit": 1}

@@ -1,0 +1,109 @@
+[
+  {
+    "label": "D1: README panel sample must match actual offline output",
+    "file": "README.md",
+    "find": "   again  peer result v2f5bx",
+    "replace": "   warning  fence unavailable\n   again  peer result v2f5bx",
+    "runner": "go",
+    "goos": [
+      "darwin"
+    ],
+    "specs": [
+      "cmd/peer/readme_receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReadmePanelSampleMatchesOutput"
+    ]
+  },
+  {
+    "label": "D2: stranger install does not pin a stale v0 release",
+    "file": "README.md",
+    "find": "git checkout v1.0.0\nexport PATH=\"$HOME/.local/bin:$PATH\"\nmake install",
+    "replace": "git checkout v0.31.0\nexport PATH=\"$HOME/.local/bin:$PATH\"\nmake install",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/readme_receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReadmeStrangerArrivalContract"
+    ]
+  },
+  {
+    "label": "D3: stranger adds the install directory to PATH before installing",
+    "file": "README.md",
+    "find": "export PATH=\"$HOME/.local/bin:$PATH\"\nmake install",
+    "replace": "make install\nexport PATH=\"$HOME/.local/bin:$PATH\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/readme_receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReadmeStrangerArrivalContract"
+    ]
+  },
+  {
+    "label": "D4: public README names the ruled MIT license",
+    "file": "README.md",
+    "find": "Released under the MIT license; see [LICENSE](LICENSE).",
+    "replace": "All rights reserved.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/readme_receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReadmeStrangerArrivalContract"
+    ]
+  },
+  {
+    "label": "D1: readback carries reported token usage without inventing currency",
+    "file": "cmd/peer/layout.go",
+    "find": "\treturn groupDigits(*c.Tokens) + \" tokens\"",
+    "replace": "\treturn \"tokens unavailable\" // MUTATION: hide the recorded total",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/readme_receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReadmeOfflineReceiptAndUsage"
+    ]
+  },
+  {
+    "label": "D1: published README cannot point to excluded agent instructions",
+    "file": "README.md",
+    "find": "[Development and tests](TESTING.md)",
+    "replace": "[Agent instructions](AGENTS.md), [development and tests](TESTING.md)",
+    "runner": "go",
+    "specs": [
+      "internal/snapshot/readme_links_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/snapshot.TestPublishedReadmeRelativeLinksResolve"
+    ]
+  },
+  {
+    "label": "D1: published README links resolve in curated tree",
+    "file": "README.md",
+    "find": "(docs/verify-a-download.md)",
+    "replace": "(docs/verify-a-missing-download.md)",
+    "runner": "go",
+    "specs": [
+      "internal/snapshot/readme_links_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/snapshot.TestPublishedReadmeRelativeLinksResolve"
+    ]
+  },
+  {
+    "label": "a page under docs links only to files that the public copy holds",
+    "file": "docs/windows/support.md",
+    "find": "so use `peer hire codex`.\n",
+    "replace": "so use `peer hire codex`.\n[notes](../design/copilot-spike-2026-12-06.md)\n",
+    "runner": "go",
+    "specs": [
+      "internal/snapshot/readme_links_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/snapshot.TestPublishedDocsRelativeLinksResolve"
+    ]
+  }
+]

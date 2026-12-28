@@ -1,0 +1,15 @@
+[
+  {
+    "label": "floor must run the whole-table anchor checker and preserve its failed receipt",
+    "file": "tools/floor/floor.sh",
+    "find": "  case \"${FLOOR_MUTATION_COMPILE:-changed}\" in\n",
+    "replace": "  case \"off\" in # MUTATION: bypass changed-entry mutant compilation\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation-anchors.test.js"
+    ],
+    "expect_fail": [
+      "whole-table mutation anchors floor compile-checks changed entries by default, allows an explicit loud opt-out, and records the failure"
+    ]
+  }
+]

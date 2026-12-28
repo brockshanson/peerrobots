@@ -1,0 +1,146 @@
+[
+  {
+    "label": "a failed lane capture cannot remain a successful voice",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\t\tif env.Status == envelope.StatusSuccess {\n\t\t\tenv.Status = envelope.StatusError\n\t\t\tenv.Error = &envelope.Error{\n\t\t\t\tCode:    \"worktree_capture_failed\",\n\t\t\t\tMessage: captureFailure,\n\t\t\t}\n\t\t} else if env.Error != nil {\n\t\t\tenv.Error.Message = fmt.Sprintf(\"%s; additionally, %s\", env.Error.Message, captureFailure)\n\t\t} else {\n\t\t\tenv.Error = &envelope.Error{Code: \"worktree_capture_failed\", Message: captureFailure}\n\t\t}",
+    "replace": "\t\t_ = captureFailure // MUTATION: capture failure leaves the provider success intact",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_CaptureLockFailsVoiceAndPreservesResponse",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResumeHire_MultiVoiceCaptureLockParentElectsCleanVoice"
+    ]
+  },
+  {
+    "label": "a capture-failed voice must make the hire command non-zero",
+    "file": "cmd/peer/main.go",
+    "find": "\t\tanyFailed = anyFailed || (voice.Failed && !voice.Refused)",
+    "replace": "\t\tanyFailed = false // MUTATION: failed capture voice is ignored",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireCommand_CaptureLockFailsVoice"
+    ]
+  },
+  {
+    "label": "detached parent records the stale-lock reason",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\treturn fmt.Sprintf(\"%s: stale index.lock %s (mtime %s, predates seat start %s); not removed\", base, lockPath, mtime, started)",
+    "replace": "\t\treturn fmt.Sprintf(\"%s: index.lock %s (mtime %s, predates seat start %s); not removed\", base, lockPath, mtime, started) // MUTATION: stale diagnosis lost",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_CaptureLockedVoicePersistsFailure"
+    ]
+  },
+  {
+    "label": "a current-seat lock is not called stale",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif info.ModTime().Before(seatStartedAt) {",
+    "replace": "\tif info.ModTime().After(seatStartedAt) { // MUTATION: invert stale-lock ordering",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_CaptureLockNewerThanSeatStartIsReported"
+    ]
+  },
+  {
+    "label": "capture failure preserves an earlier error code",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\t\t} else if env.Error != nil {\n\t\t\tenv.Error.Message = fmt.Sprintf(\"%s; additionally, %s\", env.Error.Message, captureFailure)\n\t\t}",
+    "replace": "\t\t} else if env.Error != nil {\n\t\t\tenv.Error = &envelope.Error{Code: \"worktree_capture_failed\", Message: captureFailure} // MUTATION: earlier error classification discarded\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_CaptureLockPreservesEarlierInvokeFailure"
+    ]
+  },
+  {
+    "label": "failed voice lines retain their capture reason",
+    "file": "cmd/peer/main.go",
+    "find": "\t\t\treason = fmt.Sprintf(\" reason=%q\", v.Envelope.Error.Message)",
+    "replace": "\t\t\treason = \"\" // MUTATION: hide failed voice reason",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireCommand_CaptureLockFailsVoice"
+    ]
+  },
+  {
+    "label": "failed capture responses remain visible on stdout",
+    "file": "cmd/peer/main.go",
+    "find": "v.Envelope.Status == envelope.StatusSuccess || uncaptured",
+    "replace": "v.Envelope.Status == envelope.StatusSuccess /* MUTATION: discard uncaptured response */",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireCommand_CaptureLockFailsVoice"
+    ]
+  },
+  {
+    "label": "an empty lock remains owned while the seat process may still be live",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\tif opts.ProcessTreeExited != nil && !opts.ProcessTreeExited() {\n\t\treturn \"\", nil\n\t}",
+    "replace": "\tif false && opts.ProcessTreeExited != nil && !opts.ProcessTreeExited() { // MUTATION: recover while a seat process may be live\n\t\treturn \"\", nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRecoverCaptureIndexLock_RefusesLiveSeatProcess"
+    ]
+  },
+  {
+    "label": "a non-empty index lock is never treated as the sandbox's discarded lock",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\tif info.Size() != 0 {\n\t\treturn \"\", nil\n\t}",
+    "replace": "\tif false && info.Size() != 0 { // MUTATION: recover a non-empty lock\n\t\treturn \"\", nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRecoverCaptureIndexLock_RefusesNonEmptyLock"
+    ]
+  },
+  {
+    "label": "only the lane's trusted git-admin index lock may be removed",
+    "file": "internal/peer/engage/capture.go",
+    "find": "worktree.LinkedWorktreeIndexLockPath(ctx, opts.RepoRoot, workdir)\n\tif err",
+    "replace": "filepath.Join(opts.RepoRoot, \".git\", \"index.lock\"), ctx.Err()\n\tif err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRecoverCaptureIndexLock_RefusesOutsideLaneGitDir"
+    ]
+  },
+  {
+    "label": "only a lock created after this seat started is eligible for recovery",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\tif !info.ModTime().After(opts.StartedAt) {\n\t\treturn \"\", nil\n\t}",
+    "replace": "\tif false && !info.ModTime().After(opts.StartedAt) { // MUTATION: recover a pre-seat lock\n\t\treturn \"\", nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRecoverCaptureIndexLock_RefusesPreSeatLock"
+    ]
+  }
+]

@@ -1,0 +1,36 @@
+{
+  "envelope_version": "1.0.0",
+  "engagement_id": "eng_01kzch64yrkgwytrtyw2k34kgk",
+  "turn": 1,
+  "seat": "codex",
+  "driver_tier": "process",
+  "status": "success",
+  "continuation": {
+    "kind": "thread",
+    "id": "019fd913-175a-7d13-9c94-1d9e271a7662"
+  },
+  "model": {
+    "requested": "gpt-5.6-terra",
+    "observed": "gpt-5.6-terra",
+    "verification": "observed",
+    "source": "rollout_turn_context"
+  },
+  "usage": {
+    "availability": "reported",
+    "input": 869825,
+    "output": 14817,
+    "thinking": 9373,
+    "cache_read": 746752,
+    "cache_write": 0,
+    "cost_micros": null
+  },
+  "fence": {},
+  "response": {
+    "sha256": "86a16bec2d30397dbd80512c862fc38bfda339fe0cef54bbad625d4383388f04",
+    "store": "peerrobots-blobs",
+    "blob_path": ".peerrobots/blobs/sha256/86a16bec2d30397dbd80512c862fc38bfda339fe0cef54bbad625d4383388f04.raw",
+    "bytes": 2017
+  },
+  "started_at": "2026-08-06T21:55:30Z",
+  "ended_at": "2026-08-06T22:00:24Z"
+}

@@ -1,0 +1,119 @@
+[
+  {
+    "label": "D8: a failure at exactly24h qualifies while a more recent one does not",
+    "file": "cmd/peer/discovery_hints.go",
+    "find": "now.Sub(finished) >= oldFailureAge",
+    "replace": "now.Sub(finished) > oldFailureAge",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOldFailureFooterThresholdAndEligibility"
+    ]
+  },
+  {
+    "label": "D8: age comes from terminal capture, never old dispatch time",
+    "file": "cmd/peer/discovery_hints.go",
+    "find": "time.Parse(time.RFC3339Nano, *row.LastTurnAt)",
+    "replace": "time.Parse(time.RFC3339Nano, row.CreatedAt)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOldFailureFooterThresholdAndEligibility"
+    ]
+  },
+  {
+    "label": "D8: status JSON/detail/reconcile output must not acquire the human listing footer",
+    "file": "cmd/peer/status_cmd.go",
+    "find": "if jsonOut {\n\t\tout, err := status.FormatJSON(report)",
+    "replace": "writeOldFailureFooter(stdout,report,opts.RegistryRoot,statusFooterNow())\n if jsonOut {\n\t\tout, err := status.FormatJSON(report)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOldFailureFooterOnlyHumanListingAndClearsAfterAck"
+    ]
+  },
+  {
+    "label": "D8: a completed ask names retrieval and acknowledgement exactlyonce",
+    "file": "cmd/peer/discovery_hints.go",
+    "find": "\twriteWrapped(w, \"peer ask: \", \"read again: peer result \"+id, width)",
+    "replace": "\twriteWrapped(w, \"peer ask: \", \"read again: peer result \"+id, width)\n\twriteWrapped(w, \"peer ask: \", \"read again: peer result \"+id, width)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskSuccessFollowupExactlyOnceAndStdoutUnchanged"
+    ]
+  },
+  {
+    "label": "D8: the seats page ends with the command that explains each limit",
+    "file": "cmd/peer/help.go",
+    "find": "fmt.Fprintln(w, \"What each limit does: peer help seats --why\")",
+    "replace": "fmt.Fprintln(w, \"peer help seats\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSeatsHelpEndsWithTheWhyCommand"
+    ]
+  },
+  {
+    "label": "D8: recent recovery terminalization or an invalid latest timestamp postpones an old capture reminder",
+    "file": "cmd/peer/discovery_hints.go",
+    "find": "if snapshot.LastEventAt != \"\" {",
+    "replace": "if false && snapshot.LastEventAt != \"\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOldFailureFooterUsesFreshestKnownObservation"
+    ]
+  },
+  {
+    "label": "D8: an old successful envelope cannot establish failure age after silent recovery terminalization",
+    "file": "cmd/peer/discovery_hints.go",
+    "find": "if captureErr != nil || captured == nil || (captured.Status != envelope.StatusError && captured.Status != envelope.StatusRefused && captured.Status != envelope.StatusTruncated) {",
+    "replace": "if false && (captureErr != nil || captured == nil || (captured.Status != envelope.StatusError && captured.Status != envelope.StatusRefused && captured.Status != envelope.StatusTruncated)) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOldFailureFooterRequiresCapturedFailureEvidence"
+    ]
+  },
+  {
+    "label": "D8: latest captured-success event vetoes an old failure reminder",
+    "file": "cmd/peer/discovery_hints.go",
+    "find": "if snapshot.LastEventType == string(pevent.EngagementCaptured) {",
+    "replace": "if false && snapshot.LastEventType == string(pevent.EngagementCaptured) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOldFailureFooterRequiresCapturedFailureEvidence"
+    ]
+  },
+  {
+    "label": "D8: the old-failure footer's exact wording is what the PEER_NOW clock seam is proven against -- the seam test pins this literal text reaching the table footer, independent of discovery_hints_test.go's own coverage of the same string.",
+    "file": "cmd/peer/discovery_hints.go",
+    "find": "fmt.Fprintf(w, \"\\n%d failure%s older than a day  peer ack <id>\\n\", count, plural)",
+    "replace": "fmt.Fprintf(w, \"\\n%d failure%s older than a day\\n\", count, plural) // MUTATION: the footer drops the remedy",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/test_seams_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusClockSeamReachesTableFooter"
+    ]
+  }
+]

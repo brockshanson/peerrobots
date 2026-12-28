@@ -1,0 +1,28 @@
+[
+  {
+    "label": "B1: generic nudge refusal remains before admission for a driver that declares resume unsupported",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tif capability, ok := launcher.(driver.ResumeIncapable); ok && capability.ResumeUnsupported() {\n",
+    "replace": "\tif _, ok := launcher.(driver.ResumeIncapable); ok && false { // MUTATION: unsupported resumes reach admission\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_UnsupportedResumeRefusesBeforeAdmission"
+    ]
+  },
+  {
+    "label": "B2: production Codex Resume is admitted after the driver reports support",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "func (d *Driver) ResumeUnsupported() bool { return false }",
+    "replace": "func (d *Driver) ResumeUnsupported() bool { return true } // MUTATION: Codex resumes refused before admission",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_resume_capability_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeProductionCapableDriversRemainResumable"
+    ]
+  }
+]

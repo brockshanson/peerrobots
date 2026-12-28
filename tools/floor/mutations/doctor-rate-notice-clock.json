@@ -1,0 +1,15 @@
+[
+  {
+    "label": "doctor's CLI layer must honor the injected clock for rate notices, not fall back to the wall clock — otherwise the notice line (and TestDoctorStatesAndExit's exact line count) depends on what day it actually is.",
+    "file": "cmd/peer/doctor.go",
+    "find": "r := doctor.Collect(context.Background(), doctor.Dependencies{GeminiFence: doctorGeminiFence, GeminiSignIn: doctorGeminiSignIn, Platform: doctorPlatform, WSLInfo: doctorWSLInfo, Now: doctorNow, LinuxSetup: doctorLinuxSetup})",
+    "replace": "r := doctor.Collect(context.Background(), doctor.Dependencies{GeminiFence: doctorGeminiFence, GeminiSignIn: doctorGeminiSignIn, Platform: doctorPlatform, WSLInfo: doctorWSLInfo, LinuxSetup: doctorLinuxSetup}) // MUTATION: drop the injected clock",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorRateNoticesDeterministicAcrossExpiry"
+    ]
+  }
+]

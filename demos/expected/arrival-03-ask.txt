@@ -1,0 +1,5 @@
+peer: ask admission enforced: 1/24 reserved planned initial-start units per 3600s (PEER_ASK_LIMIT); failures retain their charge
+peer: delegation <DELEGATION_ID> engagement <ENGAGEMENT_ID> seat=codex status=success turn=1
+peer: model requested=gpt-5.6-terra observed=gpt-5.6-terra verification=observed
+Two things. 1) The retry loop in retry.go swallows the context deadline: it re-enters on ctx.Err() != nil, so a cancelled request retries three more times. 2) The backoff is unjittered, so N callers wake together. Both are one-line fixes; the first is the one that will page you.
+peer ask: read again with peer result <DELEGATION_ID>; peer ack <DELEGATION_ID> when done.

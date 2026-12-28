@@ -1,0 +1,3 @@
+peer watch: name at most one <id>
+usage: peer watch [<id>] [flags]
+peer help watch

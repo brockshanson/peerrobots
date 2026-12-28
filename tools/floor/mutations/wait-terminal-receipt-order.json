@@ -1,0 +1,55 @@
+[
+  {
+    "label": "peer wait accepts a terminal row before its event receipt and lease release",
+    "file": "cmd/peer/wait_cmd.go",
+    "find": "func waitTerminal(snapshot status.Snapshot) bool {\n\tif snapshot.LeaseState == supervisor.StateAbandoned {\n\t\treturn true\n\t}\n\tif !snapshot.State.Terminal() {\n\t\treturn false\n\t}\n\tif !snapshot.LeasePresent {\n\t\treturn true\n\t}\n\treturn staleTerminalLease(snapshot)\n}",
+    "replace": "func waitTerminal(snapshot status.Snapshot) bool {\n\tif snapshot.LeaseState == supervisor.StateAbandoned {\n\t\treturn true\n\t}\n\treturn snapshot.State.Terminal() // MUTATION: row state masks a live lease\n}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wait_cmd_test.go",
+      "cmd/peer/ask_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunWait_ReturnsOnlyAfterTerminalEventAndLeaseRelease"
+    ]
+  },
+  {
+    "label": "peer wait treats a dead, expired worker as a timeout instead of its abandoned producer boundary",
+    "file": "cmd/peer/wait_cmd.go",
+    "find": "\tif snapshot.LeaseState == supervisor.StateAbandoned {\n\t\treturn true\n\t}\n",
+    "replace": "\tif snapshot.LeaseState == supervisor.StateAbandoned {\n\t\treturn false // MUTATION: abandoned waits for an event a dead worker cannot write\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaitJSONUsesOneCanonicalReportAndPreservesOutcomes"
+    ]
+  },
+  {
+    "label": "a terminal row with an expired stale lease still waits forever",
+    "file": "cmd/peer/wait_cmd.go",
+    "find": "\treturn staleTerminalLease(snapshot)\n",
+    "replace": "\treturn false // MUTATION: stale terminal lease is never released\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wait_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunWait_ReturnsForTerminalRowWithExpiredStaleLease"
+    ]
+  },
+  {
+    "label": "parent terminal receipts are rejected from status display",
+    "file": "internal/peer/status/boundary.go",
+    "find": "\tstring(pevent.EngagementParentFinished): true, // parent-only terminal receipt\n",
+    "replace": "\tstring(pevent.EngagementParentFinished): false, // MUTATION: parent terminal receipt rejected\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/boundary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestBoundary_KnownEventTypesStillCross"
+    ]
+  }
+]

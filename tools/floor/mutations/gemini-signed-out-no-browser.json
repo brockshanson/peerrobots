@@ -1,0 +1,31 @@
+[
+  {
+    "label": "on darwin the gemini provider starts in peer's own session again, so it inherits the operator's controlling terminal and a signed-out agy opens a browser sign-in instead of refusing.",
+    "file": "internal/peer/driver/gemini/runner_other.go",
+    "find": "\tcmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}\n",
+    "replace": "\t_ = syscall.Getpid // MUTATION: provider keeps peer's controlling terminal\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ctty_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestExecRunner_ProviderHasNoControllingTerminal"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a signed-out agy's refusal is reported as agy's bare 'authentication failed or timed out' again, with no remedy naming how to sign in.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\tif agySignedOut(agyEnv.Error, stderr) {\n",
+    "replace": "\t\tif false { // MUTATION: no signed-out remedy\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/signin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvoke_SignedOutAgy_NamesTheRemedy"
+    ]
+  }
+]

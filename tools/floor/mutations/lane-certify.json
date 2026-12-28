@@ -1,0 +1,212 @@
+[
+  {
+    "label": "lane certification must clean its scratch and detached worktree on every exit",
+    "file": "tools/floor/lane-certify.sh",
+    "find": "trap 'on_exit $?' EXIT\n",
+    "replace": "# MUTATION: cleanup trap disabled\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify.test.js"
+    ],
+    "expect_fail": [
+      "lane certification receipt a setup failure removes its lane scratch directory and detached worktree"
+    ]
+  },
+  {
+    "label": "lane certification must retain both stale temporary-root prefixes",
+    "file": "tools/floor/lane_certify_sweep.py",
+    "find": "    return name.startswith(\"peer-lane-certify.\") or name.startswith(\"lane-certify-test-\")\n",
+    "replace": "    return False  # MUTATION: sweep no lane temporary roots\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify.test.js",
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification receipt sweeps only old lane temporary roots and prunes their missing worktrees",
+      "lane certification guard units removes only stale lane temporary roots before setting up fixtures"
+    ]
+  },
+  {
+    "label": "protected-test policy must refuse a changed body without an operator override",
+    "file": "tools/floor/protect.py",
+    "find": "        if changed and not permitted:\n            errors.append(f\"protected test body changed without override: {key[0]}:{key[1]}\")\n",
+    "replace": "        if False:  # MUTATION: accept a changed protected test without an operator override\n            errors.append(f\"protected test body changed without override: {key[0]}:{key[1]}\")\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units refuses a changed protected test even when its candidate manifest hash is updated"
+    ]
+  },
+  {
+    "label": "protected-test policy must retain changed assertion lines in its reviewer report",
+    "file": "tools/floor/protect.py",
+    "find": "        if raw.startswith(\"-\"):\n            if (path.endswith(\"_test.go\") or path.endswith(\".test.js\")) and ASSERTION.search(raw[1:]):\n                changes.append({\"file\": path, \"line\": old_line, \"change\": \"removed\", \"text\": raw[1:]})\n",
+    "replace": "        if raw.startswith(\"-\"):\n            if False:  # MUTATION: omit removed assertions from the reviewer report\n                changes.append({\"file\": path, \"line\": old_line, \"change\": \"removed\", \"text\": raw[1:]})\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units reports a changed assertion through the assertion report CLI"
+    ]
+  },
+  {
+    "label": "protected test runs must require a PASS event",
+    "file": "tools/floor/protect.py",
+    "find": "        if key not in passed:\n",
+    "replace": "        if False:  # MUTATION: accept a protected test with no PASS event\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units requires a protected Go test to have a PASS event"
+    ]
+  },
+  {
+    "label": "protected test runs must record host-excluded test files instead of requiring an impossible PASS",
+    "file": "tools/floor/protect.py",
+    "find": "        if os.path.basename(file_name) not in host_package[\"files\"]:\n",
+    "replace": "        if False:  # MUTATION: require PASS from a host-excluded test file\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units records a host-excluded protected test without requiring PASS"
+    ]
+  },
+  {
+    "label": "lane certification receipts must parse failing Go test events from JSON output",
+    "file": "tools/floor/lane_certify_receipt.py",
+    "find": "                if action == \"fail\" and isinstance(test, str) and test:\n                    failed_tests.add((package, test))\n",
+    "replace": "                if False:  # MUTATION: discard Go test failure events\n                    failed_tests.add((package, test))\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units parses failing Go test events into the receipt"
+    ]
+  },
+  {
+    "label": "a pre-policy base must use the certifier manifest read-only rather than treating it as candidate-owned",
+    "file": "tools/floor/protect.py",
+    "find": "        base_tests_raw if tests_use_certifier_baseline else candidate_tests_raw or {\"tests\": []},\n",
+    "replace": "        candidate_tests_raw or {\"tests\": []},  # MUTATION: trust the pre-policy candidate view\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units uses the certifier baseline rather than a pre-policy candidate manifest"
+    ]
+  },
+  {
+    "label": "a valid operator-scoped test override must be recorded as applied",
+    "file": "tools/floor/protect.py",
+    "find": "        if permitted:\n            applied_overrides.append(override_receipt(override))\n            applied_keys.add((\"test\", *key))\n",
+    "replace": "        if False:  # MUTATION: discard an otherwise valid operator override\n            applied_overrides.append(override_receipt(override))\n            applied_keys.add((\"test\", *key))\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units permits and records a valid operator-scoped test override"
+    ]
+  },
+  {
+    "label": "protected-test hashes include build constraints and same-file helpers",
+    "file": "tools/floor/protect_ast.go",
+    "find": "\twritePart(&output, \"build-tags\", bytes.Join(buildTags(source), []byte(\"\\n\")))\n",
+    "replace": "\twritePart(&output, \"build-tags\", nil) // MUTATION: omit build constraints\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units hashes a build constraint in a protected test"
+    ]
+  },
+  {
+    "label": "only an operator-scoped comment override may permit a protected safety-comment change",
+    "file": "tools/floor/protect.py",
+    "find": "                if valid_comment_override(override, relpath, digest, base, errors):\n",
+    "replace": "                if False:  # MUTATION: reject every owner-authorized comment change\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units permits and records a valid operator-scoped comment override"
+    ]
+  },
+  {
+    "label": "an operator override must expire rather than becoming a permanent test bypass",
+    "file": "tools/floor/protect.py",
+    "find": "        elif expires_on < datetime.date.today():\n",
+    "replace": "        elif False:  # MUTATION: accept expired override\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units refuses an external override that is expired"
+    ]
+  },
+  {
+    "label": "an operator override must name this candidate base exactly",
+    "file": "tools/floor/protect.py",
+    "find": "    key = f\"{base_entry.get('file')}:{base_entry.get('name')}\"\n    if override.get(\"candidate_base\") != base:\n",
+    "replace": "    key = f\"{base_entry.get('file')}:{base_entry.get('name')}\"\n    if False:  # MUTATION: accept an override for another candidate base\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify-guards.test.js"
+    ],
+    "expect_fail": [
+      "lane certification guard units refuses an external override for another candidate base"
+    ]
+  },
+  {
+    "label": "commentlint must exempt protected safety-comment files from its deletion budget",
+    "file": "tools/commentlint/main.go",
+    "find": "\t\tif protectedCommentFile(rel, protected) {\n\t\t\tcontinue\n\t\t}\n",
+    "replace": "\t\tif false && len(protected) == 0 { // MUTATION: count protected safety comments\n\t\t\tcontinue\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "tools/commentlint/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/commentlint.TestScanExemptsProtectedSafetyCommentFiles"
+    ]
+  },
+  {
+    "label": "lane certification must give Go a per-run cache when the caller has none",
+    "file": "tools/floor/lane-certify.sh",
+    "find": "  export GOCACHE=\"$SCRATCH/gocache\"\n",
+    "replace": "  :  # MUTATION: inherit an empty GOCACHE\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/lane-certify.test.js"
+    ],
+    "expect_fail": [
+      "lane certification receipt gives Go a per-run cache when the caller has none"
+    ]
+  },
+  {
+    "label": "another test's vanishing file fails the comment count",
+    "file": "tools/commentlint/main.go",
+    "find": "\t\tif errors.Is(err, fs.ErrNotExist) {\n\t\t\tcontinue",
+    "replace": "\t\tif false {\n\t\t\tcontinue",
+    "runner": "go",
+    "specs": [
+      "tools/commentlint/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/commentlint.TestScanAllowsAnotherTestsFilesToDisappear"
+    ]
+  }
+]

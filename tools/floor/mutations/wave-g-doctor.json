@@ -1,0 +1,245 @@
+[
+  {
+    "label": "G1: readiness requires at least one installed seat",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "r.Ready = installed > 0 && allReady",
+    "replace": "r.Ready = allReady // MUTANT: empty installation is ready",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorStatesAndExit"
+    ]
+  },
+  {
+    "label": "G1: unknown OAuth output must not become ready",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "s.Status = \"unknown\"\n\t\t\ts.Fix = ShellCommand(deps.Platform, s.Executable, \"login\")",
+    "replace": "s.Status = \"ready\" // MUTANT: guess auth\n\t\t\ts.Fix = ShellCommand(deps.Platform, s.Executable, \"login\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorUnknownBoundedAndSecretSafe"
+    ]
+  },
+  {
+    "label": "G1: status subprocess deadline is bounded",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "probeOutput := func(run func(context.Context) (string, error)) (string, error) {\n\t\tprobeCtx, cancel := context.WithTimeout(ctx, ProbeTimeout)",
+    "replace": "probeOutput := func(run func(context.Context) (string, error)) (string, error) {\n\t\tprobeCtx, cancel := context.WithTimeout(ctx, ProbeTimeout*1800)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectInjectedEvidenceNoSecretsAndFixedArguments"
+    ]
+  },
+  {
+    "label": "G1: doctor shares setup executable resolution",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "p, err := deps.LookPath(seatpaths.Command(seat, deps.Getenv))",
+    "replace": "p, err := deps.LookPath(func() string { _ = seatpaths.Command; return seat }()) // MUTANT: ignore setup executable",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorCanonicalResolutionAndAgyEvidence"
+    ]
+  },
+  {
+    "label": "G1: gemini readiness requires local descriptor visibility",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "geminiOAuthEvidence = preflightErr == nil",
+    "replace": "geminiOAuthEvidence = false // MUTATION: ignore local descriptor visibility",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiDescriptorPreflightReportsSignedOut",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectInjectedEvidenceNoSecretsAndFixedArguments",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGemini1532RequiresMarkerAndKeychainDescriptor"
+    ]
+  },
+  {
+    "label": "G1: actual JSON matches checked-in schema",
+    "file": "schemas/doctor.v1.json",
+    "find": "\"const\": \"doctor.v1\"",
+    "replace": "\"const\": \"doctor.v2\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorJSONSchemaAndUsage"
+    ]
+  },
+  {
+    "label": "G1: public doctor dispatch reaches the diagnostic handler",
+    "file": "cmd/peer/main.go",
+    "find": "return withJSONErrorGuard(\"doctor\", args[1:], stdout, stderr, func(a []string, o, e *os.File) int { return runDoctor(a, o, e) })",
+    "replace": "return exitUsage // MUTANT: doctor is unreachable",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorDispatchAndOutputFailure"
+    ]
+  },
+  {
+    "label": "G1: exit table names the dedicated offline-readiness failure",
+    "file": "cmd/peer/help.go",
+    "find": "\t\t{exitDoctorNotReady, \"doctor found no installed seat, or a seat that is not ready\"},\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/exit_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExitCodeTopicAndVerbFooters"
+    ]
+  },
+  {
+    "label": "G1 repair: Gemini OAuth presence uses the native driver home resolver",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "if home, err := resolveHome(); err == nil && home != \"\" {",
+    "replace": "if home, err := deps.Getenv(\"HOME\"), error(nil); err == nil && home != \"\" && resolveHome != nil {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorGeminiUsesNativeHomeResolver"
+    ]
+  },
+  {
+    "label": "G1 repair: auth fix invokes the resolved executable outside PATH",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "s.Fix = ShellCommand(deps.Platform, s.Executable, \"login\")",
+    "replace": "s.Fix = \"codex login\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorRepairTargetsResolvedExecutable"
+    ]
+  },
+  {
+    "label": "W3 doctor: agy version drift cannot report an unqualified ready",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "if honorReason != \"\" {",
+    "replace": "if honorReason != \"\" && false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorGeminiVersionDriftIsUnknownInCLIOutput"
+    ]
+  },
+  {
+    "label": "W3 doctor: honor reason is the fence's closed vocabulary",
+    "file": "schemas/doctor.v1.json",
+    "find": "\"honor_reason\": {\"enum\": [\"\", \"unset\", \"unbuilt\", \"unmeasured\", \"underived\", \"structural\"]}",
+    "replace": "\"honor_reason\": {\"type\": \"string\"}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorJSONSchemaAndUsage"
+    ]
+  },
+  {
+    "label": "W3 doctor: version drift without OAuth retains the sign-in remedy",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "if s.Fix == \"\" {\n\t\t\t\t\t\ts.Fix = signInFix\n\t\t\t\t\t}",
+    "replace": "if s.Fix == \"\" {\n\t\t\t\t\t\ts.Fix = strings.TrimPrefix(signInFix, signInFix) // MUTATION: drop sign-in fix when nothing else occupies Fix\n\t\t\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorGeminiVersionDriftWithoutTokenKeepsSignInFix"
+    ]
+  },
+  {
+    "label": "W3 doctor: unrecognised agy-version note survives structured drift output",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "if isAgySetupDriftNote(s.Note, gemini.CheckAgyVersionFor(s.Version, deps.Platform)) {\n\t\t\t\t\t\ts.Note = \"\"\n\t\t\t\t\t}",
+    "replace": "if true {\n\t\t\t\t\t\ts.Note = \"\"\n\t\t\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorGeminiUnrecognizedVersionKeepsDriverNote"
+    ]
+  },
+  {
+    "label": "W3 doctor: version honor reason follows Gemini's whole-ceiling derivation",
+    "file": "internal/peer/driver/gemini/versioncheck.go",
+    "find": "reason = ceiling[slat].HonorReason",
+    "replace": "reason = fence.ReasonUnset",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorGeminiVersionDriftIsUnknownInCLIOutput"
+    ]
+  },
+  {
+    "label": "W3 doctor: measured partial non-FS cells retain a derived honor reason",
+    "file": "internal/peer/driver/gemini/versioncheck.go",
+    "find": "var reason fence.HonorReason\n\tfor _, slat := range fence.AllSlats {\n\t\tif ceiling[slat].HonorReason == fence.ReasonUnmeasured {\n\t\t\treason = ceiling[slat].HonorReason\n\t\t\tbreak\n\t\t}\n\t}",
+    "replace": "reason := ceiling[fence.SlatFS].HonorReason",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDeriveCeilingHonorNamesPartialCells"
+    ]
+  },
+  {
+    "label": "W3 doctor: human diagnostics preserve multiline remedies as separate lines",
+    "file": "cmd/peer/doctor_human.go",
+    "find": "range strings.Split(commands, \"\\n\")",
+    "replace": "range []string{commands}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorHumanOutputSplitsMultilineFix"
+    ]
+  },
+  {
+    "label": "W3 doctor: schema version identifies structured diagnostics revision",
+    "file": "schemas/doctor.v1.json",
+    "find": "schema-version: 1.8.0",
+    "replace": "schema-version: 1.0.0",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorJSONSchemaAndUsage"
+    ]
+  }
+]

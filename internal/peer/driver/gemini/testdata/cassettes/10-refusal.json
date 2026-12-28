@@ -1,0 +1,1 @@
+{"argv": ["-p", "re:^cassette:refusal"], "stdout_file": "refusal.json.txt", "stderr_file": "refusal.stderr.txt", "exit": 3}

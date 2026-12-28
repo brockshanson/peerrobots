@@ -1,0 +1,11 @@
+usage: peer events <id> [--since <cursor>] [--limit <n>] [--json]
+
+  --since <cursor>  only events after this cursor
+  --limit <n>       at most n events, newest kept (default 20)
+  --json            one JSON object
+  -h, --help        show this message
+
+Print the raw event log. It contains unreviewed seat and tool output.
+
+More: peer help events --long
+Exit codes: peer help exit-codes

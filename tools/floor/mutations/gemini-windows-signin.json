@@ -1,0 +1,41 @@
+[
+  {
+    "label": "the Gemini login on Windows has no measured location, so peer refuses every Gemini ask and hire there before starting the seat, as it did from 2026-12-14 to 2026-12-23.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\t{Seat: SeatGemini, Platform: PlatformWindows, Evidence: SourceConfirmed, Locations: []Location{{Kind: Keychain, Path: \"gemini/antigravity\", Staging: Inherit, Role: Credential}}},",
+    "replace": "\t{Seat: SeatGemini, Platform: PlatformWindows, Evidence: Unmeasured},",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/authloc_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestRows_EachSeatPlatformCell"
+    ]
+  },
+  {
+    "label": "the Windows sign-in check runs the macOS Keychain tool, which does not exist there, so a signed-in user reads as signed out.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\t\tif tmpdirPlatform == \"windows\" {\n\t\t\tprobe = findWindowsCredentialMetadata\n",
+    "replace": "\t\tif false { // MUTATION: ask the macOS tool on Windows\n\t\t\tprobe = findWindowsCredentialMetadata\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestWindowsSignInReadsTheCredentialListingOnly"
+    ]
+  },
+  {
+    "label": "cmdkey exits 0 and repeats the name it was asked for even when nothing is stored, so matching the bare name reads a signed-out user as signed in.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "strings.Count(string(out), target) < 2",
+    "replace": "strings.Count(string(out), target) < 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestWindowsSignInReadsTheCredentialListingOnly"
+    ]
+  }
+]

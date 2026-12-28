@@ -1,0 +1,4679 @@
+[
+  {
+    "name": "baseline",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "required-engagement_schema_version",
+    "data": {
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "required-row",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "required-admission",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-name",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "!bad",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-state",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "running",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-brief",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {},
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-created_at",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-99-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-voices",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "voices": 0
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-harvested_at",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "harvested_at": "2026-10-17T07:01:00Z"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "execution-repository_root",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "execution-archive_root",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "execution-base_commit",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "fs-mode-bogus",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "bogus",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "fs-mode-live",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "live",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "unevaluated-brief",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12,
+          "extra": "unknown"
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "unevaluated-ref-slat",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor",
+            "extra": "unknown"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "ref-allof-valid",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "worktree",
+            "enforcement": "honor",
+            "honor_reason": "unmeasured"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "ref-allof-missing-reason",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "worktree",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "canonical-extras-valid",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "usage_cumulative": {
+          "availability": "unreported",
+          "input": null,
+          "output": null,
+          "thinking": null,
+          "cache_read": null,
+          "cache_write": null,
+          "billing": {
+            "mode": "unknown",
+            "evidence": "none",
+            "observed": ""
+          },
+          "charged_micros": null,
+          "list_equivalent_micros": null,
+          "list_basis": null
+        },
+        "promoted_from": {
+          "verb": "ask",
+          "at": "2026-10-17T07:01:00Z"
+        }
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if0-true-positive",
+    "data": {
+      "tenure": "resumable",
+      "continuation": {
+        "scope": "any_session"
+      }
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if0-true-negative",
+    "data": {
+      "tenure": "resumable",
+      "continuation": {
+        "scope": "none"
+      }
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if0-false-branch",
+    "data": {
+      "tenure": "bounded"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if1-true-positive",
+    "data": {
+      "fence_basis": "refused_ceiling",
+      "state": "error"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if1-true-negative",
+    "data": {
+      "fence_basis": "refused_ceiling",
+      "state": "idle"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if1-false-branch",
+    "data": {
+      "fence_basis": "applied",
+      "state": "idle"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if2-true-positive",
+    "data": {
+      "state": "retired",
+      "retired_at": "x",
+      "retire_reason": "x"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if2-true-negative",
+    "data": {
+      "state": "retired"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if2-false-branch",
+    "data": {
+      "state": "idle"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if3-true-positive",
+    "data": {
+      "state": "minting",
+      "continuation": {
+        "kind": "none"
+      },
+      "turns": 0
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/3",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if3-true-negative",
+    "data": {
+      "state": "minting",
+      "continuation": {
+        "kind": "thread"
+      },
+      "turns": 1
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/3",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if3-false-branch",
+    "data": {
+      "state": "idle",
+      "turns": 1
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/3",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if4-true-positive",
+    "data": {
+      "harvested_at": "x",
+      "state": "idle"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/4",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if4-true-negative",
+    "data": {
+      "harvested_at": "x",
+      "state": "minting"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/4",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if4-false-branch",
+    "data": {
+      "harvested_at": null,
+      "state": "minting"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/4",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if5-true-positive",
+    "data": {
+      "fence_basis": "no_invocation",
+      "state": "invoking"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/5",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if5-true-negative",
+    "data": {
+      "fence_basis": "no_invocation",
+      "state": "minting"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/5",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if5-false-branch",
+    "data": {
+      "fence_basis": "applied",
+      "state": "minting"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/5",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if6-true-positive",
+    "data": {
+      "gate_claimed_by": "x",
+      "voice_engagement_ids": [
+        "x"
+      ]
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/6",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if6-true-negative",
+    "data": {
+      "gate_claimed_by": "x"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/6",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if6-false-branch",
+    "data": {},
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/6",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if7-true-positive",
+    "data": {
+      "winner_engagement_id": "x",
+      "state": "idle",
+      "gate_source": "single-success"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/7",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if7-true-negative",
+    "data": {
+      "winner_engagement_id": "x",
+      "state": "invoking"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/7",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if7-false-branch",
+    "data": {},
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/7",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if8-true-positive",
+    "data": {
+      "gate_claimed_by": "x",
+      "gate_claimed_at": "x"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/8",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "row-if8-true-negative",
+    "data": {
+      "gate_claimed_by": "x"
+    },
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/8",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "row-if8-false-branch",
+    "data": {},
+    "document": "engagement.v1.json",
+    "pointer": "/allOf/8",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "continuation-if0-true-positive",
+    "data": {
+      "kind": "none",
+      "id": null,
+      "scope": "none"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "continuation-if0-true-negative",
+    "data": {
+      "kind": "none",
+      "id": "bad",
+      "scope": "any_session"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "continuation-if0-false-branch",
+    "data": {
+      "kind": "thread"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "continuation-if1-true-positive",
+    "data": {
+      "kind": "thread",
+      "id": "x"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "continuation-if1-true-negative",
+    "data": {
+      "kind": "thread",
+      "id": null
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "continuation-if1-false-branch",
+    "data": {
+      "kind": "none"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "continuation-if2-true-positive",
+    "data": {
+      "scope": "none",
+      "kind": "none"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "continuation-if2-true-negative",
+    "data": {
+      "scope": "none",
+      "kind": "thread"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "continuation-if2-false-branch",
+    "data": {
+      "scope": "any_session"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/continuation/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "model-if0-true-positive",
+    "data": {
+      "verification": "unverified",
+      "observed": null
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "model-if0-true-negative",
+    "data": {
+      "verification": "unverified",
+      "observed": "bad"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "model-if0-false-branch",
+    "data": {
+      "verification": "observed"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "model-if1-true-positive",
+    "data": {
+      "verification": "observed",
+      "observed": "x",
+      "source": "test"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "model-if1-true-negative",
+    "data": {
+      "verification": "observed",
+      "observed": null
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "model-if1-false-branch",
+    "data": {
+      "verification": "unverified"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "model-if2-true-positive",
+    "data": {
+      "verification": "mismatch",
+      "observed": "x",
+      "source": "test"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "model-if2-true-negative",
+    "data": {
+      "verification": "mismatch",
+      "observed": null
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "model-if2-false-branch",
+    "data": {
+      "verification": "unverified"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/properties/model/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if0-true-positive",
+    "data": {
+      "status": "error",
+      "error": {}
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if0-true-negative",
+    "data": {
+      "status": "error"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "envelope-if0-false-branch",
+    "data": {
+      "status": "success"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if1-true-positive",
+    "data": {
+      "status": "success",
+      "response": {}
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if1-true-negative",
+    "data": {
+      "status": "success"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "envelope-if1-false-branch",
+    "data": {
+      "status": "error"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/1",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if2-true-positive",
+    "data": {
+      "driver_tier": "session",
+      "continuation": {
+        "kind": "session"
+      }
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if2-true-negative",
+    "data": {
+      "driver_tier": "session",
+      "continuation": {
+        "kind": "thread"
+      }
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "envelope-if2-false-branch",
+    "data": {
+      "driver_tier": "process"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/2",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if3-true-positive",
+    "data": {
+      "fence_basis": "refused_ceiling",
+      "status": "refused"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/3",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if3-true-negative",
+    "data": {
+      "fence_basis": "refused_ceiling",
+      "status": "error"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/3",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "envelope-if3-false-branch",
+    "data": {
+      "fence_basis": "applied"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/3",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if4-true-positive",
+    "data": {
+      "fence_basis": "refused_ceiling",
+      "turn": 0
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/4",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if4-true-negative",
+    "data": {
+      "fence_basis": "refused_ceiling",
+      "turn": 1
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/4",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "envelope-if4-false-branch",
+    "data": {
+      "fence_basis": "applied"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/4",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if5-true-positive",
+    "data": {
+      "fence": {
+        "fs": {
+          "mode": "unknown"
+        }
+      },
+      "fence_basis": "refused_ceiling"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/5",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "envelope-if5-true-negative",
+    "data": {
+      "fence": {
+        "fs": {
+          "mode": "unknown"
+        }
+      },
+      "fence_basis": "applied"
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/5",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "envelope-if5-false-branch",
+    "data": {
+      "fence": {
+        "fs": {
+          "mode": "deny"
+        },
+        "ledger": {
+          "mode": "deny"
+        },
+        "net": {
+          "mode": "deny"
+        },
+        "services": {
+          "mode": "deny"
+        },
+        "secrets": {
+          "mode": "deny"
+        }
+      }
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/allOf/5",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "usage-reported-good",
+    "data": {
+      "availability": "reported",
+      "input": 1,
+      "output": 0
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/usage/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "usage-reported-bad",
+    "data": {
+      "availability": "reported",
+      "input": null,
+      "output": 0
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/usage/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "usage-unreported-good",
+    "data": {
+      "availability": "unreported",
+      "input": null,
+      "output": null,
+      "thinking": null,
+      "cache_read": null,
+      "cache_write": null,
+      "billing": {
+        "mode": "unknown",
+        "evidence": "none",
+        "observed": ""
+      },
+      "charged_micros": null,
+      "list_equivalent_micros": null,
+      "list_basis": null
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/usage/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "usage-unreported-bad",
+    "data": {
+      "availability": "unreported",
+      "input": 1,
+      "output": 0
+    },
+    "document": "envelope.v1.json",
+    "pointer": "/$defs/usage/allOf/0",
+    "codec": false,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "fixture-valid-parent-two.json",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000001",
+        "name": "hire-codex-000001",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "invoking",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "no_invocation",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "voices": 2,
+        "voice_engagement_ids": [
+          "eng_00000000000000000000000002",
+          "eng_00000000000000000000000003"
+        ]
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "parent",
+        "voice_index": null,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000001",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 6,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 3,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000003",
+              "role": "voice_1"
+            },
+            {
+              "id": "eng_00000000000000000000000009",
+              "role": "judge"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "fixture-valid-voice-two-0.json",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "parent_engagement_id": "eng_00000000000000000000000001"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000001",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 6,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 3,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000003",
+              "role": "voice_1"
+            },
+            {
+              "id": "eng_00000000000000000000000009",
+              "role": "judge"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "fixture-valid-parent-four-off.json",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000001",
+        "name": "hire-codex-000001",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "invoking",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "no_invocation",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "voices": 4,
+        "voice_engagement_ids": [
+          "eng_00000000000000000000000002",
+          "eng_00000000000000000000000003",
+          "eng_00000000000000000000000004",
+          "eng_00000000000000000000000005"
+        ]
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "parent",
+        "voice_index": null,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000001",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "off",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 8,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 5,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000003",
+              "role": "voice_1"
+            },
+            {
+              "id": "eng_00000000000000000000000004",
+              "role": "voice_2"
+            },
+            {
+              "id": "eng_00000000000000000000000005",
+              "role": "voice_3"
+            },
+            {
+              "id": "eng_00000000000000000000000009",
+              "role": "judge"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "fixture-bad-grant-count.json",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 99,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": true,
+    "schema_accept": true,
+    "codec_accept": false
+  },
+  {
+    "name": "fixture-wrong-member.json",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000008",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": true,
+    "schema_accept": true,
+    "codec_accept": false
+  },
+  {
+    "name": "fixture-row-before-grant.json",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T06:59:59Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": true,
+    "schema_accept": true,
+    "codec_accept": false
+  },
+  {
+    "name": "parent-null-index-negative",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000001",
+        "name": "hire-codex-000001",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "invoking",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "no_invocation",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "voices": 2,
+        "voice_engagement_ids": [
+          "eng_00000000000000000000000002",
+          "eng_00000000000000000000000003"
+        ]
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "parent",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000001",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 6,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 3,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000003",
+              "role": "voice_1"
+            },
+            {
+              "id": "eng_00000000000000000000000009",
+              "role": "judge"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "voice-workdir-negative",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": null
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "format-lowercase",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "last_turn_at": "2026-10-17t07:00:00z"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "format-offset",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "last_turn_at": "2026-10-17T07:00:00+01:30"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "format-calendar",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "last_turn_at": "2026-02-30T07:00:00Z"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "format-leap",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "last_turn_at": "2016-12-31T23:59:60Z"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "format-timezone-hour",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "last_turn_at": "2026-10-17T07:00:00+24:00"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "format-timezone-minute",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "last_turn_at": "2026-10-17T07:00:00+01:60"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "format-space",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "last_turn_at": "2026-10-17 07:00:00Z"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "format-fraction",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "idle",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 1,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002",
+        "last_turn_at": "2026-10-17T07:00:00.123Z"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": true,
+    "codec_accept": true
+  },
+  {
+    "name": "created-leap-domain-stricter",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T23:59:60Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": true,
+    "schema_accept": true,
+    "codec_accept": false
+  },
+  {
+    "name": "max-items",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "min-items",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": []
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "maximum",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 300000,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "minimum",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000002",
+        "name": "hire-codex-000002",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "minting",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "applied",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "voice",
+        "voice_index": 0,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000002",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": -1,
+          "count_after": 4,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 1,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  },
+  {
+    "name": "unique-items",
+    "data": {
+      "engagement_schema_version": {
+        "encoding": "peer.mcp-admitted-row.v1",
+        "version": "1.0.0"
+      },
+      "row": {
+        "engagement_schema_version": "3.3.0",
+        "engagement_id": "eng_00000000000000000000000001",
+        "name": "hire-codex-000001",
+        "verb": "hire",
+        "seat": "codex",
+        "driver_tier": "process",
+        "tenure": "bounded",
+        "integration": "none",
+        "state": "invoking",
+        "brief": {
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 12
+        },
+        "fence": {
+          "fs": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "ledger": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "net": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "services": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          },
+          "secrets": {
+            "mode": "unknown",
+            "enforcement": "honor"
+          }
+        },
+        "fence_basis": "no_invocation",
+        "bead_id": "fixture-bead-1",
+        "turns": 0,
+        "created_at": "2026-10-17T07:00:00Z",
+        "voices": 2,
+        "voice_engagement_ids": [
+          "eng_00000000000000000000000002",
+          "eng_00000000000000000000000003",
+          "eng_00000000000000000000000002",
+          "eng_00000000000000000000000003"
+        ]
+      },
+      "admission": {
+        "origin": "mcp_hire",
+        "row_role": "parent",
+        "voice_index": null,
+        "grant": {
+          "grant_version": 1,
+          "plan_id": "eng_00000000000000000000000001",
+          "kind": "mcp_hire",
+          "admitted_at": "2026-10-17T07:00:00Z",
+          "mode": "enforced",
+          "limit": 24,
+          "window_seconds": 3600,
+          "count_before": 3,
+          "count_after": 6,
+          "count_unit": "admitted_planned_provider_start",
+          "pool_scope": "workspace_initial_starts",
+          "charged_units": 3,
+          "slots": [
+            {
+              "id": "eng_00000000000000000000000002",
+              "role": "voice_0"
+            },
+            {
+              "id": "eng_00000000000000000000000003",
+              "role": "voice_1"
+            },
+            {
+              "id": "eng_00000000000000000000000009",
+              "role": "judge"
+            }
+          ]
+        },
+        "execution": {
+          "repository_root": "/fixture/repository",
+          "base_ref": "HEAD",
+          "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "archive_root": "/fixture/archive"
+        }
+      }
+    },
+    "document": "mcp-admitted-row.v1.json",
+    "pointer": "",
+    "codec": true,
+    "semantic_invalid": false,
+    "schema_accept": false,
+    "codec_accept": false
+  }
+]

@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/setup-plan.v1.json",
+  "title": "Peer Robots Setup Plan Artifact",
+  "description": "The frozen plan artifact peer-setup writes and peer-setup apply consumes. THE GUARANTEE, borrowed from terraform's plan -out/apply and named as a design requirement: plan computes this document, apply executes exactly THIS document, and apply never recomputes a step from the detection embedded here. The digest is what makes that checkable rather than merely intended — it is a sha256 over the artifact with the digest field itself set to the empty string, so any edit to any other field makes the artifact fail to load. A plan also records the world it was computed against (detection), because a plan is a description of a transition FROM a specific state; applying it to a different one is not the operation that was approved.",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": [
+    "setup_plan_version",
+    "created_by",
+    "created_at",
+    "preset",
+    "recommended",
+    "recommended_reason",
+    "capabilities",
+    "detection",
+    "steps",
+    "digest"
+  ],
+  "properties": {
+    "peer_command": {"type":"string", "description":"Absolute peer executable frozen for emitted MCP registrations."},
+    "peer_command_source": {"type":"string", "description":"How the peer executable was resolved."},
+    "setup_plan_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Version of THIS artifact's schema, independent of the peer release version. A peer-setup that does not share this number MUST refuse the artifact rather than interpret it partially.",
+      "examples": ["1.0.0"]
+    },
+    "created_by": { "$ref": "#/$defs/creator" },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC3339 UTC timestamp. Part of the digested content, so two plans of the same shape computed at different times have different digests — which is correct: they are different artifacts, and apply reports which one it ran."
+    },
+    "preset": { "$ref": "#/$defs/preset", "description": "The preset that was selected." },
+    "recommended": {
+      "$ref": "#/$defs/preset",
+      "description": "The preset detection would have chosen for this machine. Kept alongside preset so an artifact that overrode the recommendation records that it did, rather than presenting the operator's choice as detection's own."
+    },
+    "recommended_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why detection recommended what it did. A recommendation without a reason cannot be argued with, only obeyed."
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/capability" },
+      "description": "The capabilities this plan covers, sorted. Presets are an editable starting selection of these; the capability list is what the plan is actually about."
+    },
+    "detection": { "$ref": "#/$defs/detection" },
+    "steps": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/step" },
+      "description": "The units of work, sorted by id. Every capability in capabilities produces at least one step, including capabilities that turn out to need no change — a step that reports 'no change' is how a receipt stays honest about what it covered."
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "sha256, lowercase hex, over the compact JSON encoding of this artifact with digest set to \"\". Recomputed and compared on every load."
+    }
+  },
+  "$defs": {
+    "preset": {
+      "type": "string",
+      "enum": ["standalone", "claude", "codex", "all-hosts"],
+      "description": "An editable starting selection of capabilities, not a permanent persona. all-hosts resolves against the machine (the host bridges actually present); every other preset is a constant set, because a preset stores an operator PREFERENCE and must not encode a fact that can drift."
+    },
+    "capability": {
+      "type": "string",
+      "pattern": "^(runtime|mcp|bridge\\.[a-z0-9][a-z0-9-]*)$",
+      "description": "One thing a plan installs or confirms. Host bridges are separate capabilities (bridge.<host>) rather than one 'bridges' capability, because one host being absent must never mask another host's state.",
+      "examples": ["runtime", "mcp", "bridge.claude", "bridge.codex", "bridge.agy"]
+    },
+    "state": {
+      "type": "string",
+      "enum": ["present", "absent", "unavailable", "unauthorized", "stale", "unhealthy", "unknown"],
+      "description": "The component condition taxonomy the arrival spec requires receipts to distinguish. Collapsing any two is the defect it exists to prevent: 'not installed' and 'installed but refused us' call for completely different operator actions. unauthorized and unhealthy can only be produced by a functional probe (verify), never by passive detection. unknown means nobody looked, and is a member of the set rather than an empty string so it can never be silently read as false.",
+      "examples": ["present", "absent", "stale"]
+    },
+    "registration": {
+      "type": "string",
+      "enum": ["enabled", "disabled", "absent", "unknown"],
+      "description": "What a host's own installer says about the peer bridge, as opposed to what is on disk. Deliberately not a boolean, for the same reason state is not: 'installed but disabled' and 'the host has never heard of it' call for different operator actions. enabled is the only value that means the host will load it. unknown covers both 'this host has no measured install verb' and 'we asked and could not tell', and is never readable as fine.",
+      "examples": ["enabled", "absent"]
+    },
+    "skew": {
+      "type": "string",
+      "enum": ["matched", "bridge-newer", "bridge-older", "undetermined"],
+      "description": "Contract-version comparison between an installed bridge and the tool inspecting it. undetermined is distinct from matched on purpose: conflating them is what it cost when 'too old to answer' and 'answered with nothing' shared one silent outcome."
+    },
+    "creator": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["tool", "version", "dirty"],
+      "properties": {
+        "tool": { "type": "string", "const": "peer-setup" },
+        "version": { "type": "string", "description": "Build stamp version; empty for an unstamped development build." },
+        "commit": { "type": "string" },
+        "dirty": {
+          "type": "boolean",
+          "description": "Carried rather than hidden: a plan written by an unstamped development build is legitimate for local work and must never be mistaken for one a release produced."
+        }
+      }
+    },
+    "platform": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["os", "arch", "home"],
+      "properties": {
+        "os": { "type": "string" },
+        "arch": { "type": "string" },
+        "shell": { "type": "string", "description": "$SHELL. Absent when unset — common in CI and in a hook's environment — rather than defaulted to a shell the operator may not use." },
+        "home": { "type": "string" }
+      }
+    },
+    "component": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["name", "state"],
+      "properties": {
+        "name": { "type": "string" },
+        "state": { "$ref": "#/$defs/state" },
+        "path": { "type": "string" },
+        "version": { "type": "string" },
+        "conflicts": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Other resolutions of the same command name found on PATH behind the winner. A shadowed binary is the mechanism behind 'I upgraded and nothing changed', so it is reported as data rather than folded into a note."
+        },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "bridge_detection": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["capability_doc_path", "meets_floor", "skew"],
+      "properties": {
+        "capability_doc_path": {
+          "type": "string",
+          "description": "Absolute path to the bridge capability document that was found. Reported even when the document could not be parsed — where it is, is the first thing an operator needs."
+        },
+        "contract_version": { "type": "string" },
+        "capability_version": { "type": "string" },
+        "meets_floor": {
+          "type": "boolean",
+          "description": "bridge-contract.md §4's minimum viable set: a consult tool plus inline_result. false is a FAILED install, not a degraded one."
+        },
+        "skew": { "$ref": "#/$defs/skew" },
+        "payload_digest": {
+          "type": "string",
+          "description": "The installed capability document's payload_digest, verbatim. Empty or absent on a bridge installed before this field existed."
+        },
+        "expected_payload_digest": {
+          "type": "string",
+          "description": "The payload digest this build would install for this host. Absent when it could not be computed; detection then makes no drift claim and says why in the host's notes."
+        },
+        "payload_drift": {
+          "type": "boolean",
+          "description": "true when the contract version matched but payload_digest differs from expected_payload_digest or is missing. Detection reports the bridge stale in that case, so the plan replaces it."
+        }
+      }
+    },
+    "host_detection": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["id", "display", "state", "isolable", "config_dir", "config_dir_exists", "bridge_state", "bridge_registration"],
+      "properties": {
+        "id": { "type": "string" },
+        "display": { "type": "string" },
+        "state": { "$ref": "#/$defs/state", "description": "The host CLI's own condition. Never unauthorized or unhealthy: detection runs no functional probe." },
+        "command_path": { "type": "string" },
+        "version": { "type": "string" },
+        "config_dir_env": { "type": "string", "description": "The variable that relocates this host's configuration directory. Absent when the host has none." },
+        "isolable": {
+          "type": "boolean",
+          "description": "Whether this host can be pointed at a throwaway configuration directory in place. false means $HOME is its only isolation, which is why such a host cannot be rehearsed on a machine in use."
+        },
+        "config_dir": { "type": "string" },
+        "config_dir_exists": { "type": "boolean" },
+        "hand_maintained": {
+          "type": "string",
+          "description": "Present when this host's plugin tree is checked in rather than emitted, carrying the reason. Absent for hosts with a pluginpkg Layout."
+        },
+        "bridge": { "$ref": "#/$defs/bridge_detection" },
+        "bridge_state": {
+          "$ref": "#/$defs/state",
+          "description": "Set even when bridge is absent, so a missing bridge object is never ambiguous between 'not installed' and 'not looked for'."
+        },
+        "bridge_registration": {
+          "$ref": "#/$defs/registration",
+          "description": "What the HOST'S OWN INSTALLER says about the bridge, which is a different question from bridge_state. bridge_state answers whether a valid bridge tree is on disk under this host's config directory; bridge_registration answers whether the host will load it. Those two disagreed on every machine peer-setup had ever run on before this field existed."
+        },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "claude_desktop_extension_detection": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["state", "is_enabled"],
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/state",
+          "description": "Claude Desktop's registration state for the peer extension. A leftover manifest without matching settings is absent, not installed."
+        },
+        "version": { "type": "string", "description": "Version declared by the extension manifest when it could be read." },
+        "is_enabled": {
+          "type": ["boolean", "null"],
+          "description": "Claude Desktop's isEnabled setting. null means its settings record omitted the field, so enablement is unknown."
+        }
+      }
+    },
+    "claude_desktop_detection": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["state", "extension"],
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/state",
+          "description": "Claude Desktop configuration presence. Its location is measured only on darwin; unmeasured platforms report unknown."
+        },
+        "extension": { "$ref": "#/$defs/claude_desktop_extension_detection" },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "detection": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["platform", "runtime", "go_toolchain", "hosts"],
+      "description": "One complete preflight pass, embedded verbatim so apply can compare the world it finds against the world the plan was approved for.",
+      "properties": {
+        "platform": { "$ref": "#/$defs/platform" },
+        "runtime": { "$ref": "#/$defs/component" },
+        "go_toolchain": {
+          "$ref": "#/$defs/component",
+          "description": "Absence is not an error: the no-Go-toolchain install path is a supported one."
+        },
+        "hosts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/host_detection" },
+          "description": "Every known host surface, sorted by id, including hosts that are absent. A host missing from this list would mean detection did not know to look."
+        },
+        "claude_desktop": {
+          "$ref": "#/$defs/claude_desktop_detection",
+          "description": "Read-only detection of Claude Desktop and its peer extension. Optional so plans written before this observational surface was introduced remain loadable."
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["id", "kind", "capability", "summary", "effect", "reversible", "manual"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Stable for a given (kind, host) pair so two plans of the same shape diff cleanly." },
+        "kind": { "type": "string", "minLength": 1 },
+        "host": { "type": "string", "description": "The host id this step targets. Absent for host-neutral steps." },
+        "capability": { "$ref": "#/$defs/capability" },
+        "summary": { "type": "string", "minLength": 1 },
+        "effect": {
+          "type": "string",
+          "enum": ["create", "modify", "none"],
+          "description": "The mutation class. Structurally distinct from kind for the same reason the bridge contract separates intent from effect: a reviewer or sandbox applies policy to the effect, and a kind they have never heard of must still carry an effect they understand."
+        },
+        "targets": { "type": "array", "items": { "type": "string" }, "description": "Paths this step writes, as far as they are known at plan time. A step whose targets cannot be known until apply says so in its summary rather than listing a guess." },
+        "reversible": { "type": "boolean", "description": "Whether apply can undo this step. false is a disclosure, not a refusal, and the spec requires it be visible in the preview rather than discovered at rollback time." },
+        "manual": { "type": "boolean", "description": "A step peer-setup will NOT perform. Automation may never depend on these being silently handled." },
+        "because": { "type": "string", "description": "Why this step is in the plan — usually the detected state that made it necessary. A plan someone is asked to approve should not require them to re-derive the reasoning." }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+  "usage": {
+    "availability": "reported",
+    "input": 2841,
+    "output": 112,
+    "thinking": 448,
+    "cache_read": 2304,
+    "cache_write": null,
+    "provider_billed": null,
+    "billing": {
+      "mode": "unknown",
+      "evidence": "none",
+      "observed": ""
+    },

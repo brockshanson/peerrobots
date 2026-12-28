@@ -1,0 +1,68 @@
+[
+  {
+    "label": "Wave I I4 parallel repair count-open-blocks",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "out.PairsOpened++",
+    "replace": "// MUTATION: retain only boolean opening",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_pairs_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeCoverage_ParallelAndCombinedResults",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeCoverage_PartialAndRejectedBlocks"
+    ]
+  },
+  {
+    "label": "Wave I I4 parallel repair count-combined-close-blocks",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "out.PairsClosed++",
+    "replace": "// MUTATION: retain only boolean closing",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_pairs_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeCoverage_ParallelAndCombinedResults"
+    ]
+  },
+  {
+    "label": "Wave I I4 parallel repair honor-explicit-counts",
+    "file": "internal/peer/driver/provstream/provstream.go",
+    "find": "opened, closed := res.PairsOpened, res.PairsClosed",
+    "replace": "opened, closed := 0, 0 // MUTATION: ignore explicit counts",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/provstream/pair_counts_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/provstream.TestWaveIPairCounts_ExplicitAndLegacyCompatibility"
+    ]
+  },
+  {
+    "label": "Wave I I4 parallel repair legacy-fallback",
+    "file": "internal/peer/driver/provstream/provstream.go",
+    "find": "if opened == 0 && res.PairOpened {",
+    "replace": "if false && opened == 0 && res.PairOpened {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/provstream/pair_counts_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/provstream.TestWaveIPairCounts_ExplicitAndLegacyCompatibility"
+    ]
+  },
+  {
+    "label": "Wave I I4 parallel repair avoid-double-count",
+    "file": "internal/peer/driver/provstream/provstream.go",
+    "find": "t.cov.PairsOpened += opened",
+    "replace": "t.cov.PairsOpened += opened; if res.PairOpened { t.cov.PairsOpened++ }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/provstream/pair_counts_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/provstream.TestWaveIPairCounts_ExplicitAndLegacyCompatibility"
+    ]
+  }
+]

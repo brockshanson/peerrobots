@@ -1,0 +1,3 @@
+peer hire reap: usage: unknown argument "extra"
+usage: peer hire <seat> "<brief>" [flags]
+peer help hire

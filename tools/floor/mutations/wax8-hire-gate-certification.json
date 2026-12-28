@@ -1,0 +1,15 @@
+[
+  {
+    "label": "wax8: the hire receipt says the gates have not run",
+    "file": "cmd/peer/receipt_cmd.go",
+    "find": "\t\tadd(\"gates\", gatesNotRun)\n",
+    "replace": "\t\t_ = gatesNotRun // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_actor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireReceiptAndResultDiscloseOutsideFenceGateCertification"
+    ]
+  }
+]

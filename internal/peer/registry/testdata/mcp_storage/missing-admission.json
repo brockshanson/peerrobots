@@ -1,0 +1,49 @@
+{
+  "engagement_schema_version": {
+    "encoding": "peer.mcp-admitted-row.v1",
+    "version": "1.0.0"
+  },
+  "row": {
+    "engagement_schema_version": "3.3.0",
+    "engagement_id": "eng_00000000000000000000000002",
+    "name": "hire-codex-000002",
+    "verb": "hire",
+    "seat": "codex",
+    "driver_tier": "process",
+    "tenure": "bounded",
+    "integration": "none",
+    "state": "minting",
+    "brief": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bytes": 12
+    },
+    "fence": {
+      "fs": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      },
+      "ledger": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      },
+      "net": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      },
+      "services": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      },
+      "secrets": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      }
+    },
+    "fence_basis": "applied",
+    "bead_id": "fixture-bead-1",
+    "turns": 0,
+    "created_at": "2026-10-17T07:00:00Z",
+    "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+  }
+}

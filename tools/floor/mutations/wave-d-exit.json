@@ -1,0 +1,108 @@
+[
+  {
+    "label": "D2: documented values are the frozen command constants, not a contiguous invented range",
+    "file": "cmd/peer/help.go",
+    "find": "{exitWaitTimeout, \"wait or ask --timeout ran out; the engagement keeps running\"}",
+    "replace": "{exitWaitTimeout + 2, \"wait or ask --timeout ran out; the engagement keeps running\"}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/exit_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExitCodeTopicAndVerbFooters"
+    ]
+  },
+  {
+    "label": "D2: every verb help ends in its exit-contract pointer",
+    "file": "cmd/peer/help.go",
+    "find": "body = strings.TrimRight(body, \"\\n\") + \"\\n\\n\" + exitHelpLine",
+    "replace": "body = strings.TrimRight(body, \"\\n\") + \"\\n\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/exit_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExitCodeTopicAndVerbFooters"
+    ]
+  },
+  {
+    "label": "D2: missing log is a transaction failure, even for a known engagement",
+    "file": "cmd/peer/events_cmd.go",
+    "find": "reportIDCLIError(stdout, stderr, \"events\", \"event log unavailable\", id, err, parsed.jsonOut)\n\t\t\treturn exitTransactionError",
+    "replace": "reportIDCLIError(stdout, stderr, \"events\", \"event log unavailable\", id, err, parsed.jsonOut)\n\t\t\treturn exitOK",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/events_cmd_test.go",
+      "cmd/peer/exit_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestEventsMissingLogIsTransactionError",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExitContractAcrossVerbs"
+    ]
+  },
+  {
+    "label": "D2: unknown engagement with no raw records fails rather than silently yielding an empty stream",
+    "file": "cmd/peer/events_cmd.go",
+    "find": "reportIDCLIError(stdout, stderr, \"events\", \"engagement unavailable\", id, err, parsed.jsonOut)\n\t\t\t\treturn exitTransactionError",
+    "replace": "reportIDCLIError(stdout, stderr, \"events\", \"engagement unavailable\", id, err, parsed.jsonOut)\n\t\t\t\treturn exitOK",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/exit_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExitContractAcrossVerbs"
+    ]
+  },
+  {
+    "label": "D2: golden compatibility fixtures guard composed help footer",
+    "file": "cmd/peer/help.go",
+    "find": "const exitHelpLine = \"Exit codes: peer help exit-codes\\n\"",
+    "replace": "const exitHelpLine = \"Exit codes: undocumented\\n\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract"
+    ]
+  },
+  {
+    "label": "D2: directory reads and oversized lines fail without emitting a partial raw stream",
+    "file": "cmd/peer/events_cmd.go",
+    "find": "return eventLines{}, fmt.Errorf(\"scan event log: %w\", err)",
+    "replace": "return out, nil // MUTATION: scanner error is silently treated as a complete read",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/events_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestEventsScanFailuresRejectPartialOutput"
+    ]
+  },
+  {
+    "label": "D2: refused nudge is code3 even when harvest also marks it failed",
+    "file": "cmd/peer/main.go",
+    "find": "printResult(stdout, stderr, result, \"nudge\")\n\treturn askExitCode(result)",
+    "replace": "printResult(stdout, stderr, result, \"nudge\")\n\tif result.Failed {\n\t\treturn exitProviderFailed\n\t}\n\treturn askExitCode(result)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/exit_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeExitDistinguishesRefusalFromFailure"
+    ]
+  },
+  {
+    "label": "D2: all-refused hire returns3 while a mixed actual provider failure retains4 precedence",
+    "file": "cmd/peer/main.go",
+    "find": "anyFailed = anyFailed || (voice.Failed && !voice.Refused)",
+    "replace": "anyFailed = anyFailed || voice.Failed",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/exit_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireExitDistinguishesRefusedVoicesFromFailures"
+    ]
+  }
+]

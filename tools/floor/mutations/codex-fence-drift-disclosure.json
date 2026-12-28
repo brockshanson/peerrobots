@@ -1,0 +1,57 @@
+[
+  {
+    "label": "a drifted or unreadable codex must be named in every slat's Detail. Short-circuiting the disclosure hides drift entirely, the asymmetry this check was filed for.",
+    "file": "internal/peer/driver/codex/versioncheck.go",
+    "find": "\tif !d.Absent && !d.Drifted {\n\t\treturn c\n\t}",
+    "replace": "\tif true { // MUTATION: never disclose\n\t\treturn c\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexVersion_DriftIsDisclosedAndClaimsStand",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexVersion_AbsentIsDisclosed"
+    ]
+  },
+  {
+    "label": "Fence() must run the disclosure on the ceiling it grants from. Dropping the call leaves the helper tested and the product silent.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tceiling = discloseCodexVersion(ceiling, version)",
+    "replace": "\t_ = version // MUTATION: Fence never discloses",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/versioncheck_test.go",
+      "internal/peer/driver/codex/fence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexVersion_DriftIsDisclosedAndClaimsStand"
+    ]
+  },
+  {
+    "label": "disclosure must never downgrade. Turning every slat to honor on drift is the strict pin this design rejects.",
+    "file": "internal/peer/driver/codex/versioncheck.go",
+    "find": "\t\tp.Detail = fence.Detail(base + note)",
+    "replace": "\t\tp.Detail = fence.Detail(base + note)\n\t\tp.Enforcement = fence.Honor // MUTATION: strict pin",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexVersion_DriftIsDisclosedAndClaimsStand"
+    ]
+  },
+  {
+    "label": "the release preflight must run the codex check. Dropping it lets a release ship claims measured on a codex nobody re-checked, with no recorded override.",
+    "file": "tools/release/preflight/main.go",
+    "find": "\tif crc := runCodexCheck(allowCodexDrift, probeCodex, root); crc != 0 {",
+    "replace": "\tif crc := 0; allowCodexDrift && crc != 0 { // MUTATION: codex check dropped",
+    "runner": "go",
+    "specs": [
+      "tools/release/preflight/codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/release/preflight.TestRun_CodexDriftRefusesThenOverrideSucceeds",
+      "github.com/peerrobots/peerrobots/tools/release/preflight.TestRun_CodexAbsentRefuses"
+    ]
+  }
+]

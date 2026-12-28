@@ -1,0 +1,43 @@
+[
+  {
+    "label": "I3 clock: actual producer preserves fractions through Writer and status",
+    "file": "internal/peer/event/event.go",
+    "find": "Timestamp:          clock().UTC().Format(time.RFC3339Nano),",
+    "replace": "Timestamp:          clock().UTC().Format(time.RFC3339),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/wave_i_clock_test.go",
+      "internal/peer/status/wave_i_clock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWaveIWriterPreservesSubsecondClock",
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIActualWriterFeedsPreciseStatus"
+    ]
+  },
+  {
+    "label": "I3 clock: actual event construction uses the injected clock",
+    "file": "internal/peer/event/event.go",
+    "find": "Timestamp:          clock().UTC().Format(time.RFC3339Nano),",
+    "replace": "Timestamp:          time.Now().UTC().Format(time.RFC3339Nano),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/wave_i_clock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWaveIWriterPreservesSubsecondClock"
+    ]
+  },
+  {
+    "label": "I3 clock: nil clock preserves real wall-clock constructor semantics",
+    "file": "internal/peer/event/event.go",
+    "find": "clock = time.Now",
+    "replace": "clock = func() time.Time { return time.Time{} }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/wave_i_clock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWaveIWriterNilClockUsesWallTime"
+    ]
+  }
+]

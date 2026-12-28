@@ -1,0 +1,515 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-hire-land.v1.json",
+  "$comment": "schema-version: 1.0.0",
+  "title": "peer hire land output",
+  "description": "A hire land preview (read-only plan), its receipt (a completed, journaled apply), or a cli_error whose code names the refusal. Land fast-forwards only and never pushes.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/preview"
+    },
+    {
+      "$ref": "#/$defs/receipt"
+    },
+    {
+      "$ref": "#/$defs/cli_error"
+    }
+  ],
+  "$defs": {
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[A-Za-z0-9_-]+$",
+      "maxLength": 160
+    },
+    "oid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "preview_id": {
+      "type": "string",
+      "pattern": "^lnd_[0-9a-f]{32}$"
+    },
+    "branch_ref": {
+      "type": "string",
+      "pattern": "^refs/heads/.+"
+    },
+    "voice_source": {
+      "enum": [
+        "winner",
+        "sole_voice",
+        "override"
+      ]
+    },
+    "ref_move": {
+      "enum": [
+        "merge_ff_only"
+      ]
+    },
+    "nullable_bead_id": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "target",
+        "detail"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "move_ref",
+            "close_bead",
+            "archive_worktree",
+            "remove_worktree"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "diffstat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "insertions",
+        "deletions"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "insertions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "deletions": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "planned_worktree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "branch",
+        "path",
+        "disposition"
+      ],
+      "properties": {
+        "engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string"
+        },
+        "disposition": {
+          "enum": [
+            "absent",
+            "archive_and_keep",
+            "archive_and_remove"
+          ]
+        }
+      }
+    },
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tar_path",
+        "tar_sha256"
+      ],
+      "properties": {
+        "bundle_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bundle_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "tar_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tar_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "contained_in": {
+          "type": "string",
+          "pattern": "^refs/heads/.+"
+        },
+        "contained_in_oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "bundle_path",
+            "bundle_sha256"
+          ]
+        },
+        {
+          "required": [
+            "contained_in",
+            "contained_in_oid"
+          ]
+        }
+      ],
+      "description": "A tar of the checkout, plus either a thin bundle of the commits no non-hire local branch holds (it verifies and restores only into this repository) or, when such a branch already contains the tip, that branch and its OID instead of a bundle."
+    },
+    "worktree_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "status",
+        "proof",
+        "archive",
+        "branch",
+        "reason"
+      ],
+      "properties": {
+        "engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "status": {
+          "enum": [
+            "removed",
+            "kept",
+            "absent"
+          ]
+        },
+        "proof": {
+          "enum": [
+            "archived",
+            "none"
+          ]
+        },
+        "archive": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/archive"
+            }
+          ]
+        },
+        "branch": {
+          "enum": [
+            "branch_kept",
+            "branch_deleted"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "preview_id",
+        "family_engagement_id",
+        "voice_engagement_id",
+        "voice_source",
+        "recorded_winner_engagement_id",
+        "repository_root",
+        "base_ref",
+        "recorded_base_oid",
+        "base_oid",
+        "voice_oid",
+        "diffstat",
+        "ref_move",
+        "bead_id",
+        "bead_action",
+        "worktrees",
+        "effects",
+        "effects_digest",
+        "created_at",
+        "expires_at"
+      ],
+      "properties": {
+        "kind": {
+          "const": "hire_land_preview"
+        },
+        "preview_id": {
+          "$ref": "#/$defs/preview_id"
+        },
+        "family_engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "voice_engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "voice_source": {
+          "$ref": "#/$defs/voice_source"
+        },
+        "recorded_winner_engagement_id": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/engagement_id"
+            }
+          ]
+        },
+        "repository_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_ref": {
+          "$ref": "#/$defs/branch_ref"
+        },
+        "recorded_base_oid": {
+          "$ref": "#/$defs/oid"
+        },
+        "base_oid": {
+          "$ref": "#/$defs/oid"
+        },
+        "voice_oid": {
+          "$ref": "#/$defs/oid"
+        },
+        "diffstat": {
+          "$ref": "#/$defs/diffstat"
+        },
+        "ref_move": {
+          "$ref": "#/$defs/ref_move"
+        },
+        "bead_id": {
+          "$ref": "#/$defs/nullable_bead_id"
+        },
+        "bead_action": {
+          "enum": [
+            "close",
+            "none"
+          ]
+        },
+        "worktrees": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/planned_worktree"
+          }
+        },
+        "effects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/effect"
+          }
+        },
+        "effects_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expires_at": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "outcome",
+        "preview_id",
+        "family_engagement_id",
+        "voice_engagement_id",
+        "voice_source",
+        "base_ref",
+        "base_oid_before",
+        "base_oid_after",
+        "ref_move",
+        "bead",
+        "worktrees",
+        "effects_digest",
+        "landed_at"
+      ],
+      "properties": {
+        "kind": {
+          "const": "hire_land_receipt"
+        },
+        "outcome": {
+          "const": "landed"
+        },
+        "preview_id": {
+          "$ref": "#/$defs/preview_id"
+        },
+        "family_engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "voice_engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "voice_source": {
+          "$ref": "#/$defs/voice_source"
+        },
+        "base_ref": {
+          "$ref": "#/$defs/branch_ref"
+        },
+        "base_oid_before": {
+          "$ref": "#/$defs/oid"
+        },
+        "base_oid_after": {
+          "$ref": "#/$defs/oid"
+        },
+        "ref_move": {
+          "$ref": "#/$defs/ref_move"
+        },
+        "bead": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "status",
+            "error"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/nullable_bead_id"
+            },
+            "status": {
+              "enum": [
+                "closed",
+                "none",
+                "close_unconfirmed"
+              ]
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ]
+            }
+          }
+        },
+        "worktrees": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/worktree_result"
+          }
+        },
+        "effects_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "landed_at": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "cli_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "budget",
+        "error"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cli_error"
+        },
+        "engagement_id": {"type": "string"},
+        "budget": {
+          "type": "null"
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "usage_error",
+                    "transaction_failed",
+                    "not_terminal",
+                    "not_a_member",
+                    "no_recorded_base",
+                    "base_moved",
+                    "voice_moved",
+                    "not_fast_forward",
+                    "target_dirty",
+                    "base_checked_out_elsewhere",
+                    "preview_expired",
+                    "preview_unknown",
+                    "apply_in_progress",
+                    "family_claimed",
+                    "base_not_checked_out",
+                    "wrong_branch_moved",
+                    "post_run_fence_downgraded",
+                    "envelope_unreadable",
+                    "ambiguous_delegation"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^hire_[a-z_]+$",
+                  "description": "a hire authority refusal code (hireauth)"
+                }
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

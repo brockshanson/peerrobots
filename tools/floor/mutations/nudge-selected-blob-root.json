@@ -1,0 +1,55 @@
+[
+  {
+    "label": "nudge passes selected blob root into real transaction",
+    "file": "cmd/peer/main.go",
+    "find": "result, err := runNudgeEngagement(context.Background(), id, message, engage.NudgeOptions{\n\t\tRegistryRoot: registryRootFromEnv(getenv),\n\t\tBlobRoot:     blobRootFromEnv(getenv),",
+    "replace": "result, err := runNudgeEngagement(context.Background(), id, message, engage.NudgeOptions{\n\t\tRegistryRoot: registryRootFromEnv(getenv),",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/nudge_blob_root_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunNudgeBlobRootOverride"
+    ]
+  },
+  {
+    "label": "existing nudge fixture protects next turn from persisted row",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\te := &driver.Engagement{\n\t\tEngagementID:    row.EngagementID,\n\t\tSeat:            driver.SeatID(row.Seat),\n\t\tModelRequested:  model,\n\t\tEffortRequested: effort,\n\t\tTurn:            row.Turns + 1,",
+    "replace": "\te := &driver.Engagement{\n\t\tEngagementID:    row.EngagementID,\n\t\tSeat:            driver.SeatID(row.Seat),\n\t\tModelRequested:  model,\n\t\tEffortRequested: effort,\n\t\tTurn:            row.Turns,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_EchoesPersistedWorkdirAndContinuationAndHarvests"
+    ]
+  },
+  {
+    "label": "existing nudge artifact fixtures require enforced file harvesting",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if row.Workdir != nil && artifactContractApplies(artifactFence, writeCapable) {",
+    "replace": "if false && row.Workdir != nil && artifactContractApplies(artifactFence, writeCapable) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_ArtifactContractApplies_MissingArtifactFailsLoud",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_ArtifactContractApplies_WrittenArtifactHarvested"
+    ]
+  },
+  {
+    "label": "nudge CLI drops stdin and brief-file message sources",
+    "file": "cmd/peer/main.go",
+    "find": "message, readCode, err := readBrief(briefArg, briefFile, os.Stdin)",
+    "replace": "message, readCode, err := readBrief(briefArg, \"\", os.Stdin)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/nudge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunNudgeBriefFileAndStdin"
+    ]
+  }
+]

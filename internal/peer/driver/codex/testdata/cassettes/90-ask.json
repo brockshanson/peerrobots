@@ -1,0 +1,1 @@
+{"argv": ["exec", "--json", "default_permissions=\"peer\"", "permissions.peer={extends=\":read-only\",filesystem={},network={enabled=false}}", "--strict-config", "--ignore-user-config", "web_search=\"disabled\""], "stdout_file": "ok.jsonl", "exit": 0}

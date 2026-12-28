@@ -1,0 +1,120 @@
+[
+  {
+    "label": "doctor rehearses gemini's spawn-time fence instead of assuming it passed",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "geminiFence = deps.GeminiFence(geminiHome)",
+    "replace": "_ = deps.GeminiFence(geminiHome)\n\t\t\t\tgeminiFence = gemini.FenceCheck{Verified: true} // MUTATION: assume rehearsal passed",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiFailsClosedOnEveryCeilingGate"
+    ]
+  },
+  {
+    "label": "doctor judges gemini's fence on the host platform, not the measured one",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "gemini.DeriveCeilingHonor(s.Version, deps.Platform,",
+    "replace": "gemini.DeriveCeilingHonor(s.Version, gemini.MeasuredPlatform,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiFailsClosedOnEveryCeilingGate"
+    ]
+  },
+  {
+    "label": "the spawn gate outranks the platform gate in doctor's warning",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "case ceiling.Gate == gemini.GateSpawn:",
+    "replace": "case ceiling.Gate == gemini.GateSpawn && deps.Platform == gemini.MeasuredPlatform:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiFailsClosedOnEveryCeilingGate"
+    ]
+  },
+  {
+    "label": "collapseGate names the platform gate",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\tcase platform != shippedPlatform && platform != \"linux\":\n\t\treturn GatePlatform",
+    "replace": "\tcase false && platform != shippedPlatform && platform != \"linux\":\n\t\treturn GatePlatform",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDeriveCeilingHonorFollowsEveryGate"
+    ]
+  },
+  {
+    "label": "a failed spawn check carries its user-fit reason to doctor",
+    "file": "internal/peer/driver/gemini/versioncheck.go",
+    "find": "\t\th.Detail = clean(check.Reason)",
+    "replace": "\t\th.Detail = check.Reason",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDeriveCeilingHonorFollowsEveryGate"
+    ]
+  },
+  {
+    "label": "a higher gate still names agy version drift",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "if (ceiling.Gate == gemini.GateSpawn || ceiling.Gate == gemini.GatePlatform) && (drift.Drifted || drift.Absent) {",
+    "replace": "if false && (ceiling.Gate == gemini.GateSpawn || ceiling.Gate == gemini.GatePlatform) && (drift.Drifted || drift.Absent) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiHigherGateStillNamesVersionDrift"
+    ]
+  },
+  {
+    "label": "a signed-in agy catalog that omits peer's requested Gemini model must make doctor not ready",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\t\tcase !agyOffersModel(available, geminiRequestedModel(deps.Getenv)):\n",
+    "replace": "\t\t\t\t\tcase false: // MUTATION: accept an absent requested model\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiModelAvailability/absent_marks_not_ready_and_offers_catalog_alternatives"
+    ]
+  },
+  {
+    "label": "Gemini catalog readiness must resolve the same namespaced and legacy environment overrides as peer ask",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\t\tcase !agyOffersModel(available, geminiRequestedModel(deps.Getenv)):\n",
+    "replace": "\t\t\t\t\tcase !agyOffersModel(available, gemini.DefaultModel): // MUTATION: ignore environment overrides\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiModelAvailability/namespaced_override_wins_over_the_default",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiModelAvailability/legacy_override_is_used_when_namespaced_is_unset"
+    ]
+  },
+  {
+    "label": "the Gemini model check is gated on the legacy OAuth token file again, so on agy 1.5.x (login in the keychain) doctor never notices that agy dropped the model peer requests.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tif s.Executable != \"\" && s.Version != \"\" {\n\t\t\t\t\tmodels, err := probe(s.Executable, \"models\")\n",
+    "replace": "\t\t\t\tif geminiOAuthEvidence && s.Version != \"\" { // MUTATION\n\t\t\t\t\tmodels, err := probe(s.Executable, \"models\")\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiModelAvailability"
+    ]
+  }
+]

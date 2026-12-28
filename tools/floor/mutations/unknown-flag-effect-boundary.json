@@ -1,0 +1,57 @@
+[
+  {
+    "label": "unknown flags must be named before effects across all three verbs",
+    "file": "cmd/peer/ask_json.go",
+    "find": "record(\"unknown flag \" + arg)",
+    "replace": "// MUTATION: unknown flags pass silently",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/unknown_flags_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownFlagsAskAndHireAreNamedBeforeEffects",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownFlagsLedgerNamedBeforeQuery"
+    ]
+  },
+  {
+    "label": "malformed asks still own a later genuine JSON request",
+    "file": "cmd/peer/ask_json.go",
+    "find": "jsonOut = true",
+    "replace": "jsonOut = false",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/unknown_flags_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownFlagsAskJSONKeepsFormatOwnership"
+    ]
+  },
+  {
+    "label": "delimiter must protect literal flag-looking caller data",
+    "file": "cmd/peer/ask_json.go",
+    "find": "if arg == \"--\" {\n\t\t\trest = append(rest, args[i:]...)\n\t\t\tbreak\n\t\t}",
+    "replace": "if false {\n\t\t\trest = append(rest, args[i:]...)\n\t\t\tbreak\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/unknown_flags_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownFlagsKnownLaunchControlsPreserveCallerBytes",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownFlagsKnownLedgerControlsAndDelimiter"
+    ]
+  },
+  {
+    "label": "equals-form values remain data rather than unknown option names",
+    "file": "cmd/peer/ask_json.go",
+    "find": "knownEquals = contains(equals, arg[:equalAt])",
+    "replace": "knownEquals = contains(equals, arg[:equalAt]) && false",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/unknown_flags_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownFlagsPureValueOwnership",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownFlagsKnownLaunchControlsPreserveCallerBytes"
+    ]
+  }
+]

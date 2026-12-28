@@ -1,0 +1,171 @@
+[
+  {
+    "label": "J2 known command miss counted before lossy collapse",
+    "file": "internal/peer/event/closed_set.go",
+    "find": "if b == \"other\" {",
+    "replace": "if false && b == \"other\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/wave_j_misses_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWaveJMissEvidenceOriginalAppend"
+    ]
+  },
+  {
+    "label": "J2 cap preserves explicit miss count",
+    "file": "internal/peer/event/event.go",
+    "find": "\"closed_set_miss_counts\":    missCounts(ev.Data),",
+    "replace": "\"closed_set_miss_counts\": map[string]int{},",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/wave_j_misses_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWaveJMissEvidenceOversize"
+    ]
+  },
+  {
+    "label": "J2 callback reaches actual tool completion and lease events",
+    "file": "internal/peer/event/effect.go",
+    "find": "observation := fn.callback()",
+    "replace": "_ = fn; observation := interface{}(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/wave_j_misses_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWaveJEffectHookLifecycle"
+    ]
+  },
+  {
+    "label": "J2 same-shaped changed bytes advance effect clock",
+    "file": "internal/peer/effect/observer.go",
+    "find": "if o.baseline != \"\" && fp != o.baseline {",
+    "replace": "if false && o.baseline != \"\" && fp != o.baseline {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/effect/wave_j_observer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/effect.TestWaveJEffectContentClock"
+    ]
+  },
+  {
+    "label": "J2 readonly observations suppress meaningless residue",
+    "file": "internal/peer/effect/observer.go",
+    "find": "if o.readonly {",
+    "replace": "if false && o.readonly {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/effect/wave_j_observer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/effect.TestWaveJEffectUncertaintyAndContainment"
+    ]
+  },
+  {
+    "label": "J2 capsule carries real independently observed diff integers",
+    "file": "internal/peer/status/version.go",
+    "find": "f.EffectAdded += s.EffectAdded",
+    "replace": "f.EffectAdded += 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_j_effect_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveJActivityAndEffectAdmission"
+    ]
+  },
+  {
+    "label": "J2 effect future timestamps refuse",
+    "file": "internal/peer/status/effect.go",
+    "find": "if a.After(b) {",
+    "replace": "if false && a.After(b) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_j_effect_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveJEffectBoundaryUncertainty"
+    ]
+  },
+  {
+    "label": "J2 rejected names retain no sanitized surrogate",
+    "file": "internal/peer/status/boundary.go",
+    "find": "if truncated || substituted {",
+    "replace": "if false && (truncated || substituted) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/digest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestDigest_ToolNamesAreSanitizedOnTheWayIn"
+    ]
+  },
+  {
+    "label": "Wave J review repair: known binary malformed count is invalid shape, not vocabulary miss",
+    "file": "internal/peer/event/closed_set.go",
+    "find": "if known || summary.Binary == \"other\" {",
+    "replace": "if !known && summary.Binary == \"other\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/wave_j_misses_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWaveJSummaryShapeIsNotVocabularyMiss"
+    ]
+  },
+  {
+    "label": "peer status (effect) counts files with Windows line endings as changed",
+    "file": "internal/peer/effect/observer.go",
+    "find": "append(lane.LineEndings(ctx), args...)...)",
+    "replace": "args...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/effect/line_endings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/effect.TestOnlyLineEndingsComeFromTheUsersConfig"
+    ]
+  },
+  {
+    "label": "peer status (effect) reads the user's whole Git config",
+    "file": "internal/peer/effect/observer.go",
+    "find": "\"GIT_CONFIG_NOSYSTEM=1\", \"GIT_CONFIG_GLOBAL=\"+os.DevNull, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/effect/line_endings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/effect.TestOnlyLineEndingsComeFromTheUsersConfig"
+    ]
+  },
+  {
+    "label": "peer status (status) counts files with Windows line endings as changed",
+    "file": "internal/peer/status/changed_paths.go",
+    "find": "append(lane.LineEndings(ctx), args...)...)",
+    "replace": "args...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/line_endings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestOnlyLineEndingsComeFromTheUsersConfig"
+    ]
+  },
+  {
+    "label": "peer status (status) reads the user's whole Git config",
+    "file": "internal/peer/status/changed_paths.go",
+    "find": "\"GIT_CONFIG_NOSYSTEM=1\", \"GIT_CONFIG_GLOBAL=\"+os.DevNull, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/line_endings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestOnlyLineEndingsComeFromTheUsersConfig"
+    ]
+  }
+]

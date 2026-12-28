@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a codex turn's permission profile opens the network, so its commands' outbound connections and unix sockets would silently work again",
+    "file": "internal/peer/driver/codex/sites.go",
+    "find": "return networkOff, d.hookArgs",
+    "replace": "return \"{enabled=true}\", d.hookArgs // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_AdminRequirementsRetainedBySeatArgv"
+    ]
+  }
+]

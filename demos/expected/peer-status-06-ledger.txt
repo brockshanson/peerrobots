@@ -1,0 +1,6 @@
+seat     engagements  measured  ai_credits   premium_req  in+out(k)  cache_r(k)  cache_w(k)  thinking(k)  weighted(k)  bu       pool fill  resets   flags
+codex    2            1/2       n/a          n/a          ≥0.6       ≥2.3        unknown     ≥0.4         unknown      unknown  unknown    unknown  usage capture_failed
+gemini   0            0/0       n/a          n/a          0.0        0.0         0.0         0.0          0.0          n/a      unknown    unknown  
+claude   0            0/0       n/a          n/a          0.0        0.0         0.0         0.0          0.0          n/a      unknown    unknown  
+copilot  0            0/0       0.000000000  0.000        0.0        0.0         0.0         0.0          0.0          n/a      unknown    unknown  
+orchestrator (claude-burn) — shares the 5h row above

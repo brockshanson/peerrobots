@@ -1,0 +1,55 @@
+[
+  {
+    "label": "the roster gate's set-equality check must not degrade to a subset check. Narrowing len(got) != len(want) to len(got) > len(want) lets a NARROWER-than-expected roster (e.g. the CLI silently dropping Read) pass silently — a functional regression the wave10 spec explicitly requires this gate to refuse (neither subset nor superset).",
+    "file": "internal/peer/driver/claude/roster.go",
+    "find": "\tif len(got) != len(want) {\n\t\treturn false\n\t}",
+    "replace": "\tif len(got) > len(want) { // MUTATION: a narrower roster than expected now passes\n\t\treturn false\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/roster_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestRosterMatches"
+    ]
+  },
+  {
+    "label": "the gate must fail closed when the FIRST stream-json record is not system/init, without scanning ahead for one. This is the exact failure mode --restricted exists to prevent (a SessionStart hook record, or anything else, arriving before init) — removing the type/subtype check lets the gate silently read past a hook record straight to the tool comparison.",
+    "file": "internal/peer/driver/claude/roster.go",
+    "find": "\tif rec.Type != \"system\" || rec.Subtype != \"init\" {",
+    "replace": "\tif false { // MUTATION: a non-init first record is no longer refused",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/roster_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestReadGatedStream_FirstRecordNotInit"
+    ]
+  },
+  {
+    "label": "--restricted must ship in every invocation's argv, or the roster gate's fail-closed contract is unreachable on any host with real SessionStart hooks configured (MEASURED live 2026-09-28: without it, 9 hook_started/9 hook_response records precede system/init on this repo's own dev host). Dropping it from toolClosureArgs is invisible to a reader who only checks --tools/--strict-mcp-config.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\treturn []string{\"--tools=\" + tools, \"--strict-mcp-config\", \"--restricted\"}",
+    "replace": "\treturn []string{\"--tools=\" + tools, \"--strict-mcp-config\"} // MUTATION: --restricted silently dropped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/claude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClosureArgs_LiteralValueIsPinned",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeAndResume_KeepClosureFlagsBeforeTrailingBrief"
+    ]
+  },
+  {
+    "label": "finishInvoke must map *RosterMismatchError to driver_contract_violation BEFORE the generic provider_invocation_failed branch, or a killed mismatch reports as an ordinary spawn failure and callers relying on the specific code (per codex's own precedent) silently stop distinguishing a mechanism-contract break from a transient process error.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\tvar mismatch *RosterMismatchError\n\t\tif errors.As(runErr, &mismatch) {",
+    "replace": "\t\tvar mismatch *RosterMismatchError\n\t\tif false && errors.As(runErr, &mismatch) { // MUTATION: the mismatch branch is unreachable",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/roster_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvoke_RosterMismatch_MapsToDriverContractViolation"
+    ]
+  }
+]

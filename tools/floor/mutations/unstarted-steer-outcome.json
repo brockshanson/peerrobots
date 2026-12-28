@@ -1,0 +1,67 @@
+[
+  {
+    "label": "a steer whose seat never started a turn is recorded as a failed turn again, flipping a healthy idle engagement to error.",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "env.Error != nil && env.Error.ProviderNotStarted {",
+    "replace": "env.Error != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_not_started_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_TurnThatNeverStartedLeavesTheEngagementUnchanged"
+    ]
+  },
+  {
+    "label": "every failed steer is treated as not started, so real provider failures after start vanish from the record.",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "env.Error != nil && env.Error.ProviderNotStarted {",
+    "replace": "env.Error != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_not_started_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_ProviderFailureAfterStartIsStillRecorded"
+    ]
+  },
+  {
+    "label": "the claude driver stops marking a pre-output exit as not started.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\t\tfail.Error.ProviderNotStarted = true\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/not_started_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestFinishInvoke_CarriesNotStartedOnlyWhenTheRunnerSaysSo"
+    ]
+  },
+  {
+    "label": "the runner no longer wraps a pre-output exit as not started.",
+    "file": "internal/peer/driver/claude/runner.go",
+    "find": "return nil, watcher.Result(&notStartedError{fmt.Errorf(\"claude: process exited before producing any output: %w\", waitErr)})",
+    "replace": "return nil, watcher.Result(fmt.Errorf(\"claude: process exited before producing any output: %w\", waitErr))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/not_started_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestExecRunner_ExitBeforeAnyOutputIsMarkedNotStarted"
+    ]
+  },
+  {
+    "label": "the codex refusal stops naming the next step.",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "resume unsupported for recorded seat %q; %s\", e.Seat, steerAlternative(e.EngagementID))",
+    "replace": "resume unsupported for recorded seat %q\", e.Seat)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/nudge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunNudge_UnsupportedResumeDriverHasNoEffects"
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a delegate bridge tool must retain the ledger effect: accepting engage relabels a ledger-writing operation as a lower-effect surface and lets the host apply the wrong custody boundary.",
+    "file": "schemas/bridge-capability.v1.json",
+    "find": "        {\n          \"if\": { \"properties\": { \"intent\": { \"const\": \"delegate\" } } },\n          \"then\": { \"properties\": { \"effect\": { \"const\": \"ledger\" } } }\n        },",
+    "replace": "        {\n          \"if\": { \"properties\": { \"intent\": { \"const\": \"delegate\" } } },\n          \"then\": { \"$comment\": \"MUTATION: delegate tools may be relabeled without the ledger effect\" }\n        },",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/bridge-contract-conformance.test.js"
+    ],
+    "expect_fail": [
+      "capability document conditionals a bridge may narrow the surface but never relabel an effect"
+    ]
+  }
+]

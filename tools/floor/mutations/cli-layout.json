@@ -1,0 +1,158 @@
+[
+  {
+    "label": "every page shows the six-character id, not the long one",
+    "file": "cmd/peer/layout.go",
+    "find": "\t\treturn id[len(id)-6:]\n",
+    "replace": "\t\treturn id // MUTATION: print the long id\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/layout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLayoutPages"
+    ]
+  },
+  {
+    "label": "peer result on a hire parent names the winner it read",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\t\tfmt.Fprintf(stderr, \"winner: %s\\n\", winnerID)\n",
+    "replace": "\t\t// MUTATION: follow the winner without saying so\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResult_ParentRow_FollowsWinner"
+    ]
+  },
+  {
+    "label": "a launch whose parent cannot be found warns and names the agent id",
+    "file": "internal/peer/driver/harness/mint.go",
+    "find": "no parent found for agent_id=%s",
+    "replace": "launch recorded for agent_id=%s",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/mint_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestMintOnPreToolUse_T2_UnboundAgentIDWarnsAndFallsToCase3"
+    ]
+  },
+  {
+    "label": "an unauthorized host is reported as not signed in",
+    "file": "internal/peer/setup/verify.go",
+    "find": "%s is installed but not signed in; sign in with %s",
+    "replace": "%s is unhealthy; check %s",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/verify_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestClassifySplitsUnauthorizedFromUnhealthy"
+    ]
+  },
+  {
+    "label": "a hire with a failed voice points at that voice's events",
+    "file": "internal/peer/status/format.go",
+    "find": "\"why a voice failed: peer events <voice-id>\"",
+    "replace": "\"a voice failed\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hire_parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestFormatDetail_HireParentVoiceLines"
+    ]
+  },
+  {
+    "label": "command text must not shout for emphasis",
+    "file": "cmd/peer/default_help.go",
+    "find": "Seats do not inherit your chat, shell or open files",
+    "replace": "Seats do NOT inherit your chat, shell or open files",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/plain_words_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlainWords_NoHouseWordsOrShoutingInCommands"
+    ]
+  },
+  {
+    "label": "an unelevated codex sandbox on Windows must say that net and services are not enforced",
+    "file": "internal/peer/setup/detect.go",
+    "find": "codex's Windows sandbox is not elevated: writes are limited, net and services are not enforced",
+    "replace": "codex's Windows sandbox is not elevated",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/codex_mode_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestCodexSandboxModeNote_EveryModeClaimsOnlyWhatWasMeasured"
+    ]
+  },
+  {
+    "label": "short verb help must end with the exit-codes pointer",
+    "file": "cmd/peer/default_help.go",
+    "find": "\" --long\\n\" + exitHelpLine",
+    "replace": "\" --long\\n\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/exit_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExitCodeTopicAndVerbFooters"
+    ]
+  },
+  {
+    "label": "status must show the reported nano credit",
+    "file": "cmd/peer/status_human.go",
+    "find": "groupDigits(*u.NanoAIU)+\" nano-AIU\"",
+    "replace": "groupDigits(0)+\" nano-AIU\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/status_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusCheckpointCreditsReachCLIJSONAndText"
+    ]
+  },
+  {
+    "label": "status detail must head the page with the short id",
+    "file": "cmd/peer/status_human.go",
+    "find": "writeHeader(w, left, l.state, l.tone, shortID(s.EngagementID))",
+    "replace": "writeHeader(w, left, l.state, l.tone, s.EngagementID)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHStatusHumanSuffixJSONFullID"
+    ]
+  },
+  {
+    "label": "two rows with one short id must be listed by full id",
+    "file": "cmd/peer/status_human.go",
+    "find": "seen[out[id]] > 1",
+    "replace": "seen[out[id]] > 99",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHStatusCommandsRemainActionable"
+    ]
+  },
+  {
+    "label": "status detail must keep its next commands",
+    "file": "cmd/peer/status_human.go",
+    "find": "writeLabelled(w, statusNext(s, l, hintID(w, s.EngagementID))...)",
+    "replace": "_ = statusNext(s, l, hintID(w, s.EngagementID))",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHStatusCommandsRemainActionable"
+    ]
+  }
+]

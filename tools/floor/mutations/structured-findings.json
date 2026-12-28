@@ -1,0 +1,56 @@
+[
+  {
+    "label": "a failed parse must carry findings null and an error, never an empty array that reads as clean.",
+    "file": "schemas/findings.v1.json",
+    "find": "\"else\": { \"required\": [\"error\"], \"properties\": { \"findings\": { \"type\": \"null\" } } }",
+    "replace": "\"else\": {}",
+    "runner": "jest",
+    "specs": ["tests/unit/findings-schema.test.js"],
+    "expect_fail": ["findings.v1.json a failed parse can never read as a clean result"]
+  },
+  {
+    "label": "Build must report an unparseable answer as unparseable with no findings, not as an empty parsed list.",
+    "file": "internal/peer/findings/findings.go",
+    "find": "\t\td.Status, d.Error = StatusUnparseable, err.Error()\n\t\treturn d\n",
+    "replace": "\t\td.Status, d.Findings = StatusParsed, []Finding{} // MUTATION\n\t\treturn d\n",
+    "runner": "go",
+    "specs": ["internal/peer/findings/findings_test.go", "internal/peer/findings/examples_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/findings.TestBuildNeverReportsZeroFindingsOnFailure", "github.com/peerrobots/peerrobots/internal/peer/findings.TestExamplesAreWhatBuildEmits"]
+  },
+  {
+    "label": "more than one fenced json block is ambiguous and must refuse.",
+    "file": "internal/peer/findings/findings.go",
+    "find": "\tcase 1:\n\tdefault:\n\t\treturn nil, fmt.Errorf(\"%d fenced json blocks; exactly one is required\", len(blocks))\n",
+    "replace": "\tdefault: // MUTATION: take the first block\n",
+    "runner": "go",
+    "specs": ["internal/peer/findings/findings_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/findings.TestParseRefusesRatherThanGuessing"]
+  },
+  {
+    "label": "unknown keys in a finding must refuse rather than be dropped silently.",
+    "file": "internal/peer/findings/findings.go",
+    "find": "\tdec.DisallowUnknownFields()\n",
+    "replace": "",
+    "runner": "go",
+    "specs": ["internal/peer/findings/findings_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/findings.TestParseRefusesRatherThanGuessing"]
+  },
+  {
+    "label": "peer result --findings must exit nonzero when the answer could not be parsed.",
+    "file": "cmd/peer/result_findings.go",
+    "find": "\tif doc.Status != findings.StatusParsed {\n",
+    "replace": "\tif false { // MUTATION\n",
+    "runner": "go",
+    "specs": ["cmd/peer/result_findings_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestResultFindingsParsedUnparseableAndNoAnswer"]
+  },
+  {
+    "label": "peer ask --findings must hand the seat the findings instruction.",
+    "file": "cmd/peer/main.go",
+    "find": "\t\trequest += findings.Instruction\n",
+    "replace": "\t\t_ = findings.Instruction // MUTATION\n",
+    "runner": "go",
+    "specs": ["cmd/peer/result_findings_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskFindingsAppendsTheInstruction"]
+  }
+]

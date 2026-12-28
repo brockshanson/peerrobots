@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/fence-request.v1.json",
+  "$comment": "schema-version: 1.0.0. FRAGMENT schema: versioned by this annotation rather than by an instance field, per the convention recorded on fence.v1.json (sample-ref0013). 1.0.0 and unchanged \u2014 the sample-ref0086 ruling of 2026-08-29 deliberately gave this schema NOTHING: `required` stays at five slats and no sub-claim lands here, because a request is the caller\u2019s document and a field no caller can control on any seat could be neither honored nor refused.",
+  "title": "Peer Robots Fence Request",
+  "description": "Structural declaration of the resource modes a brief requests. Fence targets are declared here, never inferred from brief prose. This is the request; fence.v1.json is the profile the driver actually grants and reports.",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": ["fs", "ledger", "net", "services", "secrets"],
+  "properties": {
+    "fs": {"$ref": "#/$defs/fs_slat"},
+    "ledger": {"$ref": "#/$defs/ledger_slat"},
+    "net": {"$ref": "#/$defs/net_slat"},
+    "services": {"$ref": "#/$defs/services_slat"},
+    "secrets": {"$ref": "#/$defs/secrets_slat"}
+  },
+  "$defs": {
+    "fs_slat": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {"type": "string", "enum": ["readonly", "worktree", "live"]}
+      }
+    },
+    "ledger_slat": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {"type": "string", "enum": ["none", "read", "write"]}
+      }
+    },
+    "net_slat": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {"type": "string", "enum": ["deny", "allow"]}
+      }
+    },
+    "services_slat": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {"type": "string", "enum": ["deny", "allow"]}
+      }
+    },
+    "secrets_slat": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {"type": "string", "enum": ["deny", "inherit"]}
+      }
+    }
+  }
+}

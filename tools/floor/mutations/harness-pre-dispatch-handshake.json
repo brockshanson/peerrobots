@@ -1,0 +1,30 @@
+[
+  {
+    "label": "the deploy handshake is disconnected from runHarness — a stale deployed binary sails into dispatch and dies as unknown-subcommand exit 2 again, the exact failure this check exists to name.",
+    "file": "cmd/peer/main.go",
+    "find": "if code := harnessDeployCheck(stderr); code != exitOK {\n\t\treturn code\n\t}",
+    "replace": "// MUTATION: handshake disconnected\n\t_ = harnessDeployCheck",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/harness_floor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHarnessFloor_StaleStampedBinaryBlocksWithDiagnosis",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHarnessFloor_DescribeStampsOrderByReleasePrefix"
+    ]
+  },
+  {
+    "label": "the floor comparison is inverted — binaries AT or PAST the floor block while stale ones pass, i.e. the handshake actively selects for the failure it guards against.",
+    "file": "cmd/peer/main.go",
+    "find": "\tif cmp < 0 {\n\t\tfmt.Fprintf(stderr, \"peer harness: this peer is",
+    "replace": "\tif cmp >= 0 { // MUTATION: inverted floor\n\t\tfmt.Fprintf(stderr, \"peer harness: this peer is",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/harness_floor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHarnessFloor_StaleStampedBinaryBlocksWithDiagnosis",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHarnessFloor_DescribeStampsOrderByReleasePrefix"
+    ]
+  }
+]

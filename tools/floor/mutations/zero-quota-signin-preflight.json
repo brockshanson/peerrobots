@@ -1,0 +1,215 @@
+[
+  {
+    "label": "a process seat's sign-in preflight is skipped, so a signed-out provider leg can start and consume quota.",
+    "file": "internal/peer/driver/signin.go",
+    "find": "\tif preflight, ok := launcher.(SignInPreflighter); ok {\n\t\treturn preflight.PreflightSignIn(ctx, engagement)\n\t}\n",
+    "replace": "\t// MUTATION: skip the seat's zero-quota sign-in preflight\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_SignInPreflightRefusesBeforeProviderAndPersistsTurnZeroWire"
+    ]
+  },
+  {
+    "label": "the signed-out failpoint worker retains its provider-start tripwire when sign-in preflight is removed",
+    "file": "internal/peer/driver/signin.go",
+    "find": "\tif preflight, ok := launcher.(SignInPreflighter); ok {\n\t\treturn preflight.PreflightSignIn(ctx, engagement)\n\t}\n",
+    "replace": "\t// MUTATION: skip the seat's zero-quota sign-in preflight\n",
+    "runner": "go",
+    "tags": ["failpoint"],
+    "specs": ["internal/peer/statecheck/sweep_failpoint_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/statecheck.TestSweepFailpointsSignedOut"]
+  },
+  {
+    "label": "a hermetic Codex workflow fixture must use its injected sign-in result; production continues to use the real scoped probe when the seam is nil.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tif d.cfg.SignInProbe != nil {\n\t\treturn d.cfg.SignInProbe(ctx, e)\n\t}",
+    "replace": "\tif d.cfg.SignInProbe != nil {\n\t\treturn &driver.SignInError{Seat: d.Seat(), Message: \"MUTATION: reject injected preflight\"}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_telemetry_test.go",
+      "internal/peer/engage/nudge_resume_capability_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_Codex_RealDriver_TelemetryLandsInEventLog",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeProductionCapableDriversRemainResumable/codex"
+    ]
+  },
+  {
+    "label": "a hermetic Claude workflow fixture must use its injected sign-in result; production continues to use the real scoped probe when the seam is nil.",
+    "file": "internal/peer/driver/claude/signin.go",
+    "find": "\tif d.cfg.SignInProbe != nil {\n\t\treturn d.cfg.SignInProbe(ctx, e)\n\t}",
+    "replace": "\tif d.cfg.SignInProbe != nil {\n\t\treturn &driver.SignInError{Seat: d.Seat(), Message: \"MUTATION: reject injected preflight\"}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_gate_test.go",
+      "internal/peer/engage/nudge_resume_capability_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_Claude_RealDriver_PlainAskSucceeds",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeProductionCapableDriversRemainResumable/claude"
+    ]
+  },
+  {
+    "label": "a hermetic Gemini workflow fixture must use its injected sign-in result; production continues to use the real scoped descriptor probe when the seam is nil.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\tif d.cfg.SignInProbe != nil {\n\t\treturn d.cfg.SignInProbe(ctx, e)\n\t}",
+    "replace": "\tif d.cfg.SignInProbe != nil {\n\t\treturn &driver.SignInError{Seat: d.Seat(), Message: \"MUTATION: reject injected preflight\"}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_resume_capability_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeProductionCapableDriversRemainResumable/gemini"
+    ]
+  },
+  {
+    "label": "Codex accepts only its explicit zero-quota signed-in status signal before launching a provider leg.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tif err == nil && status == \"Logged in using ChatGPT\" {",
+    "replace": "\tif err == nil && false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_ask_cancel_e2e_test.go",
+      "cmd/peer/mcp_panel_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPAskCancelStopsTheSeat",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPPanelAgainstTheRealCLI"
+    ]
+  },
+  {
+    "label": "Codex login-status classification reads its zero-quota signal from combined stdout and stderr.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tstatus := strings.TrimSpace(string(append(output, stderr.Bytes()...)))",
+    "replace": "\tstatus := strings.TrimSpace(string(output)) // MUTATION: discard login status written to stderr",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/codex_test.go",
+      "internal/peer/statecheck/sweep_failpoint_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPreflightSignIn_UsesTheSameScopedCodexHomeAsALeg",
+      "github.com/peerrobots/peerrobots/internal/peer/statecheck.TestSweepFailpointsSignedOut"
+    ]
+  },
+  {
+    "label": "Copilot's no-status fallback requires a stored config token on Linux; a system-keyring-only login cannot reach the private home.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\t} else if !identity.hasStoredToken() {",
+    "replace": "\t\t} else if false { // MUTATION: accept a keyring-only login without a staged token",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPreflightSignIn_UsesScopedEnvironmentAndFallsBackWithoutStatusVerb"
+    ]
+  },
+  {
+    "label": "Copilot's macOS no-status fallback requires metadata for the copilot-cli keychain item in the scoped leg environment.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\t\tif !copilotKeychainItemExists(probeCtx, env, \"copilot-cli\", d.cfg.KeychainItemProbe) {",
+    "replace": "\t\t\tif false { // MUTATION: accept a missing scoped copilot-cli keychain item",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPreflightSignIn_UsesScopedEnvironmentAndFallsBackWithoutStatusVerb"
+    ]
+  },
+  {
+    "label": "Doctor's no-status fallback off macOS and Windows refuses a Copilot login whose token is only in the system keyring.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\t\tcase !storedToken:",
+    "replace": "\t\t\t\t\tcase storedToken && false: // MUTATION: accept a keyring-only login without a staged token",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotWithoutStatusVerbRefusesBlindProviderLegs"
+    ]
+  },
+  {
+    "label": "Doctor's macOS no-status fallback requires metadata for the copilot-cli keychain item in the scoped environment.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\t\tcase deps.Platform == \"darwin\":",
+    "replace": "\t\t\t\t\tcase false: // MUTATION: skip the scoped copilot-cli keychain lookup",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotWithoutStatusVerbRequiresScopedDarwinKeychainItem"
+    ]
+  },
+  {
+    "label": "Gemini's sign-in visibility check accepts a state location as a credential, so a non-secret installation marker can bypass preflight.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\t\tif location.Role != authloc.Credential {\n\t\t\tcontinue\n\t\t}\n",
+    "replace": "\t\tif false { // MUTATION: accept state as a credential\n\t\t\tcontinue\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCredentialLocationsInRowVisible_IgnoresState"
+    ]
+  },
+  {
+    "label": "Doctor checks Gemini sign-in using the installed agy version rather than a stale auth layout.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\t\tpreflightErr := deps.GeminiSignIn(preflightCtx, home, s.Version)\n",
+    "replace": "\t\t\t\t\tpreflightErr := deps.GeminiSignIn(preflightCtx, home, \"1.5.30\") // MUTATION: use stale Gemini layout\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiDoesNotUseStaleCredentialLayout"
+    ]
+  },
+  {
+    "label": "Gemini's unversioned Linux layout remains usable for a launch preflight; only versioned layouts must fail closed without a measured version.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\tversion := d.authLocationVersion()\n\trow, ok := authloc.FindForVersion(authloc.SeatGemini, tmpdirPlatform, version)\n",
+    "replace": "\tversion := d.authLocationVersion()\n\tif version == \"\" { // MUTATION: reject the Linux layout before staging\n\t\treturn unmeasuredSignInError(tmpdirPlatform, version)\n\t}\n\trow, ok := authloc.FindForVersion(authloc.SeatGemini, tmpdirPlatform, version)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPreflightSignIn_RequiresCredentialVisibleInScopedHome"
+    ]
+  },
+  {
+    "label": "Doctor's offline Gemini descriptor check accepts the source-confirmed unversioned Linux layout.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "func CredentialDescriptorPresent(ctx context.Context, realHome, platform, version string) error {\n\treturn CredentialDescriptorPresentWithKeychainProbe(ctx, realHome, platform, version, nil)\n}\n",
+    "replace": "func CredentialDescriptorPresent(ctx context.Context, realHome, platform, version string) error {\n\tif version == \"\" { // MUTATION: reject the Linux descriptor before lookup\n\t\treturn unmeasuredSignInError(platform, version)\n\t}\n\treturn CredentialDescriptorPresentWithKeychainProbe(ctx, realHome, platform, version, nil)\n}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCredentialDescriptorPresent_UnversionedLinuxUsesLegacyLayout"
+    ]
+  },
+  {
+    "label": "a platform nobody measured stays explicitly unmeasured even when agy reports a parseable version.",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\trow, ok := authloc.FindForVersion(authloc.SeatGemini, tmpdirPlatform, version)\n\tif !ok || row.Evidence == authloc.Unmeasured {\n",
+    "replace": "\trow, ok := authloc.FindForVersion(authloc.SeatGemini, tmpdirPlatform, version)\n\tif false && (!ok || row.Evidence == authloc.Unmeasured) { // MUTATION: accept a platform with no measured row\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPreflightSignIn_UnmeasuredPlatformIsExplicit"
+    ]
+  }
+]

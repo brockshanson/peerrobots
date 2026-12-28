@@ -1,0 +1,545 @@
+[
+  {
+    "label": "failure evidence may retain its diagnostic context, but an assigned credential must not survive into either the retained blob or the projected error",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\tredacted = redactAssigned(redacted)\n",
+    "replace": "\t// MUTATION: leave assigned credentials in failure evidence\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestArchiveFailureLogRedactsCredentialShapesBeforeBlobWrite"
+    ]
+  },
+  {
+    "label": "ask must snapshot the selected seat's executable and auth-channel provenance before making the envelope durable",
+    "file": "internal/peer/engage/seat_identity.go",
+    "find": "\tprovider, ok := launcher.(driver.SeatIdentityProvider)\n\tif !ok {\n\t\treturn\n\t}\n\tdriver.AttachSeatIdentity(env, provider.SeatIdentity())\n",
+    "replace": "\t_, ok := launcher.(driver.SeatIdentityProvider)\n\tif !ok {\n\t\treturn\n\t}\n\treturn // MUTATION: durable result omits selected-seat provenance\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/seat_identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskPersistsSelectedSeatIdentity",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHirePersistsSelectedSeatIdentity",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgePersistsSelectedSeatIdentity",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskFenceRefusalPersistsSeatIdentity"
+    ]
+  },
+  {
+    "label": "the shared result projection must carry the credential-channel label as well as the binary SHA, version, and tier",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\t\tAuthSource:         env.AuthSource,\n",
+    "replace": "\t\tAuthSource:         \"\", // MUTATION: result wire drops credential-channel provenance\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/resultjson_test.go",
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestBaseProjectsSeatIdentityAndRedactedVendorLogOntoResultWire",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultWireAndHumanOutputNameSelectedSeatIdentity"
+    ]
+  },
+  {
+    "label": "a receipt keeps redacted vendor-log identity without exporting the local blob locator",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\tif out.VendorLog != nil {\n\t\treceipt.VendorLog = &ReceiptResponse{SHA256: out.VendorLog.SHA256, Bytes: out.VendorLog.Bytes}\n\t}\n",
+    "replace": "\tif out.VendorLog != nil {\n\t\treceipt.VendorLog = nil // MUTATION: receipt loses retained failure evidence\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/resultjson_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestSafeMetadataKeepsVendorLogIdentityWithoutLocalLocator"
+    ]
+  },
+  {
+    "label": "JSON-shaped credential fields retain their closing quote only after the secret has been redacted",
+    "file": "internal/peer/driver/identity.go",
+    "find": "`)\\b\\\\?[\"']?[[:space:]]*[:=][[:space:]]*(?:(`",
+    "replace": "`)\\b[\"']?[[:space:]]*[:=][[:space:]]*(?:(`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestArchiveFailureLogRedactsCredentialShapesBeforeBlobWrite"
+    ]
+  },
+  {
+    "label": "executable identity streams the selected executable into its digest rather than reporting an empty hash",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\tif _, err := io.Copy(sum, file); err != nil {\n",
+    "replace": "\tif false { // MUTATION: skip streaming selected executable into digest\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestIdentityForExecutableHashesResolvedBinaryAndLeavesShimsUnavailable"
+    ]
+  },
+  {
+    "label": "the spawn environment takes precedence over a scoped-home credential label",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\t\t\treturn \"env_api_key\"\n",
+    "replace": "\t\t\treturn fallback // MUTATION: hide API-key spawn channel\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAuthSourceFromEnvReportsTheExactSpawnCredentialChannel"
+    ]
+  },
+  {
+    "label": "a provider-not-started result must not create an orphaned failure-log blob",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\t\tif env.Error.ProviderNotStarted {\n\t\t\treturn\n\t\t}\n",
+    "replace": "\t\tif false { // MUTATION: create a blob for a turn that never started\n\t\t\treturn\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestArchiveFailureLogDoesNotCreateUnreferencedBlobForProviderNotStarted"
+    ]
+  },
+  {
+    "label": "Claude failures retain a redacted stderr diagnostic",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tdriver.ArchiveFailureLog(d.cfg.BlobRoot, env, stderr)\n",
+    "replace": "\t// MUTATION: discard Claude failure diagnostic\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/claude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeFailureArchivesRedactedVendorLog"
+    ]
+  },
+  {
+    "label": "Codex failures retain a redacted stderr diagnostic",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tdriver.ArchiveFailureLog(d.cfg.BlobRoot, env, stderr)\n",
+    "replace": "\t// MUTATION: discard Codex failure diagnostic\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeFailureArchivesRedactedVendorLog"
+    ]
+  },
+  {
+    "label": "Copilot archives the process log from its scoped home before cleanup",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tdriver.ArchiveFailureLog(d.cfg.BlobRoot, env, raw)\n",
+    "replace": "\t// MUTATION: discard Copilot scoped-home failure log\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeAuthenticationFailureArchivesRedactedVendorLog"
+    ]
+  },
+  {
+    "label": "Gemini archives the joined log-file and stderr diagnostic with its boundary marker",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tdriver.ArchiveFailureLog(d.cfg.BlobRoot, env, raw)\n",
+    "replace": "\t_ = raw // MUTATION: discard Gemini failure log\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvokeFailureArchivesRedactedVendorLog"
+    ]
+  },
+  {
+    "label": "Gemini reports the frozen executable digest that actually ran",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\td.lastSeatIdentity = driver.IdentityForSHA256(frozen.pin.SHA, d.lastSeatVersion, \"scoped_home_oauth\", d.Tier())\n",
+    "replace": "\td.lastSeatIdentity = driver.IdentityForSHA256(\"\", d.lastSeatVersion, \"scoped_home_oauth\", d.Tier()) // MUTATION: omit frozen digest\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestRecordFrozenSeatIdentityUsesPinnedDigest"
+    ]
+  },
+  {
+    "label": "hire attaches selected-seat identity before storing its envelope",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\trecordSeatIdentity(env, launcher)\n\tif env.Fence == nil {\n",
+    "replace": "\t// MUTATION: hire result omits selected-seat identity\n\tif env.Fence == nil {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/seat_identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHirePersistsSelectedSeatIdentity"
+    ]
+  },
+  {
+    "label": "nudge attaches selected-seat identity before storing its envelope",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\trecordSeatIdentity(env, launcher)\n\tif env == nil {\n",
+    "replace": "\t// MUTATION: nudge result omits selected-seat identity\n\tif env == nil {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/seat_identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgePersistsSelectedSeatIdentity"
+    ]
+  },
+  {
+    "label": "an ask launcher error retains already-archived vendor evidence",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t\t\tVendorLog:       vendorLog,\n",
+    "replace": "\t\t\tVendorLog:       func() *envelope.VendorLog { _ = vendorLog; return nil }(), // MUTATION: orphan already-archived vendor evidence\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/seat_identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskInvokeErrorPreservesRedactedFailureEvidence"
+    ]
+  },
+  {
+    "label": "a hire launcher error retains already-archived vendor evidence",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\t\tVendorLog:       vendorLog,\n",
+    "replace": "\t\t\tVendorLog:       func() *envelope.VendorLog { _ = vendorLog; return nil }(), // MUTATION: orphan already-archived vendor evidence\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/seat_identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireInvokeErrorPreservesRedactedFailureEvidence"
+    ]
+  },
+  {
+    "label": "prefixed credential keys remain redacted in retained vendor diagnostics",
+    "file": "internal/peer/driver/identity.go",
+    "find": "([A-Za-z0-9_-]*?` + secretName",
+    "replace": "(` + secretName",
+    "runner": "go",
+    "specs": ["internal/peer/driver/identity_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestArchiveFailureLogRedactsCredentialShapesBeforeBlobWrite"]
+  },
+  {
+    "label": "Google API keys never survive a retained vendor log",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\tredacted = googleAPIKey.ReplaceAll(redacted, []byte(\"[REDACTED]\"))\n",
+    "replace": "\t// MUTATION: preserve standalone Google API keys\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/identity_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestArchiveFailureLogRedactsCredentialShapesBeforeBlobWrite"]
+  },
+  {
+    "label": "Bearer credentials are redacted through semicolon-delimited signatures",
+    "file": "internal/peer/driver/identity.go",
+    "find": "(?i)\\bbearer[[:space:]]+[^[:space:]]+",
+    "replace": "(?i)\\bbearer[[:space:]]+[A-Za-z0-9._~+/=-]+",
+    "runner": "go",
+    "specs": ["internal/peer/driver/identity_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestArchiveFailureLogRedactsCredentialShapesBeforeBlobWrite"]
+  },
+  {
+    "label": "any shebang launcher is unavailable executable provenance",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\t\tif isCredentialShim(path, file) {\n\t\t\treturn identity\n\t\t}\n\t\tif !isNativeExecutable(file) {\n\t\t\treturn identity\n\t\t}\n",
+    "replace": "\t\tif isCredentialShim(path, file) {\n\t\t\t// MUTATION: treat a shebang launcher as a seat binary\n\t\t} else if !isNativeExecutable(file) {\n\t\t\treturn identity\n\t\t}\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/identity_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestIdentityForExecutableHashesResolvedBinaryAndLeavesShimsUnavailable"]
+  },
+  {
+    "label": "only a native seat binary receives an authoritative digest",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\t\tif !isNativeExecutable(file) {\n\t\t\treturn identity\n\t\t}\n",
+    "replace": "\t\tif false { // MUTATION: hash opaque launcher bytes as a seat binary\n\t\t\treturn identity\n\t\t}\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/identity_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestIdentityForExecutableHashesResolvedBinaryAndLeavesShimsUnavailable"]
+  },
+  {
+    "label": "a failed bare command lookup cannot hash a same-named cwd file",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\t} else if filepath.Base(path) == path {\n",
+    "replace": "\t} else if false { // MUTATION: fall through to cwd on failed bare lookup\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/identity_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestIdentityForExecutableHashesResolvedBinaryAndLeavesShimsUnavailable"]
+  },
+  {
+    "label": "Claude records the executable selected immediately before spawn",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\td.recordPinnedSeatIdentity(pinned, env)\n",
+    "replace": "\t// MUTATION: retain fence-time Claude identity\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/claude/claude_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "Copilot records the scoped native executable selected immediately before spawn",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\td.recordPinnedSeatIdentity(pinned, entryPath)\n",
+    "replace": "\t// MUTATION: retain fence-time Copilot identity\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/copilot/copilot_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "parent-admission refusals retain selected-seat identity",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t}\n\trecordSeatIdentity(env, launcher)\n\tenv.Attachments = row.Attachments\n\tpath, sha, err := envelope.Store(opts.EnvelopeRoot, env)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: store parent-refusal envelope: %w\", err)\n\t}\n",
+    "replace": "\t}\n\t// MUTATION: parent-refusal envelope omits selected-seat identity\n\tenv.Attachments = row.Attachments\n\tpath, sha, err := envelope.Store(opts.EnvelopeRoot, env)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: store parent-refusal envelope: %w\", err)\n\t}\n",
+    "runner": "go",
+    "specs": ["internal/peer/engage/ask_test.go", "internal/peer/engage/hire_parent_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_ParentAdmissionRefusalsSurfaceCodesAndPersist", "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireParentNotSpawnableSurfacesCode"]
+  },
+  {
+    "label": "Copilot caps each retained scoped-home log and removes same-turn retries first",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif err := os.RemoveAll(logDir); err != nil {\n\t\treturn d.failure(e, started, time.Now().UTC(), \"capture_failed\", fmt.Sprintf(\"copilot: clear prior scoped log directory: %v\", err), fallback), nil\n\t}\n",
+    "replace": "\t// MUTATION: retain logs from a prior attempt with the same turn number\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/copilot/copilot_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeCapsAndClearsThePerTurnCopilotLog"]
+  },
+  {
+    "label": "retained vendor diagnostics are bounded and carry a truncation marker",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\tredacted := CapVendorLog(RedactVendorLog(boundVendorLogForRedaction(raw)))\n",
+    "replace": "\tredacted := RedactVendorLog(boundVendorLogForRedaction(raw)) // MUTATION: retain an unbounded vendor diagnostic\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go",
+      "internal/peer/driver/copilot/copilot_test.go",
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestArchiveFailureLogCapsRetainedDiagnosticAfterRedaction",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeCapsAndClearsThePerTurnCopilotLog",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvokeCapsGeminiVendorLog"
+    ]
+  },
+  {
+    "label": "historical result JSON omits unavailable seat identity rather than projecting empty observations",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\tAuthSource   string         `json:\"auth_source,omitempty\"`\n",
+    "replace": "\tAuthSource   string         `json:\"auth_source\"` // MUTATION: project an empty auth observation\n",
+    "runner": "go",
+    "specs": ["internal/peer/resultjson/resultjson_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/resultjson.TestBaseOmitsUnavailableSeatIdentityFromHistoricalEnvelope"]
+  },
+  {
+    "label": "historical envelopes omit unavailable seat identity rather than serializing empty observations",
+    "file": "internal/peer/envelope/envelope.go",
+    "find": "\tAuthSource  string  `json:\"auth_source,omitempty\"`\n",
+    "replace": "\tAuthSource  string  `json:\"auth_source\"` // MUTATION: serialize empty auth observation\n",
+    "runner": "go",
+    "specs": ["internal/peer/envelope/envelope_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/envelope.TestMarshalJSON_OmitsUnavailableSeatIdentity"]
+  },
+  {
+    "label": "Claude reports config login after dropping a caller OAuth credential",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "func claudeAuthSource(_ []string) string {\n\treturn \"claude_config_login\"\n}\n",
+    "replace": "func claudeAuthSource(_ []string) string {\n\treturn \"env_oauth_token\" // MUTATION: report a credential the seat did not receive\n}\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/claude/claude_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeDropsEachOAuthConfigCredentialAndRetainsConfigLogin"]
+  },
+  {
+    "label": "Codex reports home login after dropping a caller API key",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "func codexAuthSource(_ []string) string {\n\treturn \"codex_home_login\"\n}\n",
+    "replace": "func codexAuthSource(_ []string) string {\n\treturn \"env_api_key\" // MUTATION: report a credential the seat did not receive\n}\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/codex_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "Codex records selected executable identity on Invoke immediately before its runner call",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\td.recordPinnedSeatIdentity(pinned, run.env)\n\tvar stderrBuf bytes.Buffer\n\trunCtx, started := d.helper.Watch(ctx, d.cfg.ProviderPidCallback)\n\tstdout, runErr := runner.Run(runCtx, run.path, run.args, dir, run.env, &stderrBuf, tap, started)\n\trunErr = sitepipe.Reason(runCtx, runErr)\n\tif guard != nil {\n",
+    "replace": "\t// MUTATION: retain fence-time Codex identity on Invoke\n\tvar stderrBuf bytes.Buffer\n\trunCtx, started := d.helper.Watch(ctx, d.cfg.ProviderPidCallback)\n\tstdout, runErr := runner.Run(runCtx, run.path, run.args, dir, run.env, &stderrBuf, tap, started)\n\trunErr = sitepipe.Reason(runCtx, runErr)\n\tif guard != nil {\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/codex_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "Codex records selected executable identity on Resume immediately before its runner call",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\td.recordPinnedSeatIdentity(pinned, run.env)\n\tvar stderrBuf bytes.Buffer\n\trunCtx, started := d.helper.Watch(ctx, d.cfg.ProviderPidCallback)\n\tstdout, runErr := runner.Run(runCtx, run.path, run.args, dir, run.env, &stderrBuf, tap, started)\n\trunErr = sitepipe.Reason(runCtx, runErr)\n\tendedAt := time.Now().UTC()\n",
+    "replace": "\t// MUTATION: retain fence-time Codex identity on Resume\n\tvar stderrBuf bytes.Buffer\n\trunCtx, started := d.helper.Watch(ctx, d.cfg.ProviderPidCallback)\n\tstdout, runErr := runner.Run(runCtx, run.path, run.args, dir, run.env, &stderrBuf, tap, started)\n\trunErr = sitepipe.Reason(runCtx, runErr)\n\tendedAt := time.Now().UTC()\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/codex_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "a long credential crossing the log cap remains visible to the redactor",
+    "file": "internal/peer/driver/identity.go",
+    "find": "const vendorLogRedactionLookahead = 64 << 10\n",
+    "replace": "const vendorLogRedactionLookahead = 256 // MUTATION: truncate a long credential before redaction\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/identity_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestArchiveFailureLogRedactsOneKiBJWTThatCrossesRetentionBoundary"]
+  },
+  {
+    "label": "historical result JSON omits an unavailable driver tier",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\tDriverTier   string         `json:\"driver_tier,omitempty\"`\n",
+    "replace": "\tDriverTier   string         `json:\"driver_tier\"` // MUTATION: project an empty historical driver tier\n",
+    "runner": "go",
+    "specs": ["internal/peer/resultjson/resultjson_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/resultjson.TestBaseOmitsUnavailableSeatIdentityFromHistoricalEnvelope"]
+  },
+  {
+    "label": "Gemini Resume records the frozen binary identity after the freeze",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\td.recordFrozenSeatIdentity(frozen)\n\tdefer func() {\n\t\tif err := frozen.close(); err != nil {\n\t\t\tfmt.Fprintf(d.cfg.Stderr, \"gemini: warning: could not clean up the frozen agy copy: %v\\n\", err)\n\t\t}\n\t}()\n\n\tlogPath, cleanup, err := d.newLogFile()\n\tif err != nil {\n\t\tfail := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n",
+    "replace": "\t// MUTATION: Resume retains Fence-time Gemini identity\n\tdefer func() {\n\t\tif err := frozen.close(); err != nil {\n\t\t\tfmt.Fprintf(d.cfg.Stderr, \"gemini: warning: could not clean up the frozen agy copy: %v\\n\", err)\n\t\t}\n\t}()\n\n\tlogPath, cleanup, err := d.newLogFile()\n\tif err != nil {\n\t\tfail := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/gemini/gemini_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvokeAndResumeRecordFrozenSpawnIdentity"]
+  },
+  {
+    "label": "Gemini Invoke records the frozen binary identity after the freeze",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\td.recordFrozenSeatIdentity(frozen)\n\tdefer func() {\n\t\tif err := frozen.close(); err != nil {\n\t\t\tfmt.Fprintf(d.cfg.Stderr, \"gemini: warning: could not clean up the frozen agy copy: %v\\n\", err)\n\t\t}\n\t}()\n\n\tlogPath, cleanup, err := d.newLogFile()\n\tif err != nil {\n\t\treturn d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n",
+    "replace": "\t// MUTATION: Invoke retains Fence-time Gemini identity\n\tdefer func() {\n\t\tif err := frozen.close(); err != nil {\n\t\t\tfmt.Fprintf(d.cfg.Stderr, \"gemini: warning: could not clean up the frozen agy copy: %v\\n\", err)\n\t\t}\n\t}()\n\n\tlogPath, cleanup, err := d.newLogFile()\n\tif err != nil {\n\t\treturn d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/gemini/gemini_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvokeAndResumeRecordFrozenSpawnIdentity"]
+  },
+  {
+    "label": "ask attaches selected-seat identity after the launcher returns",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\trecordSeatIdentity(env, launcher)\n\tif env.Fence == nil {\n",
+    "replace": "\t// MUTATION: ask omits selected-seat identity\n\tif env.Fence == nil {\n",
+    "runner": "go",
+    "specs": ["internal/peer/engage/seat_identity_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/engage.TestAskPersistsSelectedSeatIdentity"]
+  },
+  {
+    "label": "Claude reports config login after dropping a caller API key",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "func claudeAuthSource(_ []string) string {\n\treturn \"claude_config_login\"\n}\n",
+    "replace": "func claudeAuthSource(_ []string) string {\n\treturn \"env_api_key\" // MUTATION: report a credential the seat did not receive\n}\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/claude/claude_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "Claude path drift cannot pair the Fence version with a later executable digest",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tif pinned.Source() == d.lastSeatPath {\n",
+    "replace": "\tif true { // MUTATION: retain the Fence version after path drift\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/claude/claude_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "Codex path drift cannot pair the Fence version with a later executable digest",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tif pinned.Source() == d.lastSeatPath {\n",
+    "replace": "\tif true { // MUTATION: retain the Fence version after path drift\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/codex_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "Copilot path drift cannot pair the Fence version with a later package-entry digest",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif pinned.EntrySHA256() != \"\" && entryPath == d.lastSeatPath {\n",
+    "replace": "\tif pinned.EntrySHA256() != \"\" { // MUTATION: retain the Fence version after path drift\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/copilot/copilot_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
+  },
+  {
+    "label": "Copilot node-script provenance hashes its package entry",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\td.lastSeatIdentity = driver.IdentityForSHA256(pinned.EntrySHA256(), version, \"copilot_config_auth_tokens\", d.Tier())\n",
+    "replace": "\td.lastSeatIdentity = driver.IdentityForSHA256(\"\", version, \"copilot_config_auth_tokens\", d.Tier()) // MUTATION: omit package-entry digest\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/copilot/copilot_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeNodeScriptHashesPackageEntryAndRecordsLinkedNode"]
+  },
+  {
+    "label": "Copilot node-script provenance retains the linked node digest separately",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tMessage: \"Copilot package entry is a node script; pinned node sha256: \" + pinned.NodeSHA256(),\n",
+    "replace": "\t\tMessage: \"Copilot package entry is a node script; linked node digest unavailable\", // MUTATION: omit linked node digest\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/copilot/copilot_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeNodeScriptHashesPackageEntryAndRecordsLinkedNode"]
+  },
+  {
+    "label": "Claude drops caller credential variables before the seat starts",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "var secretsAllowlistSet = envallow.NewSet(secretsAllowlist...)\n",
+    "replace": "var secretsAllowlistSet = envallow.NewSet(append(secretsAllowlist, \"ANTHROPIC_API_KEY\", \"CLAUDE_CODE_OAUTH_TOKEN\", \"ANTHROPIC_AUTH_TOKEN\")...) // MUTATION: forward caller credentials\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/claude/secrets_test.go", "internal/peer/driver/claude/secrets_forge_test.go", "internal/peer/driver/claude/claude_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSecretsVerdict_RehearsalMatchesInvokeConstruction", "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnEnv_DropsForgedLoaderVariables", "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeDropsEachOAuthConfigCredentialAndRetainsConfigLogin"]
+  },
+  {
+    "label": "Codex drops caller API-key variables before the seat starts",
+    "file": "internal/peer/driver/codex/env.go",
+    "find": "var secretsAllowlistSet = envallow.NewSet(secretsAllowlist...)\n",
+    "replace": "var secretsAllowlistSet = envallow.NewSet(append(secretsAllowlist, \"OPENAI_API_KEY\", \"CODEX_API_KEY\")...) // MUTATION: forward caller API keys\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/env_test.go", "internal/peer/driver/codex/codex_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexEnv_DropsUnlistedVariables", "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvokeDropsEachConfiguredAPIKeyAndRetainsHomeLogin"]
+  },
+  {
+    "label": "a quoted secret must be hidden whole, not cut at the first comma, semicolon or space inside it",
+    "file": "internal/peer/driver/identity.go",
+    "find": "(` + wholeOrUnclosedQuote + `)([^[:space:],;}\\]]*)|",
+    "replace": "(\\x00)(\\x00)|",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestRedactVendorLogTakesTheWholeQuotedValue"
+    ]
+  },
+  {
+    "label": "a quoted secret whose closing quote opens the next value hides the rest of the line",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\t\t\t\tend = at[1] + line\n",
+    "replace": "\t\t\t\tend = at[1]\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestRedactVendorLogTakesTheWholeQuotedValue"
+    ]
+  },
+  {
+    "label": "a Basic authorization value never survives a retained vendor log",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\tredacted = schemeCredential.ReplaceAll(redacted, []byte(\"$1[REDACTED]\"))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestRedactVendorLogTakesTheWholeQuotedValue"
+    ]
+  }
+]

@@ -1,0 +1,93 @@
+[
+  {
+    "label": "k5oi: elapsedEnd stops freezing terminal elapsed at last event time and uses wall clock now",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif !state.Terminal() {\n\t\treturn now, true\n\t}",
+    "replace": "\tif !state.Terminal() || state.Terminal() {\n\t\treturn now, true\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/k5oi_terminal_freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestK5oi_TerminalRowFreezesElapsedAndDropsActiveTool"
+    ]
+  },
+  {
+    "label": "k5oi: apply stops gating ActiveTool on !isTerminal(snap.State), reporting stale tools in flight",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif !snap.State.Terminal() {",
+    "replace": "\tif !snap.State.Terminal() || snap.State.Terminal() {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/k5oi_terminal_freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestK5oi_TerminalRowFreezesElapsedAndDropsActiveTool"
+    ]
+  },
+  {
+    "label": "k5oi: elapsedEnd ignores lifecycle timestamps (captured/failed/terminated) and falls back to lastParsedAt",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif haveBest {",
+    "replace": "\tif false && haveBest {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/k5oi_terminal_freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestK5oi_StateRetiredLateLeaseStateChangedDoesNotExtendElapsed"
+    ]
+  },
+  {
+    "label": "k5oi: elapsed calculation drops !end.Before(t) lower clamp, allowing negative elapsed on skewed end",
+    "file": "internal/peer/status/query.go",
+    "find": "ok && !end.Before(t)",
+    "replace": "ok",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/k5oi_terminal_freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestK5oi_TerminalRowWithNoEventsOrSkewedEndReportsElapsedUnknown"
+    ]
+  },
+  {
+    "label": "k5oi: elapsedEnd stops falling back to lastParsedAt when no lifecycle timestamp is present",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\treturn d.lastParsedAt, true",
+    "replace": "\t\treturn d.lastParsedAt, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/k5oi_terminal_freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestK5oi_TrailingInvalidTimestampPreservesElapsed"
+    ]
+  },
+  {
+    "label": "k5oi: terminal branch stops merging unfinished pending calls into RecentCalls",
+    "file": "internal/peer/status/query.go",
+    "find": "\t} else {\n\t\tfor _, key := range d.pendingOrder {",
+    "replace": "\t} else if false {\n\t\tfor _, key := range d.pendingOrder {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/k5oi_terminal_freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestK5oi_StateErrorKeepsUnfinishedToolInRecentCalls"
+    ]
+  },
+  {
+    "label": "k5oi: completed-call retention stops ordering by call start before applying its five-call cap",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\tsort.SliceStable(d.completed, func(i, j int) bool {\n\t\t\treturn compareTimestamps(callOrderTime(d.completed[i].ToolCall), callOrderTime(d.completed[j].ToolCall)) < 0\n\t\t})",
+    "replace": "\t\tsort.SliceStable(d.completed, func(i, j int) bool {\n\t\t\treturn false // MUTATION: retain completion arrival order rather than call start order\n\t\t})",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/k5oi_terminal_freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestK5oi_RecentCallsMergesAndCapsChronologically/completed_out_of_start_order_retains_the_newest_starts"
+    ]
+  }
+]

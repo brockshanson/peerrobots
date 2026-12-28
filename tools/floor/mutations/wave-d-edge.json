@@ -1,0 +1,106 @@
+[
+  {
+    "label": "D6: --version dispatches the same version implementation",
+    "file": "cmd/peer/main.go",
+    "find": "case \"version\", \"--version\":",
+    "replace": "case \"version\":",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/edge_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestVersionAliasMatchesCanonicalVerb"
+    ]
+  },
+  {
+    "label": "D6: failed promote does not create the default registry",
+    "file": "cmd/peer/main.go",
+    "find": "if _, err := loadCLIEngagement(registryRootFromEnv(getenv), positional[0]); err != nil {\n\t\treportIDCLIError(stdout, stderr, \"promote\", \"engagement unavailable\", positional[0], err, false)\n\t\treturn exitTransactionError\n\t}",
+    "replace": "// MUTATION: no read-only existence check before registry.Update",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/edge_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownPromoteCreatesNoRegistryDirectory"
+    ]
+  },
+  {
+    "label": "D6: failed ack does not create the default registry",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "if _, err := loadCLIEngagement(root, id); err != nil {\n\t\t\treportIDCLIError(stdout, stderr, \"ack\", \"engagement unavailable\", id, err, false)\n\t\t\tfailed++\n\t\t\tcontinue\n\t\t}",
+    "replace": "// MUTATION: no read-only existence check before registry.Update",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/edge_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownAckCreatesNoRegistryDirectory"
+    ]
+  },
+  {
+    "label": "D6: empty status rows encodes as[] rather than null",
+    "file": "internal/peer/status/format.go",
+    "find": "[]jsonSnapshot{}",
+    "replace": "nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/edge_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublicJSONEmptyCollectionsAreArrays"
+    ]
+  },
+  {
+    "label": "D6: empty parent voice IDs encodes as[] rather than null",
+    "file": "internal/peer/status/format.go",
+    "find": "[]jsonVoiceEngagementID{}",
+    "replace": "nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/edge_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublicJSONEmptyCollectionsAreArrays"
+    ]
+  },
+  {
+    "label": "D6: empty parent voice detail encodes as[] rather than null",
+    "file": "internal/peer/status/format.go",
+    "find": "[]jsonHireVoiceDetail{}",
+    "replace": "nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/edge_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublicJSONEmptyCollectionsAreArrays"
+    ]
+  },
+  {
+    "label": "D6: empty raw event lines encodes as[] rather than null",
+    "file": "cmd/peer/events_cmd.go",
+    "find": "[]json.RawMessage{}",
+    "replace": "nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/edge_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublicJSONEmptyCollectionsAreArrays"
+    ]
+  },
+  {
+    "label": "D6: empty harvest voices encodes as[] rather than null",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "make([]HarvestVoice, 0, len(voices))",
+    "replace": "nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/edge_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublicJSONEmptyCollectionsAreArrays"
+    ]
+  }
+]

@@ -1,0 +1,3 @@
+usage: peer install mcp [--runtime <name>] --dry-run
+usage: peer install mcp [--runtime <name>] --dry-run
+peer help install

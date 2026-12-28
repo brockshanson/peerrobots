@@ -1,0 +1,120 @@
+[
+  {
+    "label": "a reported bridge usage object with both required counts absent must be rejected with its own diagnostic by both receipt surfaces.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "case usage.Input == nil && usage.Output == nil:",
+    "replace": "case false: // MUTATION: collapse the distinct both-counts rejection into the input-only branch",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageAfterJSONDecode",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageAfterJSONDecode"
+    ]
+  },
+  {
+    "label": "Receipt.Validate must run the shared usage guard after decoding a reported receipt missing its required counts.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "if err := validateUsage(\"receipt\", r.Usage); err != nil {",
+    "replace": "if err := error(nil); err != nil { // MUTATION: bypass receipt usage validation",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageAfterJSONDecode"
+    ]
+  },
+  {
+    "label": "InlineResult.Validate must return the shared usage guard after decoding a reported inline result missing its required counts.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "return validateUsage(\"inline result\", ir.Usage)",
+    "replace": "return nil // MUTATION: bypass inline-result usage validation",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageAfterJSONDecode"
+    ]
+  },
+  {
+    "label": "unreported and capture_failed usage preserve an honest unknown only when every counter remains explicitly null.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "if counter.value != nil {",
+    "replace": "if false { // MUTATION: accept a counter in an honest-unknown usage state",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageMatchesCanonicalSchema"
+    ]
+  },
+  {
+    "label": "a reported bridge usage object missing output must be rejected by both bridge document surfaces.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "case usage.Output == nil:",
+    "replace": "case false: // MUTATION: accept a reported usage object without output",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageAfterJSONDecode",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageAfterJSONDecode"
+    ]
+  },
+  {
+    "label": "a reported bridge usage object missing input must be rejected by both bridge document surfaces.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "case usage.Input == nil:",
+    "replace": "case false: // MUTATION: accept a reported usage object without input",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageAfterJSONDecode",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageAfterJSONDecode"
+    ]
+  },
+  {
+    "label": "reported bridge usage counters must remain non-negative.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "&& *counter.value < 0",
+    "replace": "&& false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageMatchesCanonicalSchema"
+    ]
+  },
+  {
+    "label": "bridge usage availability remains a closed set.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "return fmt.Errorf(\"bridge: %s usage: availability %q outside the closed set\", where, usage.Availability)",
+    "replace": "return nil // MUTATION: accept availability outside the closed set",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReceiptValidateUsageMatchesCanonicalSchema",
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestInlineResultValidateUsageMatchesCanonicalSchema"
+    ]
+  }
+]

@@ -1,0 +1,171 @@
+[
+  {
+    "label": "an ask worker must reject a harness row before resolving a provider launcher; resolving it would spend a seat against the wrong workflow",
+    "file": "cmd/peer/main.go",
+    "find": "\tif row.Verb != \"ask\" {\n\t\tfmt.Fprintf(stderr, \"peer: detached worker refuses to resolve a non-ask row (verb %q) as an ask seat\\n\", row.Verb)\n\t\treturn exitTransactionError\n\t}\n",
+    "replace": "\tif false { // MUTATION: a non-ask row reaches provider resolution\n\t\tfmt.Fprintf(stderr, \"peer: detached worker refuses to resolve a non-ask row (verb %q) as an ask seat\\n\", row.Verb)\n\t\treturn exitTransactionError\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_worker_harness_guard_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunAskWorker_RefusesAHarnessRowBeforeResolving"
+    ]
+  },
+  {
+    "label": "a hire must attach the resolved Codex driver's telemetry emitter so peer status receives the streamed tool calls on its real JSON and human surfaces",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "func (d *Driver) EnableTelemetry(e provstream.Emitter) { d.cfg.TelemetryEmitter = e }",
+    "replace": "func (d *Driver) EnableTelemetry(e provstream.Emitter) { _ = e } // MUTATION: drop hire telemetry at the driver boundary",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_telemetry_status_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireCommand_StatusSurfacesTelemetryEvents"
+    ]
+  },
+  {
+    "label": "a streamed Codex turn.completed record must remain a usage event; changing its event type makes running token usage disappear from peer status",
+    "file": "internal/peer/driver/codex/telemetry.go",
+    "find": "\t\t\tType:    pevent.TurnUsageObserved,\n",
+    "replace": "\t\t\tType:    pevent.TelemetrySilent, // MUTATION: drop turn usage from the status reducer\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_usage_status_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireCommand_StatusSurfacesRunningTokenUsage"
+    ]
+  },
+  {
+    "label": "a per-engagement reasoning effort must override Codex's driver default on Invoke; otherwise an explicitly granted effort is silently discarded",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "func (d *Driver) invoke(ctx context.Context, e *driver.Engagement, brief string) (*envelope.Envelope, error) {\n\tstartedAt := time.Now().UTC()\n\tmodel := e.ModelRequested\n\tif model == \"\" {\n\t\tmodel = DefaultModel\n\t}\n\teffort := e.EffortRequested\n",
+    "replace": "func (d *Driver) invoke(ctx context.Context, e *driver.Engagement, brief string) (*envelope.Envelope, error) {\n\tstartedAt := time.Now().UTC()\n\tmodel := e.ModelRequested\n\tif model == \"\" {\n\t\tmodel = DefaultModel\n\t}\n\teffort := d.cfg.ReasoningEffort // MUTATION: discard the engagement-level effort\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/effort_argv_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_EffortRequestedOverridesConfigDefault"
+    ]
+  },
+  {
+    "label": "rollout token usage must retain the latest token_count snapshot, not overwrite it with an empty value after parsing",
+    "file": "internal/peer/driver/codex/rollout.go",
+    "find": "\t\tlatest = snap\n",
+    "replace": "\t\tlatest = rolloutUsageSnapshot{} // MUTATION: discard the parsed latest usage\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/rollout_usage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestLatestRolloutTokenUsage_RealFixture"
+    ]
+  },
+  {
+    "label": "every provider event type emitted by production must retain an event.v2 schema branch; unbranching turn usage makes valid telemetry unreadable",
+    "file": "schemas/event.v2.json",
+    "find": "\"const\": \"turn_usage_observed\"",
+    "replace": "\"const\": \"turn_usage_observed_unbranched\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/provstream/g8b_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/provstream.TestG8b_SchemaBranchesExistForEveryEmittableType"
+    ]
+  },
+  {
+    "label": "hire capture must persist diff_empty for an already-clean branch as well as a newly captured branch; otherwise an empty outcome becomes indistinguishable from no outcome",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\t\t\t\tenv.DiffEmpty = &empty\n",
+    "replace": "\t\t\t\tenv.DiffEmpty = nil // MUTATION: discard the captured diff shape\n\t\t\t\t_ = empty\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_capture_outcome_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_CaptureOutcome_AlreadyClean_DiffEmptyTrue"
+    ]
+  },
+  {
+    "label": "the real hire path must attach telemetry before Codex invokes, or the event log loses its tool calls and capture coverage",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "func (d *Driver) EnableTelemetry(e provstream.Emitter) { d.cfg.TelemetryEmitter = e }",
+    "replace": "func (d *Driver) EnableTelemetry(e provstream.Emitter) { _ = e } // MUTATION: drop hire telemetry at the driver boundary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_Codex_RealDriver_TelemetryLandsInEventLog"
+    ]
+  },
+  {
+    "label": "status outcomes must mark a present diff_empty value as known; a false value is evidence, not the absence of evidence",
+    "file": "internal/peer/status/hire_outcome.go",
+    "find": "\t\tout.DiffEmptyKnown = true\n",
+    "replace": "\t\tout.DiffEmptyKnown = false // MUTATION: hide a known empty-diff outcome\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hire_outcome_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestBuildHireOutcome_PopulatesFromRealEnvelope"
+    ]
+  },
+  {
+    "label": "the Go status wire type and peer-status schema must name the same outcome fields; a renamed model field is contract drift",
+    "file": "internal/peer/status/format.go",
+    "find": "\tModelObserved string          `json:\"model_observed,omitempty\"`\n",
+    "replace": "\tModelObserved string          `json:\"model_observed_drift,omitempty\"` // MUTATION: wire/schema field drift\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/schema_drift_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPeerStatusSchema_OutcomeKeysMatchGoType"
+    ]
+  },
+  {
+    "label": "a producer's explicit base diff basis must survive status reduction; forcing head discards the captured-work comparison contract",
+    "file": "internal/peer/status/effect.go",
+    "find": "\tif e.Basis == \"\" {\n\t\te.Basis = \"head\"\n\t}\n",
+    "replace": "\tif true { // MUTATION: discard an explicit base comparison\n\t\te.Basis = \"head\"\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/sks6_diff_shape_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestSks6DiffShapeSurvivesCapture"
+    ]
+  },
+  {
+    "label": "agyPinFor must read the pin of the platform it is asked about, not the host's; using the host's pin judges another platform's agy against the wrong measurement",
+    "file": "internal/peer/driver/gemini/ceiling_winplatform.go",
+    "find": "\tif pin, ok := agyPinByPlatform[platform]; ok {",
+    "replace": "\tif pin, ok := agyPinByPlatform[runtime.GOOS]; ok { // MUTATION: use the host's pin",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_winplatform_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyPinForReadsTheArgumentPlatformsOwnPin"
+    ]
+  },
+  {
+    "label": "the floor must select the linux agy pin declaration instead of the darwin declaration when checking a linux host",
+    "file": "tools/floor/floor.sh",
+    "find": "\t\tlinux)\n\t\t\tAGY_PIN_PATH=\"$AGY_VERSIONCHECK_PATH\"\n\t\t\tAGY_PIN_DECLARATION=\"agyVersionMeasuredLinux\"\n\t\t\t;;\n",
+    "replace": "\t\tlinux)\n\t\t\tAGY_PIN_PATH=\"$AGY_CEILING_PATH\"\n\t\t\tAGY_PIN_DECLARATION=\"agyVersionMeasured\" # MUTATION: select the darwin pin on linux\n\t\t\t;;\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-agy-pin-drift.test.js"
+    ],
+    "expect_fail": [
+      "agy-pin-drift linux host pin comes from the linux measurement, not the darwin declaration"
+    ]
+  }
+]

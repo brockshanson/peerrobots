@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/engagement-receipt.v1.json",
+  "title": "Peer Robots Engagement Receipt",
+  "description": "The durable, compact receipt a bridge returns to a parent context for a delegated or harvested engagement: what ran, how it ended, what it left behind, and where it came from. See docs/design/bridge-contract.md §6. EVERY field carries an x-equivalence class — invariant (must match exactly across hosts for the same logical engagement; Peer-authored), host-variant (may legitimately differ per host; still Peer-side data), or host-authored (untrusted; must pass the internal/peer/bridge admission boundary before entering parent context, never load-bearing). The fixture comparator implements those classes directly, and a reflected test fails any field added without one — classification is a decision, not a default.",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": [
+    "receipt_version",
+    "engagement_id",
+    "name",
+    "intent",
+    "verb",
+    "seat",
+    "status",
+    "artifacts",
+    "model",
+    "started_at",
+    "ended_at",
+    "host"
+  ],
+  "properties": {
+    "receipt_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "x-equivalence": "invariant",
+      "description": "1.0.0. 1.1.0: MINOR bump for the additive optional delegation_id; every 1.0.0 receipt validates unchanged. 1.2.0: MINOR bump for the additive optional bead_actor; every 1.1.0 receipt validates unchanged. 1.3.0: MINOR bump for the additive optional source and attachments; every 1.2.0 receipt validates unchanged.",
+      "examples": ["1.3.0"]
+    },
+    "delegation_id": {
+      "type": "string",
+      "pattern": "^dlg_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "x-equivalence": "invariant",
+      "description": "1.1.0. The delegation this engagement belongs to, the handle a receipt leads with; same format as engagement.v1.json. Absent only when the engagement predates delegation_id."
+    },
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "x-equivalence": "invariant",
+      "description": "The join key across the registry, event stream, envelopes, and bead ledger. Same format as engagement.v1.json."
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "x-equivalence": "invariant",
+      "description": "The engagement's human label, copied from the registry row. Peer-minted, never a join key."
+    },
+    "intent": {
+      "type": "string",
+      "enum": ["consult", "delegate", "observe", "steer", "harvest"],
+      "x-equivalence": "invariant",
+      "description": "Which universal intent produced this receipt. In v1 only delegate and harvest emit receipts."
+    },
+    "verb": {
+      "type": "string",
+      "enum": ["ask", "council", "hire", "harness"],
+      "x-equivalence": "invariant",
+      "description": "The registry verb, from engagement.v1.json's closed set."
+    },
+    "seat": {
+      "type": "string",
+      "x-equivalence": "invariant",
+      "description": "Which seat filled the engagement."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["success", "error", "refused", "timeout", "truncated"],
+      "x-equivalence": "invariant",
+      "description": "Terminal envelope status, envelope.v1.json's closed set with the same load-bearing distinctions (refused is not error; truncated is not error; timeout is the only status where work may still be running)."
+    },
+    "terminal_reason": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "x-equivalence": "invariant",
+      "description": "The envelope's error CODE, verbatim, when status is not success — a validated machine token only, never prose (G8). Prose summaries are host-variant by nature, and provider error message text must never cross the boundary at all (the boundary.go allowlist ruling), so the invariant field carries just the code. Absent on success."
+    },
+    "bead_actor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\s-][^\\s]*$",
+      "x-equivalence": "invariant",
+      "description": "1.2.0. The launcher-supplied tracker actor this hire's bead writes carried (engagement.v1.json bead_actor). Absent for asks and for hires that skip the tracker."
+    },
+    "bead_id": {
+      "type": "string",
+      "x-equivalence": "invariant",
+      "description": "The beads ledger id a ledger-effect engagement wrote (hire's stdout contract today). Present iff the engagement's tool effect was `ledger` and the bead was created."
+    },
+    "parent_bead_id": {
+      "type": "string",
+      "x-equivalence": "invariant",
+      "description": "hire --parent's bead, when given. Top-level deliberately (G2): an invariant field never nests inside a host-variant container, because a container-level comparator walk would skip it."
+    },
+    "artifacts": {
+      "type": "array",
+      "x-equivalence": "invariant",
+      "description": "What the engagement left behind. The array and each item's sha256/kind are invariant — custody is what survives host differences — and equivalence compares the array as an UNORDERED SET keyed by sha256 (G13): identity is content, not position. Each item's blob_path is host-variant and annotated on the field. An empty array is legal (a refused engagement left nothing). In v1 harvest composes this from what the envelope records; hire's archived loser bundles/tars join once the registry/event stream records them (G1, follow-up) — the bundle/tar kinds exist so that landing is additive.",
+      "items": {
+        "type": "object",
+        "unevaluatedProperties": false,
+        "required": ["sha256", "kind"],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "x-equivalence": "invariant",
+            "description": "Content digest — the equivalence-bearing identity of the artifact."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["response", "bundle", "tar", "log"],
+            "x-equivalence": "invariant",
+            "description": "What this artifact is: a response blob, an archived loser bundle/tar (hire's ArchivedLosers), or a captured log."
+          },
+          "blob_path": {
+            "type": "string",
+            "x-equivalence": "host-variant",
+            "description": "Where this host stored the bytes. Must match the blob-store layout (sha256/<64 hex>.raw) when it refers to the blob root; legitimately differs per host."
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["head", "dirty"],
+      "x-equivalence": "invariant",
+      "description": "1.3.0. Caller tree evidence copied from the engagement row: full Git head or null outside a repository, dirty, and the dirty binary-diff SHA256 only when dirty.",
+      "properties": {
+        "head": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "dirty": {
+          "type": "boolean"
+        },
+        "diff_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"dirty": {"const": true}},
+            "required": ["dirty"]
+          },
+          "then": {
+            "required": ["diff_sha256"]
+          },
+          "else": {
+            "not": {"required": ["diff_sha256"]}
+          }
+        }
+      ]
+    },
+    "attachments": {
+      "type": "array",
+      "x-equivalence": "invariant",
+      "description": "1.3.0. Path-free identities for copied caller attachments. Name is optional so a renderer may safely use the array index; sha256 and bytes are the custody evidence.",
+      "items": {
+        "type": "object",
+        "unevaluatedProperties": false,
+        "required": ["sha256", "bytes"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["requested", "observed", "verification"],
+      "x-equivalence": "host-variant",
+      "description": "Model identity as observed by the host's driver run, with envelope.v1.json's model discipline (G9/G10): observed is required-but-nullable and MUST be null unless verification is observed or mismatch. requested follows askseat.ResolveModel precedence; observed/verification are per-run observations and may differ across hosts even for equivalent engagements.",
+      "properties": {
+        "requested": { "type": "string" },
+        "observed": { "type": ["string", "null"] },
+        "verification": { "type": "string", "enum": ["observed", "unverified", "mismatch"] }
+      }
+    },
+    "usage": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/$defs/usage",
+      "x-equivalence": "host-variant",
+      "description": "Provider-reported token usage — the envelope's own usage shape by reference (G12), availability discipline included. Observational, never equivalence-bearing."
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-equivalence": "host-variant",
+      "description": "RFC3339. Each host reports its own clock observation."
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-equivalence": "host-variant",
+      "description": "RFC3339."
+    },
+    "lineage": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "x-equivalence": "host-variant",
+      "description": "The session/run that created this engagement — per-host observations, all host-variant. The invariant parent_bead_id lives at the receipt's top level, not here (G2: no invariant field inside a host-variant container).",
+      "properties": {
+        "session_id": { "type": "string", "x-equivalence": "host-variant" },
+        "run_id": { "type": "string", "x-equivalence": "host-variant" }
+      }
+    },
+    "host": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["id", "version"],
+      "x-equivalence": "host-authored",
+      "description": "Which bridge/host composed this receipt. UNTRUSTED: every string here crosses the internal/peer/bridge admission boundary (typed admit* functions, rejection counter, '(unadmitted)' replacement) before reaching a parent context, and is never load-bearing for equivalence.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "x-equivalence": "host-authored"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64,
+          "x-equivalence": "host-authored"
+        },
+        "display": {
+          "type": "string",
+          "maxLength": 128,
+          "x-equivalence": "host-authored"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "success" } }, "required": ["status"] },
+      "then": { "not": { "required": ["terminal_reason"] } },
+      "else": { "required": ["terminal_reason"] }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "delegate" } }, "required": ["intent"] },
+      "then": { "properties": { "verb": { "enum": ["hire", "council"] } } }
+    }
+  ]
+}

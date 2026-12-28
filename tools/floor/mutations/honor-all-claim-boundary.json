@@ -1,0 +1,16 @@
+[
+  {
+    "label": "HonorAll silently upgrades every slat's Enforcement claim from Honor to Enforced — the exact over-claim class this repo's fence contract exists to forbid (contracts §5: an unenforced slat must say so), reintroduced in the one function two drivers now share",
+    "file": "internal/peer/fence/fence.go",
+    "find": "\t\tceil[slat] = SlatProfile{Mode: modes[slat], Enforcement: Honor, HonorReason: class, Detail: Detail(reason)}\n",
+    "replace": "\t\tceil[slat] = SlatProfile{Mode: modes[slat], Enforcement: Enforced, HonorReason: class, Detail: Detail(reason)} // MUTATION: every slat claims enforcement it never measured\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/fence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestHonorAll",
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestHonorAll_MissingModeYieldsEmptyString"
+    ]
+  }
+]

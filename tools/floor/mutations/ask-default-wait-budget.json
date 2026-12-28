@@ -1,0 +1,38 @@
+[
+  {
+    "label": "a plain ask must pick up the default wait budget. Dropping the call leaves the variables documented and inert.",
+    "file": "cmd/peer/main.go",
+    "find": "\t\tif timeout, err = defaultAskTimeout(string(launcher.Seat()), getenv); err != nil {",
+    "replace": "\t\tif _, err = defaultAskTimeout(string(launcher.Seat()), getenv); err != nil { // MUTATION: budget read, never applied",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_timeout_default_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskTimeout_EnvBudgetBehavesLikeTheFlag"]
+  },
+  {
+    "label": "the per-seat variable must win over the global one.",
+    "file": "cmd/peer/ask_timeout.go",
+    "find": "\tfor _, name := range []string{perSeat, \"PEER_ASK_TIMEOUT\"} {",
+    "replace": "\tfor _, name := range []string{\"PEER_ASK_TIMEOUT\", perSeat} { // MUTATION: global wins",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_timeout_default_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestDefaultAskTimeout_Precedence"]
+  },
+  {
+    "label": "--detach must ignore the budget. Applying it to a detached ask turns a valid command into a usage error.",
+    "file": "cmd/peer/main.go",
+    "find": "\tif timeout == 0 && !detach && len(launchers) == 1 && !target.Panel {",
+    "replace": "\tif detach { return fail(exitUsage, \"usage_error\", \"MUTATION: default wait budget applied to --detach\", \"\") }\n\tif timeout == 0 && !detach && len(launchers) == 1 && !target.Panel {",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_timeout_default_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskTimeout_EnvBudgetIgnoredByDetach"]
+  },
+  {
+    "label": "an unparseable or non-positive budget must be a usage error naming the variable, never silently unbounded.",
+    "file": "cmd/peer/ask_timeout.go",
+    "find": "\t\tif err != nil || d <= 0 {",
+    "replace": "\t\tif false && (err != nil || d <= 0) { // MUTATION: bad values accepted",
+    "runner": "go",
+    "specs": ["cmd/peer/ask_timeout_default_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestDefaultAskTimeout_Precedence"]
+  }
+]

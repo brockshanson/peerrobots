@@ -1,0 +1,172 @@
+; gemini_job.sb: every limit for a Gemini hire on macOS, and for a limited ask.
+; It replaces agy's own shell sandbox, which cannot start inside another one.
+;
+; PROGRAM is agy. Only that process may use the network, and only to reach
+; peer's local proxy; only it and /usr/bin/security may read the sign-in. The
+; commands it runs have other program paths, so none of those rules admit them.
+; Apple does not document process-path: peer checks these rules before each job.
+(version 1)
+(allow default)
+
+(deny network*)
+(allow network-bind network-inbound
+  (require-all (local ip "localhost:*") (process-path (param "PROGRAM"))))
+(allow network-outbound
+  (require-all (remote ip (param "PROXY")) (process-path (param "PROGRAM"))))
+
+(deny file-write*)
+(allow file-write*
+  (subpath (param "WORKTREE"))
+  (literal "/dev/null")
+  (literal "/dev/ptmx"))
+(deny file-write* (literal (string-append (param "WORKTREE") "/.git")))
+(allow file-write*
+  (require-all
+    (require-any (subpath (param "HOME_DIR")) (literal (param "LOG_FILE")))
+    (process-path (param "PROGRAM"))))
+
+; agy saves a renewed sign-in with this tool, which only agy may start.
+(allow file-write*
+  (require-all
+    (subpath (param "KEYCHAINS"))
+    (process-path "/usr/bin/security")))
+
+(deny file-read-data)
+(allow file-read-data
+  (literal "/")
+  (subpath "/System")
+  (subpath "/usr")
+  (subpath "/bin")
+  (subpath "/sbin")
+  (subpath "/Library/Apple")
+  (subpath "/Library/Developer")
+  (subpath "/Applications/Xcode.app")
+  (subpath "/opt/homebrew/Cellar")
+  (subpath "/opt/homebrew/opt")
+  (subpath "/opt/homebrew/bin")
+  (subpath "/opt/homebrew/lib")
+  (subpath "/opt/homebrew/include")
+  (subpath "/opt/homebrew/share")
+  (literal "/opt/homebrew/etc/ca-certificates/cert.pem")
+  (regex #"^/opt/homebrew/etc/openssl@[0-9.]+/openssl\.cnf$")
+  (subpath "/private/etc")
+  (subpath "/private/var/db/dyld")
+  (subpath "/private/var/db/timezone")
+  (literal "/private/var/db/xcode_select_link")
+  (literal "/Library/Preferences/com.apple.dt.Xcode.plist")
+  (subpath "/private/var/select")
+  (subpath "/dev")
+  (literal (param "PROGRAM"))
+  (subpath (param "GIT_DIR"))
+  (subpath (param "WORKTREE")))
+(deny file-read-data (subpath "/usr/local/etc") (subpath "/usr/local/var"))
+(allow file-read-data
+  (require-all
+    (require-any
+      (subpath (param "HOME_DIR"))
+      (subpath (param "KEYCHAINS"))
+      (literal (param "LOG_FILE")))
+    (require-any
+      (process-path (param "PROGRAM"))
+      (process-path "/usr/bin/security"))))
+; agy runs hooks and servers that a project keeps in these folders, outside every
+; sandbox, so agy itself may open only the entries peer knows hold no programs.
+; Both operations are named because file-read* loses to a file-read-data rule.
+(deny file-read-data file-read-metadata
+  (require-all
+    (process-path (param "PROGRAM"))
+    (require-any
+      (subpath (string-append (param "WORKTREE") "/.agents"))
+      (subpath (string-append (param "WORKTREE") "/.agent"))
+      (subpath (string-append (param "WORKTREE") "/_agents"))
+      (subpath (string-append (param "WORKTREE") "/_agent")))))
+(allow file-read-data file-read-metadata
+  (require-all
+    (process-path (param "PROGRAM"))
+    (require-any
+      (literal (string-append (param "WORKTREE") "/.agents"))
+      (subpath (string-append (param "WORKTREE") "/.agents/agents"))
+      (subpath (string-append (param "WORKTREE") "/.agents/rules"))
+      (subpath (string-append (param "WORKTREE") "/.agents/skills"))
+      (subpath (string-append (param "WORKTREE") "/.agents/workflows"))
+      (literal (string-append (param "WORKTREE") "/.agent"))
+      (subpath (string-append (param "WORKTREE") "/.agent/agents"))
+      (subpath (string-append (param "WORKTREE") "/.agent/rules"))
+      (subpath (string-append (param "WORKTREE") "/.agent/skills"))
+      (subpath (string-append (param "WORKTREE") "/.agent/workflows"))
+      (literal (string-append (param "WORKTREE") "/_agents"))
+      (subpath (string-append (param "WORKTREE") "/_agents/agents"))
+      (subpath (string-append (param "WORKTREE") "/_agents/rules"))
+      (subpath (string-append (param "WORKTREE") "/_agents/skills"))
+      (subpath (string-append (param "WORKTREE") "/_agents/workflows"))
+      (literal (string-append (param "WORKTREE") "/_agent"))
+      (subpath (string-append (param "WORKTREE") "/_agent/agents"))
+      (subpath (string-append (param "WORKTREE") "/_agent/rules"))
+      (subpath (string-append (param "WORKTREE") "/_agent/skills"))
+      (subpath (string-append (param "WORKTREE") "/_agent/workflows")))))
+; macOS gives a process this extension for each terminal it opens itself.
+(deny file-read-data (regex #"^/dev/ttys"))
+(allow file-read-data file-write*
+  (require-all
+    (regex #"^/dev/ttys[0-9]+$")
+    (extension "com.apple.sandbox.pty")))
+; Every file also has a path under /System/Volumes/Data.
+(deny file-read-data (subpath "/System/Volumes/Data"))
+
+; "target others" would leave out programs in the same process group.
+; Other programs hold secrets in their environment, and saved preferences come
+; from a system service instead of a file.
+(deny sysctl-read (sysctl-name-prefix "kern.procargs"))
+(deny process-info*)
+(allow process-info* (target same-sandbox))
+(deny signal)
+(allow signal (target same-sandbox))
+(deny user-preference-read)
+(deny user-preference-write)
+(allow user-preference-read
+  (preference-domain "com.apple.dt.Xcode" "kCFPreferencesAnyApplication"))
+
+; Other programs can read a file and hand it over.
+(deny lsopen)
+(deny appleevent-send)
+(deny job-creation)
+(deny mach-lookup
+  (global-name-prefix "com.apple.metadata.")
+  (global-name "com.apple.pasteboard.1")
+  (global-name "com.apple.sysmond")
+  (global-name "com.apple.coreservices.launchservicesd")
+  (global-name-prefix "com.apple.lsd"))
+; mktemp and xcrun ask either of these for the account's shared temporary folder,
+; which is closed. Without an answer they use TMPDIR, the job's own.
+(deny mach-lookup
+  (global-name "com.apple.bsd.dirhelper")
+  (global-name "com.apple.system.opendirectoryd.membership"))
+(deny mach-lookup
+  (global-name "com.apple.SecurityServer")
+  (global-name "com.apple.securityd.xpc")
+  (global-name "com.apple.securityd"))
+(allow mach-lookup
+  (require-all
+    (require-any
+      (global-name "com.apple.SecurityServer")
+      (global-name "com.apple.securityd.xpc")
+      (global-name "com.apple.securityd"))
+    (require-any
+      (process-path (param "PROGRAM"))
+      (process-path "/usr/bin/security"))))
+
+; A command that started agy itself would run with agy's rules.
+(deny process-exec* (literal (param "PROGRAM")))
+(allow process-exec*
+  (require-all
+    (literal (param "PROGRAM"))
+    (require-any
+      (process-path "/usr/bin/sandbox-exec")
+      (process-path (param "PROGRAM")))))
+(deny process-exec* (literal "/usr/bin/security"))
+(allow process-exec*
+  (require-all
+    (literal "/usr/bin/security")
+    (process-path (param "PROGRAM"))))
+
+; peer adds what this job may read, the places it hides, and its network.

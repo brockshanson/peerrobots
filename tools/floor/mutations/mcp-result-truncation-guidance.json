@@ -1,0 +1,43 @@
+[
+  {
+    "label": "a bounded page stops saying truncated, so a structured-only host (Claude Code) reads one page as the whole answer.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\t\to.Truncated = true\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_page_test.go",
+      "internal/peer/mcpserver/structured_reads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultPagesReassembleTheVerifiedBody",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestTruncatedAskCarriesTheSignalInStructuredContent"
+    ]
+  },
+  {
+    "label": "the detached ask object loses its next-step hint, so a structured-only host never learns to poll peer_status.",
+    "file": "cmd/peer/main.go",
+    "find": "Budget: result.Budget, Hint: detachedHint(result.EngagementID), ReviewSkipped: reviewSet.Skipped}",
+    "replace": "Budget: result.Budget, ReviewSkipped: reviewSet.Skipped}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskJSONTransactionAndDetached"
+    ]
+  },
+  {
+    "label": "truncation fields are emitted on every read, so a complete answer claims to be partial.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "Truncated    bool           `json:\"truncated,omitempty\"`",
+    "replace": "Truncated    bool           `json:\"truncated\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/structured_reads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCompleteAskCarriesNoTruncationFields"
+    ]
+  }
+]

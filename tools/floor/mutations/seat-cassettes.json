@@ -1,0 +1,66 @@
+[
+  {
+    "label": "claude's subprocess env must be built from the secrets allowlist, not let every base variable through. buildSecretsEnv's own allowlist check is the ONLY place the shell's real environment is narrowed before the CLI is spawned.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "\t\tif envallow.Has(secretsAllowlistSet, name) {\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\treturn append(out, forcedShellLevel)",
+    "replace": "\t\tif len(name) >= 0 { // MUTATION: allowlist check removed, every base variable passes\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\treturn append(out, forcedShellLevel)",
+    "runner": "go",
+    "tags": [
+      "cassette"
+    ],
+    "specs": [
+      "internal/peer/driver/claude/cassette_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestCassetteClaudeAsk"
+    ]
+  },
+  {
+    "label": "codex's subprocess env must be built from the secrets allowlist. Env's own allowlist check is the only place the parent shell's variables are narrowed before codex is spawned; letting everything through hands codex whatever API keys and tokens the caller's shell carried.",
+    "file": "internal/peer/driver/codex/env.go",
+    "find": "\t\tif envallow.Has(secretsAllowlistSet, name) && !envallow.Has(workspaceForcedEnv, name) {\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\treturn out\n}",
+    "replace": "\t\tif len(name) >= 0 { // MUTATION: allowlist check removed, every base variable passes\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\treturn out\n}",
+    "runner": "go",
+    "tags": [
+      "cassette"
+    ],
+    "specs": [
+      "internal/peer/driver/codex/cassette_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCassetteCodexAsk"
+    ]
+  },
+  {
+    "label": "Copilot's ask-path spawnEnv must filter through the secrets allowlist before the CLI ever starts; the cassette harness plants COPILOT_GITHUB_TOKEN/GH_TOKEN/GITHUB_TOKEN/SSH_AUTH_SOCK in the base env specifically to catch a filter that stopped filtering.",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\t\tif allowedEnvName(name) && !envallow.Has(workspaceForcedEnv, name) {\n\t\t\tout = append(out, scopedProfile(kv, home))\n\t\t}\n\t}\n\tout = append(out, \"PATH=\"+binDir, \"HOME=\"+home, \"COPILOT_HOME=\"+home, \"COPILOT_AUTO_UPDATE=false\")",
+    "replace": "\t\tif len(name) >= 0 { // MUTATION: allowlist check removed, every base variable passes\n\t\t\tout = append(out, scopedProfile(kv, home))\n\t\t}\n\t}\n\tout = append(out, \"PATH=\"+binDir, \"HOME=\"+home, \"COPILOT_HOME=\"+home, \"COPILOT_AUTO_UPDATE=false\")",
+    "runner": "go",
+    "tags": [
+      "cassette"
+    ],
+    "specs": [
+      "internal/peer/driver/copilot/cassette_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCassetteCopilotAsk"
+    ]
+  },
+  {
+    "label": "agy's scoped-home env must be built from the secrets allowlist. scopedHome.Env is the only place the parent shell's variables are narrowed before agy is spawned; verifyEnvAllowlist re-checks the result, so an allowlist that stopped filtering here must still be caught at spawn, not silently hand agy a wider environment.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tif envallow.Has(secretsAllowlistSet, name) {\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\tfor _, v := range homeRedirectVars {",
+    "replace": "\t\tif len(name) >= 0 { // MUTATION: allowlist check removed, every base variable passes\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\tfor _, v := range homeRedirectVars {",
+    "runner": "go",
+    "tags": [
+      "cassette"
+    ],
+    "specs": [
+      "internal/peer/driver/gemini/cassette_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCassetteGeminiAsk"
+    ]
+  }
+]

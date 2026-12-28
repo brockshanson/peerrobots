@@ -1,0 +1,15 @@
+[
+  {
+    "label": "peer-setup's version --json goes back through the shared MarshalIndent helper. The output is still valid JSON with the same fields and values, and `make install` still aborts on it — because the install target's self-check greps the COMPACT encoding, which buildinfo.Report's doc comment makes contract rather than presentation.",
+    "file": "cmd/peer-setup/main.go",
+    "find": "\t\tdata, err := json.Marshal(r)\n\t\tif err != nil {\n\t\t\tfmt.Fprintln(stderr, \"peer-setup: version: encode:\", err)\n\t\t\treturn exitTransactionError\n\t\t}\n\t\tfmt.Fprintln(stdout, string(data))\n\t\treturn exitOK",
+    "replace": "\t\treturn emitJSON(stdout, stderr, r) /* MUTATION: indented again; make install aborts on a report that plainly says stamped and clean */",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestVersionJSONIsCompactBecauseTheInstallerGrepsIt"
+    ]
+  }
+]

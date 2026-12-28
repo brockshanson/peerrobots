@@ -1,0 +1,54 @@
+[
+  {
+    "label": "a host that lists the plugin absent still has its cache counted, so an unmarked stale cache reads as the installed bridge.",
+    "file": "internal/peer/setup/detect.go",
+    "find": "\tcase pluginpkg.RegistrationAbsent, pluginpkg.RegistrationDisabled:\n\t\tcandidates = own\n",
+    "replace": "\tcase pluginpkg.RegistrationAbsent, pluginpkg.RegistrationDisabled:\n\t\tcandidates = append(own, cache...)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_evidence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUnmarkedStaleCacheIsNotABridge"
+    ]
+  },
+  {
+    "label": "an enabled host's loaded cache copy loses to the tree, so detection reports a copy the host does not run.",
+    "file": "internal/peer/setup/detect.go",
+    "find": "\tcase pluginpkg.RegistrationEnabled:\n\t\tcandidates = cache\n",
+    "replace": "\tcase pluginpkg.RegistrationEnabled:\n\t\tcandidates = own\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_evidence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestEnabledHostPrefersItsLoadedCopy"
+    ]
+  },
+  {
+    "label": "differing cache copies are not flagged, so lexical order silently picks one.",
+    "file": "internal/peer/setup/detect.go",
+    "find": "\tfound, ambiguous := pickCapabilityDoc(candidates)",
+    "replace": "\tfound, ambiguous := candidates[0], false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_evidence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestTwoCacheVersionsAreAmbiguous"
+    ]
+  },
+  {
+    "label": "any stat error reads as 'not orphaned' again.",
+    "file": "internal/peer/setup/detect.go",
+    "find": "\tdefault:\n\t\treturn false, err\n\t}",
+    "replace": "\tdefault:\n\t\treturn false, nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/bridge_evidence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestIsOrphanedCacheSeparatesENOENT"
+    ]
+  }
+]

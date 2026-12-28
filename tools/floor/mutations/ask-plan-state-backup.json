@@ -1,0 +1,28 @@
+[
+  {
+    "label": "status keeps the ask-plan admission projection",
+    "file": "internal/peer/status/query.go",
+    "find": "Admission:     admissionOf(row),",
+    "replace": "Admission:     nil,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/admission_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestStatusJSONAdmissionForAskPlanParentAndChild"
+    ]
+  },
+  {
+    "label": "result keeps the ask-plan admission projection",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "Admission:          AdmissionOf(row),",
+    "replace": "Admission:          nil,",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/admission_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultJSONAdmissionIsScopedToAskPlan"
+    ]
+  }
+]

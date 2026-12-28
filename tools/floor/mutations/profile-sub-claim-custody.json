@@ -1,0 +1,96 @@
+[
+  {
+    "label": "a granted Profile must CARRY the ceiling's decomposition. Dropping it is the silent failure mode of an omitempty slice \u2014 every seat keeps validating, every banner keeps printing, and the halves the 924 ruling exists to expose simply stop reaching the caller.",
+    "file": "internal/peer/fence/fence.go",
+    "find": "\t\t\tSubClaims:   narrowSubClaims(slat, ceilSlat.SubClaims, reqMode),",
+    "replace": "\t\t\tSubClaims:   nil, // MUTATION: the decomposition never leaves the ceiling",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestGrant_CarriesSubClaimsAndClampsTheirMode"
+    ]
+  },
+  {
+    "label": "the ENFORCEMENT roll-up is the one rule this field was added for \u2014 a parent word no stronger than its weakest half. Without it a slat can average a kernel-denied half and an unbacked one into `enforced`, which is precisely the over-claim documented elsewhere and still open to correct.",
+    "file": "internal/peer/fence/fence.go",
+    "find": "\tif parentEnf, ok := enforcementRank[sp.Enforcement]; ok && weakest >= 0 && parentEnf > weakest {",
+    "replace": "\tif parentEnf, ok := enforcementRank[sp.Enforcement]; ok && weakest >= 0 && false && parentEnf > weakest { // MUTATION: the parent may claim anything",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/subclaim_test.go",
+      "internal/peer/driver/codex/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestCheckSubClaims_EnforcementOverClaim"
+    ]
+  },
+  {
+    "label": "claude's net-mediated half is the ONLY enforced net claim in the tree, and it is the inversion of the other two seats. Quietly demoting it to honor loses the one lever this repo has proof of (capability omission), and a reader would conclude no vendor exposes one.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\tName:        fence.SubNetMediated,\n\t\tMode:        \"deny\",\n\t\tEnforcement: fence.Enforced,\n\t\tEnforcedBy:  fence.EnforcerPeer,",
+    "replace": "\t\tName:        fence.SubNetMediated,\n\t\tMode:        \"deny\",\n\t\tEnforcement: fence.Honor, // MUTATION: the measured lever goes unclaimed\n\t\tEnforcedBy:  fence.EnforcerNone,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeNetSubClaims_TheInversion"
+    ]
+  },
+  {
+    "label": "minItems 2 is what refuses a PARTIAL decomposition. Naming the enforced half and staying silent about the other reads as a complete account and is not one \u2014 an over-claim by omission, and the cheapest one to commit by accident.",
+    "file": "schemas/fence.v1.json",
+    "find": "          \"minItems\": 2,",
+    "replace": "          \"minItems\": 1,",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "fence.v1.json sub_claims (sample-ref0013) a PARTIAL decomposition is rejected"
+    ]
+  },
+  {
+    "label": "enforced_by is a CLOSED set on purpose. Opening it to free text is how codex's network_proxy graduating out of experimental becomes untyped prose instead of the value change this field exists to make it.",
+    "file": "schemas/fence.v1.json",
+    "find": "          \"enum\": [\"none\", \"peer\", \"provider\"],",
+    "replace": "          \"minLength\": 1,",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "fence.v1.json sub_claims (sample-ref0013) enforced_by is a CLOSED set, and it is not the enforcement lattice"
+    ]
+  },
+  {
+    "label": "gemini's LOCAL half is the enforced one: --sandbox is an argv flag this driver ships and a probe measured the kernel refusing egress under it, so if the half forgets its mechanism the seat stays silent on the half that has one.",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\t\tName:        fence.SubNetLocal,\n\t\tMode:        \"deny\",\n\t\tEnforcement: fence.Enforced,\n\t\tEnforcedBy:  fence.EnforcerPeer,",
+    "replace": "\t\tName:        fence.SubNetLocal,\n\t\tMode:        \"deny\",\n\t\tEnforcement: fence.Honor, // MUTATION: the enforced half forgets its mechanism\n\t\tEnforcedBy:  fence.EnforcerNone,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_subclaim_test.go",
+      "internal/peer/driver/gemini/honor_reason_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiNetSubClaims_UnshippedOmissionKeepsBothHalvesHonest",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiCeiling_HonorReasonClasses"
+    ]
+  },
+  {
+    "label": "a `probe-verified: TestFoo` citation in a fence Detail is the whole evidentiary chain from a shipped claim back to the measurement \u2014 and a rename is the ordinary way it silently breaks. This mutation renames one cited test out from under its citation; the reference cell must notice, or every Detail in the tree becomes prose that once was true.",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": "probe-verified: TestBehavioralFence_Net_ReadOnly_DenyIsReal (codex",
+    "replace": "probe-verified: TestBehavioralFence_Net_ReadOnly_DenyIsRealRenamedAway (codex",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/probe_reference_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestProbeCitationsNameTestsThatExist"
+    ]
+  }
+]

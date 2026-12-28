@@ -1,0 +1,28 @@
+[
+  {
+    "label": "a dead claimant that recorded an engagement id must stay REFUSED, not be taken over. The engagement may still be writing its result; taking the key over because the claiming process died would let a second worker start a second run of something that already has an id to check or wait on.",
+    "file": "cmd/peer/ask_idempotency.go",
+    "find": "\tif rec.EngagementID != \"\" {\n",
+    "replace": "\tif false && rec.EngagementID != \"\" { // MUTATION: a dead claimant with a recorded engagement id is taken over instead of refused\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_idempotency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestClaimAskKeyRefusesADeadClaimantThatRecordedAnEngagementID"
+    ]
+  },
+  {
+    "label": "peer_ask's idempotency_key must be bounds-checked BEFORE it ever reaches the CLI; an oversized key that slips through this gate is a key the CLI-side check must redo, and the two sides existing is itself the risk of them drifting apart.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tif args.IdempotencyKey != \"\" && (len(args.IdempotencyKey) > maxIdempotencyKeyBytes || !utf8.ValidString(args.IdempotencyKey)) {\n\t\treturn errorResult(fmt.Sprintf(`peer_ask: \"idempotency_key\" must be 1 to %d bytes of UTF-8`, maxIdempotencyKeyBytes)), nil\n\t}\n",
+    "replace": "\tif false && args.IdempotencyKey != \"\" && (len(args.IdempotencyKey) > maxIdempotencyKeyBytes || !utf8.ValidString(args.IdempotencyKey)) { // MUTATION: oversized idempotency_key never refused\n\t\treturn errorResult(fmt.Sprintf(`peer_ask: \"idempotency_key\" must be 1 to %d bytes of UTF-8`, maxIdempotencyKeyBytes)), nil\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_idempotency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerAskRefusesOversizedIdempotencyKeyWithoutCallingCLI"
+    ]
+  }
+]

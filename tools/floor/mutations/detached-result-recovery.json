@@ -1,0 +1,145 @@
+[
+  {
+    "label": "detached answer recovery uses result, not status",
+    "file": "cmd/peer/help.go",
+    "find": "read with \"peer result <id>\". A panel",
+    "replace": "read with \"peer status <id>\". A panel",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpDetachedReceiptUsesRecoveryVerbs"
+    ]
+  },
+  {
+    "label": "Claude hire absence reflects closed tools",
+    "file": "cmd/peer/help.go",
+    "find": "Claude is ask-only: it has no write-capable tool.",
+    "replace": "Claude is ask-only: nothing has measured it.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpClaudeCapabilityKeepsRequest"
+    ]
+  },
+  {
+    "label": "Claude capability cannot silently narrow the request",
+    "file": "cmd/peer/help.go",
+    "find": "Claude receives the same fs=worktree ask request",
+    "replace": "Claude receives an fs=readonly ask request",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpClaudeCapabilityKeepsRequest"
+    ]
+  },
+  {
+    "label": "ledger mode inventory matches canonical enum",
+    "file": "cmd/peer/help.go",
+    "find": "ledger      none | read | write",
+    "replace": "ledger      none | ...",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpFenceModesMatchCanonicalSchema"
+    ]
+  },
+  {
+    "label": "schema component inventory contains only emitted keys",
+    "file": "cmd/peer/help.go",
+    "find": "schemas       event, engagement, lease",
+    "replace": "schemas       event, engagement, lease, fence",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpVersionMatchesEmittedComponents"
+    ]
+  },
+  {
+    "label": "promised release document ships under real path",
+    "file": "cmd/peer/help.go",
+    "find": "See docs/reference/build-and-release.md.",
+    "replace": "See build-and-release.md.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpPublicWordingAndShippedReference"
+    ]
+  },
+  {
+    "label": "core captures locally without requiring shared Beads",
+    "file": "README.md",
+    "find": "shared Beads issue ledger",
+    "replace": "ledger",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpPublicWordingAndShippedReference"
+    ]
+  },
+  {
+    "label": "public explanation names the engagement rather than an internal package",
+    "file": "README.md",
+    "find": "The agent gets your question and what you attach",
+    "replace": "The agent gets the whole engage path and what you attach",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpPublicWordingAndShippedReference"
+    ]
+  },
+  {
+    "label": "assigned file instruction requires a write-capable seat",
+    "file": "cmd/peer/help.go",
+    "find": "A write-capable seat whose write limit is enforced writes its answer to a file",
+    "replace": "Every seat writes its answer to a file",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpAssignedFileMatchesCapabilityAndEnforcement"
+    ]
+  },
+  {
+    "label": "file harvesting is qualified by enforced fs",
+    "file": "cmd/peer/help.go",
+    "find": "write-capable seat whose write limit is enforced",
+    "replace": "write-capable seat whose write limit is open",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpAssignedFileMatchesCapabilityAndEnforcement"
+    ]
+  },
+  {
+    "label": "emitted Codex delivery note describes the shipped route without internal function names",
+    "file": "internal/peer/pluginpkg/surface.go",
+    "find": "ships as the checked-in marketplace tree at integrations/codex/, rather than through peer plugin emit",
+    "replace": "ships as the checked-in marketplace tree at integrations/codex/, not via pluginpkg.Emit",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpVersionMatchesEmittedComponents"
+    ]
+  }
+]

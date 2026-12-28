@@ -1,0 +1,740 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/engagement.v1.json",
+  "title": "Peer Robots Engagement",
+  "description": "The registry row for one delegated act. See docs/design/peer-contracts.md \u00a71. The engagement_id is the join key across the registry, the event stream, envelopes, and the bead ledger; `name` is a human label and is never a join key.",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": [
+    "engagement_schema_version",
+    "engagement_id",
+    "name",
+    "verb",
+    "seat",
+    "driver_tier",
+    "tenure",
+    "integration",
+    "state",
+    "brief",
+    "fence",
+    "fence_basis",
+    "created_at"
+  ],
+  "properties": {
+    "engagement_schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "2.0.0: MAJOR bump for the new required fence_basis field. 3.0.0 (sample-ref0080/A3-manifest, Wave 3 lane A3): MAJOR bump, same migration as envelope.v1 3.0.0 \u2014 this row's `continuation` (when present) now requires `scope`, via the shared $defs/continuation ref, and the tenure-driver-constraint conditional below is restated in terms of the continuation's proven scope rather than driver_tier. Also: fence_basis=refused_ceiling implies state=error. 3.0.0 (sample-ref0054): repaired the tenure conditional to enforce the documented resumable-to-any_session rule without a schema-version bump. 3.1.0 (sample-ref0156): MINOR bump for the additive nullable `harvested_at`. Recorded late (sample-ref0013 \u00a78.1 flagged the gap 2026-08-29): the 3.1.0 changelog line was written onto the new `harvested_at` property's own description at 5c785f8c and never added here, leaving this description reading 3.0.0 while `examples` correctly pinned 3.1.0. `examples` was right throughout. 3.2.0 (sample-ref0164): MINOR bump for six additive optional fields (voice_engagement_ids, gate_claimed_by, gate_claimed_at, winner_engagement_id, gate_source; `voices` was already declared) and one new fence_basis enum value (no_invocation) that no archived row carries \u2014 every 3.1.0 row validates unchanged. 3.3.0 (sample-ref0029, Wave 8 Lane C, sample-ref0070): MINOR bump for one additive optional field, redispatch_of \u2014 every 3.2.0 row validates unchanged. 3.4.0 (sample-ref0182): MINOR bump for optional mint_pid and mint_host provenance; rows written before them remain valid but cannot use the lease-less mint recovery path. 3.5.0: MINOR bump for two additive optional fields, delegation_id and delegation_of; every 3.4.0 row validates unchanged. 3.6.0: MINOR bump for the additive optional bead_actor, the launcher-supplied tracker identity a hire's bead writes carried; every 3.5.0 row validates unchanged. 3.7.0: MINOR bump for the additive optional source snapshot (head, dirty, and dirty diff_sha256); every 3.6.0 row validates unchanged. 3.8.0: MINOR bump for the additive optional ledger mode, which keeps shared-ledger and local-only engagement lifecycle behavior distinguishable after minting; every 3.7.0 row validates unchanged. 3.9.0: MINOR bump for the additive optional base_commit, which retains a detached hire's mint-time comparison base across resume; every 3.8.0 row validates unchanged.",
+      "examples": [
+        "3.5.0",
+        "3.6.0",
+        "3.7.0",
+        "3.8.0",
+        "3.9.0",
+        "3.10.0",
+        "3.11.0",
+        "3.12.0"
+      ]
+    },
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "Minted before any provider call, immutable for the life of the engagement including across `promote`. `eng_` + 26-char lowercase Crockford base32 ULID (time-sortable, so registry and event stream sort chronologically for free)."
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Human label. The pattern accepts lowercase actor labels for interoperability. Required and explicit for `hire` (a human reads it in bd list); generated as <verb>-<seat>-<last 6 of engagement_id> for ask and council seats. Unique among ACTIVE engagements only \u2014 engagement_id is what is unique forever."
+    },
+    "verb": {
+      "type": "string",
+      "enum": [
+        "ask",
+        "council",
+        "hire",
+        "harness"
+      ],
+      "description": "The preset this engagement was created as. Presets are points in the axis space (greenfield \u00a73), not implementations; the axes below are authoritative and a verb never overrides them. sample-ref0079.4 adds \"harness\": tier-2 (session-scoped) native subagent launches, minted by internal/peer/driver/harness's PreToolUse hook rather than a CLI invocation."
+    },
+    "seat": {
+      "type": "string",
+      "description": "Which model fills the engagement, e.g. codex, gemini, claude. Not enumerated: seats are configuration, and hard-coding the list here would make adding one a schema change."
+    },
+    "driver_tier": {
+      "type": "string",
+      "enum": [
+        "process",
+        "session"
+      ],
+      "description": "process = tier 1, launchable by the CLI, continuation handle re-enterable from any session (codex, gemini). session = tier 2, launched natively inside a Claude session and adopted into the contract; re-enterable only from that session (harness). See \u00a72.2."
+    },
+    "tenure": {
+      "type": "string",
+      "enum": [
+        "bounded",
+        "resumable"
+      ],
+      "description": "A runtime property, promotable. CONSTRAINT (\u00a72.2, restated by sample-ref0080 OWNER DECISION as 'tenure follows the continuation's proven scope'): a row may only be `resumable` if its continuation.scope is `any_session` \u2014 the driver-measured capability, not driver_tier. Enforced by the conditional at the bottom of this schema, not by convention."
+    },
+    "integration": {
+      "type": "string",
+      "enum": [
+        "none",
+        "gated",
+        "direct"
+      ],
+      "description": "How the output lands. `none` = read and weighed (ask, council). `gated` = lands only through a review gate (hire default). `direct` = lands without a gate; requires an explicit grant."
+    },
+    "voices": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "Independent perspectives composed adversarially. Any verb takes --voices N."
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "minting",
+        "invoking",
+        "idle",
+        "error",
+        "retired"
+      ],
+      "description": "\u00a71.4. `minting` means the row is durable but no provider call has been made \u2014 it is what makes relaunch-after-crash safe rather than ambiguous. The current teammate registry's `spawned` maps to `invoking`. Only the orchestrator writes `retired`."
+    },
+    "brief": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "sha256",
+        "path",
+        "bytes"
+      ],
+      "description": "Immutable content-addressed provider brief reference. Required write order: brief blob \u2192 registry row in `minting` carrying this reference \u2192 provider invoke. The brief blob's retention is tied to this engagement row's retention and it is never pruned while the row is not retired, so `peer reconcile` can reconstruct the provider call from the row alone.",
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "path": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "continuation": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/$defs/continuation",
+      "description": "Latest continuation handle. Use `kind: none` before a handle is captured and when no usable handle exists; concrete kinds always carry their non-null identifier."
+    },
+    "bead_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The ledger row, when one exists. Attached by OBLIGATION (greenfield P4) \u2014 coordination across sessions, outstanding integration, blast radius \u2014 never by transport capability. Panel seats have no obligations outliving the run and so are never tracked."
+    },
+    "workdir": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Absolute path the seat executes in. REGISTRY STATE, not environment: containment that exists only in the spawning shell is not containment, and a resume that derives its cwd from the caller's pwd will quietly re-enter a quarantined seat into the live tree."
+    },
+    "base_commit": {
+      "type": "string",
+      "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$",
+      "description": "3.9.0. The immutable Git commit resolved before this hire worktree was created. A detached worker uses it for its observer and capture comparison base rather than resolving the lane's later-moving HEAD. Absent only on rows minted before this field existed."
+    },
+    "base_branch": {
+      "type": "string",
+      "pattern": "^refs/heads/.+$",
+      "description": "3.11.0. The local branch base_commit was resolved from when the hire was minted. Land advances only this ref. Absent when the base named no local branch, on rows carrying their own MCP admission, and on rows minted before this field existed."
+    },
+    "post_run_fence_downgrade": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/properties/fence_downgrade",
+      "description": "3.10.0. Durable post-run binary-identity taint. It is written only with a complete downgraded result fence, so status, nudge, capture, and land cannot recover the superseded preflight claim."
+    },
+    "fence": {
+      "$ref": "https://peerrobots/schemas/fence.v1.json"
+    },
+    "fence_basis": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "refused_ceiling",
+        "no_invocation"
+      ],
+      "description": "MAJOR bump. See envelope.v1.json's fence_basis for the discriminator's meaning; the same distinction applies to this row's `fence`. no_invocation (sample-ref0164, 3.2.0) is ENGAGEMENT-ROW-ONLY \u2014 envelope.v1.json's own fence_basis enum does not gain it, because a row carrying it never itself invokes a provider: it is the parent row a detached `--voices N>1` hire mints to coordinate its sibling voices."
+    },
+    "fence_request": {
+      "$ref": "https://peerrobots/schemas/fence-request.v1.json",
+      "description": "Optional structural declaration of the resources and modes the brief requests. Targets are declared here, never inferred from brief prose."
+    },
+    "parent_engagement_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "Set when this engagement was spawned by another (greenfield c19 hierarchical delegation). Makes a delegation tree reconstructible from the ledger alone."
+    },
+    "promoted_from": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "verb",
+        "at"
+      ],
+      "description": "Audit record of a `promote`. The engagement_id is unchanged by promotion (\u00a71.3), so this is the only trace that the shape changed.",
+      "properties": {
+        "verb": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "council"
+          ]
+        },
+        "tenure": {
+          "type": "string",
+          "enum": [
+            "bounded",
+            "resumable"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "turns": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "usage_cumulative": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/$defs/usage"
+    },
+    "model_requested": {
+      "type": "string"
+    },
+    "model_observed": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Null until a turn proves what ran. P5: never populated from model_requested."
+    },
+    "effort_requested": {
+      "type": "string",
+      "description": "The codex seat's resolved reasoning-effort override (askseat.ResolveEffort). Empty for every seat but codex."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "mint_pid": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "sample-ref0182, 3.4.0: pid of the process that first durably wrote this minting row. Optional for compatibility with older rows. A lease-less mint may become reap-eligible only when this pid is dead on the recorded mint_host after the named age bound; neither age nor a pid from another host authorizes reaping."
+    },
+    "mint_host": {
+      "type": "string",
+      "minLength": 1,
+      "description": "sample-ref0182, 3.4.0: host identity observed with mint_pid. Optional for compatibility with older rows; absence is insufficient evidence for destructive recovery."
+    },
+    "last_turn_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "retired_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "retire_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "harvested_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "sample-ref0156, schema MINOR 3.1.0 (predicted by docs/design/bridge-contract.md:69). When a human said \"I am done with this row\" \u2014 covering both \"I took the result\" and \"I saw the failure\" as ONE concept, so the two never drift into two mechanisms. Deliberately NOT a sixth `state`: the state enum describes what the engagement did, an acknowledgement describes what a reader did, and they are independent facts. Only ever set on a terminal row (idle/error/retired) \u2014 a run in flight has no result to take and no failure to have seen, and acking one would hide live work. Null/absent means unacknowledged, which is also exactly what a row written by a pre-3.1.0 binary means."
+    },
+    "voice_engagement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "sample-ref0164, 3.2.0. PARENT ONLY: every voice id minted under this parent, admitted and refused alike (D4 \u2014 a refused voice is still a candidate). Written once, by the mint, before any worker spawns."
+    },
+    "gate_claimed_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(eng_[0-9abcdefghjkmnpqrstvwxyz]{26}|peer-hire-finish|peer-hire-kill)$",
+      "description": "sample-ref0164, 3.2.0. PARENT ONLY: the voice engagement id that won the last-finisher election and therefore owns running the gate, the archive, and the bead finish \u2014 or the literal `peer-hire-finish` when the recovery verb (D12) claimed it from the calling process, which has no voice id of its own (harvest fix 2026-09-06: the verb wrote this sentinel before the pattern admitted it), or the literal `peer-hire-kill` (sample-ref0029 Lane B's own self marker for `claimGateForKill`, admitted here as a pattern bug fix \u2014 no schema-version bump, same class of repair as the 3.0.0/sample-ref0054 tenure-conditional fix: the pattern was too strict for data this schema was always meant to describe, not a new capability). THE CLAIM MARKER, not a lock: written once, inside the same short Update that checked no sibling had already claimed, and never re-checked afterward (guard 2)."
+    },
+    "gate_claimed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "sample-ref0164, 3.2.0. Set in the same write as gate_claimed_by."
+    },
+    "winner_engagement_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "sample-ref0164, 3.2.0. PARENT ONLY: the voice the gate picked, written by the claimant in the same terminal write that moves the parent to state=idle."
+    },
+    "gate_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "single-success",
+        "claude-judge",
+        "no-success-fallback",
+        null
+      ],
+      "description": "sample-ref0164, 3.2.0. Mirrors gate.Decision.Source (internal/peer/gate/gate.go) \u2014 never the judge's free-text reasoning (D14: judge prose stays off the registry row)."
+    },
+    "redispatch_of": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "sample-ref0029, 3.3.0 (Lane C, sample-ref0070, spec \u00a75). PARENT ONLY: on a parent row minted by `peer hire redispatch`, the engagement id of the IMMEDIATELY PRIOR parent this one redispatched from \u2014 a chain, not flattened to the original (spec \u00a79). Null/absent means this parent was not produced by a redispatch."
+    },
+    "delegation_id": {
+      "type": "string",
+      "pattern": "^dlg_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "3.5.0. The dlg_ handle for this engagement's delegation: every ask or hire mints one, shared by its parent row (if any) and every voice minted under it. Absent on a row written before this field existed."
+    },
+    "delegation_of": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^dlg_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "3.5.0. The same chain-not-flattened shape as redispatch_of, at delegation granularity: the delegation_id of the immediately prior delegation a resume or redispatch after that delegation ended superseded. Null/absent means this delegation did not replace an ended one."
+    },
+    "parent_kind": {
+      "const": "ask"
+    },
+    "attachments": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "size",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1048576
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["head", "dirty"],
+      "description": "3.7.0. Caller tree evidence frozen at mint: the full Git commit when the caller is in a repository (null otherwise), plus dirty and, only for a dirty tree, the SHA256 of `git diff --binary HEAD` bytes.",
+      "properties": {
+        "head": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "dirty": {
+          "type": "boolean"
+        },
+        "diff_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"dirty": {"const": true}},
+            "required": ["dirty"]
+          },
+          "then": {
+            "required": ["diff_sha256"]
+          },
+          "else": {
+            "not": {"required": ["diff_sha256"]}
+          }
+        }
+      ]
+    },
+    "ask_plan_grant": {
+      "$ref": "https://peerrobots/schemas/ask-plan-grant.v1.json"
+    },
+    "ask_plan_role": {
+      "type": "string",
+      "pattern": "^(parent|ask_([0-9]|1[0-5]))$"
+    },
+    "bead_actor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\s-][^\\s]*$",
+      "description": "3.6.0. The tracker actor every bead write for this hire carried (peer hire --actor or PEER_HIRE_ACTOR). Later kill, redispatch and finish writes reuse it. Absent on asks, on hires run with PEER_HIRE_NO_BEAD=1, and on rows written before this field existed."
+    },
+    "role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sha256", "text"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "text": {"type": "string", "minLength": 1, "maxLength": 32768}
+      },
+      "description": "3.12.0. The role file this run was started with, whole. sha256 covers its parsed fields and persona. Later turns read this copy, never the file. Absent when no role was named."
+    },
+    "read_limit": {
+      "type": "string",
+      "enum": ["worktree", "project"],
+      "description": "3.12.0. Where this run's file reads must be held: its own folder, or that and the project. A worker that cannot hold them there does not start. Absent when nothing limits reads."
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dir"],
+      "properties": {
+        "dir": {"type": "string", "minLength": 1},
+        "git": {"type": "string", "minLength": 1}
+      },
+      "description": "3.12.0. The project an ask with read_limit project may read: its top folder, and its Git folder when it has one. peer looks for credentials to close in both before every turn."
+    },
+    "secrets_limit": {
+      "type": "string",
+      "enum": ["none", "own_fence"],
+      "description": "3.12.0. none when the role or the policy says that this job's commands must not read other programs' environment variables. Later turns keep it. own_fence when nothing says so and peer's own fence holds it by default; later turns keep it until policy.yaml says secrets: anything."
+    },
+    "web_search": {
+      "type": "boolean",
+      "description": "3.12.0. True when the role turned on the provider's web search. A worker that cannot give its peer web search does not start. Absent when no role did."
+    },
+    "net_sites": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*([.][a-z0-9][a-z0-9-]*)+$", "maxLength": 253},
+      "description": "3.12.0. The only sites that commands in this run can reach, from its role. A worker that cannot hold them to this list does not start. Absent when the role named none."
+    },
+    "ledger": {
+      "type": "string",
+      "enum": ["shared-beads", "skipped-dev-build", "skipped-internal-no-bead"],
+      "description": "3.8.0. Durable ledger mode. Lifecycle commands obey this stored fact rather than a later flag that could bypass a shared bead."
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "\u00a72.2, restated by sample-ref0080 OWNER DECISION as 'tenure follows the continuation's proven scope', and stated in the direction the rule is actually about (sample-ref0054): resumable is a claim about a handle, so it requires the handle. The previous form keyed the `if` on the continuation and therefore could not fire on a row that carried none \u2014 a row with no continuation at all validated as resumable. Deliberately NOT keyed on driver_tier \u2014 tier is an observation-channel label, not a capability statement, and welding tenure to it is the exact defect this rule exists to remove.",
+      "if": {
+        "properties": {
+          "tenure": {
+            "const": "resumable"
+          }
+        },
+        "required": [
+          "tenure"
+        ]
+      },
+      "then": {
+        "required": [
+          "continuation"
+        ],
+        "properties": {
+          "continuation": {
+            "properties": {
+              "scope": {
+                "const": "any_session"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Engagement-row counterpart of envelope's fence_basis=refused_ceiling=>status:refused: a row born from a preflight refusal is born in state error (contracts \u00a76.1 step 4's refusal path). Existing archive retirement may later record retired only with retirement metadata; the original refusal remains unchanged.",
+      "if": {
+        "properties": {
+          "fence_basis": {
+            "const": "refused_ceiling"
+          }
+        },
+        "required": [
+          "fence_basis"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "enum": [
+              "error",
+              "retired"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "retired"
+                }
+              },
+              "required": [
+                "state"
+              ]
+            },
+            "then": {
+              "properties": {
+                "retired_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "retire_reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "retired_at",
+                "retire_reason"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$comment": "A retired engagement must say when and why \u2014 the orchestrator-decides rule is only auditable if the decision is recorded.",
+      "if": {
+        "properties": {
+          "state": {
+            "const": "retired"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "retired_at",
+          "retire_reason"
+        ]
+      }
+    },
+    {
+      "$comment": "`minting` is defined as 'no provider call has been made', so a continuation handle at that state is a contradiction that would break reconcile's repair table (\u00a71.4).",
+      "if": {
+        "properties": {
+          "state": {
+            "const": "minting"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "properties": {
+          "continuation": {
+            "properties": {
+              "kind": {
+                "const": "none"
+              }
+            }
+          },
+          "turns": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "$comment": "sample-ref0156 + an acknowledgement is only meaningful about something that FINISHED. A harvested_at on a minting or invoking row would be a claim that a human took the result of a run that has not produced one, and \u2014 because status hides harvested rows from the default listing \u2014 it is precisely how live work would disappear. The verb refuses this; the schema refuses it too, so a hand-edited or third-party-written row cannot smuggle it in.",
+      "if": {
+        "properties": {
+          "harvested_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "harvested_at"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "enum": [
+              "idle",
+              "error",
+              "retired"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      }
+    },
+    {
+      "$comment": "sample-ref0164 \u00a74(a): a no_invocation parent never itself invokes a provider, so `minting` (no provider call has been made yet \u2014 see the `minting` conditional above) is a contradiction in the OTHER direction: `minting` is the state before a row is spawnable, but a no_invocation row is created directly at `invoking` (D11) and only ever moves to idle or error. Excluding `minting` here is what the spec calls out as AJV-enforced for the 'write state: minting' killing mutation (oracle T-parent-honest).",
+      "if": {
+        "properties": {
+          "fence_basis": {
+            "const": "no_invocation"
+          }
+        },
+        "required": [
+          "fence_basis"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "enum": [
+              "invoking",
+              "idle",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      }
+    },
+    {
+      "$comment": "sample-ref0164 \u00a74(b): once a voice has claimed the gate, the parent must already carry the full sibling list \u2014 the claim's own election (spec \u00a73.3) reads voice_engagement_ids to decide who is last, so a claimed row without it is structurally impossible to have produced honestly.",
+      "if": {
+        "properties": {
+          "gate_claimed_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gate_claimed_by"
+        ]
+      },
+      "then": {
+        "required": [
+          "voice_engagement_ids"
+        ]
+      }
+    },
+    {
+      "$comment": "sample-ref0164 \u00a74: a named winner is only meaningful once the parent has actually gone idle with a recorded gate source.",
+      "if": {
+        "properties": {
+          "winner_engagement_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "winner_engagement_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "const": "idle"
+          }
+        },
+        "required": [
+          "state",
+          "gate_source"
+        ]
+      }
+    },
+    {
+      "$comment": "sample-ref0164 \u00a74: gate_claimed_by and gate_claimed_at are written together, in the same Update (spec \u00a73.3) \u2014 one without the other is a torn write.",
+      "if": {
+        "properties": {
+          "gate_claimed_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gate_claimed_by"
+        ]
+      },
+      "then": {
+        "required": [
+          "gate_claimed_at"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ask_plan_grant"
+        ]
+      },
+      "then": {
+        "required": [
+          "ask_plan_role"
+        ],
+        "properties": {
+          "verb": {
+            "const": "ask"
+          }
+        }
+      }
+    }
+  ]
+}

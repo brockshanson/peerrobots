@@ -1,0 +1,14 @@
+# Deploy handshake.
+#
+# The first non-comment line is the minimum RELEASE of the `peer` binary
+# this repo's hook stanzas (.claude/settings.json) are written against.
+# Every `peer harness` invocation checks its own build stamp against this
+# floor: an older stamped binary refuses loudly, naming this file and the
+# remedy (make install), instead of failing with unknown-subcommand exit 2
+# for days. An unstamped binary (plain `go build`) warns and proceeds.
+#
+# BUMP THIS whenever a change alters what the hook stanzas invoke — new
+# harness subcommand, changed payload contract, changed exit semantics.
+# The value is the first release that will CONTAIN that change (the next
+# tag), not the tag that exists while you write it.
+v0.28.0

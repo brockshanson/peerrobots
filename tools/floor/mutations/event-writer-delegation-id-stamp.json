@@ -1,0 +1,15 @@
+[
+  {
+    "label": "appendEvent must stamp the Writer's own delegation id onto every event once SetWriterDelegationID has been called — dropping the assignment silently loses delegation_id from the wire",
+    "file": "internal/peer/event/event.go",
+    "find": "\t\tEngagementID:       engagementID,\n\t\tDelegationID:       w.delegationID,",
+    "replace": "\t\tEngagementID:       engagementID,\n\t\tDelegationID:       \"\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/writer_metrics_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestWriter_DelegationIDStampsEveryAppendAfterSet"
+    ]
+  }
+]

@@ -1,0 +1,1 @@
+{"conversation_id":"faa95c11-170f-46e9-ac3d-f1bea13fb142","status":"SUCCESS","response":"","duration_seconds":2.758826,"num_turns":1,"usage":{"input_tokens":19729,"output_tokens":89,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":19818},"denied_actions":[{"action":"write_file","display_name":"WriteToFile"}]}

@@ -1,0 +1,87 @@
+[
+  {
+    "label": "Gemini seat evidence must use the caller's injected environment resolver, never os.Getenv, so help never probes a different agy than the one its caller bound.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\tinstalled := m.installed(getenv)\n",
+    "replace": "\tinstalled := m.installed(os.Getenv) // MUTATION: ignore the caller's Gemini environment\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_evidence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestGeminiSeatEvidenceUsesProvidedGetter"
+    ]
+  },
+  {
+    "label": "pin_match must compare the installed CLI with the measured one; a constant true lets a drifted CLI read as measured.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\t\tmatch := installed == version\n",
+    "replace": "\t\tmatch := true // MUTATION\n",
+    "runner": "go",
+    "specs": ["cmd/peer/help_seats_evidence_test.go", "cmd/peer/help_seats_why_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestSeatEvidencePinMatch"]
+  },
+  {
+    "label": "an unreadable installed version must stay null, never a guessed match.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\tif installed != \"\" {\n",
+    "replace": "\tif true { // MUTATION\n",
+    "runner": "go",
+    "specs": ["cmd/peer/help_seats_evidence_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestSeatEvidencePinMatch"]
+  },
+  {
+    "label": "every entry carries its seat's evidence.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\t\t\tentries[i].Evidence = ev\n",
+    "replace": "\t\t\t_, _ = i, ev // MUTATION\n",
+    "runner": "go",
+    "specs": ["cmd/peer/help_seats_evidence_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestSeatsWhyDocCarriesVersionAndEvidence"]
+  },
+  {
+    "label": "the document's schema_version and the schema file's version must agree.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\tseatsWhySchemaVersion = \"1.2.0\"\n",
+    "replace": "\tseatsWhySchemaVersion = \"1.0.0\" // MUTATION\n",
+    "runner": "go",
+    "specs": ["cmd/peer/help_seats_evidence_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestSeatsWhyDocCarriesVersionAndEvidence"]
+  },
+  {
+    "label": "the Go document and the schema must describe the same evidence keys.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\tMeasuredOn          string  `json:\"measured_on\"`\n",
+    "replace": "\tMeasuredOn          string  `json:\"measured_date\"` // MUTATION\n",
+    "runner": "go",
+    "specs": ["cmd/peer/help_seats_why_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyJSONMatchesSchema"]
+  },
+  {
+    "label": "Claude help evidence must select the configured platform's measurement. Forcing darwin makes native Windows help show a matching Windows install beside the macOS pin.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\tversion, date, measuredPlatform := m.measurement(platform)",
+    "replace": "\tversion, date, measuredPlatform := m.measurement(\"darwin\") // MUTATION: discard the requested platform",
+    "runner": "go",
+    "specs": ["cmd/peer/help_seats_evidence_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhy_ClaudeWindowsMeasurementDrivesEvidenceAndDrift"]
+  },
+  {
+    "label": "Claude's human help drift disclosure must compare against the requested platform pin, not hard-code the macOS measurement.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\t\td := claude.CheckClaudeVersionFor(installed, platform)",
+    "replace": "\t\td := claude.CheckClaudeVersionFor(installed, \"darwin\") // MUTATION: discard the requested platform",
+    "runner": "go",
+    "specs": ["cmd/peer/help_seats_evidence_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhy_ClaudeWindowsMeasurementDrivesEvidenceAndDrift"]
+  },
+  {
+    "label": "Evidence platform keeps an OS/arch-shaped value even for a non-host derivation; emitting a bare platform would make --why JSON depend on the caller's host by accident.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "func evidencePlatform(platform string) string {\n\tif platform == runtime.GOOS {\n\t\treturn platform + \"/\" + runtime.GOARCH\n\t}\n\treturn platform + \"/unknown\"\n}",
+    "replace": "func evidencePlatform(platform string) string {\n\treturn platform // MUTATION: evidence loses its OS/arch-shaped value\n}",
+    "runner": "go",
+    "specs": ["cmd/peer/help_seats_evidence_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestEvidencePlatformAlwaysHasOSArchOrUnknown"]
+  }
+]

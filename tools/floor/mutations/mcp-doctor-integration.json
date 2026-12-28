@@ -1,0 +1,15 @@
+[
+  {
+    "label": "M3 CLI dispatch reaches canonical doctor",
+    "file": "cmd/peer/main.go",
+    "find": "case \"doctor\":",
+    "replace": "case \"doctor-disabled\":",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_integration_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorReachableCLIAndAskCompatibility"
+    ]
+  }
+]

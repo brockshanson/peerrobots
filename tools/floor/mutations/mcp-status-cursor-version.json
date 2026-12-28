@@ -1,0 +1,96 @@
+[
+  {
+    "label": "a cursor from a changed registry must be refused",
+    "file": "internal/peer/status/page.go",
+    "find": "\t\tif c.Version != report.StatusVersion {\n\t\t\treturn ErrStaleCursor",
+    "replace": "\t\tif false && c.Version != report.StatusVersion {\n\t\t\treturn ErrStaleCursor",
+    "specs": [
+      "internal/peer/status/page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPageRefusesStaleAndForeignCursors"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a page retains full-set overlap warnings for any visible participant",
+    "file": "internal/peer/status/page.go",
+    "find": "\treport.PathOverlaps = pathOverlapsForSnapshots(report.PathOverlaps, report.Snapshots)\n",
+    "replace": "\treport.PathOverlaps = nil // MUTATION: pagination discards cross-page overlap warning\n",
+    "specs": [
+      "internal/peer/status/page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPageRetainsFullSetOverlapForVisibleRow"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a page filters out overlap warnings that involve no row in its own window",
+    "file": "internal/peer/status/page.go",
+    "find": "\treport.PathOverlaps = pathOverlapsForSnapshots(report.PathOverlaps, report.Snapshots)\n",
+    "replace": "\treport.PathOverlaps = append([]PathOverlap(nil), report.PathOverlaps...) // MUTATION: page leaks warnings belonging only to other pages\n",
+    "specs": [
+      "internal/peer/status/page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPageRetainsFullSetOverlapForVisibleRow"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a cursor is bound to its view",
+    "file": "internal/peer/status/page.go",
+    "find": "c.ID != view.EngagementID || c.All != view.All || c.Limit != limit {",
+    "replace": "c.ID != view.EngagementID || c.Limit != limit {",
+    "specs": [
+      "internal/peer/status/page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPageRefusesStaleAndForeignCursors"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "windows are ordered so a cursor chain covers each row once",
+    "file": "internal/peer/status/page.go",
+    "find": "\t\treturn report.Snapshots[i].EngagementID < report.Snapshots[j].EngagementID",
+    "replace": "\t\treturn false",
+    "specs": [
+      "internal/peer/status/page_test.go",
+      "cmd/peer/status_page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPageCursorChainCoversEveryRowOnce"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "next_cursor must resume where the window ended",
+    "file": "internal/peer/status/page.go",
+    "find": "All: view.All, Offset: end, Limit: limit})",
+    "replace": "All: view.All, Offset: start, Limit: limit})",
+    "specs": [
+      "internal/peer/status/page_test.go",
+      "cmd/peer/status_page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPageCursorChainCoversEveryRowOnce",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusLimitWindowsAndCursorContinues"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "--limit must not reach the human table",
+    "file": "cmd/peer/status_cmd.go",
+    "find": "(parsed.limit > 0 || parsed.cursor != \"\") && (!jsonOut || parsed.ifVersion != \"\" || parsed.since != \"\")",
+    "replace": "(parsed.limit > 0 || parsed.cursor != \"\") && (parsed.ifVersion != \"\" || parsed.since != \"\")",
+    "specs": [
+      "cmd/peer/status_page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusLimitWindowsAndCursorContinues"
+    ],
+    "runner": "go"
+  }
+]

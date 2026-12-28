@@ -1,0 +1,15 @@
+[
+  {
+    "label": "rzlq: env.sh unset list drops the PEER_*_BIN pin-gate overrides, leaking a caller's PEER_AGY_BIN/PEER_COPILOT_BIN into the fixture",
+    "file": "demos/build-fixture.sh",
+    "find": "unset CODEX_HOME CLAUDE_CONFIG_DIR BEADS_DIR PEERROBOTS_DIR PEER_MODEL PEER_MODEL_CODEX PEER_AGY_BIN PEER_COPILOT_BIN",
+    "replace": "unset CODEX_HOME CLAUDE_CONFIG_DIR BEADS_DIR PEERROBOTS_DIR PEER_MODEL PEER_MODEL_CODEX",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/demo-fixture-bin-overrides.test.js"
+    ],
+    "expect_fail": [
+      "demos/build-fixture.sh env.sh unset list unsets PEER_AGY_BIN and PEER_COPILOT_BIN, not just the seat/env vars it already covered"
+    ]
+  }
+]

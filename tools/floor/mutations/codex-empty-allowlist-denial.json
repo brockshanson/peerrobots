@@ -1,0 +1,71 @@
+[
+  {
+    "label": "strictAllowlist is what makes the EMPTY allowlist deny — without it the vendor's gate falls through to a permission prompt instead of denying, and the sandbox-on arm was MEASURED reaching example.com at HTTP 200. Removing it leaves a payload that still looks like a deny-all policy, still ships, and enforces nothing; nothing else in the tree would notice, which is precisely why net-local's enforced word has to be pinned to this key by name.",
+    "file": "internal/peer/driver/claude/sandbox.go",
+    "find": "\t`\"network\":{\"allowedDomains\":[],\"deniedDomains\":[],\"strictAllowlist\":true}` +",
+    "replace": "\t`\"network\":{\"allowedDomains\":[],\"deniedDomains\":[]}` + // MUTATION: the deny becomes a prompt-fallthrough",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeFence_Net_SandboxPolicyIsWiredIntoTheShippedArgv"
+    ]
+  },
+  {
+    "label": "failIfUnavailable DEFAULTS FALSE, and the vendor's own posture audit says false means 'a missing backend would run the shell unconfined'. Flipping it is the silent fail-open — the seat keeps printing net=deny(enforced) on a host where the sandbox never started. A claim that degrades to nothing without saying so is the exact failure the fence exists to prevent, and it is invisible in a diff unless a cell asserts the value.",
+    "file": "internal/peer/driver/claude/sandbox.go",
+    "find": "\t`\"failIfUnavailable\":true,` +",
+    "replace": "\t`\"failIfUnavailable\":false,` + // MUTATION: the sandbox may silently not start",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeFence_Net_SandboxPolicyIsWiredIntoTheShippedArgv"
+    ]
+  },
+  {
+    "label": "allowUnsandboxedCommands DEFAULTS TRUE and gates BOTH model-reachable escape hatches — the dangerouslyDisableSandbox parameter on a tool call, and whether sandbox.excludedCommands may exempt a command at all. Flipping it re-opens them while every other key still reads like a hardened policy.",
+    "file": "internal/peer/driver/claude/sandbox.go",
+    "find": "\t`\"allowUnsandboxedCommands\":false,` +",
+    "replace": "\t`\"allowUnsandboxedCommands\":true,` + // MUTATION: the escape hatches re-open",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeFence_Net_SandboxPolicyIsWiredIntoTheShippedArgv"
+    ]
+  },
+  {
+    "label": "the platform gate must be LIVE, not decoration. Wiring the darwin policy on every platform claims a Seatbelt measurement on hosts running bubblewrap — productionPlatform's defect exactly, an unreachable safety branch. The unmeasured branch has to be reachable from the SHIPPED Fence()/invocationArgs path, so the mutation is caught by a cell that drives a real Driver rather than a derivation helper.",
+    "file": "internal/peer/driver/claude/sandbox.go",
+    "find": "\tif !measuredPlatforms[platform] {\n\t\treturn nil\n\t}\n\treturn []string{\"--settings\", sandboxSettingsJSON}",
+    "replace": "\tif false { // MUTATION: every platform inherits the measured platforms' sandbox\n\t\treturn nil\n\t}\n\treturn []string{\"--settings\", sandboxSettingsJSON}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/sandbox_probe_test.go",
+      "internal/peer/driver/claude/claude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeFence_Net_UnmeasuredPlatformWiresNoSandboxAndClaimsNothing",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestFence_SlatEnforcementAndReasonsAreLiteral"
+    ]
+  },
+  {
+    "label": "the CLAIM must follow the ARGV. Hard-coding net-local to enforced makes the sub-claim independent of whether this driver actually wires a sandbox on the host it is running on — a fence describing a mechanism it does not ship. This is the drift the headstone cell in net_probe_test.go and the per-platform literal table both exist to catch, and it must fail on BOTH, since one guards the argv side and the other the claim side.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tif !sandboxEnforced(platform) {\n\t\treturn fence.SubClaim{\n\t\t\tName:        fence.SubNetLocal,",
+    "replace": "\tif false { // MUTATION: net-local claims enforced on platforms that wire nothing\n\t\treturn fence.SubClaim{\n\t\t\tName:        fence.SubNetLocal,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/sandbox_probe_test.go",
+      "internal/peer/driver/claude/claude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeFence_Net_UnmeasuredPlatformWiresNoSandboxAndClaimsNothing",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestFence_SlatEnforcementAndReasonsAreLiteral"
+    ]
+  }
+]

@@ -1,0 +1,54 @@
+[
+  {
+    "label": "help must not say every hire needs beads",
+    "file": "cmd/peer/help.go",
+    "find": "\"run a seat in its own worktree\"",
+    "replace": "\"run a seat in its own worktree (needs beads)\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/tier_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOnlyHireAsksForBeads"
+    ]
+  },
+  {
+    "label": "D3: every public verb has one accurate tier; result must be Core",
+    "file": "docs/reference/capabilities.md",
+    "find": "`status`, `result`, `receipt`, `events`",
+    "replace": "`status`, `receipt`, `events`",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/tier_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCapabilityTiersCoverEveryVerbOnce"
+    ]
+  },
+  {
+    "label": "D3: a tracked hire refused for missing Beads names the guide",
+    "file": "cmd/peer/main.go",
+    "find": "See docs/guides/tracked-work.md.",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/tier_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestTrackedHireRefusalNamesTheGuide"
+    ]
+  },
+  {
+    "label": "the tier table keeps its heading",
+    "file": "docs/reference/capabilities.md",
+    "find": "## Capability tiers\n\nEach verb belongs to one tier.",
+    "replace": "## Tiers\n\nEach verb belongs to one tier.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/tier_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCapabilityTiersCoverEveryVerbOnce"
+    ]
+  }
+]

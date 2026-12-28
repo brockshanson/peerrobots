@@ -1,0 +1,15 @@
+[
+  {
+    "label": "build.sh's mcpb() must call the local node_modules/.bin/mcpb (or PEER_MCPB_BIN override) when it is executable, not fall back to npx -- that local-binary preference is the whole point of pinning @anthropic-ai/mcpb as a devDependency: offline, exact-version, no npm-cache-state dependency for the test suites that pack/unpack a .mcpb bundle.",
+    "file": "integrations/claude-desktop/build.sh",
+    "find": "mcpb() { if [ -n \"$mcpb_bin\" ]; then \"$mcpb_bin\" \"$@\"; else npx --yes \"@anthropic-ai/mcpb@$MCPB_VERSION\" \"$@\"; fi; }",
+    "replace": "mcpb() { npx --yes \"@anthropic-ai/mcpb@$MCPB_VERSION\" \"$@\"; } # MUTATION: always use npx, ignore mcpb_bin",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-build.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop build.sh placeholder gate build.sh calls the local mcpb binary named by PEER_MCPB_BIN rather than falling back to npx"
+    ]
+  }
+]

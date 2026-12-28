@@ -1,0 +1,15 @@
+[
+  {
+    "label": "peer hire's synchronous path must print a delegation receipt line before its per-voice stderr lines, mirroring peer ask's printResult — dropping it silently regresses hire's human output to not leading with dlg_",
+    "file": "cmd/peer/main.go",
+    "find": "\tfmt.Fprintf(stderr, \"peer: delegation %s engagement %s seat=%s voices=%d\\n\", result.DelegationID, strings.Join(engagementIDs, \",\"), seat, len(result.Voices))\n\n\tfor _, v := range result.Voices {",
+    "replace": "\tfor _, v := range result.Voices {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_capture_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireCommand_CaptureLockFailsVoice"
+    ]
+  }
+]

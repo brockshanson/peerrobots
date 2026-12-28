@@ -1,0 +1,1094 @@
+[
+  {
+    "label": "peer's Git asks a nested repository whether it is dirty during status",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "return insertArgs(args, i+1, \"--ignore-submodules=dirty\")\n",
+    "replace": "return args\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestHostileRepositoryNeverRunsInPeersGit"
+    ]
+  },
+  {
+    "label": "peer's Git asks a nested repository whether it is dirty during diff",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "return insertArgs(args, i+1, \"--ignore-submodules=dirty\", \"--submodule=short\")",
+    "replace": "return args",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestHostileRepositoryNeverRunsInPeersGit"
+    ]
+  },
+  {
+    "label": "a swapped .git pointer goes unnoticed before a follow-up",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "\tif err1 != nil || err2 != nil || !os.SameFile(got, want) {",
+    "replace": "if err1 != nil && err2 != nil && !os.SameFile(got, want) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestHostileRepositoryNeverRunsInPeersGit"
+    ]
+  },
+  {
+    "label": "the hire does not name a nested repository",
+    "file": "internal/peer/engage/capture.go",
+    "find": "for _, rel := range capture.NestedRepositories {",
+    "replace": "for _, rel := range capture.NestedRepositories[:0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHostileRepositoryNeverRunsAroundAHire"
+    ]
+  },
+  {
+    "label": "the answer file is read through a link",
+    "file": "internal/peer/engage/artifact.go",
+    "find": "seatfile.Read(filepath.Dir(artifactPath), filepath.Base(artifactPath))",
+    "replace": "func(string) ([]byte, error) { _ = seatfile.Read; return os.ReadFile(artifactPath) }(\"\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireAnswerFileMustBeTheSeatsOwn"
+    ]
+  },
+  {
+    "label": "a hard link to an outside file is read as the seat's own",
+    "file": "internal/peer/seatfile/seatfile.go",
+    "find": "if err == nil && links > 1 {",
+    "replace": "if err == nil && links > 9 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/seatfile_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestReadRefusesEverythingButTheSeatsOwnFile"
+    ]
+  },
+  {
+    "label": "a file of any size is read into memory",
+    "file": "internal/peer/seatfile/seatfile.go",
+    "find": "if len(data) > MaxBytes {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/seatfile_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestReadRefusesEverythingButTheSeatsOwnFile"
+    ]
+  },
+  {
+    "label": "a folder is created through a link",
+    "file": "internal/peer/seatfile/seatfile.go",
+    "find": "if !info.IsDir() || info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {",
+    "replace": "if info == nil {",
+    "runner": "go",
+    "goos": [
+      "darwin",
+      "linux"
+    ],
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetLinuxTmpDir_RefusesPreplantedPeerTmpSymlink"
+    ]
+  },
+  {
+    "label": "a file name reaches the terminal with its control characters",
+    "file": "cmd/peer/output_human.go",
+    "find": "if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) || r == unicode.ReplacementChar {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestFileNameShowsWhatATerminalWouldObey"
+    ]
+  },
+  {
+    "label": "a follow-up accepts an .agents link the hire made",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "|| want != filepath.ToSlash(target) {",
+    "replace": "|| want == \"MUTATION\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckLinkKeepsOnlyTheRepositorysOwnLink"
+    ]
+  },
+  {
+    "label": "an untracked file left after capture reads as clean",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "dirty := strings.TrimSpace(out) != \"\"",
+    "replace": "dirty := out == \"MUTATION\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/capture_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCapture_ExcludePaths_KeepsNamedFileOutOfCommit"
+    ]
+  },
+  {
+    "label": "a follow-up starts in a worktree the hire tampered with",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\t\tif laneErr != nil {\n",
+    "replace": "\t\tif false {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeRefusesAWorktreeTheHireTamperedWith"
+    ]
+  },
+  {
+    "label": "peer run inside a hire's folder follows the seat's own pointer",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "if top := hireFolder(resolvePath(abs)); err == nil && top != \"\" {",
+    "replace": "if top := \"\"; err == nil && top != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCallerGitRefusesAHireFolderNoRepositoryClaims"
+    ]
+  },
+  {
+    "label": "peer run in a nested repository uses it",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "\tif enclosingCheckout(resolvePath(dir)) != top {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCallerGitInsideAHiresWorktree"
+    ]
+  },
+  {
+    "label": "the exclude entry goes to a repository that never made the worktree",
+    "file": "internal/peer/seatfile/exclude.go",
+    "find": "if err1 != nil || err2 != nil || !os.SameFile(got, want) {",
+    "replace": "if false && (err1 != nil || err2 != nil || !os.SameFile(got, want)) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/exclude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestExcludeFromGitWritesOnlyToTheOwningRepository"
+    ]
+  },
+  {
+    "label": "the exclude entry is written through a hard link",
+    "file": "internal/peer/seatfile/exclude.go",
+    "find": "err != nil || links > 1 {",
+    "replace": "err != nil || links > 9 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/exclude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestExcludeFromGitWritesOnlyToTheOwningRepository"
+    ]
+  },
+  {
+    "label": "a review reads a worktree file through a link",
+    "file": "cmd/peer/ask_review.go",
+    "find": "return seatfile.Read(workspace, filepath.FromSlash(path))",
+    "replace": "f, err := seatfile.Open(filepath.Dir(filepath.Join(workspace, path)), filepath.Base(path))\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tdefer f.Close()\n\tvar b bytes.Buffer\n\t_, err = b.ReadFrom(f)\n\treturn b.Bytes(), err",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_review_link_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReviewReadsNoFileThroughALink"
+    ]
+  },
+  {
+    "label": "a nested repository with no commits fails the whole capture",
+    "file": "internal/peer/worktree/capture_stage.go",
+    "find": "skip := append(append([]string(nil), excludePaths...), nested...)",
+    "replace": "skip := append([]string(nil), excludePaths...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireWithANestedRepositoryLandsOnceItIsMovedOut"
+    ]
+  },
+  {
+    "label": "a pointer to a repository the hire made stays in its commit",
+    "file": "internal/peer/worktree/capture_stage.go",
+    "find": "\t\tif base[rel] {\n",
+    "replace": "\t\tif base[rel] || true {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireWithANestedRepositoryLandsOnceItIsMovedOut"
+    ]
+  },
+  {
+    "label": "an untracked nested repository is not looked for",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "if rel, ok := strings.CutSuffix(rel, \"/\"); ok {",
+    "replace": "if rel, ok := strings.CutSuffix(rel, \"/\"); ok && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireWithANestedRepositoryLandsOnceItIsMovedOut"
+    ]
+  },
+  {
+    "label": "old Git stages a nested repository as a path",
+    "file": "internal/peer/worktree/capture_stage.go",
+    "find": "if strings.HasSuffix(rel, \"/\") {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/fencebreak_gitdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCaptureLegacyOptInLeavesOutANewNestedRepo"
+    ]
+  },
+  {
+    "label": "a hire's folder under a custom worktree root is treated as an ordinary folder",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "hireID.MatchString(name) || ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCallerGitRefusesAHireFolderNoRepositoryClaims"
+    ]
+  },
+  {
+    "label": "a new worktree runs the hooks a hire committed",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "args = append([]string{\"-c\", seatfile.NoHooks}, args...)",
+    "replace": "args = append([]string{\"-c\", \"core.askPass=\"}, args...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCreateRunsNoHookFromTheNewCheckout"
+    ]
+  },
+  {
+    "label": "landing runs the hooks a hire committed",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\"--no-replace-objects\", \"-c\", seatfile.NoHooks, \"-C\", dir}",
+    "replace": "\"--no-replace-objects\", \"-C\", dir}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_RunsNoHooks"
+    ]
+  },
+  {
+    "label": "ask --at runs the hooks a hire committed",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "\"-c\", \"core.fsmonitor=false\", \"-c\", seatfile.NoHooks}, withoutNestedGit",
+    "replace": "\"-c\", \"core.fsmonitor=false\"}, withoutNestedGit",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/source_at_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskAtRunsNoCommittedHook"
+    ]
+  },
+  {
+    "label": "a new Git call in peer may run hooks unnoticed",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\"git\", \"--no-optional-locks\", \"-c\", seatfile.NoHooks, \"-C\", repoRoot, \"update-ref\"",
+    "replace": "\"git\", \"--no-optional-locks\", \"-C\", repoRoot, \"update-ref\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/git_hooks_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPeersOwnGitRunsNoHooks"
+    ]
+  },
+  {
+    "label": "work starts in a hire's folder whose .git was replaced",
+    "file": "cmd/peer/start_deny_gate.go",
+    "find": "err := worktree.CheckCaller(context.Background(), \".\")",
+    "replace": "err := worktree.CheckCaller(context.Background(), \"/\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/source_at_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNoCommandStartsInAFolderAJobPointedElsewhere"
+    ]
+  },
+  {
+    "label": "peer trusts a repository the seat built inside its own folder",
+    "file": "internal/peer/seatfile/exclude.go",
+    "find": "err != nil || holds(dir, admin) {",
+    "replace": "err != nil || false && holds(dir, admin) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/exclude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestAdminDirRefusesARepositoryInsideTheFolder"
+    ]
+  },
+  {
+    "label": "recovery reads an answer file through a link",
+    "file": "internal/peer/envelope/recover.go",
+    "find": "seatfile.Read(recovery.Workdir, recovery.EngagementID+\".result\")",
+    "replace": "func() ([]byte, error) { _ = seatfile.Read; return os.ReadFile(recovery.Workdir + \"/\" + recovery.EngagementID + \".result\") }()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/envelope/recover_link_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/envelope.TestRecoverAssignedArtifactRefusesALink"
+    ]
+  },
+  {
+    "label": "a job's own folder under another name is still its own folder",
+    "file": "internal/peer/seatfile/exclude.go",
+    "find": "err != nil || os.SameFile(fi, top)",
+    "replace": "err != nil || at == dir /* MUTATION */ || false && os.SameFile(fi, top)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/exclude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestAdminDirRefusesARepositoryInsideTheFolderUnderAnotherName"
+    ]
+  },
+  {
+    "label": "peer keeps a link in the Git path it checked, which the job can point elsewhere",
+    "file": "internal/peer/seatfile/exclude.go",
+    "find": "if admin, err = RealPath(admin); err != nil || holds(dir, admin) {",
+    "replace": "if real, err := RealPath(admin); err != nil || holds(dir, real) { /* MUTATION */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/exclude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestAdminDirNeverNamesAPathTheSeatCanRedirect",
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestExcludeFromGitNeverWritesWhereASwappedLinkLeads"
+    ]
+  },
+  {
+    "label": "peer asks the job which repository it belongs to",
+    "file": "internal/peer/seatfile/gitdir.go",
+    "find": "\tpath, _ := admin.(string)\n\treturn path\n",
+    "replace": "\tpath, _ := admin.(string)\n\tif now := readAdminDir(dir); now != \"\" {\n\t\treturn now\n\t}\n\treturn path\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/exclude_test.go",
+      "internal/peer/engage/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestAJobCannotChangeWhichRepositoryPeerUses",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpUsesTheRepositoryThatMadeTheHire"
+    ]
+  },
+  {
+    "label": "a later look at the job replaces the repository that peer recorded",
+    "file": "internal/peer/seatfile/gitdir.go",
+    "find": "adminDirs.LoadOrStore(adminKey(dir), admin)",
+    "replace": "adminDirs.Store(adminKey(dir), admin)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/exclude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestAJobCannotChangeWhichRepositoryPeerUses"
+    ]
+  },
+  {
+    "label": "a follow-up is not told which repository made the hire",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\t\t\tseatfile.KnowGit(*row.Workdir, lane.AdminDir())\n",
+    "replace": "\t\t\tseatfile.KnowGit(*row.Workdir, \"\")\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpUsesTheRepositoryThatMadeTheHire"
+    ]
+  },
+  {
+    "label": "a hire is not told which repository made it",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tseatfile.KnowGit(workdir, lane.AdminDir())\n",
+    "replace": "\t\tseatfile.KnowGit(workdir, lane.AdminDir()[:0])\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_N1"
+    ]
+  },
+  {
+    "label": "Git fetches a missing object through a program that the repository names",
+    "file": "internal/peer/seatfile/gitdir.go",
+    "find": "cmd.Env = append(WithoutGitEnv(os.Environ()), NoFetch...)",
+    "replace": "cmd.Env = WithoutGitEnv(os.Environ())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/jobplaces_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestReadingModulesFetchesNothingThroughARepositorysProgram"
+    ]
+  },
+  {
+    "label": "a repository path is chosen by the caller's own Git variables",
+    "file": "internal/peer/seatfile/gitdir.go",
+    "find": "append(WithoutGitEnv(os.Environ()), NoFetch...)",
+    "replace": "append(os.Environ(), NoFetch...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/nohooks_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestGitAtIgnoresTheCallersOwnGitVariables"
+    ]
+  },
+  {
+    "label": "on Windows hooks are turned off with a folder name that a seat can create",
+    "file": "internal/peer/seatfile/nohooks.go",
+    "find": "core.hooksPath=\\\\.\\NUL",
+    "replace": "core.hooksPath=NUL",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/nohooks_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestNoHooksIsNotAFolderASeatCanCreate"
+    ]
+  },
+  {
+    "label": "on Windows the recorded repository is lost when a folder is named through a junction",
+    "file": "internal/peer/seatfile/gitdir.go",
+    "find": "if real, err := RealPath(dir); err == nil {",
+    "replace": "if real, err := filepath.EvalSymlinks(dir); err == nil {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/seatfile/exclude_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestAdminDirSeesThroughWindowsSpellings"
+    ]
+  },
+  {
+    "label": "on Windows a credential folder behind a junction is not hidden where it really is",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": "real, err := seatfile.RealPath(p)\n\tswitch",
+    "replace": "real, err := filepath.EvalSymlinks(p)\n\tswitch",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/hidden/hidden_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hidden.TestAPlaceBehindAJunctionIsHiddenWhereItReallyIs"
+    ]
+  },
+  {
+    "label": "on macOS a hire started inside a hire can write outside it",
+    "file": "internal/peer/driver/outerfence/gemini_outer_fs.sb",
+    "find": "(deny file-write*)\n",
+    "replace": "(allow file-write*)\n",
+    "runner": "go",
+    "goos": [
+      "darwin"
+    ],
+    "specs": [
+      "cmd/peer/nested_hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAHireStartedInsideAHireStaysInItsSandbox"
+    ]
+  },
+  {
+    "label": "on Linux a hire started inside a hire can write outside it",
+    "file": "internal/peer/driver/outerfence/linux.go",
+    "find": "args := []string{\"--ro-bind\", \"/\", \"/\", \"--dev\", \"/dev\", \"--proc\"",
+    "replace": "args := []string{\"--bind\", \"/\", \"/\", \"--dev\", \"/dev\", \"--proc\"",
+    "runner": "go",
+    "goos": [
+      "linux"
+    ],
+    "specs": [
+      "cmd/peer/nested_hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAHireStartedInsideAHireStaysInItsSandbox"
+    ]
+  },
+  {
+    "label": "on Windows a folder is created through a junction",
+    "file": "internal/peer/seatfile/seatfile.go",
+    "find": "if !info.IsDir() || info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {",
+    "replace": "if info == nil {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/seatfile/junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestNothingIsReadOrMadeThroughAJunctionOrAHardLink"
+    ]
+  },
+  {
+    "label": "on Windows a hire commits the files behind a junction",
+    "file": "internal/peer/worktree/junction.go",
+    "find": "if err != nil || seen == \"\" {",
+    "replace": "if err != nil || seen != \"\" {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/worktree/junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCaptureNeverCommitsWhatAJunctionLeadsTo"
+    ]
+  },
+  {
+    "label": "on Windows a worktree that became a junction is used as the hire's folder",
+    "file": "internal/peer/worktree/lanepin.go",
+    "find": "if err == nil && seatfile.IsJunction(want.Mode()) {",
+    "replace": "if err != nil && seatfile.IsJunction(0) {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/worktree/junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestRemovingAWorktreeKeepsWhatAJunctionLeadsTo"
+    ]
+  },
+  {
+    "label": "on Windows a file staged through a junction that is gone again is committed",
+    "file": "internal/peer/worktree/junction.go",
+    "find": "os.Lstat(filepath.Join(path, filepath.FromSlash(name)))",
+    "replace": "os.Lstat(filepath.Join(path, \".\"+name[:0]))",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/worktree/junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestStagedFilesMustStillBeInTheFolder"
+    ]
+  },
+  {
+    "label": "on Windows removing a hire deletes the files behind a junction",
+    "file": "internal/peer/worktree/junction.go",
+    "find": "if len(links) == 0 {",
+    "replace": "if len(links) >= 0 {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/worktree/junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestRemovingAWorktreeKeepsWhatAJunctionLeadsTo"
+    ]
+  },
+  {
+    "label": "on Windows a refused removal loses the links",
+    "file": "internal/peer/worktree/junction.go",
+    "find": "back := os.Rename(kept, link); back != nil",
+    "replace": "back := os.Remove(kept); back != nil",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/worktree/junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestARefusedRemovalPutsTheLinksBack"
+    ]
+  },
+  {
+    "label": "on Windows a hire with a junction cannot be archived",
+    "file": "internal/peer/worktree/tarball.go",
+    "find": "if seatfile.IsJunction(info.Mode()) {",
+    "replace": "if info == nil {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/worktree/junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestAnArchiveHoldsTheLinkAndNotTheFilesBehindIt"
+    ]
+  },
+  {
+    "label": "on Windows ask --at cleanup deletes the files behind a junction",
+    "file": "cmd/peer/main.go",
+    "find": "return worktree.WithoutJunctions(path, func() error {",
+    "replace": "return func(_ string, f func() error) error { return f() }(path, func() error {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "cmd/peer/source_at_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskAtCleanupKeepsWhatAJunctionLeadsTo"
+    ]
+  },
+  {
+    "label": "a kept --at folder is treated as an ordinary folder",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "askAt.MatchString(name) && (in",
+    "replace": "false && (in",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerFindsPeersFoldersByAnyName"
+    ]
+  },
+  {
+    "label": "a kept --at folder under a custom root is treated as an ordinary folder",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "samePlace(parent, os.Getenv(\"PEER_ASK_AT_WORKTREE_ROOT\"))",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerFindsPeersFoldersByAnyName"
+    ]
+  },
+  {
+    "label": "an ordinary folder called ask-12 is refused",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "(in == \"ask-at\" ||",
+    "replace": "(true ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerFindsPeersFoldersByAnyName"
+    ]
+  },
+  {
+    "label": "status and role check start in a folder a job pointed elsewhere",
+    "file": "cmd/peer/start_deny_gate.go",
+    "find": "!slices.Contains(recordVerbs, verb)",
+    "replace": "true",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/source_at_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNoCommandStartsInAFolderAJobPointedElsewhere"
+    ]
+  },
+  {
+    "label": "hire land and reap start in a folder a job pointed elsewhere",
+    "file": "cmd/peer/start_deny_gate.go",
+    "find": "if !slices.Contains(folderVerbs, verb) && (os.Getenv(\"PEERROBOTS_DIR\") != \"\" || !slices.Contains(recordVerbs, verb)) {",
+    "replace": "if os.Getenv(\"PEERROBOTS_DIR\") != \"\" || !slices.Contains(recordVerbs, verb) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/source_at_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNoCommandStartsInAFolderAJobPointedElsewhere"
+    ]
+  },
+  {
+    "label": "the MCP server works in a folder a job pointed elsewhere",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "err = worktree.CheckCaller(context.Background(), cmp.Or(dir, \".\"))",
+    "replace": "_, _ = worktree.CheckCaller(context.Background(), \"/\"), cmp.Or(dir, \".\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestWorkdirRefusesAFolderAJobPointedElsewhere"
+    ]
+  },
+  {
+    "label": "a user's own worktrees/eng_billing is refused",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "in == \"worktrees\" && diskName(filepath.Dir(parent)) == \".peerrobots\"",
+    "replace": "in == \"worktrees\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerLeavesTheUsersOwnFoldersAlone"
+    ]
+  },
+  {
+    "label": "a hire's folder in another case slips past on a disk that ignores case",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "lower != name && samePlace(dir, filepath.Join(filepath.Dir(dir), lower))",
+    "replace": "false && lower != name && samePlace(dir, filepath.Join(filepath.Dir(dir), lower))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerLeavesTheUsersOwnFoldersAlone"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a folder in another case counts as a hire's on a disk that tells them apart",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "lower != name && samePlace(dir, filepath.Join(filepath.Dir(dir), lower))",
+    "replace": "lower != name",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerLeavesTheUsersOwnFoldersAlone"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "an untouched folder outside the repository is refused",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "[]string{filepath.Dir(top), recordedRepository(top)}",
+    "replace": "[]string{filepath.Dir(top)}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerKnowsAFolderKeptOutsideTheRepository"
+    ]
+  },
+  {
+    "label": "the record of a folder outlives it",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "\t\t_ = os.Remove(recordPath(path))",
+    "replace": "\t\t_ = recordPath(path)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerKnowsAFolderKeptOutsideTheRepository"
+    ]
+  },
+  {
+    "label": "a kept folder of a sparse checkout is refused",
+    "file": "internal/peer/worktree/lanepin.go",
+    "find": "\treturn err1 == nil && err2 == nil && !slices",
+    "replace": "\treturn false && err1 == nil && err2 == nil && !slices",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerAllowsTheSettingsGitCopies"
+    ]
+  },
+  {
+    "label": "a setting a job added to its folder is accepted",
+    "file": "internal/peer/worktree/lanepin.go",
+    "find": "|| !slices.Contains(repository, setting)",
+    "replace": "|| false && !slices.Contains(repository, setting)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerAllowsTheSettingsGitCopies"
+    ]
+  },
+  {
+    "label": "a moved project gets no repair advice",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "err == nil && missing(target) {",
+    "replace": "err == nil && missing(target) && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerNamesTheRepairForAMovedProject"
+    ]
+  },
+  {
+    "label": "a hire in a sparse checkout loses its work",
+    "file": "internal/peer/worktree/lanepin.go",
+    "find": "if err == nil && !settingsCopied(ctx, admin, common) {",
+    "replace": "if err == nil && !missing(filepath.Join(admin, \"config.worktree\")) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_SparseCheckoutKeepsTheWholeHire"
+    ]
+  },
+  {
+    "label": "a new file that a sparse checkout leaves out stops the capture",
+    "file": "internal/peer/worktree/capture_stage.go",
+    "find": "\"add\", \"-A\", \"--sparse\"",
+    "replace": "\"add\", \"-A\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_SparseCheckoutKeepsTheWholeHire"
+    ]
+  },
+  {
+    "label": "a sparse checkout's hire can never be removed",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "leftOut := strings.TrimSpace(sparse) == \"true\" &&",
+    "replace": "leftOut := false && strings.TrimSpace(sparse) == \"true\" &&",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_SparseCheckoutKeepsTheWholeHire"
+    ]
+  },
+  {
+    "label": "a sparse checkout lets an index flag hide changed bytes",
+    "file": "internal/peer/worktree/landing.go",
+    "find": "== \"true\" && capturePathMissing(statErr)",
+    "replace": "== \"true\" || capturePathMissing(statErr)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerAllowsTheSettingsGitCopies"
+    ]
+  },
+  {
+    "label": "a job's own worktree setting is accepted before removal",
+    "file": "internal/peer/worktree/lanepin.go",
+    "find": "if err == nil && !settingsCopied(ctx, admin, common) {",
+    "replace": "if false && !settingsCopied(ctx, admin, common) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerAllowsTheSettingsGitCopies"
+    ]
+  },
+  {
+    "label": "a job can aim its folder at the main checkout",
+    "file": "internal/peer/worktree/lanepin.go",
+    "find": "name == \"core.worktree\" || name == \"core.bare\" ||",
+    "replace": "name == \"\" ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerAllowsTheSettingsGitCopies"
+    ]
+  },
+  {
+    "label": "a copied include can read settings that a job wrote",
+    "file": "internal/peer/worktree/lanepin.go",
+    "find": "strings.HasPrefix(name, \"include\") || ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerAllowsTheSettingsGitCopies"
+    ]
+  },
+  {
+    "label": "on Windows a hire refused for a junction does not say how to go on",
+    "file": "internal/peer/engage/capture.go",
+    "find": "if errors.Is(capErr, worktree.ErrJunction) {",
+    "replace": "if errors.Is(nil, worktree.ErrJunction) {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/engage/nudge_junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeCommitsAHireOnceItsJunctionIsDeleted"
+    ]
+  },
+  {
+    "label": "on Windows a job's folder with a swapped .git is accepted through a junction",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "resolved, err := seatfile.RealPath(p); err == nil {",
+    "replace": "resolved, err := filepath.EvalSymlinks(p); err == nil {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go",
+      "internal/peer/worktree/junction_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerFindsPeersFoldersByAnyName",
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCheckCallerKnowsAFolderByItsWindowsSpellings"
+    ]
+  },
+  {
+    "label": "a job's own .git file chooses the repository peer captures from",
+    "file": "internal/peer/worktree/lanepin.go",
+    "find": "\tif insideDir(repoRoot, path) {\n",
+    "replace": "\tif false {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/check_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestAJobsOwnFolderDoesNotNameItsRepository"
+    ]
+  },
+  {
+    "label": "a limited Codex hire in Codex's own sandbox keeps out of /var/tmp",
+    "file": "internal/peer/driver/codex/readlimit.go",
+    "find": "`\":slash_tmp\"=\"deny\"`, `\"/private/var/tmp\"=\"deny\"`)",
+    "replace": "`\":slash_tmp\"=\"deny\"`)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOpensOnlyTheJobAndItsTools"
+    ]
+  },
+  {
+    "label": "a limited Codex ask in Codex's own sandbox keeps out of /var/tmp",
+    "file": "internal/peer/driver/codex/readlimit.go",
+    "find": "`\"/private/var/tmp\"=\"deny\"`, `\":workspace_roots\"=\"read\"`",
+    "replace": "`\":workspace_roots\"=\"read\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOpensOnlyTheJobAndItsTools"
+    ]
+  },
+  {
+    "label": "a file that another program holds for a while is still replaced on Windows",
+    "file": "internal/peer/fsutil/rename_windows.go",
+    "find": "renameAttempts   = 55",
+    "replace": "renameAttempts   = 10",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fsutil/rename_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fsutil.TestRenameReplace_WaitsForAFileHeldForAWhile"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "peer's Git follows the pointer that a job left in its own folder, and runs the watcher it names",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": "\"-c\", \"core.fsmonitor=false\", \"-c\", \"commit.gpgSign=false\", \"-c\", \"submodule.recurse=false\"}\n\tif attrSource != \"\" {\n\t\tglobal = append(global, \"--attr-source=\"+attrSource)\n\t}\n\targs = append(global, withoutNestedGit(args)...)\n\treturn args, append(append([]string(nil), env...), \"GIT_DIR=\"+p.admin, \"GIT_COMMON_DIR=\"+p.common, ",
+    "replace": "\"-c\", \"commit.gpgSign=false\", \"-c\", \"submodule.recurse=false\"}\n\tif attrSource != \"\" {\n\t\tglobal = append(global, \"--attr-source=\"+attrSource)\n\t}\n\targs = append(global, withoutNestedGit(args)...)\n\treturn args, append(append([]string(nil), env...), ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hostile_repo_test.go",
+      "internal/peer/effect/hostile_repo_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHostileRepositoryNeverRunsInStatus",
+      "github.com/peerrobots/peerrobots/internal/peer/effect.TestHostileRepositoryNeverRunsWhileWatching"
+    ]
+  },
+  {
+    "label": "the real Codex reaches /var/tmp from a limited hire in its own sandbox",
+    "file": "internal/peer/driver/codex/readlimit.go",
+    "find": "`\":slash_tmp\"=\"deny\"`, `\"/private/var/tmp\"=\"deny\"`)",
+    "replace": "`\":slash_tmp\"=\"deny\"`)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/shared_folders_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexKeepsOutOfTheSharedFolders"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  }
+]

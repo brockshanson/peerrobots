@@ -1,0 +1,275 @@
+[
+  {
+    "label": "J3/J4: aggregate byte limit refuses whole attachment input",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "total += len(data)\n\t\tif total > AttachmentTotalLimit {",
+    "replace": "total += len(data)\n\t\tif false && total > AttachmentTotalLimit {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAttachmentsBoundedAndConfined"
+    ]
+  },
+  {
+    "label": "J3/J4: durable copy hash tampering refuses",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "if int64(len(data)) != a.Size || hex.EncodeToString(sum[:]) != a.SHA256 {",
+    "replace": "if false && (int64(len(data)) != a.Size || hex.EncodeToString(sum[:]) != a.SHA256) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAttachmentsFrozenCopiesAndSafeNames"
+    ]
+  },
+  {
+    "label": "J3/J4: frozen copy bytes reach every scratch",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "n, writeErr := f.Write(input.data)",
+    "replace": "n, writeErr := f.Write(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAttachmentsFrozenCopiesAndSafeNames"
+    ]
+  },
+  {
+    "label": "J3/J4: resume must recover copied attachment metadata",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t\treturn result, nil\n\t}\n\tenv.Attachments = row.Attachments\n\tpath, sha, stored, err := envelope.StoreIfAbsent(opts.EnvelopeRoot, env)",
+    "replace": "\t\treturn result, nil\n\t}\n\tenv.Attachments = nil\n\tpath, sha, stored, err := envelope.StoreIfAbsent(opts.EnvelopeRoot, env)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAttachmentsMintResumeUsesDurableCopies"
+    ]
+  },
+  {
+    "label": "J3/J4: fanout actually overlaps provider starts",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "go func(i int, id string) {",
+    "replace": "func(i int, id string) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiConcurrentOrderedAndReplay"
+    ]
+  },
+  {
+    "label": "J3/J4: plan children never re-enter singleton admission",
+    "file": "internal/peer/engage/ask.go",
+    "find": "if opts.askPlanGrant == nil {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_process_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiProcessTimeoutAttachmentsSurviveAndNoRecharge"
+    ]
+  },
+  {
+    "label": "J3/J4: parent result returns every child rather than hire winner",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "if row.ParentKind == \"ask\" {",
+    "replace": "if false && row.ParentKind == \"ask\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiConcurrentOrderedAndReplay"
+    ]
+  },
+  {
+    "label": "J3/J4: any completed success determines aggregate exit",
+    "file": "cmd/peer/ask_panel.go",
+    "find": "case seen[\"answered\"]:\n\t\treturn exitOK",
+    "replace": "case false && seen[\"answered\"]:\n\t\treturn exitOK",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiMixedAndAllFailures"
+    ]
+  },
+  {
+    "label": "J3/J4: duplicate seat syntax refuses before effects",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "if seen[p] {",
+    "replace": "if false && seen[p] {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiSeatSyntaxAndAttachmentTokenOwnership"
+    ]
+  },
+  {
+    "label": "J3/J4: whole plan honors workspace cap",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "policy, err := askbudget.ParseConfig(getenv)",
+    "replace": "policy, err := askbudget.ParseConfig(getenv)\n policy.Off = true",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiRefusesWholeBudgetBeforeProviders"
+    ]
+  },
+  {
+    "label": "J3/J4: registry preflight basis preserves applied fact",
+    "file": "internal/peer/engage/ask.go",
+    "find": "row.FenceBasis = fence.BasisApplied",
+    "replace": "row.FenceBasis = fence.BasisRefusedCeiling",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_HappyPath_FenceBasisApplied"
+    ]
+  },
+  {
+    "label": "J3/J4: kill proof sees true invoking state before launch",
+    "file": "internal/peer/engage/ask.go",
+    "find": "current.State = registry.StateInvoking",
+    "replace": "current.State = registry.StateIdle",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_KillNine_LeavesOnlyPreLaunchReceipts"
+    ]
+  },
+  {
+    "label": "J4: partial mint failure retains parent and all reserved child outcomes",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "return plan, fmt.Errorf(\"ask child %s preparation: %w\", ids[i], err)",
+    "replace": "return nil, fmt.Errorf(\"ask child %s preparation: %w\", ids[i], err)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiPreparationFailureReturnsEveryReservedChild"
+    ]
+  },
+  {
+    "label": "J3: absolute attachment symlink aliases resolve inside the canonical workspace",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "absolute, err := filepath.EvalSymlinks(absolute)",
+    "replace": "absolute, err := absolute, error(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAttachmentsBoundedAndConfined"
+    ]
+  },
+  {
+    "label": "J4: charged reservation identities survive brief failure before parent creation",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "brief, err := writePlanBrief(opts.BlobRoot, raw)\n\tif err != nil {\n\t\treturn plan, err",
+    "replace": "brief, err := writePlanBrief(opts.BlobRoot, raw)\n\tif err != nil {\n\t\treturn nil, err",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiPreparationFailureReturnsEveryReservedChild"
+    ]
+  },
+  {
+    "label": "J4: charged reservation identities survive parent registry creation failure",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "if err := registry.Create(opts.RegistryRoot, parent); err != nil {\n\t\treturn plan, err",
+    "replace": "if err := registry.Create(opts.RegistryRoot, parent); err != nil {\n\t\treturn nil, err",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiPreparationFailureReturnsEveryReservedChild"
+    ]
+  },
+  {
+    "label": "J4: pre-parent CLI errors expose caller identities without loading a nonexistent parent",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "if !plan.ParentReady {",
+    "replace": "if false && !plan.ParentReady {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiPreparationFailureReturnsEveryReservedChild"
+    ]
+  },
+  {
+    "label": "J4: uncertain admission commit preserves caller identities instead of losing reconciliation",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "return uncertainAskPlan(plan, err), err",
+    "replace": "return nil, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskPlanAdmissionErrorBoundaryRetainsUncertainIdentity"
+    ]
+  },
+  {
+    "label": "J4: proven admission failures cannot fabricate uncertainty custody",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "if errors.As(err, &admissionErr) && admissionErr.Uncertain {",
+    "replace": "if errors.As(err, &admissionErr) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskPlanAdmissionErrorBoundaryRetainsUncertainIdentity"
+    ]
+  },
+  {
+    "label": "J4: uncertain reservation is never projected as a confirmed charge",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "plan.ReservationState = \"uncertain\"",
+    "replace": "plan.ReservationState = \"recorded\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskPlanAdmissionErrorBoundaryRetainsUncertainIdentity"
+    ]
+  },
+  {
+    "label": "J4: uncertain CLI custody preserves explicit uncertainty and request digest",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "plan.ReservationState, plan.RequestSHA256, cliErrorMessage(\"fan-out preparation failed\", cause)",
+    "replace": "\"recorded\", plan.RequestSHA256, cliErrorMessage(\"fan-out preparation failed\", cause)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiUncertainErrorCustodyIsNotAnAdmission"
+    ]
+  }
+]

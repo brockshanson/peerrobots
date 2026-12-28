@@ -1,0 +1,147 @@
+[
+  {
+    "label": "H3: bare peer must succeed on stdout, with the first-run screen",
+    "file": "cmd/peer/main.go",
+    "find": "firstRun(stdout)\n\t\treturn exitOK",
+    "replace": "firstRun(stdout)\n\t\treturn exitUsage",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go",
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHFirstRun",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract"
+    ]
+  },
+  {
+    "label": "H3: every advertised first-run verb resolves",
+    "file": "cmd/peer/help.go",
+    "find": "{\"peer doctor\", \"check installed CLIs and sign-in\"},",
+    "replace": "{\"peer imaginary\", \"check installed CLIs and sign-in\"},",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHFirstRun"
+    ]
+  },
+  {
+    "label": "H4: defaults stay compact while full rationale is opt-in",
+    "file": "cmd/peer/help.go",
+    "find": "if !long {\n\t\tbody = defaultHelpBody(name)\n\t}",
+    "replace": "if false && !long {\n\t\tbody = defaultHelpBody(name)\n\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHDefaultVerbScreens"
+    ]
+  },
+  {
+    "label": "H4: actual long-help routing retains the complete rationale",
+    "file": "cmd/peer/help.go",
+    "find": "if !long {\n\t\tbody = defaultHelpBody(name)\n\t}",
+    "replace": "if true {\n\t\tbody = defaultHelpBody(name)\n\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHLongHelpPreservesRationale"
+    ]
+  },
+  {
+    "label": "H4: usage errors include a synopsis and help pointer",
+    "file": "cmd/peer/main.go",
+    "find": "usageHint(stderr, args[0])",
+    "replace": "firstRun(stderr)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHUsageErrorsAreBounded"
+    ]
+  },
+  {
+    "label": "H4: result help says that --ack is what marks an answer as seen",
+    "file": "cmd/peer/default_help.go",
+    "find": "--ack                  also mark it as seen",
+    "replace": "--ack                  finish the engagement",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHLongHelpPreservesRationale"
+    ]
+  },
+  {
+    "label": "H4: human detail abbreviates canonical engagement IDs",
+    "file": "internal/peer/status/format.go",
+    "find": "\"engagement_id:  %s\\n\", shortDisplayID(s.EngagementID)",
+    "replace": "\"engagement_id:  %s\\n\", s.EngagementID",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHStatusHumanSuffixJSONFullID"
+    ]
+  },
+  {
+    "label": "H4: concise rendering never excuses lost long-help rationale",
+    "file": "cmd/peer/help.go",
+    "find": "Claude receives the same fs=worktree ask request",
+    "replace": "Claude receives a different fs=readonly ask request",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpClaudeCapabilityKeepsRequest"
+    ]
+  },
+  {
+    "label": "H4 P2: short table IDs retain copyable canonical inspection commands",
+    "file": "internal/peer/status/format.go",
+    "find": "return \"peer status \" + id",
+    "replace": "return \"\u2014\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHStatusCommandsRemainActionable"
+    ]
+  },
+  {
+    "label": "H4 P2: detail keeps canonical status and result commands",
+    "file": "internal/peer/status/format.go",
+    "find": "writeReadCommands(&out, s.EngagementID)",
+    "replace": "// MUTATION: detail drops canonical read commands",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHStatusCommandsRemainActionable"
+    ]
+  },
+  {
+    "label": "H4 P2: parent winner gate and voice references retain canonical follow-up commands",
+    "file": "internal/peer/status/format.go",
+    "find": "fmt.Fprintf(out, \"%s: peer status %s\\n\", label, id)",
+    "replace": "fmt.Fprintf(out, \"%s: unavailable\\n\", label)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHParentReferencesKeepFullIDCommands"
+    ]
+  }
+]

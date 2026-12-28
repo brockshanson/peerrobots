@@ -1,0 +1,56 @@
+[
+  {
+    "label": "J schema consumer: ask-plan digest stays exact length",
+    "file": "schemas/ask-plan-grant.v1.json",
+    "find": "\"pattern\": \"^[0-9a-f]{64}$\"",
+    "replace": "\"pattern\": \"^[0-9a-f]{1,64}$\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/schema-conformance.test.js"
+    ],
+    "expect_fail": [
+      "PeerRobots ask-plan grant schema rejects malformed or unknown ask-plan custody"
+    ]
+  },
+  {
+    "label": "J schema consumer: actual Ask and harness rows require durable brief",
+    "file": "schemas/engagement.v1.json",
+    "find": "    \"brief\",\n    \"fence\",",
+    "replace": "    \"fence\",",
+    "runner": "jest",
+    "specs": [
+      "tests/integration/peer-ask-artifact-conformance.test.js",
+      "tests/integration/peer-harness-artifact-conformance.test.js"
+    ],
+    "expect_fail": [
+      "canonical engagement schema rejects a malformed real Ask row",
+      "canonical engagement schema rejects a malformed real harness row"
+    ]
+  },
+  {
+    "label": "J schema consumer: codec discriminators do not claim semver-document authority",
+    "file": "tests/unit/fence-subclaims.test.js",
+    "find": ".filter(([name, def]) => name.endsWith('_version') && !isCodecDiscriminator(name, def))",
+    "replace": ".filter(([name, def]) => name.endsWith('_version'))",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "schema version convention codec discriminators do not masquerade as document semver fields"
+    ]
+  },
+  {
+    "label": "J schema consumer: genuine string document version signals remain inspected",
+    "file": "tests/unit/fence-subclaims.test.js",
+    "find": ".filter(([name, def]) => name.endsWith('_version') && !isCodecDiscriminator(name, def))",
+    "replace": ".filter(([name, def]) => name.endsWith('_version') && def.type === 'string')",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "schema version convention omitted union and unknown version definitions cannot hide invalid or competing signals"
+    ]
+  }
+]

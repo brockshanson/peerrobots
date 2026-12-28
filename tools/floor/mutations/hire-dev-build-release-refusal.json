@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the clean-release refusal for --dev-build is disabled, so a tagged release can silently skip the shared ledger instead of preserving the release-only write path.",
+    "file": "cmd/peer/hire_dev_build.go",
+    "find": "if devBuild && buildinfo.CleanRelease() {",
+    "replace": "if false && devBuild && buildinfo.CleanRelease() {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDevBuild_ReleaseRefusedBeforeLedger"
+    ]
+  }
+]

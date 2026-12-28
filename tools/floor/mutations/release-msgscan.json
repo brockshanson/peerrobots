@@ -1,0 +1,15 @@
+[
+  {
+    "label": "msgscan.sh's public subject-length limit must stay at 72 chars, or an over-length subject silently stops failing the public gate.",
+    "file": "tools/release/msgscan.sh",
+    "find": "SUBJECT_MAX=72",
+    "replace": "SUBJECT_MAX=7200 # MUTATION: subject-length limit effectively disabled",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/msgscan.test.js"
+    ],
+    "expect_fail": [
+      "msgscan subject over 72 warns privately and fails publicly"
+    ]
+  }
+]

@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd -P)
+surfaces="$root/docs/reference/seat-surfaces"
+fail=0
+check_snapshot() {
+  local seat=$1 v=$2 snapshot=$3 name platform os arch
+  name=${snapshot##*/}
+  platform=${name#"$seat-$v-"}
+  platform=${platform%.txt}
+  if [[ "$platform" != *-* ]]; then
+    echo "INVALID $seat $v ($name has no os-arch identity)"
+    return 1
+  fi
+  os=${platform%%-*}
+  arch=${platform#*-}
+  for header in \
+    '# driftwatch fingerprint' \
+    "# seat: $seat" \
+    "# version-id: $v" \
+    "# platform: $os/$arch" \
+    '# complete: true'; do
+    if ! grep -Fqx "$header" "$snapshot"; then
+      echo "PARTIAL $seat $v $platform ($name lacks $header)"
+      return 1
+    fi
+  done
+  return 0
+}
+
+while read -r seat file const; do
+  v=$(sed -n "s/.*$const *= *\"\([^\"]*\)\".*/\1/p" "$root/$file")
+  if [ -z "$v" ] || [[ "$v" == *$'\n'* ]]; then
+    echo "PIN-ERROR $seat could not read one $const from $file"
+    fail=1
+    continue
+  fi
+  shopt -s nullglob
+  snapshots=("$surfaces/$seat-$v-"*.txt)
+  shopt -u nullglob
+  if ((${#snapshots[@]} == 0)); then
+    echo "MISSING $seat $v (run tools/driftwatch/fingerprint $seat)"
+    fail=1
+    continue
+  fi
+  valid=0
+  for snapshot in "${snapshots[@]}"; do
+    if check_snapshot "$seat" "$v" "$snapshot"; then
+      valid=$((valid + 1))
+    else
+      fail=1
+    fi
+  done
+  if ((valid > 0)); then
+    echo "ok      $seat $v ($valid platform snapshot(s))"
+  else
+    echo "MISSING $seat $v (no complete platform snapshot)"
+    fail=1
+  fi
+done <<'PINS'
+codex internal/peer/driver/codex/versioncheck.go codexVersionMeasured
+claude internal/peer/driver/claude/ceiling_text.go claudeVersionMeasured
+copilot internal/peer/driver/copilot/versioncheck.go copilotVersionMeasured
+agy internal/peer/driver/gemini/ceiling.go agyVersionMeasured
+PINS
+exit $fail

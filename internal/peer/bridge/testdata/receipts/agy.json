@@ -1,0 +1,55 @@
+{
+  "receipt_version": "1.0.0",
+  "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0za",
+  "name": "bridge-parity-fixture",
+  "intent": "delegate",
+  "verb": "hire",
+  "seat": "codex",
+  "status": "success",
+  "bead_id": "sample0044",
+  "parent_bead_id": "sample0041",
+  "artifacts": [
+    {
+      "sha256": "1f2e3d4c5b6a798812345678901234567890abcdef1234567890abcdef123456",
+      "kind": "log",
+      "blob_path": "/home/agy/.gemini/antigravity-cli/scratch/.peerrobots/blobs/sha256/1f2e3d4c5b6a798812345678901234567890abcdef1234567890abcdef123456.raw"
+    },
+    {
+      "sha256": "aa731ad410c2287110f5634f0c64c8880a61482bfe98849ce9b1c14df470cbd9",
+      "kind": "response",
+      "blob_path": "/home/agy/.gemini/antigravity-cli/scratch/.peerrobots/blobs/sha256/aa731ad410c2287110f5634f0c64c8880a61482bfe98849ce9b1c14df470cbd9.raw"
+    }
+  ],
+  "model": {
+    "requested": "gpt-5.6-terra",
+    "observed": "gpt-5.6-terra",
+    "verification": "observed"
+  },
+  "usage": {
+    "availability": "reported",
+    "input": 51203,
+    "output": 2011,
+    "thinking": 640,
+    "cache_read": null,
+    "cache_write": null,
+    "billing": {
+      "mode": "unknown",
+      "evidence": "none",
+      "observed": ""
+    },
+    "charged_micros": null,
+    "list_equivalent_micros": null,
+    "list_basis": null
+  },
+  "started_at": "2026-08-19T17:00:11Z",
+  "ended_at": "2026-08-19T17:06:58Z",
+  "lineage": {
+    "session_id": "agy-conversation-4b7e2c1a",
+    "run_id": "agy-run-20260819-170011"
+  },
+  "host": {
+    "id": "antigravity",
+    "version": "1.1.15",
+    "display": "Antigravity CLI (agy)"
+  }
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "label": "H1I Ask historical enforced receipt cannot exceed original cap",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "(t.Mode == ModeEnforced && t.CountAfter > t.Limit)",
+    "replace": "(false && t.Mode == ModeEnforced && t.CountAfter > t.Limit)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_counter_test.go",
+      "internal/peer/askbudget/counter_history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestB1MalformedAskCounterSnapshotsRefuse",
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreImpossibleAskCounterRefusesWithoutRewrite"
+    ]
+  },
+  {
+    "label": "H1I Ask historical counters must be feasible before addition",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "t.CountBefore > 200000 || t.CountAfter < 1 || t.CountAfter > 200016",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_counter_test.go",
+      "internal/peer/askbudget/counter_history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestB1MalformedAskCounterSnapshotsRefuse"
+    ]
+  },
+  {
+    "label": "H1I original grant must reach evaluator",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "Admissions: admissions",
+    "replace": "Admissions: func() map[string]RowAdmission { _ = admissions; return nil }()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_codec_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestCanonicalStoredPlanDiskUnionAndRetention"
+    ]
+  },
+  {
+    "label": "H1I role binds canonical row",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "Role: role",
+    "replace": "Role: role + \"wrong\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_codec_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestCanonicalStoredPlanDiskUnionAndRetention"
+    ]
+  },
+  {
+    "label": "H1I canonical stored decoder required",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "registry.DecodeStoredRow(data)",
+    "replace": "func() (*registry.Row,error) { var row registry.Row; e := json.Unmarshal(data, &row); return &row,e }()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_codec_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestCanonicalStoredPlanDiskUnionAndRetention"
+    ]
+  },
+  {
+    "label": "H1I historical unit validation",
+    "file": "internal/peer/engage/ask_budget.go",
+    "find": "b.CountUnit != admissionrecord.CountUnit || b.PoolScope != admissionrecord.PoolScope || b.ChargedUnits == nil",
+    "replace": "b.PoolScope != admissionrecord.PoolScope || b.ChargedUnits == nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_mixed_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskHistoricalCustodySourceFieldsAndHireIsolation"
+    ]
+  },
+  {
+    "label": "H1I uncertain cannot invent durable zero",
+    "file": "internal/peer/engage/ask_budget.go",
+    "find": "b.PoolScope != admissionrecord.PoolScope || b.ChargedUnits != nil",
+    "replace": "b.PoolScope != admissionrecord.PoolScope",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_mixed_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskHistoricalCustodySourceFieldsAndHireIsolation"
+    ]
+  },
+  {
+    "label": "H1I hire ticket is not ask projection",
+    "file": "internal/peer/engage/ask_budget.go",
+    "find": "if ticket.Ticket.Kind != askbudget.KindAsk {",
+    "replace": "if false && ticket.Ticket.Kind != askbudget.KindAsk {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_mixed_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskHistoricalCustodySourceFieldsAndHireIsolation"
+    ]
+  },
+  {
+    "label": "H1I independent source schema refuses fabricated stored-ticket charge",
+    "file": "internal/peer/engage/ask_budget_schema.json",
+    "find": "\"charged_units\": {\n          \"const\": 1\n        }",
+    "replace": "\"charged_units\": {\n          \"type\": \"integer\", \"minimum\": 0\n        }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_mixed_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskBudgetSourceSchemaRejectsCrossSourceExtras"
+    ]
+  }
+]

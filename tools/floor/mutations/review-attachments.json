@@ -1,0 +1,15 @@
+[
+  {
+    "label": "review synthetic attachments retain the aggregate byte limit",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "\ttotal += len(input.data)\n\t}\n\tif total > AttachmentTotalLimit {",
+    "replace": "\ttotal += len(input.data)\n\t}\n\tif false && total > AttachmentTotalLimit {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAddSyntheticAttachmentRejectsTotalLimit"
+    ]
+  }
+]

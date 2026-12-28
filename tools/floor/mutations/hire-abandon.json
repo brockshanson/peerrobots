@@ -1,0 +1,38 @@
+[
+  {
+    "label": "L4 parentless hire kill must signal the one live voice instead of treating its own row as an empty parent.",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\t\treturn killParentlessHire(ctx, opts, events, initial, removeWorktrees)",
+    "replace": "\t\treturn &KillResult{ParentEngagementID: initial.EngagementID, Outcome: \"error\", Voices: []KillVoiceResult{{EngagementID: initial.EngagementID, StateBefore: \"invoking\", StateAfter: \"error\"}}}, nil",
+    "runner": "go",
+    "specs": ["internal/peer/engage/hire_kill_harvest_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/engage.TestKillParentHire_ParentlessVoiceSignalsLiveWorker"]
+  },
+  {
+    "label": "L4 a terminal parent still cleans up an archived voice worktree when --remove-worktrees is requested.",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "func collectTerminalKillWorktrees(ctx context.Context, opts HireOptions, parent *registry.Row, removeWorktrees bool, result *KillResult) error {\n\tif parent == nil {\n\t\treturn fmt.Errorf(\"engage: hire kill: collect worktrees without a parent\")\n\t}\n\tfor _, id := range parent.VoiceEngagementIDs {\n\t\tvoice, loadErr := registry.Load(opts.RegistryRoot, id)\n\t\tif loadErr != nil {\n\t\t\tappendMissingKillVoices(result, []killMissingVoice{{EngagementID: id, Err: loadErr}})\n\t\t\tcontinue\n\t\t}\n\t\tvoiceResult := KillVoiceResult{EngagementID: voice.EngagementID, StateBefore: string(voice.State), StateAfter: string(voice.State)}\n\t\tif !voice.State.Terminal() {\n\t\t\tresult.Warnings = append(result.Warnings, fmt.Sprintf(\"voice %s: worktree preserved because voice state is still %s\", voice.EngagementID, voice.State))\n\t\t\tresult.Voices = append(result.Voices, voiceResult)\n\t\t\tcontinue\n\t\t}\n\t\tif removeWorktrees {",
+    "replace": "func collectTerminalKillWorktrees(ctx context.Context, opts HireOptions, parent *registry.Row, removeWorktrees bool, result *KillResult) error {\n\tif parent == nil {\n\t\treturn fmt.Errorf(\"engage: hire kill: collect worktrees without a parent\")\n\t}\n\tfor _, id := range parent.VoiceEngagementIDs {\n\t\tvoice, loadErr := registry.Load(opts.RegistryRoot, id)\n\t\tif loadErr != nil {\n\t\t\tappendMissingKillVoices(result, []killMissingVoice{{EngagementID: id, Err: loadErr}})\n\t\t\tcontinue\n\t\t}\n\t\tvoiceResult := KillVoiceResult{EngagementID: voice.EngagementID, StateBefore: string(voice.State), StateAfter: string(voice.State)}\n\t\tif !voice.State.Terminal() {\n\t\t\tresult.Warnings = append(result.Warnings, fmt.Sprintf(\"voice %s: worktree preserved because voice state is still %s\", voice.EngagementID, voice.State))\n\t\t\tresult.Voices = append(result.Voices, voiceResult)\n\t\t\tcontinue\n\t\t}\n\t\tif false {",
+    "runner": "go",
+    "specs": ["internal/peer/engage/hire_kill_harvest_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/engage.TestKillParentHire_TerminalVoiceArchivesThenRemovesWorktree"]
+  },
+  {
+    "label": "L4 dirty worktrees are archived then preserved; abandonment cannot force-delete their uncommitted content.",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if err := worktree.RefuseHiddenOrDirty(ctx, opts.RepoRoot, *row.Workdir); err != nil {\n\t\tresult.PreservedDirty = true\n\t\treturn result, nil\n\t}",
+    "replace": "if err := worktree.RefuseHiddenOrDirty(ctx, opts.RepoRoot, *row.Workdir); err != nil {\n\t\tresult.Removed = true\n\t\treturn result, nil\n\t}",
+    "runner": "go",
+    "specs": ["internal/peer/engage/hire_kill_harvest_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/engage.TestKillParentHire_DirtyTerminalVoiceIsArchivedAndPreserved"]
+  },
+  {
+    "label": "L4 --json emits the published abandonment report rather than the human-only kill receipt.",
+    "file": "cmd/peer/hire_kill_cmd.go",
+    "find": "\tif jsonOut {\n\t\tout := hireKillOutputFromResult(result)",
+    "replace": "\tif false {\n\t\tout := hireKillOutputFromResult(result)",
+    "runner": "go",
+    "specs": ["cmd/peer/hire_kill_cmd_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestRunHireKill_JSONConformsOnSuccessAndError"]
+  }
+]

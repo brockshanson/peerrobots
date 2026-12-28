@@ -1,0 +1,11 @@
+usage: peer nudge <id> "<message>" [--json]
+       peer nudge <id> - | --brief-file <path> [--json]
+
+  - | --brief-file <path>  message from stdin or a UTF-8 file
+  --json                   one JSON object, as peer result --json
+  -h, --help               show this message
+
+Reply in the same session. The seat keeps its context.
+
+More: peer help nudge --long
+Exit codes: peer help exit-codes

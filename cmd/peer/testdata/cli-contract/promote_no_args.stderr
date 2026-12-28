@@ -1,0 +1,3 @@
+peer promote: name one <id>
+usage: peer promote <id> [--parent <bead-id>]
+peer help promote

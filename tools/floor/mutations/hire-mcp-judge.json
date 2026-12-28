@@ -1,0 +1,138 @@
+[
+  {
+    "label": "H3 mechanical judge: whole framed input cap",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "len(s) > MCPJudgeMaxPromptBytes-b.Len()",
+    "replace": "false && len(s) > MCPJudgeMaxPromptBytes-b.Len()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgePromptExactBoundary"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: combined stdout and stderr cap",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "MCPJudgeMaxOutputBytes-b.total",
+    "replace": "2*MCPJudgeMaxOutputBytes-b.total",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeActualProcessPositiveAndBounds/combined_overflow",
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeActualProcessPositiveAndBounds"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: earlier caller deadline",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "context.WithTimeout(parent, MCPJudgeTimeout)",
+    "replace": "context.WithTimeout(context.Background(), MCPJudgeTimeout)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeProcessConfiguration"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: 100ms pipe wait delay",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "cmd.WaitDelay = MCPJudgeWaitDelay",
+    "replace": "cmd.WaitDelay = 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeProcessConfiguration"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: missing winner cannot default to zero",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "json.Unmarshal(fields[\"winner_index\"], &winner)",
+    "replace": "json.Unmarshal(func() json.RawMessage { if v,ok:=fields[\"winner_index\"];ok{return v}; return json.RawMessage(\"0\") }(), &winner)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeStrictReply/missing_with_extra",
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeStrictReply"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: duplicate decision keys refuse",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "if _, ok = fields[key]; ok {",
+    "replace": "if _, ok = fields[key]; false && ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeStrictReply/duplicate",
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeStrictReply"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: winner index in candidate range",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "*winner >= count",
+    "replace": "false && *winner >= count",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeStrictReply/outside",
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeStrictReply"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: owned descendants cleaned after parent exit",
+    "file": "internal/peer/gate/mcp_judge_unix.go",
+    "find": "func (p *mcpJudgeProcess) release() { _ = p.kill() }",
+    "replace": "func (p *mcpJudgeProcess) release() {}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_cleanup_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeActualChildCleanup"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: strict Windows pre-resume refusal source (Windows source-shape only)",
+    "file": "internal/peer/procjob/procjob_windows.go",
+    "find": "if requireJob && (jerr != nil || job == nil) {",
+    "replace": "if false && (jerr != nil || job == nil) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/procjob/contained_source_test.go",
+      "internal/peer/procjob/contained_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/procjob.TestContainedWindowsSourceBoundary"
+    ]
+  },
+  {
+    "label": "H3 mechanical judge: legacy Windows fallback unchanged source (Windows source-shape only)",
+    "file": "internal/peer/procjob/procjob_windows.go",
+    "find": "return startWithJobFactory(cmd, false, newJob)",
+    "replace": "return startWithJobFactory(cmd, true, newJob)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/procjob/contained_source_test.go",
+      "internal/peer/procjob/contained_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/procjob.TestContainedWindowsSourceBoundary"
+    ]
+  }
+]

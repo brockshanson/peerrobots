@@ -1,0 +1,134 @@
+[
+  {
+    "label": "H0I secure reader uses canonical codec for actual stored custody",
+    "file": "internal/peer/resultread/page.go",
+    "find": "row, err := registry.DecodeStoredRow(b)",
+    "replace": "row := new(registry.Row)\n\terr = json.Unmarshal(b, row)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/codec_draft_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestDraftSecureRowCanonicalStorage"
+    ]
+  },
+  {
+    "label": "H0I rejected storage cannot be laundered through permissive fallback",
+    "file": "internal/peer/resultread/page.go",
+    "find": "row, err := registry.DecodeStoredRow(b)\n\tif err != nil {\n\t\treturn nil, err\n\t}",
+    "replace": "row, err := registry.DecodeStoredRow(b)\n\tif err != nil {\n\t\trow = new(registry.Row)\n\t\tif json.Unmarshal(b, row) != nil { return nil, err }\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/root_no_fallback_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestRootSecureRowRejectsLegacyFallbackLaundering"
+    ]
+  },
+  {
+    "label": "H0I requested and decoded registry identities must match",
+    "file": "internal/peer/resultread/page.go",
+    "find": "if row.EngagementID != id {",
+    "replace": "if false && row.EngagementID != id {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/codec_draft_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestDraftSecureRowNoFallbackOrIdentityEscape"
+    ]
+  },
+  {
+    "label": "H0I bounded acquisition remains rooted against escaping symlink",
+    "file": "internal/peer/resultread/page.go",
+    "find": "f, err := dir.Open(name)",
+    "replace": "f, err := os.Open(filepath.Join(root, name))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/codec_draft_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestDraftSecureRowNoFallbackOrIdentityEscape"
+    ]
+  },
+  {
+    "label": "H0I literal one MiB plain metadata bound survives codec extraction",
+    "file": "internal/peer/resultread/page.go",
+    "find": "const maxRecordBytes = 1024 * 1024",
+    "replace": "const maxRecordBytes = 2 * 1024 * 1024",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/codec_draft_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestDraftSecureRowAcquisitionStillBoundsPlain"
+    ]
+  },
+  {
+    "label": "H0I shared origin guard initial",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if _, present := registry.MCPAdmissionOf(row); present {",
+    "replace": "if _, present := registry.MCPAdmissionOf(row); false && present {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_origin_draft_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestDraftNudgeMCPOriginInitialAndCAS/initial"
+    ]
+  },
+  {
+    "label": "H0I shared origin guard CAS_current",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if _, present := registry.MCPAdmissionOf(current); present {",
+    "replace": "if _, present := registry.MCPAdmissionOf(current); false && present {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_origin_draft_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestDraftNudgeMCPOriginInitialAndCAS/CAS_current"
+    ]
+  },
+  {
+    "label": "H0I shared origin guard CAS_verified",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if _, present := registry.MCPAdmissionOf(verified); present {",
+    "replace": "if _, present := registry.MCPAdmissionOf(verified); false && present {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_origin_draft_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestDraftNudgeMCPOriginInitialAndCAS/CAS_verified"
+    ]
+  },
+  {
+    "label": "H0I recorded winner remains an explicitly listed parent member",
+    "file": "internal/peer/resultread/page.go",
+    "find": "if !member {",
+    "replace": "if false && !member {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/codec_draft_test.go",
+      "internal/peer/resultread/metadata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestMetadataSelectorRecordedWinnerAndFailedTurn"
+    ]
+  },
+  {
+    "label": "H0I recorded winner retains its exact parent backlink",
+    "file": "internal/peer/resultread/page.go",
+    "find": "if child.ParentEngagementID == nil || *child.ParentEngagementID != id {",
+    "replace": "if false && (child.ParentEngagementID == nil || *child.ParentEngagementID != id) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/codec_draft_test.go",
+      "internal/peer/resultread/metadata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestMetadataSelectorRecordedWinnerAndFailedTurn"
+    ]
+  }
+]

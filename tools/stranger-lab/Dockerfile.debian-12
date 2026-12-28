@@ -1,0 +1,24 @@
+# The base intentionally has no Go. The lab adds the documented source-build
+# prerequisite before it exercises the README's `go install` instruction.
+FROM debian:12
+
+ARG GO_VERSION=1.26.12
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends bash ca-certificates curl git make nodejs npm python3 tar \
+ && rm -rf /var/lib/apt/lists/* \
+ && case "$(dpkg --print-architecture)" in amd64) go_arch=amd64;; arm64) go_arch=arm64;; *) echo 'unsupported container architecture' >&2; exit 1;; esac \
+ && curl --fail --location --silent --show-error "https://go.dev/dl/go${GO_VERSION}.linux-${go_arch}.tar.gz" -o /tmp/go.tgz \
+ && tar -C /usr/local -xzf /tmp/go.tgz \
+ && rm /tmp/go.tgz \
+ && useradd --create-home --shell /bin/bash stranger
+ENV PATH=/usr/local/go/bin:${PATH} GOMODCACHE=/opt/stranger-lab-go-mod
+
+WORKDIR /opt/peerrobots
+COPY --chown=stranger:stranger . /opt/peerrobots
+# WORKDIR creates /opt/peerrobots as root before the COPY above runs, and
+# --chown there only covers the copied contents, not that pre-existing
+# directory itself — leaving it root-owned so SETUP.md's
+# `mkdir -p .claude/agents .claude/commands` fails for the stranger user.
+RUN chown stranger:stranger /opt/peerrobots && go mod download && chown -R stranger:stranger /opt/stranger-lab-go-mod
+USER stranger
+CMD ["/opt/peerrobots/tools/stranger-lab/in-container.sh"]

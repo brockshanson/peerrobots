@@ -1,0 +1,15 @@
+[
+  {
+    "label": "review inputs keep Git diagnostics out of patch and path data",
+    "file": "cmd/peer/ask_review.go",
+    "find": "\tcommand.Stderr = &stderr\n\toutput, err := command.Output()",
+    "replace": "\toutput, err := command.CombinedOutput()",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_review_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLoadReviewSourceKeepsGitWarningsOutOfReviewInputs"
+    ]
+  }
+]

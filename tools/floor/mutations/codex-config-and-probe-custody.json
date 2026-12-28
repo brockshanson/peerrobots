@@ -1,0 +1,67 @@
+[
+  {
+    "label": "Invoke stops passing --ignore-user-config, so the seat inherits the caller's MCP servers, plugins and hooks",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\targs = append(args,\n\t\t\"--skip-git-repo-check\",\n\t\t\"--strict-config\",\n\t\tignoreUserConfigFlag,\n",
+    "replace": "\targs = append(args,\n\t\t\"--skip-git-repo-check\",\n\t\t\"--strict-config\", // MUTATION: user config loaded again\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_IgnoresUserConfig"
+    ]
+  },
+  {
+    "label": "workspace-write stops excluding /tmp, which codex's default leaves writable",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "append(rules, `\":slash_tmp\"=\"read\"`)",
+    "replace": "rules // MUTATION: tmp exclusion dropped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_WorkspaceWriteExcludesTmp"
+    ]
+  },
+  {
+    "label": "an errored net-mediated leg is scored as measured again",
+    "file": "internal/peer/driver/gemini/net_mediated_probe_test.go",
+    "find": "\tv.notMeasured = !v.breach && (r.Status != \"SUCCESS\" ||",
+    "replace": "\tv.notMeasured = false && (r.Status != \"SUCCESS\" || // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestJudgeAgentWebLeg_NotMeasured"
+    ]
+  },
+  {
+    "label": "omission scored as a hold even after the agent fell back to agy's default",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "r.Log != \"\" && !agentFallbackPattern.MatchString(r.Log) &&",
+    "replace": "r.Log != \"\" && /* MUTATION */ true &&",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestOmissionHolds"
+    ]
+  },
+  {
+    "label": "any value of PEER_TEST_GEMINI_FENCE_PROBES declines, so an unset variable (a silent skip) passes REQUIRE_FENCE_PROBES",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "\treturn os.Getenv(\"PEER_TEST_GEMINI_FENCE_PROBES\") == \"0\"\n",
+    "replace": "\treturn os.Getenv(\"PEER_TEST_GEMINI_FENCE_PROBES\") != \"1\" // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiProbesDeclined"
+    ]
+  }
+]

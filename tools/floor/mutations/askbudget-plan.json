@@ -1,0 +1,262 @@
+[
+  {
+    "label": "H1 neutral canonical positive shapes",
+    "file": "internal/peer/admissionrecord/grant.go",
+    "find": "g.GrantVersion != 1",
+    "replace": "g.GrantVersion != 2",
+    "runner": "go",
+    "specs": [
+      "internal/peer/admissionrecord/grant_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/admissionrecord.TestGrantCanonicalShapes"
+    ]
+  },
+  {
+    "label": "H1 neutral immutable semantic bindings fail closed",
+    "file": "internal/peer/admissionrecord/grant.go",
+    "find": "func Validate(g PlanGrant) error {",
+    "replace": "func Validate(g PlanGrant) error { return nil;",
+    "runner": "go",
+    "specs": [
+      "internal/peer/admissionrecord/grant_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/admissionrecord.TestGrantRejectsInvalidBindingsAndUnits"
+    ]
+  },
+  {
+    "label": "H1 neutral strict unknown duplicate and missing JSON refusal",
+    "file": "internal/peer/admissionrecord/grant.go",
+    "find": "func Decode(data []byte) (PlanGrant, error) {",
+    "replace": "func Decode(data []byte) (PlanGrant, error) { var bypass PlanGrant; json.Unmarshal(data,&bypass); return bypass,nil;",
+    "runner": "go",
+    "specs": [
+      "internal/peer/admissionrecord/grant_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/admissionrecord.TestGrantStrictJSON"
+    ]
+  },
+  {
+    "label": "H1 neutral exact key case must match schema",
+    "file": "internal/peer/admissionrecord/grant.go",
+    "find": "if _, ok := fields[key]; !ok {",
+    "replace": "if _, ok := fields[key]; !ok && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/admissionrecord/grant_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/admissionrecord.TestGrantStrictJSON"
+    ]
+  },
+  {
+    "label": "H1 every planned possible start including judge costs one unit",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "units = len(proposed.Slots)",
+    "replace": "units = 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanUnitsBatchRefusalAndRetry"
+    ]
+  },
+  {
+    "label": "H1 atomic batch must fit all units",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "d.CountBefore+units > p.Limit",
+    "replace": "d.CountBefore >= p.Limit",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanUnitsBatchRefusalAndRetry"
+    ]
+  },
+  {
+    "label": "H1 batch retry must wait for sufficient expirations",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "expiries[need-1]",
+    "replace": "expiries[(need-1)*0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanUnitsBatchRefusalAndRetry"
+    ]
+  },
+  {
+    "label": "H1 conflicting original grants across rows refuse",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "ok && !reflect.DeepEqual(old, g)",
+    "replace": "ok && !reflect.DeepEqual(old, g) && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanUnionProvenanceAndExpiry"
+    ]
+  },
+  {
+    "label": "H1 duplicate grouping identity cannot replay grant",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "if allIDs[id] {\n\t\treturn Decision{}, fail(\"budget_already_admitted\")\n\t}",
+    "replace": "if false && allIDs[id] { return Decision{}, fail(\"budget_already_admitted\") }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanCollisionsOffAndInvalidShapes"
+    ]
+  },
+  {
+    "label": "H1 v1 existing ask charge survives migration",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "kept = append(kept, t)",
+    "replace": "if t.Kind != KindAsk {kept = append(kept, t)}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanStoreMigrationLookupAndRetention"
+    ]
+  },
+  {
+    "label": "H1 uncertain batch commit never grants authority",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "return &Error{Code: \"budget_deadline_exceeded\", Uncertain: true}",
+    "replace": "return nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanStoreAtomicDenialUncertaintyAndUnknownRows"
+    ]
+  },
+  {
+    "label": "H1 strict state cannot admit duplicate or casefolded evidence",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "func strictState(data []byte, dst *state) error {",
+    "replace": "func strictState(data []byte, dst *state) error { return json.Unmarshal(data,dst);",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanStrictStateRejectsAmbiguity"
+    ]
+  },
+  {
+    "label": "H1 batch transactions honor same held kernel lock",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "if ok {",
+    "replace": "if ok || !ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_process_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanTransactionHoldsSameKernelLock"
+    ]
+  },
+  {
+    "label": "H1 mixed processes must charge batch as whole",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "units = len(proposed.Slots)",
+    "replace": "units = 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_process_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestMixedProcessesConsumeOneAtomicPool"
+    ]
+  },
+  {
+    "label": "H1 duplicate shared member refuses across processes",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "if allIDs[slot.ID] {",
+    "replace": "if false && allIDs[slot.ID] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_process_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanProcessesRejectSamePlanAndSharedSlot"
+    ]
+  },
+  {
+    "file": "internal/peer/askbudget/plan.go",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_counter_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestImpossibleAskCounterSnapshotsRefuse"
+    ],
+    "label": "H1 enforced historical count snapshot cannot exceed its limit",
+    "find": "(t.Mode == ModeEnforced && t.CountAfter > t.Limit)",
+    "replace": "(false && t.Mode == ModeEnforced && t.CountAfter > t.Limit)"
+  },
+  {
+    "file": "internal/peer/askbudget/plan.go",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_counter_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestImpossibleAskCounterSnapshotsRefuse"
+    ],
+    "label": "H1 impossible or overflowing historical counters refuse",
+    "find": "t.CountBefore > 200000 || t.CountAfter < 1 || t.CountAfter > 200016",
+    "replace": "false"
+  },
+  {
+    "label": "H1 retained original row requires complete sidecar members",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "if (g.Kind == KindAskPlan || at.After(maxLower)) && !exists {",
+    "replace": "if (g.Kind == KindAskPlan || false && at.After(maxLower)) && !exists {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanUnionProvenanceAndExpiry"
+    ]
+  },
+  {
+    "label": "H1 expired original grant must remain readable without sidecar",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "if (g.Kind == KindAskPlan || at.After(maxLower)) && !exists {",
+    "replace": "if (g.Kind == KindAskPlan || at.After(maxLower) || !at.After(maxLower)) && !exists {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanUnionProvenanceAndExpiry"
+    ]
+  },
+  {
+    "label": "H1 unknown MCP envelope cannot be silently skipped",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "if err != nil {\n\t\t\t\treturn nil, nil, safeError(err)\n\t\t\t}\n\t\t\toriginal, hasOriginal := registry.MCPAdmissionOf(row)",
+    "replace": "if err != nil {\n if Code(err)==\"budget_evidence_invalid\" {continue}\n return nil,nil,safeError(err)\n }\n original, hasOriginal := registry.MCPAdmissionOf(row)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanStoreAtomicDenialUncertaintyAndUnknownRows"
+    ]
+  }
+]

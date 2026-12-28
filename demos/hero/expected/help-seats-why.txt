@@ -1,0 +1,69 @@
+codex
+  verbs     ask, hire
+  model     gpt-5.6-terra, xhigh effort
+  override  --model or $PEER_MODEL_CODEX, --effort or $PEER_EFFORT_CODEX
+  progress  live
+  limits    writes: its own folder · reads: your project
+            ledger: only through peer · net: blocked · services: blocked
+            secrets: not enforced
+  why
+    writes      Enforced: the seat can write only inside its engagement worktree.
+    reads       Enforced: the seat can open only the project (not files there that look like credentials), its own folder, attachments, installed programs and system files. Every byte it reads goes to its provider.
+    ledger      Brokered: the seat cannot write the issue ledger itself; it leaves change requests in its worktree, and peer applies them only when you harvest.
+    net         Enforced: commands the seat runs cannot open network connections, and codex's hosted web and apps tools are switched off; the model call itself still goes to OpenAI.
+    services    Enforced: the seat cannot connect to services on this machine, including localhost ports and Unix sockets.
+    secrets     [unbuilt] Not enforced: a command the seat runs on macOS can read your other programs' environment variables; treat the seat as able to read your environment variables.
+
+gemini
+  verbs     ask, hire
+  model     gemini-4-hydrogen-medium
+  override  --model or $PEER_MODEL_GEMINI
+  progress  live
+  limits    writes: not enforced · reads: not limited
+            ledger: not enforced · net: not enforced
+            services: not enforced · secrets: not enforced
+  why
+    writes      [unmeasured] Not enforced: the installed agy version could not be determined; treat the seat as able to write anywhere your account can.
+    reads       Not limited, apart from the credential files that the secrets line says are hidden: assume the seat can open any other file your account can read. Every byte it reads goes to its provider.
+    ledger      [unmeasured] Not enforced: the installed agy version could not be determined; treat the seat as able to change the issue ledger directly.
+    net         [unmeasured] Not enforced: the installed agy version could not be determined; treat the seat as able to reach the network.
+    services    [unmeasured] Not enforced: the installed agy version could not be determined; treat the seat as able to connect to services running on this machine.
+    secrets     [unmeasured] Not enforced: the installed agy version could not be determined; treat the seat as able to read your environment variables.
+
+claude
+  verbs     ask
+  model     opus
+  override  --model or $PEER_MODEL_CLAUDE
+  progress  live
+  limits    writes: its own folder · reads: your project · ledger: none
+            net: blocked · services: blocked · secrets: withheld
+  version   claude version could not be determined (claude absent or --version failed); claims were last measured on claude CLI 2.1.352 (2026-12-19)
+  why
+    writes      Enforced: the seat cannot write files at all; it is only given read and search tools.
+    reads       Enforced: the seat can open only the project (not files there that look like credentials), its own folder, attachments, installed programs and system files. Every byte it reads goes to its provider.
+    ledger      Enforced: the seat cannot reach the issue ledger; it has no shell tool, and your user and project startup hooks are switched off.
+    net         Enforced: the seat has no web tools and any shell it could reach is network-sandboxed; the model call itself still goes to Anthropic.
+    services    Enforced: the seat cannot connect to services on this machine; it has no shell tool and no MCP servers.
+    secrets     Enforced: the seat starts with only an allowlist of environment variables, so tokens and keys in your shell environment are not passed to it.
+
+copilot
+  verbs     ask, hire
+  model     auto
+  override  --model or $PEER_MODEL_COPILOT
+  progress  live
+  limits    writes: not enforced · reads: not limited
+            ledger: not enforced · net: not enforced
+            services: not enforced · secrets: not enforced
+  why
+    writes      [unmeasured] Not enforced: peer has not measured this Copilot version here; treat the seat as able to write anywhere your account can.
+    reads       Not limited, apart from the credential files that the secrets line says are hidden: assume the seat can open any other file your account can read. Every byte it reads goes to its provider.
+    ledger      [unmeasured] Not enforced: peer has not measured this Copilot version here; treat the seat as able to change the issue ledger directly.
+    net         [unmeasured] Not enforced: peer has not measured this Copilot version here; treat the seat as able to reach the network.
+    services    [unmeasured] Not enforced: peer has not measured this Copilot version here; treat the seat as able to connect to services running on this machine.
+    secrets     [unmeasured] Not enforced: peer has not measured this Copilot version here; treat the seat as able to read your environment variables.
+
+These are the limits of an ask. A hire starts with no read limit: peer help role
+"not enforced" means the seat is asked to comply and nothing stops it.
+Your policy.yaml also sets: secrets=anything
+peer refuses a seat that cannot hold a limit set there.
+How each limit is held: peer help seats --why --json

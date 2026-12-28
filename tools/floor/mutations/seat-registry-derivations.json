@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a seat's ledger pool must flow from the registry; dropping the derivation would make a future seat disappear from ledger output while the ask and hire rosters still advertise it",
+    "file": "internal/peer/seats/seats.go",
+    "find": "\t\tif seat.LedgerPool != \"\" {\n",
+    "replace": "\t\tif false { // MUTATION: ledger pool no longer derives from the seat\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seats/seats_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seats.TestRegistryFourthSeatFlowsToEveryDerivedList"
+    ]
+  }
+]

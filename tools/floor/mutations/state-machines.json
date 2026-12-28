@@ -1,0 +1,228 @@
+[
+  {
+    "label": "SM-1: the election claim stops refusing a parent that already left invoking, so kill/finish/a late worker can rewrite an error parent to idle",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "func parentElectable(p *registry.Row) error {\n\tif p.State != registry.StateInvoking {",
+    "replace": "func parentElectable(p *registry.Row) error {\n\tif false && p.State != registry.StateInvoking {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_parent_terminal_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestReaperZeroSuccessErrorBlocksLateElectionAndFinish"
+    ]
+  },
+  {
+    "label": "SM-2: nudge stops clearing harvested_at when it reopens a row, so a new failure is filed under recent",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\t\tcurrent.HarvestedAt = nil\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_ack_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_ClearsAcknowledgementForTheNewTurn"
+    ]
+  },
+  {
+    "label": "SM-3: ask kill stops settling the ask-plan parent, which then stays invoking forever",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "\tfinalizeAskParent(opts.RegistryRoot, updated)\n\n\t// A durable provider receipt always wins over this terminal receipt. The\n",
+    "replace": "\t// MUTATION: plan parent is not settled after a killed child\n\n\t// A durable provider receipt always wins over this terminal receipt. The\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_plan_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKill_LastPlanChildSettlesThePlanParent"
+    ]
+  },
+  {
+    "label": "SM-7: hire kill stops checking the lease host and expiry before signalling its pids",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\tif aerr := leaseSignalAuthority(lease, time.Now()); aerr != nil {",
+    "replace": "\tif aerr := leaseSignalAuthority(lease, time.Now()); false && aerr != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_lease_authority_unix_test.go",
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestKillVoiceProcess_RefusesForeignOrExpiredLease"
+    ]
+  },
+  {
+    "label": "SM-11: a transient budget_locked is returned at once instead of retried, so a charged ask-plan child fails with no provider run",
+    "file": "internal/peer/engage/ask_budget.go",
+    "find": "\t\tif err == nil || !errors.As(err, &be) || be.Code != \"budget_locked\" || !time.Now().Before(deadline) {",
+    "replace": "\t\tif true || err == nil || !errors.As(err, &be) || be.Code != \"budget_locked\" || !time.Now().Before(deadline) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_plan_budget_lock_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResumeAsk_PlanChildWaitsOutTransientBudgetLock"
+    ]
+  },
+  {
+    "label": "SM-12: the ask-plan sweep visits no parent, so a plan stranded by a crash stays invoking forever",
+    "file": "internal/peer/reaper/ask_plan.go",
+    "find": "\t\tif parent.ParentKind != \"ask\" || parent.State != registry.StateInvoking {",
+    "replace": "\t\tif true || parent.ParentKind != \"ask\" || parent.State != registry.StateInvoking {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/state_machines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepAskPlans_SettlesAParentStrandedBeforeItsChildrenStarted",
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepAskPlans_SettlesAParentWhoseLastChildWasAbandoned"
+    ]
+  },
+  {
+    "label": "SM-14: a detached ask whose worker cannot spawn stays minting and charged",
+    "file": "cmd/peer/main.go",
+    "find": "\t\t\t_ = engage.FailAskStart(opts.RegistryRoot, result.EngagementID)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/state_machines_ask_test.go",
+      "cmd/peer/ask_kill_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskDetach_SpawnFailureTerminalizesTheRow"
+    ]
+  },
+  {
+    "label": "SM-14: a detached ask worker that exits before ResumeAsk leaves its row minting",
+    "file": "cmd/peer/main.go",
+    "find": "\t\t_ = engage.FailAskStart(registryRoot, engagementID)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/state_machines_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskWorker_EarlyExitTerminalizesTheRow"
+    ]
+  },
+  {
+    "label": "SM-14: reaping an abandoned row's worktree leaves the row claiming to be in flight",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\t\tif r.State == registry.StateMinting || r.State == registry.StateInvoking {\n\t\t\tr.State = registry.StateError",
+    "replace": "\t\tif false {\n\t\t\tr.State = registry.StateError",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/state_machines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapEngagementWorktrees_AbandonedRowIsTerminalizedWhenReaped"
+    ]
+  },
+  {
+    "label": "SM-15: the multi-ask wait ignores abandonment, so a seat with no deadline polls a dead child forever",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "\t\t\tif askChildAbandoned(registryRoot, row) {",
+    "replace": "\t\t\tif false && askChildAbandoned(registryRoot, row) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/state_machines_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMultiAskWait_ReturnsOnAbandonedChildWithNoDeadline"
+    ]
+  },
+  {
+    "label": "SM-16: one unreadable workflow boundary row aborts the whole sweep again",
+    "file": "internal/peer/reaper/reaper.go",
+    "find": "\t\t\tresult.Errors = append(result.Errors, WorkflowSweepError{EngagementID: entry.EngagementID, Err: fmt.Sprintf(\"load: %v\", err)})\n\t\t\tcontinue",
+    "replace": "\t\t\treturn nil, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/state_machines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepWorkflowBoundaries_OneUnreadableRowDoesNotAbortThePass"
+    ]
+  },
+  {
+    "label": "SM-1 (reaper half): the dead-claimant rung stops re-checking state and claim under the lock, so a parent its claimant already decided is overwritten to error",
+    "file": "internal/peer/reaper/parent.go",
+    "find": "if p.State != registry.StateInvoking || p.GateClaimedBy == nil || *p.GateClaimedBy != claimedBy",
+    "replace": "if false && p.State != registry.StateInvoking || p.GateClaimedBy == nil || *p.GateClaimedBy != claimedBy",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/parent_sweep_race_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestParentSweep_StepTwoNeverOverwritesADecidedParent"
+    ]
+  },
+  {
+    "label": "SM-8: the worktree reap stops reserving the row as measured, so a nudge admitted mid-inspect has its worktree destroyed under a running provider",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if r.State != snapState || r.Turns != snapTurns || r.Workdir == nil || *r.Workdir != snapWorkdir {",
+    "replace": "if false && (r.State != snapState || r.Turns != snapTurns || r.Workdir == nil || *r.Workdir != snapWorkdir) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/worktree_reap_race_unix_test.go",
+      "internal/peer/reaper/export_hook_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestWorktreeReap_NudgeAdmittedMidInspectKeepsTheWorktree"
+    ]
+  },
+  {
+    "label": "SM-6: a provider-pid callback after Stop rewrites the released lease, naming another engagement's provider for peer hire kill to signal",
+    "file": "internal/peer/supervisor/supervisor.go",
+    "find": "\ts.mu.Lock()\n\tif s.stopped {\n\t\ts.mu.Unlock()\n\t\treturn\n\t}\n\tp := pid",
+    "replace": "\ts.mu.Lock()\n\tif false && s.stopped {\n\t\ts.mu.Unlock()\n\t\treturn\n\t}\n\tp := pid",
+    "runner": "go",
+    "specs": [
+      "internal/peer/supervisor/stop_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/supervisor.TestSetProviderPidAfterStopDoesNotRecreateLease"
+    ]
+  },
+  {
+    "label": "error rows are terminal even though eligible engagements can resume",
+    "file": "internal/peer/registry/registry.go",
+    "find": "return s == StateIdle || s == StateError || s == StateRetired",
+    "replace": "return s == StateIdle || s == StateRetired",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/registry_test.go",
+      "internal/peer/engage/hire_redispatch_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStateTerminal"
+    ]
+  },
+  {
+    "label": "ask plan uses the recorded high-water after wall time steps back",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "if high.After(effective) {",
+    "replace": "if high.After(effective) && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_plan_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskPlan_MintsAfterClockStepBack"
+    ]
+  },
+  {
+    "label": "ask plan refuses a row timestamp beyond both current time and the admission high-water mark",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "at, err := parseStamp(r.CreatedAt)\n\t\tif err != nil || at.After(effective) {",
+    "replace": "at, err := parseStamp(r.CreatedAt)\n\t\tif err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_plan_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskPlan_RejectsRowBeyondAdmissionHighWater"
+    ]
+  }
+]

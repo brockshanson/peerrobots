@@ -1,0 +1,54 @@
+[
+  {
+    "label": "Wave F F5: installed version mismatch must visibly disclose honor claims and the measured-copy remedy.",
+    "file": "internal/peer/driver/gemini/setupstatus.go",
+    "find": "} else if d.Drifted {",
+    "replace": "} else if false { // deliberate missing downgrade disclosure",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/setupstatus_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetupAgyDisclosure/newer"
+    ]
+  },
+  {
+    "label": "Wave F F5: setup detection must consume the shared agy disclosure rather than hiding the resolved status.",
+    "file": "internal/peer/setup/detect.go",
+    "find": "h.CommandPath, h.Version = path, version",
+    "replace": "h.CommandPath, h.Version = path, version\n\t\tnote = \"\" // deliberate missing setup disclosure",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/agy_disclosure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestDetectAgyHonestDowngrade/newer"
+    ]
+  },
+  {
+    "label": "Wave F F5: matched agy must not claim a version downgrade; an unconditional drift warning must fail.",
+    "file": "internal/peer/driver/gemini/setupstatus.go",
+    "find": "} else if d.Drifted {",
+    "replace": "} else if true { // deliberate spurious drift disclosure",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/setupstatus_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetupAgyDisclosure/matched"
+    ]
+  },
+  {
+    "label": "Wave F F5: invalid explicit PEER_AGY_BIN refuses without consulting PATH; setup must use the shared refusal branch.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "if v := getenv(agyBinEnv); v != \"\" {",
+    "replace": "if v := getenv(agyBinEnv); false && v != \"\" { // deliberate invalid override fallback",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/setupstatus_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetupAgyAbsentAndInvalidOverride/relative-agy"
+    ]
+  }
+]

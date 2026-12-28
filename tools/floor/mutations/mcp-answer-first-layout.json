@@ -1,0 +1,15 @@
+[
+  {
+    "label": "MCP answer text must remain answer-first; restoring the receipt-first layout makes hosts lead with metadata instead of the seat's response.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\treturn answerText(kept, notice, label, receipt, model, id, int(turn), facts), nil",
+    "replace": "\treturn answerReceipt(receipt, model, id, int(turn), facts) + \"\\n\\n\" + label + \"\\n\\n\" + kept + \"\\n\\n\" + notice, nil // MUTATION: restore metadata-first text",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/presentation_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolResultsAreReadableAndStructured"
+    ]
+  }
+]

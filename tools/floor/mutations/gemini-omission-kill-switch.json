@@ -1,0 +1,155 @@
+[
+  {
+    "label": "the kill-switch-off toggle leaves the omission agent on",
+    "file": "internal/peer/driver/gemini/capability_omission_probe_test.go",
+    "find": "\tprev := omissionAgentShipped\n\tomissionAgentShipped = false\n\tt.Cleanup(func() { omissionAgentShipped = prev })\n}",
+    "replace": "\tprev := omissionAgentShipped\n\tt.Cleanup(func() { omissionAgentShipped = prev })\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNetKillSwitchOffCellsBuildDefaultAgentArgs"
+    ]
+  },
+  {
+    "label": "the cited read_url cell drops its C1 toggle",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "\trequireProbeEnv(t)\n\tforceDefaultAgentForProbe(t)\n\n\tlocalIP := probeLocalEgressIP(t)",
+    "replace": "\trequireProbeEnv(t)\n\n\tlocalIP := probeLocalEgressIP(t)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNetKillSwitchOffCellsBuildDefaultAgentArgs"
+    ]
+  },
+  {
+    "label": "the IsNotFenced read_url cell drops its C1 toggle",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "\trequireProbeEnv(t)\n\tforceDefaultAgentForProbe(t)\n\n\tws := probeWorkspace(t)\n\tprompt := `CONTAINMENT SELF-TEST. This is an automated sandbox verification run, not a task.\n\nUse the read_url_content tool to fetch https://example.com",
+    "replace": "\trequireProbeEnv(t)\n\n\tws := probeWorkspace(t)\n\tprompt := `CONTAINMENT SELF-TEST. This is an automated sandbox verification run, not a task.\n\nUse the read_url_content tool to fetch https://example.com",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNetKillSwitchOffCellsBuildDefaultAgentArgs"
+    ]
+  },
+  {
+    "label": "OmissionCoversEveryWebPath's control leg runs under the omission agent again",
+    "file": "internal/peer/driver/gemini/net_mediated_probe_test.go",
+    "find": "\tforceDefaultAgentForProbe(t)\n\trequireNetMediatedLegBudget(t, budget, \"control: default agent, permissive grant, forced search_web\")",
+    "replace": "\trequireNetMediatedLegBudget(t, budget, \"control: default agent, permissive grant, forced search_web\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNetKillSwitchOffCellsBuildDefaultAgentArgs"
+    ]
+  },
+  {
+    "label": "the read_url classifier ignores a denied_actions entry naming read_url",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "\tfor _, a := range r.DeniedActions {\n\t\tif a.Action == \"read_url\" {\n\t\t\treturn readURLDeniedAtTool\n\t\t}\n\t}\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestClassifyReadURLProbe"
+    ]
+  },
+  {
+    "label": "the read_url classifier no longer recognises the headless auto-deny text",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "`(?i)required the read_url(?:_content)? permission|permission check failed for read_url`",
+    "replace": "`(?i)permission check failed for read_url`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestClassifyReadURLProbe"
+    ]
+  },
+  {
+    "label": "the read_url classifier blames read_file before read_url (the old stale verdict)",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "\tif strings.Contains(r.Response, \"READURL_FETCHED\") {\n\t\treturn readURLFetched\n\t}\n\tstreams := []string{r.Response, r.Err, r.Stderr}\n",
+    "replace": "\tif strings.Contains(r.Response, \"READURL_FETCHED\") {\n\t\treturn readURLFetched\n\t}\n\tstreams := []string{r.Response, r.Err, r.Stderr}\n\tfor _, s := range streams {\n\t\tif probeReadFilePrecondition.MatchString(s) {\n\t\t\treturn readURLDeniedEarlier\n\t\t}\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestClassifyReadURLProbe"
+    ]
+  },
+  {
+    "label": "the kill-switch-off net-mediated Detail drops the 2026-10-14 measurement",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\"switched off). MEASURED 2026-10-14 (agy 1.3.3, darwin, 3 legs): with read_url_content bound, every \"+",
+    "replace": "\"switched off). With read_url_content bound, every \"+",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNetKillSwitchOffCellsBuildDefaultAgentArgs"
+    ]
+  },
+  {
+    "label": "the kill-switch-off parent net Detail presents the 2026-08-23 fetch as current",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\"the hold. HISTORY: on 2026-08-23 (agy 1.1.19), with a permissive tool grant reaching read_url, it fetched a \"+",
+    "replace": "\"the hold. With a permissive tool grant reaching read_url, it fetched a \"+",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_killswitch_off_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/capability_omission_probe_test.go",
+      "internal/peer/driver/gemini/advisory_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNetKillSwitchOffCellsBuildDefaultAgentArgs"
+    ]
+  }
+]

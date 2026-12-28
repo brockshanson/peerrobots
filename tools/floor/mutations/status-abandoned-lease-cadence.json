@@ -1,0 +1,41 @@
+[
+  {
+    "label": "nextCheckAfterSeconds stops special-casing an abandoned lease, so a stranded hire falls back into the idle-cadence default and polls every 15s forever",
+    "file": "internal/peer/status/version.go",
+    "find": "\t\tcase s.LeaseState == supervisor.StateAbandoned:\n",
+    "replace": "\t\tcase false && s.LeaseState == supervisor.StateAbandoned: // MUTATION: abandoned-lease clause disabled\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/abandoned_cadence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestNextCheckAfter_AbandonedLeaseContributesNoShortCadence"
+    ]
+  },
+  {
+    "label": "ack's refusal stops naming `peer hire kill <id>` as the documented way out of a stranded row",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "fmt.Errorf(\"still running; wait for it with peer wait, or stop it with peer %s kill\", r.Verb)",
+    "replace": "fmt.Errorf(\"still running; wait for it with peer wait\") // MUTATION: way-out verb dropped from the refusal",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckRefusalNamesTheWayOut"
+    ]
+  },
+  {
+    "label": "KillParentHire's force-kill write stops setting the parent row terminal, so the way-out verb ack's refusal names no longer actually retires a stranded row",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if err := terminalizeVoice(opts, events, voice.EngagementID, fmt.Sprintf(\"hire: parentless voice %s killed by operator\", voice.EngagementID)); err != nil {",
+    "replace": "if err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_stranded_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestKillParentHire_RetiresSoloStrandedRow"
+    ]
+  }
+]

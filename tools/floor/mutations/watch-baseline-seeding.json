@@ -1,0 +1,28 @@
+[
+  {
+    "label": "the baseline pass is what makes `peer watch` with no engagement-id a stream and not a pile \u2014 deleting the seeding guard replays every already-terminal row on the first poll, which is the original bug (~50 dead engagements drowning the live signal)",
+    "file": "cmd/peer/watch_cmd.go",
+    "find": "\t\t\temitted[key] = true\n\t\t\tif seeding {\n\t\t\t\tseeded++\n\t\t\t\tcontinue\n\t\t\t}\n",
+    "replace": "\t\t\temitted[key] = true\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/watch_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWatchEverythingDoesNotReplayTheBacklog"
+    ]
+  },
+  {
+    "label": "--replay is the escape hatch that keeps the fix from being satisfied by a watcher that never emits anything \u2014 ignoring the flag makes the backlog unreachable from this surface",
+    "file": "cmd/peer/watch_cmd.go",
+    "find": "\tbaseline := opts.EngagementID == \"\" && !parsed.replay\n",
+    "replace": "\tbaseline := opts.EngagementID == \"\"  // MUTATION: --replay stops being honoured\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/watch_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestBacklogSuppressionIsNotSilenceEverywhere"
+    ]
+  }
+]

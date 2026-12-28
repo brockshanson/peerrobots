@@ -1,0 +1,24 @@
+usage: peer-setup uninstall [--apply] [--reset-scope <scope>]
+                            [--receipt <path>] [--out <path>] [--force] [--json]
+
+Remove what peer-setup installed. Without --apply it only lists what would be
+removed.
+
+  --apply               remove it
+  --reset-scope <scope> bridges | mcp | all   (default: bridges)
+                          bridges  the plugin folders peer-setup installed
+                          mcp      the MCP registration; prints the edit to
+                                   make by hand
+                          all      both
+  --receipt <path>      the apply receipt to read (default: where apply
+                        writes it)
+  --out <path>          where to write this run's receipt (default: nowhere
+                        for a preview, the receipt path with --apply once
+                        everything is removed)
+  --force               also remove a folder that changed since it was
+                        installed; your edits in it are lost
+  --json                machine-readable receipt
+
+A folder the receipt does not list, or that changed since setup, is kept, and
+--apply then exits 5. On Windows, removing the last app you set up also undoes
+peer-setup windows. Never removes the peer binary or provider credentials.

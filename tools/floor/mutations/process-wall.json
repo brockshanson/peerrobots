@@ -1,0 +1,563 @@
+[
+  {
+    "label": "Landlock must be applied to the thread that starts the seat.",
+    "file": "internal/peer/driver/procwall/procwall_linux.go",
+    "find": "\tif _, _, errno := unix.Syscall(unix.SYS_LANDLOCK_RESTRICT_SELF, ruleset, 0, 0); errno != 0 {",
+    "replace": "\tif false {\n\t\tvar errno unix.Errno",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestWallHidesOtherProcessesEnvironment"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the wall must never restrict peer's main thread, or the seat could read peer's own environment.",
+    "file": "internal/peer/driver/procwall/procwall_linux.go",
+    "find": "unix.Gettid() == unix.Getpid()",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestWallNeverRestrictsTheMainThread"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the restricted thread must never go back to Go's pool.",
+    "file": "internal/peer/driver/procwall/procwall_linux.go",
+    "find": "\t\tdone <- cmd.Start()\n\t}()",
+    "replace": "\t\tdone <- cmd.Start()\n\t\truntime.UnlockOSThread()\n\t}()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestWallLeavesThisProcessUnrestricted"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Landlock ABI 1 refuses moves between folders, so it must not be chosen.",
+    "file": "internal/peer/driver/procwall/procwall_linux.go",
+    "find": "\tif abi >= 2 {\n\t\treturn landlock",
+    "replace": "\tif abi >= 1 {\n\t\treturn landlock",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestPickPrefersLandlockThenBubblewrap"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a command that is already bwrap must not start behind Landlock.",
+    "file": "internal/peer/driver/procwall/procwall_linux.go",
+    "find": "filepath.Base(cmd.Path) == \"bwrap\"",
+    "replace": "filepath.Base(cmd.Path) == \"MUTATION\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestStartLeavesBwrapAlone"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "without a wall, a Linux secrets limit must not read as enforced.",
+    "file": "internal/peer/driver/procwall/procwall.go",
+    "find": "\tif err := Check(); err != nil {",
+    "replace": "\tif err := Check(); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/claim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestClaimFollowsTheWallOnLinuxOnly"
+    ]
+  },
+  {
+    "label": "a Windows seat claims the secrets limit while a command could read a saved variable.",
+    "file": "internal/peer/driver/procwall/saved.go",
+    "find": "\tif err == nil {",
+    "replace": "\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/claim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestWindowsHoldsSecretsOnlyWhileSavedVariablesAreClosed"
+    ]
+  },
+  {
+    "label": "a turn starts under secrets: none while a command could read a saved variable.",
+    "file": "internal/peer/engage/role.go",
+    "find": "if err := savedSecrets(launcher); err != nil && secrets == \"none\" &&",
+    "replace": "if err := savedSecrets(launcher); false && err != nil && secrets == \"none\" &&",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestOpenSavedVariablesRefuseEveryTurn"
+    ]
+  },
+  {
+    "label": "a saved variable that a command could read does not refuse the turn.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "\tif len(exposed) == 0 {",
+    "replace": "\tif true || len(exposed) == 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestOnlyWhatPathNeedsStays"
+    ]
+  },
+  {
+    "label": "variables or permissions that peer could not read count as safe.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "\tif err != nil {\n\t\treturn fmt.Errorf(\"peer could not check",
+    "replace": "\tif false {\n\t\treturn fmt.Errorf(\"peer could not check",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestCheckRefusesWhatItCannotRuleOut"
+    ]
+  },
+  {
+    "label": "a capability entry on a key counts as closed.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "`^(AC|S-1-15-[0-9-]+)$`",
+    "replace": "`^(AC)$`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestCheckRefusesWhatItCannotRuleOut"
+    ]
+  },
+  {
+    "label": "peer-setup windows deletes a variable whose copy is missing.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "!ok || got.Text != v.Text || got.Expand != v.Expand",
+    "replace": "false && (!ok || got.Text != v.Text)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestMoveDeletesNothingUntilItsCopyIsSafe"
+    ]
+  },
+  {
+    "label": "peer-setup windows moves variables to a key that sandboxes can read.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "if err := r.closed(storeKey); err != nil {",
+    "replace": "if err := r.closed(storeKey); false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestMoveDeletesNothingUntilItsCopyIsSafe"
+    ]
+  },
+  {
+    "label": "peer-setup windows writes over a variable that Windows sets itself.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "taken && !ours",
+    "replace": "false && taken && !ours",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestMoveDeletesNothingUntilItsCopyIsSafe"
+    ]
+  },
+  {
+    "label": "the sign-in copy puts an old value over a newer one.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "newer && !ok {",
+    "replace": "false && newer && !ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestANewerValueWins"
+    ]
+  },
+  {
+    "label": "peer-setup windows --undo puts an old value over a newer one.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "if _, newer := find(saved, v.Name); newer {",
+    "replace": "if _, newer := find(saved, v.Name); false && newer {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestANewerValueWins"
+    ]
+  },
+  {
+    "label": "moving a variable that Path uses breaks Path.",
+    "file": "internal/peer/savedvars/savedvars.go",
+    "find": "\t\tif v.Expand {\n\t\t\tfor _, ref",
+    "replace": "\t\tif false {\n\t\t\tfor _, ref",
+    "runner": "go",
+    "specs": [
+      "internal/peer/savedvars/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestOnlyWhatPathNeedsStays"
+    ]
+  },
+  {
+    "label": "peer-setup windows must move variables only after a clear yes.",
+    "file": "cmd/peer-setup/windows_cmd.go",
+    "find": "a != \"y\" && a != \"yes\"",
+    "replace": "false && a != \"y\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/windows_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestWindowsChangesNothingWithoutAClearYes"
+    ]
+  },
+  {
+    "label": "peer-setup windows must change nothing without a terminal.",
+    "file": "cmd/peer-setup/windows_cmd.go",
+    "find": "if !windowsCanAsk() {",
+    "replace": "if false && !windowsCanAsk() {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/windows_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestWindowsChangesNothingWithoutAClearYes"
+    ]
+  },
+  {
+    "label": "peer-setup windows --dry-run must change nothing.",
+    "file": "cmd/peer-setup/windows_cmd.go",
+    "find": "\tif dryRun {",
+    "replace": "\tif false && dryRun {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/windows_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestWindowsChangesNothingWithoutAClearYes"
+    ]
+  },
+  {
+    "label": "an uninstall preview undoes peer-setup windows.",
+    "file": "internal/peer/setup/savedvars.go",
+    "find": "if err == nil && opts.Apply {",
+    "replace": "if err == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestPlanAndUninstallListTheSavedVariables"
+    ]
+  },
+  {
+    "label": "uninstalling one app undoes peer-setup windows while another still uses peer.",
+    "file": "internal/peer/setup/savedvars.go",
+    "find": "if err == nil && user != \"\" {",
+    "replace": "if false && err == nil && user != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/savedvars_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestPlanAndUninstallListTheSavedVariables"
+    ]
+  },
+  {
+    "label": "a macOS seat that runs commands must not claim the secrets limit.",
+    "file": "internal/peer/driver/procwall/procwall.go",
+    "find": "\tif platform != \"darwin\" && platform != \"windows\" ||",
+    "replace": "\tif true || platform != \"darwin\" && platform != \"windows\" ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/claim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestShellClaimIsNeverEnforcedOnMacOS"
+    ]
+  },
+  {
+    "label": "Claude must start behind the wall.",
+    "file": "internal/peer/driver/claude/runner_unix.go",
+    "find": "return procwall.Start(cmd) }",
+    "replace": "_ = procwall.Start; return cmd.Start() }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSeatStartsBehindTheProcessWall"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Claude's Linux secrets claim must follow the wall.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "return procwall.Claim(p, d.platform)",
+    "replace": "_ = procwall.Claim\n\treturn p",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/procwall_claim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestLinuxSecretsClaimNeedsTheProcessWall"
+    ]
+  },
+  {
+    "label": "a streamed Copilot run must start behind the wall.",
+    "file": "internal/peer/driver/copilot/runner.go",
+    "find": "\t\tif err := procwall.Start(cmd); err != nil {",
+    "replace": "\t\tif err := cmd.Start(); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSeatStartsBehindTheProcessWall"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a Copilot run must start behind the wall.",
+    "file": "internal/peer/driver/copilot/runner.go",
+    "find": "\t}\n\tif err := procwall.Start(cmd); err != nil {",
+    "replace": "\t}\n\tif err := cmd.Start(); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSeatStartsBehindTheProcessWall"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a Linux Gemini seat must use bwrap whenever bwrap starts.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "!guard.Reachable && err != nil {",
+    "replace": "!guard.Reachable {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxAskAlwaysUsesBwrapWhenItStarts"
+    ]
+  },
+  {
+    "label": "Gemini's Linux secrets claim must follow bwrap.",
+    "file": "internal/peer/driver/gemini/linux_userns.go",
+    "find": "if err := linuxWallCheck(); err != nil && p",
+    "replace": "if err := linuxWallCheck(); false && p",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxSecretsClaimNeedsBwrap"
+    ]
+  },
+  {
+    "label": "Gemini on macOS must not claim the secrets limit.",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\tc[fence.SlatSecrets] = procwall.ShellClaim(secretsSlat, platform, false)",
+    "replace": "\t_ = procwall.ShellClaim",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFence_ClaimsOnlyWhatWasMeasured"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a missing macOS mechanism must not make doctor call a measured Gemini unmeasured.",
+    "file": "internal/peer/driver/gemini/versioncheck.go",
+    "find": "HonorReason == fence.ReasonUnmeasured {",
+    "replace": "HonorReason != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDeriveCeilingHonorFollowsEveryGate"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "Codex on macOS must not claim the secrets limit.",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": "platform), platform, true),",
+    "replace": "platform), \"\", true),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/ceiling_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestDeriveCodexCeiling_NoModeChangeNoEnforcementUpgrade_O5"
+    ]
+  },
+  {
+    "label": "Codex's Linux secrets text must keep the measured result.",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": "\t\tp.How += \"; on Linux the commands Codex runs also cannot read your other programs' environment variables, but the Codex program itself is not stopped\"\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexUnverifiedPlatformSummaryNamesThePlatform"
+    ]
+  },
+  {
+    "label": "the known macOS secrets gap must not warn on every run.",
+    "file": "internal/peer/fence/fence.go",
+    "find": "len(honor) == 0 || OnlyKnownSecretsGap(p)",
+    "replace": "len(honor) == 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/warning_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestWarningLine_LeavesOnlyTheKnownSecretsGapToTheReceipt"
+    ]
+  },
+  {
+    "label": "an unmeasured secrets limit is not the known gap.",
+    "file": "internal/peer/fence/fence.go",
+    "find": " && p[SlatSecrets].HonorReason == ReasonUnbuilt",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/warning_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestWarningLine_LeavesOnlyTheKnownSecretsGapToTheReceipt"
+    ]
+  },
+  {
+    "label": "redirected output must still name the known gap.",
+    "file": "cmd/peer/main.go",
+    "find": "if fence.OnlyKnownSecretsGap(env.Fence) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/known_gap_output_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRedirectedReceiptNamesTheKnownSecretsGapOnce"
+    ]
+  },
+  {
+    "label": "a codex command with a read limit runs outside codex's sandbox",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\treturn nil, append(config, windowsSandboxArgs(d.platform)...), err\n",
+    "replace": "\t\treturn []string{\"--sandbox\", \"danger-full-access\"}, nil, err\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/procwall_linux_test.go",
+      "internal/peer/driver/codex/offline_lab_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexCommandsCannotReadAnotherProgram"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a codex command without a read limit runs outside codex's sandbox",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\treturn nil, append(d.profileArgs(sandbox == \"workspace-write\", files.Covered().Paths), windowsSandboxArgs(d.platform)...), nil\n",
+    "replace": "\treturn []string{\"--sandbox\", \"danger-full-access\"}, nil, nil\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/procwall_linux_test.go",
+      "internal/peer/driver/codex/offline_lab_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexCommandsCannotReadAnotherProgram"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "deleting a saved variable leaves it in the Windows registry.",
+    "file": "internal/peer/savedvars/registry_windows.go",
+    "find": "\t\terr = k.DeleteValue(name)",
+    "replace": "\t\terr = nil",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/savedvars/registry_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/savedvars.TestAKeyOfOurOwnIsWrittenReadAndClosedToSandboxes"
+    ]
+  },
+  {
+    "label": "peer-setup's Windows manifest no longer asks for no console window.",
+    "file": "tools/winmanifest/main.go",
+    "find": ">detached</consoleAllocationPolicy>",
+    "replace": ">default</consoleAllocationPolicy>",
+    "runner": "go",
+    "specs": [
+      "tools/winmanifest/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/winmanifest.TestPeerSetupCarriesTheManifest"
+    ]
+  }
+]

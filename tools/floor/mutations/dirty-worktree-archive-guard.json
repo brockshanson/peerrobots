@@ -1,0 +1,15 @@
+[
+  {
+    "label": "bypassing the dirty-worktree guard must not archive or change the preserved outcome for untracked raw evidence",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\tif st.Dirty {\n",
+    "replace": "\tif st.Dirty && false { // MUTATION: untracked worktree content no longer blocks reap\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/worktree_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapEngagementWorktrees_PreservesUntrackedEvidence"
+    ]
+  }
+]

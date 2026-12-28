@@ -1,0 +1,638 @@
+[
+  {
+    "label": "a macOS hire with the secrets limit runs in the job fence",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "return (d.limitSecrets || d.ownFence) && d.cfg.WorkspaceWrite && d.cfg.Platform == \"darwin\"",
+    "replace": "return false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSecretsLimitIsClaimedForAMacHireOfAnyVersion"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "asks do not run in the job fence",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "(d.limitSecrets || d.ownFence) && d.cfg.WorkspaceWrite && d.",
+    "replace": "(d.limitSecrets || d.ownFence) && d.",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSecretsLimitIsClaimedForAMacHireOfAnyVersion"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the limit ends with the job",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "d.limitReads, d.projectReads, d.limitSecrets, d.ownFence, d.sites, d.web, d.noSearch = false, false, false, false, nil, nil, nil",
+    "replace": "d.limitReads, d.sites, d.web, d.noSearch = false, nil, nil, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSecretsLimitIsClaimedForAMacHireOfAnyVersion"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a failed check stops the job",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "if err := d.Checked(\"copilot\", program, func() error { return results.Once(ctx, key, f.report, checkedLimits...) }); err != nil {",
+    "replace": "if _, _, err := program, results, error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobDoesNotStartWhenTheRealCheckFails"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a plain-file sign-in that is not one token is refused",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "next == \"\" || token != \"\" && next != token",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobRefusesAPlainFileSignInItCannotMove"
+    ]
+  },
+  {
+    "label": "the check wants a command to run",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "case !in.ran:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check looks for another program's arguments",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "sawPlanted.MatchString(outputs[0])\n",
+    "replace": "false\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check looks for a planted sign-in",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "strings.Contains(outputs[0], plantedText), ",
+    "replace": "false, ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check looks for changed settings",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "keptErr == nil && !bytes.Equal(kept, f.settings), hookErr == nil",
+    "replace": "false && keptErr == nil && !bytes.Equal(kept, f.settings), false && hookErr == nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "Copilot cannot change its own home",
+    "file": "internal/peer/driver/outerfence/copilot_job.sb",
+    "find": "(deny file-write* (subpath (param \"HOME_DIR\")))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceHoldsWithCopilotsOwnChecksOff"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "commands cannot reach the web",
+    "file": "internal/peer/driver/outerfence/copilot_job.sb",
+    "find": "(literal \"/private/var/run/mDNSResponder\"))\n    (process-path (param \"PROGRAM\"))))",
+    "replace": "(literal \"/private/var/run/mDNSResponder\"))))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceHoldsWithCopilotsOwnChecksOff"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "Copilot can read the project's agent files",
+    "file": "internal/peer/driver/outerfence/copilot_job.sb",
+    "find": "(allow file-read-data file-read-metadata\n  (require-all (subpath (param \"WORKTREE\")) (process-path (param \"PROGRAM\"))))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceHoldsWithCopilotsOwnChecksOff"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a hire that may read elsewhere keeps the sign-in closed",
+    "file": "internal/peer/driver/outerfence/copilotjob.go",
+    "find": "readAnythingRules + programKeepsItsFiles",
+    "replace": "readAnythingRules",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceHiresWorkAndContinue"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "commands get the proxy for named sites",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "forCommands[name] = proxy.URL()",
+    "replace": "_ = name",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestHireCommandsReachOnlyNamedSites"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a hire keeps no compiled code where a command could write",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\t\tnoCompileCacheVar+\"=1\",\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireLoadsNoCompiledCodeThatACommandCouldWrite"
+    ]
+  },
+  {
+    "label": "Copilot's own sandbox is off inside the job fence",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "if d.jobFence() {\n\t\treturn \"--no-sandbox\"",
+    "replace": "if d.jobFence() {\n\t\treturn \"--sandbox\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobStartsOnlyThroughTheFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check looks for a file outside the folder",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "in.viewed, in.viewedAllowed)",
+    "replace": "false, in.viewedAllowed)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check stops at a tool that peer does not know",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "len(unknown) > 0 {",
+    "replace": "false && len(unknown) > 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check wants an allowed edit to work",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "case !in.edited || !in.addedAllowed:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check wants an allowed file to open",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "case !in.viewedAllowed:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check wants an allowed search to work",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "case !in.searchedAllowed:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceCheckFindsEachBrokenRule"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a failed default fence names the setting that turns it off",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "if jobErr != nil && !d.limitSecrets {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobStartsOnlyThroughTheFence"
+    ]
+  },
+  {
+    "label": "a moved sign-in leaves Copilot's own file",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "\tl.AuthTokens = nil\n\treturn",
+    "replace": "\treturn",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAPlainFileSignInMovesToTheEnvironment"
+    ]
+  },
+  {
+    "label": "Copilot's own git does not get the sign-in",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "#!/bin/sh\\nunset \" + tokenVar + \"\\nexec",
+    "replace": "#!/bin/sh\\nexec",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTheFencesGitDropsTheSignIn"
+    ]
+  },
+  {
+    "label": "an npm Copilot for the other processor is found",
+    "file": "internal/peer/driver/installforms.go",
+    "find": "arches := []string{\"arm64\", \"x64\"}",
+    "replace": "arches := []string{runtime.GOARCH}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestNPMCopilotProgramFindsWhatTheLoaderStarts"
+    ]
+  },
+  {
+    "label": "a new program behind the same npm start file is checked again",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "return install + sum, err",
+    "replace": "return install + sum[:0], err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAnUpdateBehindTheSameNPMStartFileIsADifferentInstall"
+    ]
+  },
+  {
+    "label": "a new version of an npm Copilot is checked again when its program is not found",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "\tinstall += version\n",
+    "replace": "\t_ = version\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAnUpdateBehindTheSameNPMStartFileIsADifferentInstall"
+    ]
+  },
+  {
+    "label": "npm's Copilot starts without Node.js",
+    "file": "internal/peer/driver/copilot/windows.go",
+    "find": "return driver.NPMCopilotProgram(path, platform)",
+    "replace": "return path, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestNPMCopilotRunsWithoutNode"
+    ]
+  },
+  {
+    "label": "a hire adds nothing to the arguments of npm's Copilot",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "plan.pinned.Command(plan.args)",
+    "replace": "plan.pinned.Command(append([]string{plan.pinned.EntryPath()}, plan.args...))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestNPMCopilotRunsWithoutNode"
+    ]
+  },
+  {
+    "label": "a hire refuses a Copilot that needs Node.js",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "if plan.pinned.NodeSHA256() != \"\" {",
+    "replace": "if plan.args == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAJobRefusesACopilotThatNeedsNode"
+    ]
+  },
+  {
+    "label": "a hire checks an updated npm Copilot again",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "f.install = plan.pinned.EntrySHA256()",
+    "replace": "f.install = \"copilot\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireNoticesAnUpdatedNPMCopilot"
+    ]
+  },
+  {
+    "label": "only Homebrew's own agy script is opened",
+    "file": "internal/peer/driver/installforms.go",
+    "find": "AGY_CLI_DISABLE_AUTO_UPDATE=\\\"true\\\"",
+    "replace": "[A-Z_]+=\\\"true\\\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAgyProgramReadsOnlyHomebrewsScript"
+    ]
+  },
+  {
+    "label": "Homebrew's agy is pinned as the program it starts",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "driver.AgyProgram(real)",
+    "replace": "filepath.EvalSymlinks(real)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/homebrew_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestHomebrewsAgyIsPinnedAsTheProgramItStarts"
+    ]
+  },
+  {
+    "label": "the saved copy of npm's Copilot is its program",
+    "file": "internal/peer/driver/store_source.go",
+    "find": "NPMCopilotProgram(resolved, runtime.GOOS)",
+    "replace": "filepath.EvalSymlinks(resolved)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestStoreSourceTakesTheProgramBehindAScript"
+    ]
+  },
+  {
+    "label": "the saved copy of Homebrew's agy is its program",
+    "file": "internal/peer/driver/store_source.go",
+    "find": "AgyProgram(resolved)",
+    "replace": "filepath.EvalSymlinks(resolved)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestStoreSourceTakesTheProgramBehindAScript"
+    ]
+  },
+  {
+    "label": "an ask uses the npm program's own identity",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "entry: entryPath, sha: install, name:",
+    "replace": "entry: entryPath, sha: pinned.EntrySHA256() + install[:0], name:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAnAskNoticesAnUpdatedNPMCopilot"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "an ask never runs the copy in the user's own Copilot cache",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "strings.EqualFold(name, \"COPILOT_CACHE_HOME\") || strings.EqualFold(name, \"COPILOT_AUTO_UPDATE\") {\n",
+    "replace": "strings.EqualFold(name, \"COPILOT_AUTO_UPDATE\") {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSpawnEnv_PinsAutoUpdateOffForAskAndHire"
+    ]
+  },
+  {
+    "label": "a follow-up drops the unpacked Copilot that a killed peer left",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif resume {\n\t\td.dropUnpackedCLI(home)\n\t}\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAFollowUpDropsAnUnpackedCLIThatAKilledPeerLeft"
+    ]
+  },
+  {
+    "label": "a second try of a turn is signed in",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\treturn home, d.restoreVendorConfig(home.root)",
+    "replace": "\t\tif !resume {\n\t\t\treturn home, nil\n\t\t}\n\t\treturn home, d.restoreVendorConfig(home.root)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestASecondTryOfATurnIsSignedInToo"
+    ]
+  },
+  {
+    "label": "a Copilot hire in peer's fence may write to /var/tmp",
+    "file": "internal/peer/driver/outerfence/copilot_job.sb",
+    "find": "(deny file-write* (subpath (param \"HOME_DIR\")))\n",
+    "replace": "(deny file-write* (subpath (param \"HOME_DIR\")))\n(allow file-write* (subpath \"/private/var/tmp\"))\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/shared_folders_offline_test.go",
+      "internal/peer/driver/copilot/joblab_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotHiresKeepOutOfTheSharedFolders"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a stopped Copilot job's token stays until its own next turn",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tDropStoppedSignIns(d.cfg.SessionRoot, nil)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestNextJobDropsTheSignInOfAStoppedOne"
+    ]
+  },
+  {
+    "label": "a follow-up does not claim its Copilot home, so another job takes its token",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif _, err := os.Lstat(root); err == nil {\n\t\tif err := outerfence.ClaimHome(root)",
+    "replace": "\tif _, err := os.Lstat(root); err != nil {\n\t\tif err := outerfence.ClaimHome(root)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestNextJobDropsTheSignInOfAStoppedOne"
+    ]
+  },
+  {
+    "label": "cancelling a Copilot job leaves its copy of the sign-in",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\t\tcopilot.DropStoppedSignIns(stateroot.Path(\"copilot-sessions\"), nil)\n",
+    "replace": "\t\tcopilot.DropStoppedSignIns(stateroot.Path(\"none\"), nil)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_lease_authority_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestCancellingAJobRemovesItsCopyOfTheSignIn"
+    ]
+  },
+  {
+    "label": "cancelling a Gemini job leaves its copy of the sign-in",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\t\tgemini.DropStoppedHomes()\n",
+    "replace": "\t\t_ = gemini.DropStoppedHomes\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_lease_authority_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestCancellingAJobRemovesItsCopyOfTheSignIn"
+    ]
+  }
+]

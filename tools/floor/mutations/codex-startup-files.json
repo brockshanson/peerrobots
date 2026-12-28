@@ -1,0 +1,54 @@
+[
+  {
+    "label": "zsh commands must not read ~/.zshenv, which can export an API key.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\t\"-c\", `shell_environment_policy.set.ZDOTDIR=\"/dev/null\"`,\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_AdminRequirementsRetainedBySeatArgv"
+    ]
+  },
+  {
+    "label": "Codex commands must not run in a login shell, which loads exported API keys.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\t\"-c\", \"allow_login_shell=false\",\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestResume_AdminRequirementsRetainedBySeatArgv"
+    ]
+  },
+  {
+    "label": "Debian's bash must not load ~/.bashrc for a Codex command started on a socket.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\t\"-c\", `shell_environment_policy.set.SHLVL=\"1\"`,\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_AdminRequirementsRetainedBySeatArgv"
+    ]
+  },
+  {
+    "label": "the startup-file probe must not pass when Codex could not start the commands it judges.",
+    "file": "internal/peer/driver/codex/startup_files_probe_test.go",
+    "find": "return strings.Count(outputs, \"RAN\") >= calls-1",
+    "replace": "return true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/startup_files_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestStartupFileProbeNeedsCommandsThatRan"
+    ]
+  }
+]

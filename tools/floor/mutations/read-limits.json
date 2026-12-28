@@ -1,0 +1,203 @@
+[
+ {
+  "label": "a limited codex turn on macOS refuses everything it was not given",
+  "file": "internal/peer/driver/codex/readlimit.go",
+  "find": "extends=\":workspace\",`, append(rules, `\":root\"=\"deny\"`, ",
+  "replace": "extends=\":workspace\",`, append(rules, /* MUTATION */ ",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/readlimit_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOpensOnlyTheJobAndItsTools"
+  ]
+ },
+ {
+  "label": "a codex grant inside a hidden place is dropped",
+  "file": "internal/peer/driver/codex/readlimit.go",
+  "find": "!seen[place] && files.Holds(place) == \"\"",
+  "replace": "!seen[place] /* MUTATION */",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/readlimit_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOpensOnlyTheJobAndItsTools"
+  ]
+ },
+ {
+  "label": "a limited copilot ask opens its own folder, not the disk",
+  "file": "internal/peer/driver/copilot/copilot.go",
+  "find": "readonly = append([]string{folder}, d.windowsPackages()...)",
+  "replace": "_ = folder // MUTATION",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/copilot/readlimit_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALimitedTurnOpensOnlyTheJobAndItsTools"
+  ]
+ },
+ {
+  "label": "copilot does not open tool folders and caches on its own",
+  "file": "internal/peer/driver/copilot/copilot.go",
+  "find": "\"allowDevToolAccess\": false",
+  "replace": "\"allowDevToolAccess\": true /* MUTATION */",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/copilot/readlimit_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireFindsItsGoModules"
+  ]
+ },
+ {
+  "label": "git in a limited copilot turn skips the system config it cannot read",
+  "file": "internal/peer/driver/copilot/readlimit.go",
+  "find": "env = append(env, \"GIT_CONFIG_NOSYSTEM=1\")",
+  "replace": "_ = env // MUTATION",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/copilot/readlimit_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALimitedTurnTellsGitToSkipTheSystemConfig"
+  ]
+ },
+ {
+  "label": "an install folder directly in the home folder can hold a sign-in",
+  "file": "internal/peer/driver/jobplaces/jobplaces.go",
+  "find": "filepath.IsLocal(below) && filepath.Dir(below) == \".\"",
+  "replace": "false && filepath.IsLocal(below) /* MUTATION */",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/jobplaces/jobplaces_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestToolsLeaveOutFoldersThatHoldSignIns"
+  ]
+ },
+ {
+  "label": "what stays closed is mounted after the writable job folder",
+  "file": "internal/peer/driver/outerfence/linuxview.go",
+  "find": "for _, p := range append(slices.Clone(view.Pinned), program) {",
+  "replace": "for _, p := range append(slices.Clone(view.Pinned[:0]), program) { // MUTATION",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/outerfence/outerfence_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestLinuxViewArgvMountsWritableBeforeWhatStaysClosed"
+  ]
+ },
+ {
+  "label": "the linux view also shows the home folder",
+  "file": "internal/peer/driver/outerfence/linuxview.go",
+  "find": "\"--tmpfs\", \"/tmp\", \"--unshare-pid\"",
+  "replace": "\"--tmpfs\", \"/tmp\", \"--ro-bind\", os.Getenv(\"HOME\"), os.Getenv(\"HOME\") /* MUTATION */, \"--unshare-pid\"",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/gemini/linuxview_linux_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheLinuxViewHoldsOnlyTheJob"
+  ],
+  "goos": [
+   "linux"
+  ]
+ },
+ {
+  "label": "the linux view shows only the modules the job lists",
+  "file": "internal/peer/driver/gemini/linuxview.go",
+  "find": "jobplaces.Existing(slices.Clone(open.modules))",
+  "replace": "[]string{cache} /* MUTATION */",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/gemini/linuxview_linux_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheLinuxViewHoldsOnlyTheJob"
+  ],
+  "goos": [
+   "linux"
+  ]
+ },
+ {
+  "label": "a Claude rule names a Windows drive the way Claude reads it",
+  "file": "internal/peer/driver/claude/sandbox.go",
+  "find": "p = \"/\" + strings.ToLower(p[:1]) + p[2:]",
+  "replace": "p = strings.TrimSpace(p) // MUTATION",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/claude/hidden_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWindowsRulesNameTheDriveAsAFolder"
+  ]
+ },
+ {
+  "label": "a limited Codex turn on Windows cannot read ProgramData",
+  "file": "internal/peer/driver/codex/readlimit.go",
+  "find": "d.targetPlatform() == \"windows\" && filepath.IsAbs(shared)",
+  "replace": "false && filepath.IsAbs(shared) /* MUTATION */",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/readlimit_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOpensOnlyTheJobAndItsTools"
+  ]
+ },
+ {
+  "label": "a limited Gemini run on Windows keeps agy's own rules closed",
+  "file": "internal/peer/driver/gemini/readlimit.go",
+  "find": "\tcase !verdict.Verified:\n\t\treturn fenceVerdict{Reason: \"the read limit is not in place: \"",
+  "replace": "\tcase false: // MUTATION\n\t\treturn fenceVerdict{Reason: \"the read limit is not in place: \"",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/gemini/windows_limit_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestWindowsHoldsTheReadLimitWithAgysOwnRules"
+  ]
+ },
+ {
+  "label": "a limited Gemini run on Windows needs the measured agy",
+  "file": "internal/peer/driver/gemini/readlimit.go",
+  "find": ".Installed != agyReadsMeasuredWindows:",
+  "replace": ".Installed == \"\": // MUTATION",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/gemini/windows_limit_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestWindowsHoldsTheReadLimitWithAgysOwnRules"
+  ]
+ },
+ {
+  "label": "a Windows Copilot ask runs in the sandbox",
+  "file": "internal/peer/driver/copilot/copilot.go",
+  "find": "return !d.cfg.WorkspaceWrite && (d.limitReads || d.cfg.Hidden != nil)",
+  "replace": "return false // MUTATION",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/copilot/hidden_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAskUsesTheSandboxOnlyWhereItCanStart"
+  ]
+ },
+ {
+  "label": "a Windows Copilot hire gets no launch",
+  "file": "internal/peer/driver/copilot/hire.go",
+  "find": "\t\tif !d.cfg.WorkspaceWrite {\n\t\t\treturn hireSpawn{path: executable",
+  "replace": "\t\tif true { // MUTATION\n\t\t\treturn hireSpawn{path: executable",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/copilot/hidden_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestWindowsAskOpensItsFolderAndCopilotsPackages"
+  ]
+ }
+]

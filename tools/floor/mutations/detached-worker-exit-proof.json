@@ -1,0 +1,32 @@
+[
+  {
+    "label": "lease release is mistaken for detached worker exit",
+    "file": "cmd/peer/main.go",
+    "find": "func runDetachedWorkerExitHook(engagementID string) {\n\tif detachedWorkerExitHook != nil {\n\t\tdetachedWorkerExitHook(engagementID)\n\t}\n}\n",
+    "replace": "func runDetachedWorkerExitHook(engagementID string) {\n\t_ = engagementID // MUTATION: no worker-exit receipt after final writes\n}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/detach_cmd_test.go",
+      "cmd/peer/ask_timeout_test.go",
+      "cmd/peer/brief_input_test.go",
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskDetach_ReexecsWorkerAfterParentExits",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskTimeout_FastSeatAnswersLikeSynchronousAsk",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskDetachBriefFileFrozen",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_N1",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_N3",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_MidFanOutSpawnFailure"
+    ]
+  },
+  {
+    "label": "Windows detached workers get a hidden console, not none",
+    "file": "cmd/peer/detach_flags.go",
+    "find": "\tflags := uint32(winCreateNewProcessGroup | winCreateNoWindow)\n",
+    "replace": "\tflags := uint32(winCreateNewProcessGroup | winDetachedProcess) // MUTATION: console-less worker\n",
+    "runner": "go",
+    "specs": ["cmd/peer/detach_flags_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestDetachFlagsGiveWindowsWorkersAHiddenConsole"]
+  }
+]

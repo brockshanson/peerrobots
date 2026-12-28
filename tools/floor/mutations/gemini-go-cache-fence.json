@@ -1,0 +1,15 @@
+[
+  {
+    "label": "workspace Go caches must keep GOCACHE on the driver-authored build-cache path",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\t\tout = append(out, \"GOCACHE=\"+goBuildDir, \"GOTMPDIR=\"+goTmpDir)\n",
+    "replace": "\t\t\tout = append(out, \"GOCACHE=\"+goTmpDir, \"GOTMPDIR=\"+goTmpDir); _ = goBuildDir // MUTATION: send GOCACHE to Go's temporary directory\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetLinuxTmpDir"
+    ]
+  }
+]

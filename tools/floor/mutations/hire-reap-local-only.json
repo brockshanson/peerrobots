@@ -1,0 +1,15 @@
+[
+  {
+    "label": "runReap must actually wire PEER_HIRE_NO_BEAD into ParentSweepOptions.LocalOnly -- without it a local-only reap run silently keeps shared-ledger access and can terminalize a tracked parent it has no business touching.",
+    "file": "cmd/peer/reap_cmd.go",
+    "find": "Bead: bead.CLIRunner{}, LocalOnly: getenv(\"PEER_HIRE_NO_BEAD\") == \"1\",",
+    "replace": "Bead: bead.CLIRunner{}, LocalOnly: false, // MUTATION: PEER_HIRE_NO_BEAD never reaches LocalOnly",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireReap_LocalOnlyReapPreservesTrackedParent"
+    ]
+  }
+]

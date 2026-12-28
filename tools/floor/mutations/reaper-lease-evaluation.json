@@ -1,0 +1,15 @@
+[
+  {
+    "label": "reapOne stops consulting the lease evaluation and always treats an invoking row as still in flight, so an abandoned-lease worktree is never reaped",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\t\tif leaseState != supervisor.StateAbandoned {\n",
+    "replace": "\t\tif true { // MUTATION: lease evaluation ignored, always skip\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/worktree_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapEngagementWorktrees_ReapsInvokingWithAbandonedLease"
+    ]
+  }
+]

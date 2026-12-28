@@ -1,0 +1,28 @@
+[
+  {
+    "label": "F1 review repair: ask worker reexec uses current absolute executable independently of relative invocation and worker cwd",
+    "file": "cmd/peer/main.go",
+    "find": "exec.Command(executable, \"__ask-worker\", engagementID)",
+    "replace": "exec.Command(os.Args[0], \"__ask-worker\", engagementID)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/worker_executable_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRelativePeerDetachedAskLifecycle"
+    ]
+  },
+  {
+    "label": "F1 review repair: hire worker reexec uses current absolute executable independently of relative invocation and worker cwd",
+    "file": "cmd/peer/main.go",
+    "find": "exec.Command(executable, \"__hire-worker\", engagementID)",
+    "replace": "exec.Command(os.Args[0], \"__hire-worker\", engagementID)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/worker_executable_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireWorkerExecutableIsAbsolute"
+    ]
+  }
+]

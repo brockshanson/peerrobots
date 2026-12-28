@@ -1,0 +1,278 @@
+# peer
+
+`peer` gets you a second opinion from another vendor's coding agent, or from
+several at once. Run it yourself, or let the agent you're working in run it. It works
+with Codex, Claude, Gemini and GitHub Copilot.
+
+- **Ask one agent, or a panel.** Each answers without seeing the others, so you
+  can see where they agree and where they don't.
+- **Hire one to write code.** It works in its own Git worktree, and nothing
+  reaches your branch until you approve a preview.
+- **Check what happened.** Every run is saved with the model that answered, the
+  tokens it used and the limits it ran under.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="demos/out/hero-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="demos/out/hero-light.gif">
+  <img src="demos/out/hero-light.gif" width="960" alt="A Claude Code session asks Codex to review cart.go through peer ask. Codex finds two bugs. Later, peer status lists the review and peer result shows it again.">
+</picture>
+
+## Quick start
+
+peer uses the agents you already have installed and signed in. You need at least one of
+Codex (`codex`), Claude Code (`claude`), Google Antigravity (`agy`, called `gemini` in
+peer) or GitHub Copilot (`copilot`).
+
+1. **Install peer** on macOS, Linux or WSL2:
+
+   ```sh
+   curl -fsSLO https://github.com/brockshanson/peerrobots/releases/download/v1.0.0/install.sh
+   bash install.sh
+   export PATH="$HOME/.local/bin:$PATH"
+   ```
+
+   Add the last line to your shell profile to keep `peer` on your `PATH`.
+
+2. **Set up the sandbox.** peer uses your system's sandbox to limit what an agent can
+   read and change.
+
+   - **macOS:** peer uses Seatbelt, which is built in. There's nothing to install.
+   - **Linux and WSL2:** peer uses `bubblewrap`, and `claude` also needs `socat`. On
+     Ubuntu and Debian, run `peer-setup ubuntu`. It installs both and adds the AppArmor
+     permission that newer Ubuntu versions require, and it asks first. On other
+     distributions, install the two packages yourself.
+   - **Windows:** use WSL2. Native Windows isn't supported in v1.0.0.
+
+3. **Check that you're ready.** `peer doctor` finds your agents, looks for their sign-ins,
+   and checks that the sandbox blocks what it should. It prints the fix for anything
+   that isn't ready. It makes no model call and can take two minutes.
+
+   ```sh
+   peer doctor
+   ```
+
+4. **Ask for a code review.** You choose the agent, the question and the commits.
+   `--review` takes a Git revision and sends the agent everything committed since then,
+   as a diff and the full changed files. The agent can also open the rest of your
+   project to see how that code is used. It can't change your files.
+
+   What an agent reads goes to its vendor and counts toward your usage there. peer
+   saves an unredacted record of each run in `.peerrobots/`, inside your project.
+
+   For example, this asks Codex to review your last commit:
+
+   ```sh
+   peer ask codex "Review this change for bugs. Two findings maximum." --review HEAD~1
+   ```
+
+   Replace `codex` with any agent you have, or list several to get a separate review
+   from each:
+
+   ```sh
+   peer ask codex,claude "Review this change for bugs. Two findings maximum." --review HEAD~1
+   ```
+
+   In a terminal, a panel looks like this:
+
+   ```
+   panel  2 voices                                             done  v2f5bx
+
+   codex  gpt-5.6-terra  34s                                   done  9hc6se
+   ────────────────────────────────────────────────────────────────────────
+   1. High: retry.go:12 returns nil when the call fails, so your caller
+      sees a success.
+   2. Low: retry.go:17 still sleeps after the last attempt.
+   ────────────────────────────────────────────────────────────────────────
+
+   claude  claude-opus-5-6, asked opus  12s                    done  eh0k90
+   ────────────────────────────────────────────────────────────────────────
+   1. High: the error check on retry.go:12 is inverted. Failures return
+      nil, and successes are retried.
+   2. High: retry.go:11 allows one more attempt than you asked for.
+   ────────────────────────────────────────────────────────────────────────
+
+   total  130,756 tokens  $0.0590 list
+   again  peer result v2f5bx
+   ```
+
+   `list` is what the tokens would cost at the public price, not a charge.
+
+## Ask
+
+`peer ask` starts an agent with your question as its prompt and
+[limits on what it can touch](#what-a-seat-can-touch). The agent reads the code it
+needs, answers and exits. peer prints the answer and saves it.
+
+```sh
+peer ask codex "Is the lock in cache.go held across the callback?"
+```
+
+The agent gets your question and what you attach, not your current conversation. To
+send more than the question:
+
+| Add | To send |
+|---|---|
+| `--attach cache.go` | a copy of one file |
+| `--review main` | the diff of your branch since `main`, and the files it changed |
+| `--context design.md` | notes or a spec, as part of the question |
+
+**To ask a panel,** list several agents. With `--synthesize`, one more agent combines the
+answers and keeps the points they disagree on:
+
+```sh
+peer ask codex,gemini "Which of these designs fails first?" --context design.md --synthesize claude
+```
+
+**To choose a model** when you ask one agent, add `--model`, such as
+`--model gpt-5.6-luna` for `codex`. `peer help seats` lists the defaults.
+
+Every answer has an id, which you can use to continue the session or read the answer
+again:
+
+```sh
+peer nudge <id> "What if the callback panics?"
+peer result <id>
+peer status --all    # list every run, with its id
+```
+
+After a panel, use the id beside one agent's name to continue with that agent.
+[More you can do from a terminal](docs/guides/standalone.md)
+
+## Hire
+
+`peer hire` gives an agent a coding task to finish on its own. peer creates a branch
+and a Git worktree from your last commit. The agent edits files and runs commands
+there, and peer commits the result to that branch. Your own checkout stays as it is
+until you land the work.
+
+```sh
+peer hire codex "Fix the failing retry test. Change nothing else."
+peer hire harvest <id>                    # see each attempt and the size of its change
+peer hire harvest <id> --diff-voice <id>  # read the diff
+peer hire land <id> --preview             # see what would land, and get a preview id
+peer hire land <id> --apply <preview-id>  # fast-forward your branch; never pushes
+```
+
+To compare attempts, sign in to `claude` and add `--voices 3 --detach`. peer prints one id
+for all three and returns while they work, so run `peer wait <id>` first. Three copies do
+the same task in separate worktrees, and Claude picks one from their written reports.
+Claude doesn't read the code, so read the diffs before you land one: `--diff-voice` takes
+the id beside an attempt. With a single copy, both ids are the same.
+
+Hires need Git 2.40 or newer. A `codex` or `copilot` hire can also read files outside
+your project unless you [set a limit](#what-a-seat-can-touch).
+
+## Use it from your agent
+
+Any agent that can run shell commands can run `peer` for you. peer also has an
+integration for each of these apps. How you set them up may change after v1.0.0:
+
+| App | What it adds | How you ask |
+|---|---|---|
+| [Claude Code](docs/guides/claude-code.md) | slash commands and MCP tools | `/peer:ask codex "Is this retry loop safe?"` |
+| [Codex](docs/guides/codex.md) | a skill | "Ask Claude for a second opinion on `retry.go`." |
+| [Claude Desktop](docs/guides/claude-desktop.md) | MCP tools | "Ask Codex for a second opinion on this plan." |
+
+If your agent runs commands in its own sandbox, it may need your approval to run
+`peer`. For scripts, `--json` prints a [stable format](docs/reference/json-output.md).
+
+## Seats
+
+A seat is an agent that peer can run. peer starts the vendor's own CLI, as you
+installed it, with the account you signed in to there. It never reads an API key.
+
+| Seat | Agent | Ask | Hire |
+|---|---|---|---|
+| `codex` | OpenAI Codex | yes | yes |
+| `claude` | Anthropic Claude Code | yes | no |
+| `gemini` | Google Antigravity (`agy`) | yes | yes |
+| `copilot` | GitHub Copilot | yes | yes |
+
+[Notes on each agent](docs/install.md#seat-notes)
+
+## What a seat can touch
+
+| Job | Can read | Can write | Can connect to |
+|---|---|---|---|
+| Ask | your project | a scratch folder | its vendor |
+| Hire: `gemini` | its worktree and Git history | its worktree | its vendor |
+| Hire: `codex`, `copilot` | any file your account can, except known credentials | its worktree | its vendor |
+
+peer writes these limits as sandbox and permission rules before the agent starts.
+Commands that an agent runs are held by Seatbelt on macOS and `bubblewrap` on Linux.
+`claude` gets tools for reading files and no shell. `peer help seats --why` shows what
+is enforced for each agent on your computer.
+
+- **Credentials in your home folder:** the rules deny a built-in list of paths,
+  including `~/.ssh`, `~/.aws`, `~/.netrc`, keychains and browser profiles. You can
+  change [the list](docs/reference/roles.md#hidden-credential-files) in `policy.yaml`.
+- **Credentials in your project:** before each ask, peer looks for files such as
+  `.env`, private keys and an `.npmrc` with a token, and denies those too. It can't
+  spot a password in ordinary code. A hire can read any file you have committed.
+- **Environment variables:** the agent starts with a short allowlist, so tokens you
+  exported in your shell aren't passed on.
+- **Nothing is redacted:** the local record of every run in `.peerrobots/` can hold
+  prompts, code and credentials. peer adds a `.gitignore` there. Never commit
+  `.peerrobots/` or attach it to an issue.
+
+**A `codex` or `copilot` hire can read outside its worktree until you set a limit.**
+To keep every seat to its own folder, save this as `policy.yaml`:
+
+```yaml
+read: worktree
+```
+
+It goes in `~/Library/Application Support/peerrobots/` on macOS, or
+`~/.config/peerrobots/` on Linux and WSL2. Asks then see only what you attach.
+
+To let a seat search the web, add `--role researcher`. Because a search can send out
+anything the agent has read, that role also sees only what you attach.
+
+[Roles and policy](docs/reference/roles.md) covers writing your own roles, reaching
+sites you name, and how each limit works on each system.
+[Provider data retention](docs/reference/provider-data-retention.md) covers what each
+vendor keeps.
+
+## Install options
+
+`install.sh` puts `peer` and `peer-setup` in `~/.local/bin`. It checks the download
+against the release's checksums, and their signature if you have `ssh-keygen`.
+
+- [Install from downloaded files](docs/install.md)
+- [Verify a download yourself](docs/verify-a-download.md)
+- [Remove peer](docs/uninstall.md)
+
+<details>
+<summary>Build from source</summary>
+
+You need Go 1.26 or newer and git.
+
+```sh
+git clone https://github.com/brockshanson/peerrobots.git peer
+cd peer
+git checkout v1.0.0
+export PATH="$HOME/.local/bin:$PATH"
+make install
+peer version
+```
+
+Expected receipt (the commit, platform and Go version vary):
+
+```
+peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.0.0, <release commit>)
+peer v1.0.0 (<release commit>, clean) <os>/<arch> go<version>
+```
+
+</details>
+
+## More
+
+- [Track hires in a shared Beads issue ledger](docs/guides/tracked-work.md)
+- [What is stable and what is experimental](docs/reference/capabilities.md)
+- [Report a security problem](SECURITY.md)
+- [Development and tests](TESTING.md) and
+  [release builds](docs/reference/build-and-release.md)
+
+## License
+
+Copyright (c) 2026 Brock Hanson. Released under the MIT license; see [LICENSE](LICENSE).

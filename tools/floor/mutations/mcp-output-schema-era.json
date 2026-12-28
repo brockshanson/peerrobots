@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the modern-era tools/list omits outputSchema (served as resources instead); keeping it inline restores the ~90% schema weight hosts have choked on.",
+    "file": "internal/peer/mcpserver/output_schema_resource.go",
+    "find": "\t\t\tt.OutputSchema = nil\n",
+    "replace": "\t\t\t// MUTATION: keep the inline outputSchema\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/output_schema_resource_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernToolsListOmitsOutputSchemaAndHalves"
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "prepareAsk must stamp its event writer with the resolved delegation id before any engagement_started/lease_renewed/engagement_captured line is appended — omitting it silently drops delegation_id from every ask event",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\tevents, err := pevent.NewWriter(opts.LogDir, opts.SessionID, opts.RunID)\n\tif err != nil {\n\t\treturn AskOptions{}, nil, nil, nil, fmt.Errorf(\"engage: open event writer: %w\", err)\n\t}\n\tevents.SetWriterDelegationID(delegationID)",
+    "replace": "\tevents, err := pevent.NewWriter(opts.LogDir, opts.SessionID, opts.RunID)\n\tif err != nil {\n\t\treturn AskOptions{}, nil, nil, nil, fmt.Errorf(\"engage: open event writer: %w\", err)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_EveryEventCarriesDelegationID"
+    ]
+  }
+]

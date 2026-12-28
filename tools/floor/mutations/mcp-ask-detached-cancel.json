@@ -1,0 +1,28 @@
+[
+  {
+    "label": "detachedCancel: the --detach child must run outside the request's cancel; a cancel delivered to it would SIGKILL the child while it mints state.",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\tout, diag, err := s.cfg.RunCLI(context.WithoutCancel(ctx), detachArgv)\n",
+    "replace": "\tout, diag, err := s.cfg.RunCLI(ctx, detachArgv) // MUTATION: deliver the cancel to --detach\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRun_CancelDuringDetachIsLatchedThenKills"
+    ]
+  },
+  {
+    "label": "detachedCancel: a cancel during the wait must stop the turn with peer ask kill; returning without the kill leaves the seat spending quota.",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\tif s.cancelledByClient(ctx) {\n\t\ts.CancelAsk(id)\n",
+    "replace": "\tif s.cancelledByClient(ctx) { // MUTATION: no kill\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRun_CancelDuringWaitKillsTheTurn"
+    ]
+  }
+]

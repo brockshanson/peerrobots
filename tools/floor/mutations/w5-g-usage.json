@@ -1,0 +1,158 @@
+[
+  {
+    "label": "Claude stream usage must retain later cumulative readings as per-turn snapshots",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "metrics := m.messageUsageSnapshot(rec.Message.ID, rec.Message.Usage)",
+    "replace": "var metrics map[string]interface{}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeMapper_UsageSnapshotsMatchFixture"
+    ]
+  },
+  {
+    "label": "Copilot checkpoint frames must preserve the reported nano-credit counter",
+    "file": "internal/peer/driver/copilot/telemetry.go",
+    "find": "metrics[\"nano_aiu\"] = *data.TotalNanoAIU",
+    "replace": "metrics[\"nano_aiu\"] = int64(0)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTelemetryMapper_MapsUsageCheckpoint"
+    ]
+  },
+  {
+    "label": "Copilot checkpoint telemetry must not emit an invalid turn zero",
+    "file": "internal/peer/driver/copilot/telemetry.go",
+    "find": "mapper := &telemetryMapper{blobRoot: blobRoot, pending: map[string]string{}, turn: 1}",
+    "replace": "mapper := &telemetryMapper{blobRoot: blobRoot, pending: map[string]string{}, turn: turn}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTelemetryMapper_UsageCheckpointDefaultsInvalidTurnToOne"
+    ]
+  },
+  {
+    "label": "Claude streamed usage must carry the engagement's resumed turn",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "mapper.setTurn(e.Turn)",
+    "replace": "mapper.setTurn(1)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeDriver_OptInInvokeResumeAndOff"
+    ]
+  },
+  {
+    "label": "Status must retain the latest Copilot session checkpoint rather than discard it",
+    "file": "internal/peer/status/query.go",
+    "find": "u.checkpoint = &r",
+    "replace": "u.checkpoint = nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/running_usage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestRunningUsage_CheckpointLatestAcrossResumedTurns"
+    ]
+  },
+  {
+    "label": "Status must select a Copilot checkpoint by greatest turn then timestamp, not event-file order",
+    "file": "internal/peer/status/query.go",
+    "find": "if !u.checkpointIsNewer(turn, asOf) {",
+    "replace": "if u.checkpoint != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/running_usage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestRunningUsage_CheckpointUsesGreatestTurnThenTimestamp"
+    ]
+  },
+  {
+    "label": "Status must preserve Claude's stream source while reducing cumulative snapshots",
+    "file": "internal/peer/status/boundary.go",
+    "find": "case \"rollout\", \"stream\", \"turn_completed\", \"checkpoint\":",
+    "replace": "case \"rollout\", \"turn_completed\", \"checkpoint\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/running_usage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestRunningUsage_ClaudeStreamSnapshotsLatestWin"
+    ]
+  },
+  {
+    "label": "The receipt prints the recorded token total",
+    "file": "cmd/peer/receipt_cmd.go",
+    "find": "\t\tadd(\"total\", groupDigits(*r.Cost.Tokens)+\" tokens\")\n",
+    "replace": "\t\t_ = groupDigits // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/receipt_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReceiptNeverOpensTheResponseBlob"
+    ]
+  },
+  {
+    "label": "peer status must write the reported checkpoint nano credit to its real text surface",
+    "file": "internal/peer/status/format.go",
+    "find": "credits = append(credits, fmt.Sprintf(\"nano_aiu=%d\", *u.NanoAIU))",
+    "replace": "credits = append(credits, fmt.Sprintf(\"nano_aiu=%d\", int64(0)))",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/status_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusCheckpointCreditsReachCLIJSONAndText"
+    ]
+  },
+  {
+    "label": "Status boundary must keep the admitted nano-credit JSON field",
+    "file": "internal/peer/status/query.go",
+    "find": "NanoAIU          *int64 `json:\"nano_aiu,omitempty\"`",
+    "replace": "NanoAIU          *int64 `json:\"-\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/boundary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestBoundary_CrossingTypesCarryOnlyAllowlistedFields"
+    ]
+  },
+  {
+    "label": "Status must retain the newest per-turn reading rather than letting event-file scan order regress it",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif u.perTurnIsNewer(turn, source, asOf) {",
+    "replace": "\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/running_usage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestRunningUsage_PerTurnReadingUsesTimestampAndCompletionTieBreak"
+    ]
+  },
+  {
+    "label": "An answer that is not whole must say so in the header",
+    "file": "cmd/peer/layout.go",
+    "find": "\tcase envelope.StatusTruncated:\n\t\treturn \"truncated\", toneLook\n",
+    "replace": "\tcase envelope.StatusTruncated:\n\t\treturn \"unreviewed\", toneLook // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultHeaderSaysTheAnswerIsNotWhole"
+    ]
+  }
+]

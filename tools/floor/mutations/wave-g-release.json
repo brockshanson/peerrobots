@@ -1,0 +1,355 @@
+[
+  {
+    "label": "G2: all six supported platforms must be packaged",
+    "file": "tools/release/package.py",
+    "find": "    ('linux', 'arm64'),\n",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 package matrix uses one product and clean exact stamps with matching artifact checksums"
+    ]
+  },
+  {
+    "label": "G2: source custody must be checked again after cross builds",
+    "file": "tools/release/package.py",
+    "find": "        custody()\n        out.parent",
+    "replace": "        # omitted final custody\n        out.parent",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 custody refuses dirty hidden or moved source before publication"
+    ]
+  },
+  {
+    "label": "G2: checksum mismatch must fail before installation",
+    "file": "tools/release/install.sh",
+    "find": "[ \"${actual%% *}\" = \"$expected\" ] || fail 'checksum mismatch; nothing installed'",
+    "replace": "true # omitted checksum comparison",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 installer refuses corrupt checksums before destination writes or execution"
+    ]
+  },
+  {
+    "label": "G2: GUI command must be the absolute installed executable",
+    "file": "tools/release/install.sh",
+    "find": "\"$dest\" \"$dest\" \"$product\"",
+    "replace": "\"$dest\" \"relative\" \"$product\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 verified installer installs only the pair and prints the absolute GUI command without execution"
+    ]
+  },
+  {
+    "label": "G2: native Windows compares actual SHA256 before extraction",
+    "file": "tools/release/install.ps1",
+    "find": ".Hash.ToLowerInvariant() -cne $expected",
+    "replace": ".Hash.ToLowerInvariant() -ceq $expected",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 Windows entrypoint checks selected archive hash before extraction and installation"
+    ]
+  },
+  {
+    "label": "G2 Windows: interruption rollback must remain finally-guarded",
+    "file": "tools/release/install.ps1",
+    "find": "        $committed = $true\n",
+    "replace": "        $committed = $false # omit commit point\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 Windows rollback is finally-guarded so interruption cannot bypass restoration"
+    ]
+  },
+  {
+    "label": "G2 Windows: partial copies must already be registered for rollback",
+    "file": "tools/release/install.ps1",
+    "find": "            $installed += $name\n            Copy-Item -LiteralPath (Join-Path $unpack $name) -Destination $target\n",
+    "replace": "            Copy-Item -LiteralPath (Join-Path $unpack $name) -Destination $target\n            $installed += $name\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 Windows tracks a replacement before copy can leave a partial destination"
+    ]
+  },
+  {
+    "label": "G2 Windows: harness order checks must reject absent rename anchors",
+    "file": "tools/release/install.tests.ps1",
+    "find": "Assert-True ($rename -ge 0 -and $copy -gt $rename) 'installer must rename every old executable before copying replacements'",
+    "replace": "Assert-True ($rename -lt $copy) 'installer must rename every old executable before copying replacements'",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 PowerShell harness refuses missing or reordered installer safety anchors"
+    ]
+  },
+  {
+    "label": "G2 Windows: verification must reject a nonzero native exit",
+    "file": "tools/release/install.ps1",
+    "find": "            if ($LASTEXITCODE -ne 0) { throw \"$name --version --json exited with code $LASTEXITCODE\" }\n",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 Windows verifies native exit status before accepting release fields"
+    ]
+  },
+  {
+    "label": "G2 Windows: Desktop downloads must explicitly enable TLS 1.2",
+    "file": "tools/release/install.ps1",
+    "find": "        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12\n",
+    "replace": "        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 Windows HTTPS enables TLS 1.2 on Desktop and times out response bodies"
+    ]
+  },
+  {
+    "label": "G2 Windows: HTTPS timeout must cover response-body copying",
+    "file": "tools/release/install.ps1",
+    "find": "$inputStream.CopyToAsync($outputStream, 81920, $cancellation.Token).GetAwaiter().GetResult()",
+    "replace": "$inputStream.CopyTo($outputStream)",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 Windows HTTPS enables TLS 1.2 on Desktop and times out response bodies"
+    ]
+  },
+  {
+    "label": "G2 custody: inherited Go overlays must not replace frozen committed source",
+    "file": "tools/release/package.py",
+    "find": "build_env = dict(env, GOFLAGS='', GOENV='off', GOWORK='off', GO111MODULE='on')",
+    "replace": "build_env = dict(env)  # restore ambient source substitution",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 real Go release ignores external overlay source while preserving the frozen stamp"
+    ]
+  },
+  {
+    "label": "package.py refuses a vX.Y.Z-rc.N tag, so a release candidate cannot be packaged",
+    "file": "tools/release/package.py",
+    "find": "r'v[0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[1-9][0-9]*)?'",
+    "replace": "r'v[0-9]+\\.[0-9]+\\.[0-9]+'",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "a release candidate tag (vX.Y.Z-rc.N) packages and installs like a release; near-misses refuse"
+    ]
+  },
+  {
+    "label": "package.py accepts any suffix after the release version",
+    "file": "tools/release/package.py",
+    "find": "r'v[0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[1-9][0-9]*)?'",
+    "replace": "r'v[0-9]+\\.[0-9]+\\.[0-9]+(-.*)?'",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "a release candidate tag (vX.Y.Z-rc.N) packages and installs like a release; near-misses refuse"
+    ]
+  },
+  {
+    "label": "install.sh refuses a vX.Y.Z-rc.N release candidate",
+    "file": "tools/release/install.sh",
+    "find": "^v[0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[1-9][0-9]*)?$",
+    "replace": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "a release candidate tag (vX.Y.Z-rc.N) packages and installs like a release; near-misses refuse"
+    ]
+  },
+  {
+    "label": "G2: signature verification failure must stop the install",
+    "file": "tools/release/install.sh",
+    "find": "|| fail \"SHA256SUMS signature does not verify; nothing installed: ${verdict//$'\\n'/; }\"",
+    "replace": "|| true",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh refuses a signature over other content, in another namespace, or by another key",
+      "install.sh fetches allowed_signers from the release tag on GitHub and verifies against it"
+    ]
+  },
+  {
+    "label": "G2: signature must be checked in the release namespace",
+    "file": "tools/release/install.sh",
+    "find": "-I release@peerrobots -n peerrobots-release",
+    "replace": "-I release@peerrobots -n git",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh verifies the SHA256SUMS signature against the tag signers before installing",
+      "install.sh fetches allowed_signers from the release tag on GitHub and verifies against it"
+    ]
+  },
+  {
+    "label": "G2: signers must come from the release tag, not a branch",
+    "file": "tools/release/install.sh",
+    "find": "refs/tags/$version/allowed_signers",
+    "replace": "main/allowed_signers",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh fetches allowed_signers from the release tag on GitHub and verifies against it"
+    ]
+  },
+  {
+    "label": "G2: a GitHub release URL must name the VERSION tag",
+    "file": "tools/release/install.sh",
+    "find": "[ \"${BASH_REMATCH[3]}\" = \"$version\" ] || fail 'release URL tag does not match VERSION'",
+    "replace": "true",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh refuses an HTTPS release whose signers it cannot fetch or locate, or whose URL tag differs"
+    ]
+  },
+  {
+    "label": "G2: a missing SHA256SUMS.sig must stop the install",
+    "file": "tools/release/install.sh",
+    "find": "fetch SHA256SUMS.sig || fail 'cannot read SHA256SUMS.sig; nothing installed'",
+    "replace": "fetch SHA256SUMS.sig || true",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh refuses a signature over other content, in another namespace, or by another key"
+    ]
+  },
+  {
+    "label": "G2: an HTTPS release with no known signers must fail closed",
+    "file": "tools/release/install.sh",
+    "find": "fail 'cannot find allowed_signers for this release URL; set PEER_ALLOWED_SIGNERS'",
+    "replace": "true",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh refuses an HTTPS release whose signers it cannot fetch or locate, or whose URL tag differs"
+    ]
+  },
+  {
+    "label": "install.sh with no arguments must use the release it came from",
+    "file": "tools/release/install.sh",
+    "find": "releases/download/$release_version\"",
+    "replace": "releases/latest/download\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh with no arguments installs the release it was packaged with"
+    ]
+  },
+  {
+    "label": "an install.sh that names no release must refuse to run bare",
+    "file": "tools/release/install.sh",
+    "find": "  [ -n \"$release_version\" ] || fail \"this copy names no release; $usage\"\n",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh with no arguments installs the release it was packaged with"
+    ]
+  },
+  {
+    "label": "package.py must stamp the release into install.sh",
+    "file": "tools/release/package.py",
+    "find": "                stamp_installer(artifacts / name, args.tag)\n",
+    "replace": "                pass\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "a packaged install.sh names its own release and is covered by SHA256SUMS"
+    ]
+  },
+  {
+    "label": "a reader's rebuild asks for the maintainer's signing key",
+    "file": "tools/release/package.py",
+    "find": "not args.dry_run and not args.binaries_only and not args.signing_key",
+    "replace": "not args.dry_run and not args.signing_key",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "a reader can rebuild the archives without a signing key, and the result is not marked as a release"
+    ]
+  },
+  {
+    "label": "a full release packs without a signing key",
+    "file": "tools/release/package.py",
+    "find": "    if not args.dry_run and not args.binaries_only and not args.signing_key:",
+    "replace": "    if False:",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "a reader can rebuild the archives without a signing key, and the result is not marked as a release"
+    ]
+  },
+  {
+    "label": "an unsigned rebuild calls itself a release",
+    "file": "tools/release/package.py",
+    "find": "release=bool(args.signing_key), unsigned=not args.signing_key",
+    "replace": "release=True, unsigned=False",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "a reader can rebuild the archives without a signing key, and the result is not marked as a release"
+    ]
+  }
+]

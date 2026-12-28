@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the hire's own tracking bead id must still be read from row.BeadID before applying ledger intents, or every close is held and this test fails.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tif row.BeadID != nil {\n\t\t\townBeadID = *row.BeadID\n\t\t}\n",
+    "replace": "\t\tif false { // MUTATION: own bead id never read from row.BeadID\n\t\t\townBeadID = *row.BeadID\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_ledger_broker_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_LedgerBroker_AppliesOwnBeadClose"
+    ]
+  }
+]

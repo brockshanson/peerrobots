@@ -1,0 +1,3 @@
+peer install mcp: unrecognized argument "--bogus"
+usage: peer install mcp [--runtime <name>] --dry-run
+peer help install

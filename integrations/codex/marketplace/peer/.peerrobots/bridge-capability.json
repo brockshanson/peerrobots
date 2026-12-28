@@ -1,0 +1,46 @@
+{
+  "bridge_capability_version": "1.1.0",
+  "bridge_contract_version": "1.0.0",
+  "host": {
+    "id": "codex-cli",
+    "version": "0.146.0",
+    "display": "Codex CLI"
+  },
+  "capabilities": {
+    "implicit_skill_activation": true,
+    "inline_result": true,
+    "background_activity": false,
+    "thread_inspection": false,
+    "interactive_steering": false,
+    "mcp": true,
+    "hooks": false,
+    "packaged_distribution": true
+  },
+  "seats": ["codex", "gemini", "claude", "copilot"],
+  "tools": [
+    {
+      "name": "peer_ask",
+      "intent": "consult",
+      "effect": "engage",
+      "native_alias": "peer ask <seat> \"<request>\""
+    },
+    {
+      "name": "peer_hire",
+      "intent": "delegate",
+      "effect": "ledger",
+      "native_alias": "peer hire <seat> \"<brief>\""
+    },
+    {
+      "name": "peer_status",
+      "intent": "observe",
+      "effect": "read",
+      "native_alias": "peer status [--json]"
+    },
+    {
+      "name": "peer_steer",
+      "intent": "steer",
+      "effect": "engage",
+      "native_alias": "peer nudge <engagement-id> \"<message>\" | peer promote <engagement-id>"
+    }
+  ]
+}

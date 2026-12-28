@@ -1,0 +1,20 @@
+[
+  {
+    "label": "peer_ask drops unknown argument keys again (json.Unmarshal instead of decodeStrict), so a typo like \"detatch\" runs a live, quota-spending ask instead of refusing.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "if err := decodeStrict(argsRaw, &args); err != nil {",
+    "replace": "if err := json.Unmarshal(argsRaw, &args); err != nil {",
+    "runner": "go",
+    "specs": ["internal/peer/mcpserver/unknown_args_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestEveryToolRefusesUnknownArgumentsBeforeAnyEffect"]
+  },
+  {
+    "label": "peer_inspect swallows the decode error, so an unknown key is refused without naming it.",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "return errorResult(fmt.Sprintf(\"peer_inspect: invalid arguments: %v\", err))",
+    "replace": "return errorResult(\"peer_inspect: requires one exact engagement id\")",
+    "runner": "go",
+    "specs": ["internal/peer/mcpserver/unknown_args_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestEveryToolRefusesUnknownArgumentsBeforeAnyEffect"]
+  }
+]

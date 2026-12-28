@@ -1,0 +1,33 @@
+{
+  "files": [
+    {
+      "pattern": "internal/peer/driver/*/secrets*.go",
+      "reason": "Provider secret construction needs its security rationale retained."
+    },
+    {
+      "pattern": "internal/peer/driver/*/env.go",
+      "reason": "Provider environment allowlists need their security rationale retained."
+    },
+    {
+      "pattern": "internal/peer/envallow/*.go",
+      "reason": "Shared environment allowlist rationale is safety-critical."
+    },
+    {
+      "pattern": "internal/peer/driver/*/fence*.go",
+      "reason": "Driver fence rationale defines a containment boundary."
+    },
+    {
+      "pattern": "internal/peer/driver/*/ceiling*.go",
+      "reason": "Capability-ceiling rationale defines a containment boundary."
+    },
+    {
+      "pattern": "internal/peer/fence/*.go",
+      "reason": "Fence rationale defines a containment boundary."
+    },
+    {
+      "pattern": "internal/peer/driver/outerfence/*.go",
+      "reason": "Outer fence rationale defines a containment boundary."
+    }
+  ],
+  "schema": "peerrobots/protected-comments/v1"
+}

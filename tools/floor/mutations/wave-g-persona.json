@@ -1,0 +1,68 @@
+[
+  {
+    "label": "G5 supplied persona content fingerprint survives event serialization",
+    "file": "internal/peer/event/event.go",
+    "find": "PersonaHash:        personaHash,",
+    "replace": "PersonaHash:        labelPersonaHash(agentID, roleID),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/persona_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestPersonaOverrideIsPerEventAndPersists"
+    ]
+  },
+  {
+    "label": "G5 empty content fingerprint preserves the existing label fallback",
+    "file": "internal/peer/event/event.go",
+    "find": "if personaHash == \"\" {\n\t\tpersonaHash = labelPersonaHash(agentID, roleID)",
+    "replace": "if personaHash == \"__mutant_never__\" {\n\t\tpersonaHash = labelPersonaHash(agentID, roleID)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/event/persona_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/event.TestPersonaOverrideIsPerEventAndPersists"
+    ]
+  },
+  {
+    "label": "G5 body changes alter the fingerprint of the parsed definition snapshot",
+    "file": "internal/peer/driver/harness/agentdef.go",
+    "find": "sum := sha256.Sum256(content)",
+    "replace": "sum := sha256.Sum256(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/persona_hash_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestMintPersonaHashTracksDefinitionBytes",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDefinitionPersonaHashUsesParsedSnapshot"
+    ]
+  },
+  {
+    "label": "G5 resolved definition content fingerprint is carried by fence provenance",
+    "file": "internal/peer/driver/harness/harness.go",
+    "find": "PersonaHash: def.PersonaHash, Attempts: attempts",
+    "replace": "PersonaHash: \"\", Attempts: attempts",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/persona_hash_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestMintPersonaHashTracksDefinitionBytes"
+    ]
+  },
+  {
+    "label": "G5 mint writes the actual resolved definition content rather than its agent label",
+    "file": "internal/peer/driver/harness/mint.go",
+    "find": "opts.Payload.ToolInput.SubagentType, prov.PersonaHash, map[string]interface{}{",
+    "replace": "opts.Payload.ToolInput.SubagentType, \"\", map[string]interface{}{",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/persona_hash_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestMintPersonaHashTracksDefinitionBytes"
+    ]
+  }
+]

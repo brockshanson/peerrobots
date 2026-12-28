@@ -1,0 +1,1 @@
+{"lease_schema_version": "1.0.0", "engagement_id": "eng_01jq4z8k7m3fa9x2vb6ncwe6ch", "pid": 74795, "host": "example-host", "clock_source": "local", "renewed_at": "2026-08-12T18:00:10Z", "lease_expires_at": "2026-08-12T18:05:10Z", "lease_ttl_seconds": 300, "renewal_count": 1}

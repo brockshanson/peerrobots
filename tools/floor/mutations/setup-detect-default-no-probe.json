@@ -1,0 +1,15 @@
+[
+  {
+    "label": "R3 detect default must not probe a host CLI",
+    "file": "internal/peer/setup/detect.go",
+    "find": "if !env.Probe {\n\t\t\th.Version = \"not probed\"",
+    "replace": "if false {\n\t\t\th.Version = \"not probed\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/detect_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestDetectDefaultProbesNoHostCLI"
+    ]
+  }
+]

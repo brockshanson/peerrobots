@@ -1,0 +1,4 @@
+usage: peer-setup help [verb]
+
+Show the verb index, or one verb's page. A verb's --help and -h show the
+same page on stdout with exit 0, without running the verb.

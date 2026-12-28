@@ -1,0 +1,81 @@
+[
+  {
+    "label": "an fs=honor grant must suppress ask's assigned-artifact preamble, so a drifted agy seat is not instructed to write output that ask will trust only on its message channel.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "opts.Request = briefArtifactPreambleForGrant(granted, launcher, artPath) + projectPreamble",
+    "replace": "opts.Request = briefArtifactPreamble(launcher, artPath) + projectPreamble",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_gate_test.go",
+      "internal/peer/engage/hire_parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_HonorFence_OmitsArtifactPreambleAndTrustsMessage"
+    ]
+  },
+  {
+    "label": "invoke must gate assigned-artifact harvesting with the post-run result fence after a binary-identity mismatch, not restore the preflight grant.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "artifactFence := artifactFence(row.Fence, env)",
+    "replace": "artifactFence := row.Fence // MUTATION: ignore the post-run hash mismatch",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_PreflightEnforced_PostRunIdentityChangeWithholdsArtifactPromotion"
+    ]
+  },
+  {
+    "label": "a non-enforced detached ask prepared before this change may retain the old write-capable artifact preamble.",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "if row.Fence[fence.SlatFS].Enforcement != fence.Enforced && string(brief) == legacyExpected {",
+    "replace": "if false && string(brief) == legacyExpected { // MUTATION: reject durable legacy honor briefs",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestMintAskPlan_NonEnforcedFenceChildAcceptsLegacyArtifactBrief"
+    ]
+  },
+  {
+    "label": "a generic invocation-time fs downgrade must be disclosed while artifact promotion remains governed by the preflight grant.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "func fsEnforcementWeakened(reported, preflight fence.Profile) bool {\n\treturn enforcementStrength(reported[fence.SlatFS].Enforcement) < enforcementStrength(preflight[fence.SlatFS].Enforcement)\n}",
+    "replace": "func fsEnforcementWeakened(reported, preflight fence.Profile) bool {\n\treturn false // MUTATION: suppress driver-reported downgrade disclosure\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_PreflightEnforced_GenericDriverDowngradePromotesArtifact"
+    ]
+  },
+  {
+    "label": "a generic driver-reported downgrade is not a binary-identity mismatch, so artifact promotion remains governed by the preflight grant.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\tif postRunHashMismatch(env) {\n\t\treturn env.Fence\n\t}",
+    "replace": "\tif true { // MUTATION: treat every downgrade as binary identity drift\n\t\treturn env.Fence\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_PreflightEnforced_GenericDriverDowngradePromotesArtifact"
+    ]
+  },
+  {
+    "label": "a generic driver-reported fs downgrade must retain its legacy event record when no typed binary-identity reason exists.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\treturn &fsEnforcementDowngrade{\n\t\tSlat:      string(fence.SlatFS),\n\t\tPreflight: preflight[fence.SlatFS].Enforcement,\n\t\tInvoke:    env.Fence[fence.SlatFS].Enforcement,\n\t}",
+    "replace": "\treturn nil // MUTATION: drop the generic fs downgrade event record",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_PreflightEnforced_GenericDriverDowngradePromotesArtifact"
+    ]
+  }
+]

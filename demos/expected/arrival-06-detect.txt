@@ -1,0 +1,21 @@
+platform    <PLATFORM>  shell /bin/bash
+peer        present <VERSION> at <ROOT>/bin/peer
+go          present <GOVERSION> at <ROOT>/bin/go
+
+agy      absent      Antigravity CLI (agy)
+         config    <ROOT>/home/.gemini (does not exist)
+         bridge    absent
+         note      this host has no configuration-directory override; $HOME is its only isolation, so it cannot be rehearsed in place on a machine in use
+         note      agy not installed; measured agy 1.6.0: gemini claims honor. Install agy or set PEER_AGY_BIN to an executable measured copy; peer-setup does not provision agy.
+         note      agy has no measured install verb, so whether it would load a bridge cannot be determined here
+claude   absent      Claude Code
+         config    <ROOT>/home/.claude (does not exist)
+         bridge    absent
+         note      claude is not on PATH
+codex    present     Codex CLI (not probed)
+         config    <ROOT>/home/.codex
+         bridge    absent
+         note      version not probed; pass --probe to run `codex --version`
+         note      plugin registration not probed; pass --probe to run `codex plugin list --json`
+claude-desktop absent      Claude Desktop
+         extension absent  enabled unknown

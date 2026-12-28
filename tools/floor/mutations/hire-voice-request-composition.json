@@ -1,0 +1,68 @@
+[
+  {
+    "label": "voiceComposition: a voice's persona, shared context and outline reach its request",
+    "file": "cmd/peer/ask_voice.go",
+    "find": "if persona == \"\" && context == nil && format == nil {\n\t\treturn request, nil\n\t}\n\tvar b strings.Builder",
+    "replace": "if true {\n\t\treturn request, nil\n\t}\n\tvar b strings.Builder",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go",
+      "cmd/peer/ask_panel_test_helpers_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskVoicePanelPersonasContextAndOrder"
+    ]
+  },
+  {
+    "label": "voiceComposition: two voices may share a seat but not a seat and a persona",
+    "file": "cmd/peer/main.go",
+    "find": "key = canonical + \"\\x00\" + voice.Persona",
+    "replace": "key = canonical + \"\\x00\" + voice.Persona + fmt.Sprint(len(seen))",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskVoiceUsageErrors"
+    ]
+  },
+  {
+    "label": "voiceComposition: a panel total never sums a charge no provider reported",
+    "file": "cmd/peer/ask_panel.go",
+    "find": "\tif more == nil {\n\t\treturn sum\n\t}\n\ttotal := *more",
+    "replace": "\tif more == nil {\n\t\tmore = new(int64)\n\t}\n\ttotal := *more",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskVoicePanelPersonasContextAndOrder"
+    ]
+  },
+  {
+    "label": "voiceComposition: a voice's composed request is bounded so codex's single argv element stays under Linux's limit",
+    "file": "cmd/peer/ask_voice.go",
+    "find": "if b.Len() > maxComposedRequestBytes {",
+    "replace": "if false && b.Len() > maxComposedRequestBytes {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskVoiceUsageErrors"
+    ]
+  },
+  {
+    "label": "voiceComposition: a finished voice with no readable result voids the panel's token total",
+    "file": "cmd/peer/ask_panel.go",
+    "find": "\t\tcase !v.StillRunning:\n\t\t\tusages = append(usages, envelope.CaptureFailedUsage())",
+    "replace": "\t\tcase false:",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPanelTotalUnreadVoiceVoidsTokens"
+    ]
+  }
+]

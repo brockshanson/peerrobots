@@ -1,0 +1,28 @@
+[
+  {
+    "label": "artifactContractApplies's second axis (writeCapable) must actually gate the contract, or an Enforced-but-write-incapable seat (claude) silently starts trusting a file it can never write again, reproducing the exact harvest_output_missing regression D7 exists to prevent. Dropping the `&& writeCapable` clause is invisible to a reader who only checks the Enforcement comparison.",
+    "file": "internal/peer/engage/artifact.go",
+    "find": "\treturn granted[fence.SlatFS].Enforcement == fence.Enforced && writeCapable",
+    "replace": "\treturn granted[fence.SlatFS].Enforcement == fence.Enforced // MUTATION: writeCapable no longer gates the contract",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestArtifactContractApplies_SecondAxis"
+    ]
+  },
+  {
+    "label": "seatWriteCapable must actually read NoFSWriteTool()'s return value, not merely whether the launcher implements the interface, or a launcher wired for a FUTURE write-capable-sometimes shape would be silently treated as always write-incapable the moment it implements the method at all — the opposite of the intended per-call declaration.",
+    "file": "internal/peer/engage/artifact.go",
+    "find": "\tif wi, ok := launcher.(fsWriteIncapable); ok && wi.NoFSWriteTool() {\n\t\treturn false\n\t}",
+    "replace": "\tif _, ok := launcher.(fsWriteIncapable); ok { // MUTATION: NoFSWriteTool()'s return value is ignored\n\t\treturn false\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestArtifactContractApplies_SecondAxis"
+    ]
+  }
+]

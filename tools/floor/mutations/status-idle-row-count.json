@@ -1,0 +1,41 @@
+[
+  {
+    "label": "the default listing stops counting idle rows it hid, so rows:[] after a finished ask reads as nothing to see.",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\t\tdefault:\n\t\t\t\treport.HiddenIdle++\n",
+    "replace": "\t\t\tdefault:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hidden_count_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestDefaultListingCountsWhatItHidesByReason"
+    ]
+  },
+  {
+    "label": "an empty registry no longer says state_fresh, so event_log_missing reads as a fault on a new install.",
+    "file": "internal/peer/status/query.go",
+    "find": "StateFresh:          opts.EngagementID == \"\" && len(displayIDs) == 0,",
+    "replace": "StateFresh:          false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hidden_count_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestEmptyRegistryReadsAsFreshNotBroken"
+    ]
+  },
+  {
+    "label": "--all claims to hide rows it listed.",
+    "file": "internal/peer/status/format.go",
+    "find": "\tout.HiddenCount, out.Hint = statusHint(report)\n",
+    "replace": "\tout.HiddenCount, out.Hint = &jsonHidden{Total: 1}, \"x\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hidden_count_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestAllListingAndCleanListingCarryNoHint"
+    ]
+  }
+]

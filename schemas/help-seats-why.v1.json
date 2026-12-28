@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/help-seats-why.v1.json",
+  "$comment": "Versioned by schema_version. Stability: within v1 a field is never removed, renamed or narrowed; new optional fields and enum values arrive as MINOR versions, and anything else is a new schema (peer-help-seats-why.v2).",
+  "title": "Peer Robots seat fence explanation",
+  "description": "What `peer help seats --why --json` prints: for every seat, each fence slat's one user-facing sentence (summary) and how it is held (the sandbox, the flags passed, the platform and vendor CLI version it was measured on). The fence is the one a `peer ask` on THIS machine would be granted, derived live from each driver. Every summary and how stands on its own: no issue ids, test names or repository-internal paths.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "posture", "entries", "unavailable"],
+  "properties": {
+    "schema": { "const": "peer-help-seats-why.v1" },
+    "schema_version": {
+      "description": "The semver of this document's shape. 1.0.0 output carried no field (its version was in $comment). 1.1.0: MINOR, additive: schema_version and per-entry evidence; every 1.0.0 document validates unchanged. 1.2.0: MINOR, additive: reads on each fs entry.",
+      "type": "string",
+      "pattern": "^1\\.\\d+\\.\\d+$",
+      "examples": ["1.2.0"]
+    },
+    "posture": {
+      "description": "The engagement shape the fence was derived for.",
+      "enum": ["ask"]
+    },
+    "entries": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/entry" }
+    },
+    "unavailable": {
+      "description": "Seats whose fence could not be derived on this machine, with the reason.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/unavailable" }
+    }
+  },
+  "$defs": {
+    "enforcement": { "enum": ["enforced", "brokered", "honor"] },
+    "class": {
+      "description": "Why a honor slat is not enforced. Present exactly when enforcement is honor.",
+      "enum": ["unset", "unbuilt", "unmeasured", "underived", "structural"]
+    },
+    "summary": {
+      "description": "One self-standing sentence for a user: what is enforced or not, and what that means for them.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "how": {
+      "description": "The mechanism behind the summary, for a reader who wants it.",
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "description": "1.1.0. What the claim rests on, as fields a deploy gate can assert without parsing how. It describes the seat's reference measurement, so every entry for a seat carries the same object and a sub-claim shares its entry's.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "measured_platform", "cli_version_measured", "cli_version_installed", "pin_match", "measured_on"],
+      "properties": {
+        "platform": { "description": "GOOS/GOARCH of the machine that derived this fence. A caller that derives a non-host platform emits platform/unknown rather than inventing a host architecture.", "type": "string", "minLength": 1 },
+        "measured_platform": { "description": "GOOS/GOARCH the claims were measured on.", "type": "string", "minLength": 1 },
+        "cli_version_measured": { "description": "The vendor CLI version the claims were measured against.", "type": "string", "minLength": 1 },
+        "cli_version_installed": { "description": "The vendor CLI version installed here, or null when it could not be read.", "type": ["string", "null"] },
+        "pin_match": { "description": "Whether the installed version equals the measured one; null when the installed version is unknown. For gemini a false here also means every slat reads honor.", "type": ["boolean", "null"] },
+        "measured_on": { "description": "Date of the measurement, YYYY-MM-DD.", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      }
+    },
+    "reads": {
+      "description": "1.2.0. Present on the fs entry only. The fs mode limits writes; this says whether reads are limited too.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limited", "summary"],
+      "properties": {
+        "limited": { "type": "boolean" },
+        "summary": { "$ref": "#/$defs/summary" }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seat", "slat", "mode", "enforcement", "summary", "how"],
+      "properties": {
+        "seat": { "type": "string" },
+        "slat": { "enum": ["fs", "ledger", "net", "services", "secrets"] },
+        "mode": { "type": "string" },
+        "enforcement": { "$ref": "#/$defs/enforcement" },
+        "class": { "$ref": "#/$defs/class" },
+        "summary": { "$ref": "#/$defs/summary" },
+        "how": { "$ref": "#/$defs/how" },
+        "reads": { "$ref": "#/$defs/reads" },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "sub_claims": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sub_claim" }
+        }
+      }
+    },
+    "sub_claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "mode", "enforcement", "enforced_by", "summary", "how"],
+      "properties": {
+        "name": { "enum": ["net-local", "net-mediated"] },
+        "mode": { "type": "string" },
+        "enforcement": { "$ref": "#/$defs/enforcement" },
+        "enforced_by": { "enum": ["none", "peer", "provider"] },
+        "class": { "$ref": "#/$defs/class" },
+        "summary": { "$ref": "#/$defs/summary" },
+        "how": { "$ref": "#/$defs/how" }
+      }
+    },
+    "unavailable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seat", "error"],
+      "properties": {
+        "seat": { "type": "string" },
+        "error": { "type": "string" }
+      }
+    }
+  }
+}

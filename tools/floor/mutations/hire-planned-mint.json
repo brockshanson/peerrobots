@@ -1,0 +1,263 @@
+[
+  {
+    "label": "H2 required capability error refuses before reservation",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "runtime, err := request.PrepareRuntime(ctx, trusted)\n\tif err != nil {",
+    "replace": "runtime, err := request.PrepareRuntime(ctx, trusted)\n\tif false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintPreflightAndAdmissionDenialHaveNoHireEffects"
+    ]
+  },
+  {
+    "label": "H2 mint requires actual durable batch reservation not pure evaluation",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "request.Service.AdmitPlan(ctx, opts.RegistryRoot, q, request.Policy)",
+    "replace": "askbudget.EvaluatePlan(request.Policy, time.Now(), q, askbudget.Evidence{})",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintOneToFourPreservesMembershipAndOriginalCustody"
+    ]
+  },
+  {
+    "label": "H2 configured capacity cannot be silently widened",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "request.Service.AdmitPlan(ctx, opts.RegistryRoot, q, request.Policy)",
+    "replace": "request.Service.AdmitPlan(ctx, opts.RegistryRoot, q, askbudget.Policy{Limit: 100000, WindowSeconds: 3600})",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintPreflightAndAdmissionDenialHaveNoHireEffects"
+    ]
+  },
+  {
+    "label": "H2 preallocated voice identity is used by existing mint body",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "return opts.planned.c.Plan.Slots[opts.plannedVoice].ID, nil",
+    "replace": "return idgen.NewEngagementID()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintOneToFourPreservesMembershipAndOriginalCustody"
+    ]
+  },
+  {
+    "label": "H2 complete ordered membership is durable on parent first Create",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "parentRow.VoiceEngagementIDs = opts.planned.voiceIDs()",
+    "replace": "parentRow.VoiceEngagementIDs = nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintOneToFourPreservesMembershipAndOriginalCustody"
+    ]
+  },
+  {
+    "label": "H2 original grant attached before successful row Create",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "if opts.planned == nil {\n\t\treturn registry.Create(opts.RegistryRoot, row)\n\t}",
+    "replace": "if true {\n\t\treturn registry.Create(opts.RegistryRoot, row)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintOneToFourPreservesMembershipAndOriginalCustody"
+    ]
+  },
+  {
+    "label": "H2 refusal row uses same original-custody persistence seam",
+    "file": "internal/peer/engage/hire.go",
+    "find": "refuseOnFence(askOpts, row, events, launcher, granted, fenceErr, refusalRowPersistence{\n\t\t\tcreate: func(next *registry.Row) error { return createHireRow(opts, next, false) },\n\t\t\tsave:   func(next *registry.Row) error { return saveHireRefusalRow(opts, next) },\n\t\t})",
+    "replace": "refuseOnFence(askOpts, row, events, launcher, granted, fenceErr)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintRefusalAndHardFailureKeepPartialCustody"
+    ]
+  },
+  {
+    "label": "H2 strict first refusal Create uses canonical terminal state",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "if row.FenceBasis == fence.BasisRefusedCeiling {",
+    "replace": "if false && row.FenceBasis == fence.BasisRefusedCeiling {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintRefusalAndHardFailureKeepPartialCustody"
+    ]
+  },
+  {
+    "label": "H2 highwater original admission clamps created timestamp",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "if now.Before(admitted) {",
+    "replace": "if false && now.Before(admitted) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintOneToFourPreservesMembershipAndOriginalCustody"
+    ]
+  },
+  {
+    "label": "H2 sibling worktrees use immutable resolved base",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "opts.BaseRef = commit",
+    "replace": "opts.BaseRef = execution.BaseRef",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintPinsBaseAndCopiesTrustedContext"
+    ]
+  },
+  {
+    "label": "H2 preflight callback receives deep copy not mutable plan alias",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "trusted.Plan.Slots = append([]askbudget.Slot(nil), q.Slots...)",
+    "replace": "trusted.Plan.Slots = q.Slots",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintPinsBaseAndCopiesTrustedContext"
+    ]
+  },
+  {
+    "label": "H2 failed release is not confirmed cleanup",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "err := p.Runner.Release(ctx, id, actor, comment)\n\tif err == nil {",
+    "replace": "err := p.Runner.Release(ctx, id, actor, comment)\n\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintRefusalAndHardFailureKeepPartialCustody"
+    ]
+  },
+  {
+    "label": "H2 hard mint error still carries typed partial custody",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "if err == nil {\n\t\tc.FailureStage = \"\"\n\t}\n\treturn result, err",
+    "replace": "if err == nil {\n\t\tc.FailureStage = \"\"\n\t} else { return nil, err }\n\treturn result, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintPartialSiblingFailurePreservesFullPlan"
+    ]
+  },
+  {
+    "label": "H2 plain CLI nil-plan still uses original identity mint",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "func hireVoiceID(opts HireOptions) (string, error) {\n\tif opts.planned != nil {\n\t\treturn opts.planned.c.Plan.Slots[opts.plannedVoice].ID, nil\n\t}\n\treturn idgen.NewEngagementID()\n}",
+    "replace": "func hireVoiceID(opts HireOptions) (string, error) {\n\tif opts.planned != nil {\n\t\treturn opts.planned.c.Plan.Slots[opts.plannedVoice].ID, nil\n\t}\n\treturn \"\", errors.New(\"plain CLI wrongly requires plan\")\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestMintHire_SingleVoice_NoParentRow"
+    ]
+  },
+  {
+    "label": "H2 raw private custody is not an automatic JSON receipt",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "return nil, errors.New(\"planned mint custody requires explicit safe projection\")",
+    "replace": "return []byte(\"{}\"), nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintOneToFourPreservesMembershipAndOriginalCustody"
+    ]
+  },
+  {
+    "label": "H2 attempted worktree error remains unknown, not unattempted",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "case \"voice_worktree\":\n\t\t\tc.Members[i].Worktree = MintUnknown",
+    "replace": "case \"voice_worktree\":\n\t\t\tc.Members[i].Worktree = MintUnattempted",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintPartialSiblingFailurePreservesFullPlan"
+    ]
+  },
+  {
+    "label": "H2 foreign row is not reported as own surviving custody",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "if !ok || !reflect.DeepEqual(a.Grant, *c.Grant) || a.Execution != c.Execution {",
+    "replace": "if false && (!ok || !reflect.DeepEqual(a.Grant, *c.Grant) || a.Execution != c.Execution) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintRefusalAndHardFailureKeepPartialCustody"
+    ]
+  },
+  {
+    "label": "H2 explicit off original grant never becomes enforced",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "Mode: d.Mode,",
+    "replace": "Mode: \"enforced\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintExplicitOffRetainsOriginalChargeOnPartialFailure"
+    ]
+  },
+  {
+    "label": "H2 typed uncertainty never becomes known no-admission",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "errors.As(err, &admissionError) && !admissionError.Uncertain",
+    "replace": "errors.As(err, &admissionError) && true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedAdmissionErrorCustodyCategories"
+    ]
+  },
+  {
+    "label": "H2 canonical known failure classification reaches mint custody",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "c.Reservation = plannedAdmissionFailure(err)",
+    "replace": "c.Reservation = MintUnknown",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_planned_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintPreflightAndAdmissionDenialHaveNoHireEffects",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedMintDuplicatePreservesOriginalCustodyWithoutNewEffects"
+    ]
+  }
+]

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+command -v ffmpeg >/dev/null || {
+  echo "test-vhs: ffmpeg is not on PATH" >&2
+  exit 1
+}
+command -v ttyd >/dev/null || {
+  echo "test-vhs: ttyd is not on PATH" >&2
+  exit 1
+}
+
+case "${1:-}" in
+  demos/install-to-first-result.tape|demos/peer-status-tour.tape)
+    output="demos/out/$(basename "${1%.tape}").gif"
+    printf 'GIF89a renderer-path probe\n' > "$output"
+    ;;
+  *)
+    echo "test-vhs: unexpected tape: ${1:-<missing>}" >&2
+    exit 64
+    ;;
+esac

@@ -1,0 +1,38 @@
+{
+  "envelope_version": "3.2.0",
+  "engagement_id": "eng_01jq4z8k7m3fa9x2vb6ncwe5tr",
+  "turn": 1,
+  "seat": "claude-consult",
+  "driver_tier": "process",
+  "status": "success",
+  "continuation": {
+    "kind": "session",
+    "id": "a5255226-356f-45fb-abf1-db348b6e0b91",
+    "scope": "any_session"
+  },
+  "model": {
+    "requested": "opus",
+    "observed": "claude-opus-4-5-20260101",
+    "verification": "observed",
+    "source": "assistant_message_model"
+  },
+  "usage": {
+    "availability": "reported",
+    "input": 2,
+    "output": 5,
+    "thinking": null,
+    "cache_read": 20644,
+    "cache_write": 38484,
+    "cost_micros": 237178
+  },
+  "fence": {},
+  "fence_basis": "applied",
+  "response": {
+    "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+    "store": "peerrobots-blobs",
+    "blob_path": ".peerrobots/blobs/sha256/6666666666666666666666666666666666666666666666666666666666666666.raw",
+    "bytes": 512
+  },
+  "started_at": "2026-08-06T18:05:00Z",
+  "ended_at": "2026-08-06T18:05:12Z"
+}

@@ -1,0 +1,3 @@
+peer harness: unknown hook "bogus"; use pretooluse, subagentstop, workflow-pretooluse, workflow-posttooluse, workflow-notification or workflow-reap
+usage: peer harness <hook>
+peer help harness

@@ -1,0 +1,80 @@
+[
+  {
+    "label": "the acknowledgement is what lets the needs-you pile EMPTY — dropping the !s.Harvested guard restores the append-only pile the beads measured at 1:11 signal-to-noise, and every errored row is permanently needs-you again",
+    "file": "internal/peer/status/disposition.go",
+    "find": "\t\tif s.State == registry.StateError && !s.Harvested {\n",
+    "replace": "\t\tif s.State == registry.StateError { // MUTATION: the ack stops satisfying the attention pile\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHarvestMovesAnErroredRowOutOfTheAttentionPile"
+    ]
+  },
+  {
+    "label": "the classifier's rule that StateError is attention-not-history must SURVIVE this bead — the owner's design note is explicit that the fix is not to demote errors out of needs-you, and a reducer that calls every terminal row Recent passes the ack test while destroying the pile's reason to exist",
+    "file": "internal/peer/status/disposition.go",
+    "find": "\tif s.State.Terminal() {\n\t\tif s.State == registry.StateError && !s.Harvested {\n\t\t\treturn DispositionNeedsYou\n\t\t}\n\t\treturn DispositionRecent\n\t}\n",
+    "replace": "\tif s.State.Terminal() {\n\t\tif s.State == registry.StateError && false { // MUTATION: errors demoted out of needs-you\n\t\t\treturn DispositionNeedsYou\n\t\t}\n\t\treturn DispositionRecent\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestUnacknowledgedErrorsStayInTheAttentionPile"
+    ]
+  },
+  {
+    "label": "an acknowledged row leaves the DEFAULT listing — filtering on isHistory alone puts every acked error back in the view the ack was supposed to clear",
+    "file": "internal/peer/status/query.go",
+    "find": "if !opts.IncludeTerminal && isHiddenFromDefault(row) &&",
+    "replace": "if !opts.IncludeTerminal && isHistory(row.State) &&",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHarvestedRowsLeaveTheDefaultListingAndAreCounted"
+    ]
+  },
+  {
+    "label": "the ack-driven suppression is COUNTED, not silent — a pile that is empty because somebody ran `peer ack --all` over rows they never read must be distinguishable from a pile that is empty, or the --undo escape hatch is unreachable by anyone who needs it",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\t\tcase !isHistory(row.State):\n\t\t\t\treport.HarvestedHidden++\n",
+    "replace": "\t\t\tcase !isHistory(row.State):\n\t\t\t\t// MUTATION: the suppression goes silent\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHarvestedRowsLeaveTheDefaultListingAndAreCounted"
+    ]
+  },
+  {
+    "label": "harvested_at is MATERIAL to status_version — excluding it means a caller holding an --if-version token, or reading a `peer watch` control line that advertises one, is told 'unchanged' across the row leaving the attention pile, which is exactly the transition this version exists to expose",
+    "file": "internal/peer/status/version.go",
+    "find": "\twriteField(&b, \"harvested\", strconv.FormatBool(s.Harvested))\n\twriteField(&b, \"harvested_at\", s.HarvestedAt)\n",
+    "replace": "\t// MUTATION: the acknowledgement stops being material\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHarvestChangesTheStatusVersion"
+    ]
+  },
+  {
+    "label": "the status boundary's field inventory is what makes 'a field reaches agent context because somebody decided' true rather than aspirational — a field added to the JSON projection with no entry in the allowlist must fail the build's tests, or the next upstream addition crosses silently",
+    "file": "internal/peer/status/format.go",
+    "find": "\tHarvestedAt string `json:\"harvested_at,omitempty\"`\n",
+    "replace": "\tHarvestedAt string `json:\"harvested_at,omitempty\"`\n\tSmuggled    string `json:\"smuggled,omitempty\"` // MUTATION: an unlisted field crosses the boundary\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/boundary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestBoundary_CrossingTypesCarryOnlyAllowlistedFields"
+    ]
+  }
+]

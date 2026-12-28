@@ -1,0 +1,4 @@
+interface:
+  display_name: "Peer"
+  short_description: "Consult or delegate through the Peer engagement runtime"
+  default_prompt: "Use Peer (the peer binary) to consult a second model, delegate implementation work with a durable receipt, check an active peer engagement, or steer one — never as a substitute for this session's own native subagent delegation."

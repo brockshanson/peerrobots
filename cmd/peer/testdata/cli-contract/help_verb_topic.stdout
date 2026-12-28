@@ -1,0 +1,28 @@
+usage: peer hire <seat> "<brief>" [flags]
+       peer hire harvest <id> [--diff-voice <id>] [--max-bytes <n>] [--offset <n>]
+       peer hire land <id> [--voice <id>] [--keep-worktree] --preview
+       peer hire land <id> --apply <preview-id>
+       peer hire kill <id> [--remove-worktrees]
+       peer hire finish <id> | redispatch <id> | reap [--dry-run] [--force]
+
+  <seat>                      codex or gemini or copilot
+  - | --brief-file <path>     brief from stdin or a UTF-8 file; -- ends flags
+  --actor <name>              also record it in Beads, or set PEER_HIRE_ACTOR
+  --voices <n>                run n copies on the same brief
+  --model <name>              model for this call
+  --effort <level>            codex only: reasoning effort
+  --role <name>               a persona with limits peer checks first
+  --base-ref <ref>            start from this ref instead of HEAD
+  --parent <bead-id>          record it in Beads under this bead
+  --detach                    print the id and return
+  --dev-build                 no bead, even with PEER_HIRE_ACTOR; untagged builds
+  --planned                   with --json: the hire that MCP peer_hire starts
+  --json                      one JSON object, for the subcommands above
+  --unfenced --confirm-unfenced  run with your full file and network access
+  -h, --help                  show this message
+
+Local unless you pass --actor or --parent. Land fast-forwards the local base
+branch and never pushes. Follow up with peer nudge <id>.
+
+More: peer help hire --long
+Exit codes: peer help exit-codes

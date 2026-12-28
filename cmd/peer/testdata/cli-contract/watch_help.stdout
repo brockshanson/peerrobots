@@ -1,0 +1,14 @@
+usage: peer watch [<id>] [flags]
+
+  --replay              start with what is already true
+  --once                check once and exit
+  --interval <seconds>  time between checks
+  --max-polls <n>       stop after n checks
+  --control-only        accepted; this is the only mode
+  -h, --help            show this message
+
+Print one PEER_ATTENTION line when an engagement finishes, fails or goes quiet.
+Read peer status before acting on it.
+
+More: peer help watch --long
+Exit codes: peer help exit-codes

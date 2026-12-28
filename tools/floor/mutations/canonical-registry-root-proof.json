@@ -1,0 +1,15 @@
+[
+  {
+    "label": "non-canonical registry-root JSON is not ask admission evidence",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "\t\t\t\ts.ignoredNonEvidence(name)\n\t\t\t\tcontinue",
+    "replace": "\t\t\t\ts.ignoredNonEvidence(name)\n\t\t\t\treturn nil, nil, fail(\"budget_evidence_invalid\") // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreIgnoresMalformedNonEvidenceFiles"
+    ]
+  }
+]

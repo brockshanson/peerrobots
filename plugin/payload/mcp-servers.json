@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "peer": {
+      "command": "peer",
+      "args": ["mcp-serve"]
+    }
+  }
+}

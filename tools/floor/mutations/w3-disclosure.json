@@ -1,0 +1,140 @@
+[
+  {
+    "label": "an honor-only fence must remain visible in both the structured summary and warnings of every result JSON reader receives",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\to.Fence = HonorSummary(env.Fence)",
+    "replace": "\to.Fence = nil // MUTATION: hide honor downgrade",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/disclosure_test.go",
+      "cmd/peer/ask_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHonorFenceDisclosureSurvivesAskAndResultJSON",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskJSONCompletedMatchesExactResultReadback"
+    ]
+  },
+  {
+    "label": "a later result read for an ask's first turn must recover its stored admission ticket",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "budget := resultAskBudget(registryRoot, id, row, turn, parsed.jsonOut, nil)",
+    "replace": "budget := resultAskBudget(registryRoot, id, row, turn, false, nil) // MUTATION: drop readback custody",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_test.go",
+      "cmd/peer/mcp_ask_wait_e2e_test.go",
+      "cmd/peer/receipt_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultJSONRestoresFirstAskAdmissionCustody",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReceiptJSONProjectsResultMetadataOnly"
+    ]
+  },
+  {
+    "label": "peer result --wait must poll before reading, returning either its result page or the recoverable timeout receipt",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\tif parsed.wait > 0 {",
+    "replace": "\tif false && parsed.wait > 0 { // MUTATION: skip bounded wait",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultWait_RealBinaryReturnsAnswerOrTimeoutReceipt"
+    ]
+  }
+  ,
+  {
+    "label": "a requested honor slat with no recorded reason remains disclosed as unset",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "reason = fence.ReasonUnset",
+    "replace": "continue // MUTATION: silently drop an unclassified honor slat",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/resultjson_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestHonorSummaryNormalizesEmptyReasonsAndBoundsDetail"
+    ]
+  },
+  {
+    "label": "an unreadable admission ticket must preserve an explicit uncertain budget plus warning",
+    "file": "internal/peer/engage/ask_budget.go",
+    "find": "if err != nil {\n\t\treturn unavailableResultBudget()\n\t}",
+    "replace": "if err != nil {\n\t\treturn ResultBudget{} // MUTATION: silently drop unreadable custody\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_mixed_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResultAskBudgetUnreadableRecordKeepsResultShape"
+    ]
+  },
+  {
+    "label": "a synchronous completed ask retains its live admission or uncertain fallback",
+    "file": "internal/peer/engage/ask_budget.go",
+    "find": "if fallback != nil {",
+    "replace": "if fallback != nil && turn == 0 { // MUTATION: discard turn-one live admission",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_mixed_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResultAskBudgetKeepsLiveFallbackAndExplainsMissingTicket"
+    ]
+  },
+  {
+    "label": "a later result with no admission ticket carries explicit uncertain custody",
+    "file": "internal/peer/engage/ask_budget.go",
+    "find": "if budget != nil {\n\t\treturn ResultBudget{Budget: budget, Include: true}\n\t}\n\treturn unavailableResultBudget()",
+    "replace": "if budget != nil {\n\t\treturn ResultBudget{Budget: budget, Include: true}\n\t}\n\treturn ResultBudget{Include: true} // MUTATION: silently drop uncertain custody",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_budget_mixed_test.go",
+      "cmd/peer/result_page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResultAskBudgetKeepsLiveFallbackAndExplainsMissingTicket",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultJSONLabelsProviderErrorsAsWarnings"
+    ]
+  },
+  {
+    "label": "a timed-out result wait attributes custody only to its in-flight turn",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "return row.Turns + 1",
+    "replace": "return 1 // MUTATION: attribute every in-flight turn to the original ask",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultWaitCustodyTargetsInFlightTurnAndSkipsPlanChild"
+    ]
+  },
+  {
+    "label": "an ask-plan child uses its existing plan admission without a false unavailable-budget warning",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "if !jsonOut || row == nil || row.AskPlanGrant != nil {",
+    "replace": "if !jsonOut || row == nil || false && row.AskPlanGrant != nil { // MUTATION: misclassify plan-child custody",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultWaitCustodyTargetsInFlightTurnAndSkipsPlanChild"
+    ]
+  },
+  {
+    "label": "result completion must offer the parser's wait flag",
+    "file": "cmd/peer/completion_cmd.go",
+    "find": "\t\"result\":     {\"--latest\", \"--turn\", \"--raw\", \"--json\", \"--ack\", \"--wait\", \"--offset\", \"--max-bytes\", \"--expected-sha256\", \"--metadata-only\", \"--findings\", \"--help\"},",
+    "replace": "\t\"result\":     {\"--latest\", \"--turn\", \"--raw\", \"--json\", \"--ack\", \"--offset\", \"--max-bytes\", \"--expected-sha256\", \"--metadata-only\", \"--findings\", \"--help\"}, // MUTATION: omit result wait completion",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionParserParity"
+    ]
+  }
+]

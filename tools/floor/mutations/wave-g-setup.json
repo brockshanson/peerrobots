@@ -1,0 +1,41 @@
+[
+  {
+    "label": "G3 legacy apply manual snippet uses frozen absolute peer command",
+    "file": "internal/peer/setup/apply.go",
+    "find": "PeerCommand: peerCommand,",
+    "replace": "PeerCommand: \"peer\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/path_residue_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestManualMCPApplyUsesFrozenAbsoluteCommand"
+    ]
+  },
+  {
+    "label": "G3 verify manual snippet resolves absolute peer command",
+    "file": "internal/peer/setup/verify.go",
+    "find": "PeerCommand: peerCommand,",
+    "replace": "PeerCommand: \"peer\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/path_residue_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestManualMCPVerifyResolvesAbsoluteCommand"
+    ]
+  },
+  {
+    "label": "G3 manual verify never claims a checksum probe",
+    "file": "internal/peer/setup/verify.go",
+    "find": "case \"no-config\":\n\t\te.Provenance.Method = MethodNotVerified",
+    "replace": "case \"no-config\":\n\t\te.Provenance.Method = MethodChecksum",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/path_residue_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestManualMCPVerifyResolvesAbsoluteCommand"
+    ]
+  }
+]

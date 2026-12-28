@@ -1,0 +1,106 @@
+[
+  {
+    "label": "MCP foundation F1: modern discovery must be dispatched with supported versions.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "case \"server/discover\":",
+    "replace": "case \"server/discover-disabled\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/mcpserver_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestServerDiscoverIdentifiesAModernServer"
+    ]
+  },
+  {
+    "label": "F2 shared reader refuses mismatched body",
+    "file": "internal/peer/resultread/resultread.go",
+    "find": "\tif errors.Is(err, blob.ErrDigestMismatch) {\n\t\treturn nil, false, nil\n\t}",
+    "replace": "\tif errors.Is(err, blob.ErrDigestMismatch) {\n\t\treturn body, true, nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/resultread_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestReaderSelectionIntegrityAndNoWrites"
+    ]
+  },
+  {
+    "label": "F2 shared reader selects last turn even if failed",
+    "file": "internal/peer/resultread/resultread.go",
+    "find": "turn := turns[len(turns)-1]",
+    "replace": "turn := turns[0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/resultread_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestReaderLastFailureDoesNotSubstituteOldSuccess"
+    ]
+  },
+  {
+    "label": "F2 shared reader follows recorded winner",
+    "file": "internal/peer/resultread/resultread.go",
+    "find": "return *row.WinnerEngagementID, true",
+    "replace": "return \"\", true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/resultread_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestReaderFollowsOnlyRecordedWinner"
+    ]
+  },
+  {
+    "label": "F3 paged reader verifies digest before delivery",
+    "file": "internal/peer/resultread/page.go",
+    "find": "if hex.EncodeToString(hash.Sum(nil)) != env.Response.SHA256 {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestPageRejectsMismatchAndMalformedUTF8"
+    ]
+  },
+  {
+    "label": "F3 continuation binds recorded digest",
+    "file": "internal/peer/resultread/page.go",
+    "find": "if q.ExpectedSHA256 != \"\" && q.ExpectedSHA256 != env.Response.SHA256 {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestPageRejectsTraversalAndStaleContinuation"
+    ]
+  },
+  {
+    "label": "F3 root-relative metadata read blocks symlink escapes",
+    "file": "internal/peer/resultread/page.go",
+    "find": "f, err := dir.Open(name)",
+    "replace": "f, err := os.Open(filepath.Join(root,name))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestPageRejectsSymlinkEscapesAndForgedIdentities"
+    ]
+  },
+  {
+    "label": "F3 paging returns every byte exactly once",
+    "file": "internal/peer/resultread/page.go",
+    "find": "page.NextOffset = &end",
+    "replace": "page.NextOffset = nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestPageReconstructsVerifiedUTF8"
+    ]
+  }
+]

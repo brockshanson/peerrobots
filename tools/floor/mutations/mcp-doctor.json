@@ -1,0 +1,106 @@
+[
+  {
+    "label": "Doctor local OAuth evidence is admitted only from exact Codex signal",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "err == nil && status == \"Logged in using ChatGPT\"",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectInjectedEvidenceNoSecretsAndFixedArguments"
+    ]
+  },
+  {
+    "label": "Doctor Gemini readiness requires its scoped descriptor preflight",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "geminiOAuthEvidence = preflightErr == nil",
+    "replace": "geminiOAuthEvidence = false // MUTATION: ignore scoped descriptor preflight",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiNewerAgyIsReadyWithHonorNotice"
+    ]
+  },
+  {
+    "label": "Doctor rejects oversized injected evidence before auth classification",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\tif len(raw) > CaptureBytes {\n\t\t\treturn \"\", fmt.Errorf(\"status output too large\")\n\t\t}",
+    "replace": "\t\tif false { // MUTATION: oversized injected evidence reaches auth classification\n\t\t\treturn \"\", fmt.Errorf(\"status output too large\")\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectOversizedCopilotStatusNeverAuthenticates"
+    ]
+  },
+  {
+    "label": "Doctor combined capture refuses overflow",
+    "file": "internal/peer/doctor/probe.go",
+    "find": "\tif out.overflow {",
+    "replace": "\tif false { // MUTATION: accept oversized status output",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestProbeCaptureBoundAndPositiveControl"
+    ]
+  },
+  {
+    "label": "Doctor gives a busy machine ten seconds, not two",
+    "file": "internal/peer/doctor/probe.go",
+    "find": "const ProbeTimeout = 10 * time.Second",
+    "replace": "const ProbeTimeout = 2 * time.Second",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestProbeParentCancellationAndProductionDeadline"
+    ]
+  },
+  {
+    "label": "Doctor inherited pipes have explicit WaitDelay",
+    "file": "internal/peer/doctor/probe.go",
+    "find": "\tcmd.WaitDelay = ProbeWaitDelay",
+    "replace": "\tcmd.WaitDelay = 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestProbeWaitDelayBoundsInheritedPipe"
+    ]
+  },
+  {
+    "label": "Doctor standalone CLI preserves not-ready exit8",
+    "file": "cmd/peer/doctor.go",
+    "find": "return exitDoctorNotReady",
+    "replace": "return exitOK",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorStatesAndExit"
+    ]
+  },
+  {
+    "label": "Gemini injected setup version rechecks bound identity",
+    "file": "internal/peer/driver/gemini/setupstatus.go",
+    "find": "if err != nil || b.checkUnchanged() != nil {",
+    "replace": "if err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/setupstatus_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetupAgyInjectedProbeResolutionAndIdentity"
+    ]
+  }
+]

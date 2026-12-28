@@ -1,0 +1,157 @@
+[
+  {
+    "label": "query-entry missing history is nonnil empty, not an error",
+    "file": "internal/peer/ledger/ledger.go",
+    "find": "if info, err := os.Stat(path); os.IsNotExist(err) {",
+    "replace": "if info, err := os.Stat(path); false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go",
+      "internal/peer/ledger/json_read_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/ledger.TestLedgerMissingRootReturnsNonNilEmpty",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONMissingRootEmptyWithoutMutation"
+    ]
+  },
+  {
+    "label": "nested disappearing files must not be swallowed as empty history",
+    "file": "internal/peer/ledger/ledger.go",
+    "find": "data, err := readLedgerEnvelope(file)\n\t\tif err != nil {\n\t\t\treturn err",
+    "replace": "data, err := readLedgerEnvelope(file)\n\t\tif err != nil {\n if os.IsNotExist(err) {return nil}\n\t\t\treturn err",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go",
+      "internal/peer/ledger/json_read_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/ledger.TestLedgerNestedDisappearanceDoesNotBecomeEmpty",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONReadFailuresStayErrors"
+    ]
+  },
+  {
+    "label": "historical-compatible validation must reject invalid consumed fields",
+    "file": "internal/peer/ledger/ledger.go",
+    "find": "if err := validateLedgerEnvelope(env); err != nil {",
+    "replace": "if err := validateLedgerEnvelope(env); false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go",
+      "internal/peer/ledger/json_read_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/ledger.TestLedgerHistoricalPositiveAndCriticalFieldRejection",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONReadFailuresStayErrors"
+    ]
+  },
+  {
+    "label": "unreported usage cannot become a measured-zero headline turn",
+    "file": "internal/peer/ledger/ledger.go",
+    "find": "s.summary.UnmeasuredTurns++",
+    "replace": "s.summary.MeasuredTurns++",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go",
+      "internal/peer/ledger/json_read_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONRowsKeepDenominatorsAndSkipMeter"
+    ]
+  },
+  {
+    "label": "flags must remain an array even for an unobserved pool",
+    "file": "internal/peer/ledger/ledger.go",
+    "find": "Flags:       make([]string, 0),",
+    "replace": "Flags:       nil,",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go",
+      "internal/peer/ledger/json_read_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONRowsKeepDenominatorsAndSkipMeter"
+    ]
+  },
+  {
+    "label": "historical JSON must not query the live meter",
+    "file": "cmd/peer/ledger_cmd.go",
+    "find": "summaries, err := ledger.Seats(opts)",
+    "replace": "readLedgerMeter(context.Background())\n\t\tsummaries, err := ledger.Seats(opts)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go",
+      "internal/peer/ledger/json_read_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONRowsKeepDenominatorsAndSkipMeter",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONMissingRootEmptyWithoutMutation"
+    ]
+  },
+  {
+    "label": "terminal wait JSON is exactly the canonical status projection",
+    "file": "cmd/peer/wait_cmd.go",
+    "find": "if len(report.Snapshots) == 1 && waitTerminal(report.Snapshots[0]) {\n\t\t\tif jsonOut {\n\t\t\t\tdata, err := status.FormatJSON(report)",
+    "replace": "if len(report.Snapshots) == 1 && waitTerminal(report.Snapshots[0]) {\n\t\t\tif jsonOut {\n\t\t\t\tdata, err := status.FormatJSON(report)\n data = \"{}\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go",
+      "internal/peer/ledger/json_read_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaitJSONUsesOneCanonicalReportAndPreservesOutcomes"
+    ]
+  },
+  {
+    "label": "observation timeout must emit its last successful JSON report",
+    "file": "cmd/peer/wait_cmd.go",
+    "find": "if !deadline.IsZero() && !time.Now().Before(deadline) {\n\t\t\tif jsonOut {",
+    "replace": "if !deadline.IsZero() && !time.Now().Before(deadline) {\n\t\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go",
+      "internal/peer/ledger/json_read_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaitJSONUsesOneCanonicalReportAndPreservesOutcomes"
+    ]
+  },
+  {
+    "label": "ledger schema must reject nullable flags",
+    "file": "schemas/peer-ledger-output.v1.json",
+    "find": "\"flags\": {\n        \"type\": \"array\",",
+    "replace": "\"flags\": {\n        \"type\": [\"array\", \"null\"],",
+    "runner": "jest",
+    "specs": [
+      "tests/integration/peer-ledger-output-conformance.test.js"
+    ],
+    "expect_fail": [
+      "peer ledger JSON summary schema rejects erased denominator/null-array and scalar-type contradictions"
+    ]
+  },
+  {
+    "label": "ledger schema must retain quantity denominators",
+    "file": "schemas/peer-ledger-output.v1.json",
+    "find": "\"quantity\": {\n      \"type\": \"object\",\n      \"additionalProperties\": false,\n      \"required\": [\n        \"value\",\n        \"measured\",\n        \"unmeasured\"\n      ],",
+    "replace": "\"quantity\": {\n      \"type\": \"object\",\n      \"additionalProperties\": false,\n      \"required\": [\n        \"value\",\n        \"measured\"\n      ],",
+    "runner": "jest",
+    "specs": [
+      "tests/integration/peer-ledger-output-conformance.test.js"
+    ],
+    "expect_fail": [
+      "peer ledger JSON summary schema rejects erased denominator/null-array and scalar-type contradictions"
+    ]
+  },
+  {
+    "label": "JSON flag removal cannot rebind a separated option to a later token",
+    "file": "cmd/peer/ask_json.go",
+    "find": "record(arg + \" requires a nonempty immediate value not beginning with - (use equals form for a leading dash)\")",
+    "replace": "// MUTATION: missing immediate value is not recorded",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONSeparatedValuesCannotCrossFormatOption"
+    ]
+  }
+]

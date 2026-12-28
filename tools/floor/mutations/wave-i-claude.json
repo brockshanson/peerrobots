@@ -1,0 +1,158 @@
+[
+  {
+    "label": "Wave I I4 digest: behavioral causal control",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "\"sequence\": m.seq, \"bytes\": text.Len(), \"sha256\": m.archiveMessage(text.String())",
+    "replace": "\"sequence\": m.seq, \"bytes\": text.Len()+1, \"sha256\": m.archiveMessage(text.String())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeMapper_DocumentedBlocks"
+    ]
+  },
+  {
+    "label": "Wave I I4 admission: behavioral causal control",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "if b.ID == \"\" || b.Input == nil || (b.Name != \"Read\" && b.Name != \"Glob\" && b.Name != \"Grep\") {",
+    "replace": "if b.ID == \"\" || b.Input == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeMapper_AdmissionAndClassification"
+    ]
+  },
+  {
+    "label": "Wave I I4 nested: behavioral causal control",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "if len(rec.Parent) > 0 && string(rec.Parent) != \"null\" {",
+    "replace": "if false && len(rec.Parent) > 0 && string(rec.Parent) != \"null\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeMapper_AdmissionAndClassification"
+    ]
+  },
+  {
+    "label": "Wave I I4 chunk-observation: behavioral causal control",
+    "file": "internal/peer/driver/claude/roster.go",
+    "find": "\t\ttap.Line(line)",
+    "replace": "\t\t// MUTATION: suppress post-init observation",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeGate_ChunkingAndNilCapture"
+    ]
+  },
+  {
+    "label": "Wave I I4 gate: behavioral causal control",
+    "file": "internal/peer/driver/claude/roster.go",
+    "find": "\tvar rec struct {",
+    "replace": "\ttap.Line(first) // MUTATION: observe before gate\n\tvar rec struct {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeGate_RejectsBeforeTelemetry"
+    ]
+  },
+  {
+    "label": "Wave I I4 exec-observation: behavioral causal control",
+    "file": "internal/peer/driver/claude/runner.go",
+    "find": "readGatedStreamObserved(stdoutPipe, offeredTools(args), tap, func() { tap.Started(cmd.Process.Pid) })",
+    "replace": "readGatedStreamObserved(stdoutPipe, offeredTools(args), nil, nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeExec_StreamsBeforeExitAndPreservesCapture"
+    ]
+  },
+  {
+    "label": "Wave I I4 driver-optin: behavioral causal control",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "if (d.cfg.TelemetryEmitter == nil && e.FirstOutput == nil) || !streaming {",
+    "replace": "if true || (d.cfg.TelemetryEmitter == nil && e.FirstOutput == nil) || !streaming {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeDriver_OptInInvokeResumeAndOff"
+    ]
+  },
+  {
+    "label": "Wave I I4 process-error: behavioral causal control",
+    "file": "internal/peer/driver/claude/runner.go",
+    "find": "return reassembleStreamJSON(lines), watcher.Result(waitErr)",
+    "replace": "return reassembleStreamJSON(lines), nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeExec_FailurePathsKeepEvidence"
+    ]
+  },
+  {
+    "label": "Wave I I4 tool-error-evidence: behavioral causal control",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "\"is_error\": b.IsError",
+    "replace": "\"is_error\": false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeMapper_AdmissionAndClassification"
+    ]
+  },
+  {
+    "label": "Wave I I4 pair-close: behavioral causal control",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "delete(m.pending, b.ToolUseID)",
+    "replace": "// MUTATION: retain completed pending pair",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeMapper_DocumentedBlocks"
+    ]
+  },
+  {
+    "label": "Wave I I4 stall-admission: silence must not precede verified roster",
+    "file": "internal/peer/driver/claude/runner.go",
+    "find": "\tlines, mismatch, readErr := readGatedStreamObserved",
+    "replace": "\ttap.Started(cmd.Process.Pid) // MUTATION: start observations before admission\n\tlines, mismatch, readErr := readGatedStreamObserved",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeExec_StallClockRequiresAdmission"
+    ]
+  },
+  {
+    "label": "Wave I I4 malformed-input: null tool input cannot emit schema-invalid events",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "if b.ID == \"\" || b.Input == nil || (b.Name != \"Read\" && b.Name != \"Glob\" && b.Name != \"Grep\") {",
+    "replace": "if b.ID == \"\" || (b.Name != \"Read\" && b.Name != \"Glob\" && b.Name != \"Grep\") {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/telemetry_wave_i_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWaveIClaudeMapper_AdmissionAndClassification"
+    ]
+  }
+]

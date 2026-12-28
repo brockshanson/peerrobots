@@ -1,0 +1,16 @@
+[
+  {
+    "label": "treating any environment state as Codex-probe consent makes an ordinary Go test spawn the installed CLI and run the real-egress control cells; only the literal opt-in value 1 may cross that boundary.",
+    "file": "internal/peer/driver/codex/sandbox_probe_test.go",
+    "find": "\treturn getenv(\"PEER_TEST_CODEX_SANDBOX_PROBES\") == \"1\"",
+    "replace": "\treturn true // MUTATION: default Go tests now spawn Codex probes",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexSandboxProbesOptInControlsSpawn/require_without_opt-in_fails_before_spawn"
+    ],
+    "note": "Retargeted 2026-11-07 (Wave 3a integration): default_route_spawns_nothing no longer goes red under this mutant because requireRealSeatBinaries (PEER_TEST_REAL_SEAT_BINARIES) skips the default route before any spawn; the require-without-opt-in cell is the one that still discriminates. Pre-existing at d1ab4a03, surfaced because a later change touched this file."
+  }
+]

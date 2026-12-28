@@ -1,0 +1,1 @@
+{"argv": ["--print", "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--restricted", "re:^--tools=Read,Glob,Grep$"], "stdout_file": "ok.ndjson", "exit": 0}

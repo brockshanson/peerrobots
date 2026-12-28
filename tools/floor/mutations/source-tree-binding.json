@@ -1,0 +1,74 @@
+[
+  {
+    "label": "a dirty source must retain the binary diff digest, or a receipt can name a revision without identifying the caller's actual tree.",
+    "file": "internal/peer/registry/registry.go",
+    "find": "return Source{Head: &headText, Dirty: true, DiffSHA256: digest}",
+    "replace": "return Source{Head: &headText, Dirty: true, DiffSHA256: digest[:0] + strings.Repeat(\"0\", 64)} // MUTATION",
+    "runner": "go",
+    "specs": ["cmd/peer/source_at_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestMintRecordsSourceForCleanDirtyAndNonRepositoryAsks"]
+  },
+  {
+    "label": "a hire must capture its caller source before minting its worktree-backed row.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "if opts.Source == nil {\n\t\tsource := registry.CaptureSource(opts.RepoRoot)\n\t\topts.Source = &source\n\t}",
+    "replace": "if false { // MUTATION\n\t\tsource := registry.CaptureSource(opts.RepoRoot)\n\t\topts.Source = &source\n\t}",
+    "runner": "go",
+    "specs": ["cmd/peer/source_at_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestMintHireRecordsSource"]
+  },
+  {
+    "label": "--at must reject a multi-seat panel because its one temporary writable worktree cannot be shared safely.",
+    "file": "cmd/peer/main.go",
+    "find": "if atRef != \"\" && (target.Panel || len(target.Voices) != 1) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": ["cmd/peer/source_at_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskAtRefusesInvalidCommitAndPanels"]
+  },
+  {
+    "label": "a synchronous --at ask must remove its temporary detached worktree after the turn completes.",
+    "file": "cmd/peer/main.go",
+    "find": "if retainAtWorkdir {",
+    "replace": "if retainAtWorkdir || true { // MUTATION",
+    "runner": "go",
+    "specs": ["cmd/peer/source_at_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskAtUsesRequestedCommitAndRemovesTemporaryWorktree"]
+  },
+  {
+    "label": "--at cleanup runs Git through a pointer the seat could have written",
+    "file": "cmd/peer/main.go",
+    "find": "if !seatfile.StillPointsHome(path) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": ["cmd/peer/source_at_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestAskAtCleanupIgnoresAReplacedGitPointer", "github.com/peerrobots/peerrobots/cmd/peer.TestAskAtCleanupRunsNoGitInAnotherRepository"]
+  },
+  {
+    "label": "peer receipt must project the recorded source evidence rather than silently dropping it.",
+    "file": "cmd/peer/receipt_cmd.go",
+    "find": "receipt.Source = snap.Row.Source",
+    "replace": "receipt.Source = nil // MUTATION",
+    "runner": "go",
+    "specs": ["cmd/peer/receipt_cmd_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestReceiptShowsPathFreeSourceAndAttachmentIdentities"]
+  },
+  {
+    "label": "peer receipt must retain attachment byte counts alongside their digests.",
+    "file": "cmd/peer/receipt_cmd.go",
+    "find": "Name: name, SHA256: attachment.SHA256, Bytes: attachment.Size,",
+    "replace": "Name: name, SHA256: attachment.SHA256, Bytes: 0, // MUTATION",
+    "runner": "go",
+    "specs": ["cmd/peer/receipt_cmd_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/cmd/peer.TestReceiptShowsPathFreeSourceAndAttachmentIdentities"]
+  },
+  {
+    "label": "receipt source provenance is an invariant across bridge hosts, not a host-specific observation.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "`json:\"source,omitempty\" equivalence:\"invariant\"`",
+    "replace": "`json:\"source,omitempty\" equivalence:\"host-variant\"`",
+    "runner": "go",
+    "specs": ["internal/peer/bridge/equivalence_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/bridge.TestReflectedEquivalenceAllowlist"]
+  }
+]

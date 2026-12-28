@@ -1,0 +1,4 @@
+peer completion: unknown shell "bahs" (want one of: bash, zsh, fish, powershell)
+  did you mean "bash"?
+usage: peer completion <bash|zsh|fish|powershell>
+peer help completion

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "mismatch advice must explain user boundary remedy",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "agy %s is not the measured version (%s)",
+    "replace": "agy %s: re-run TestGeminiFence_* and bump the pin (%s)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/version_remedy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiVersionMismatchUserRemedy"
+    ]
+  }
+]

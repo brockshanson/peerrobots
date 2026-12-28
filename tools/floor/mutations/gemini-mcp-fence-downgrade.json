@@ -1,0 +1,90 @@
+[
+  {
+    "label": "the MCP downgrade case never fires \u2014 a tools: allowlist naming mcp__* keeps every slat enforced, the original blindness",
+    "file": "internal/peer/driver/harness/agentdef.go",
+    "find": "\t\tif mcpReach {\n\t\t\t// ReasonUnbuilt",
+    "replace": "\t\tif false && mcpReach { // MUTATION: MCP downgrade disabled\n\t\t\t// ReasonUnbuilt",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/agentdef_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_OneToolDowngrades",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_GrantForms",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_NamesEveryTool",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_SubtractiveFormDowngrades",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_FromAgentFile"
+    ]
+  },
+  {
+    "label": "the mcp__ prefix match becomes case-sensitive \u2014 MCP__server__tool slips past while has() still matches first-party names case-insensitively",
+    "file": "internal/peer/driver/harness/agentdef.go",
+    "find": "strings.EqualFold(t[:len(mcpToolPrefix)], mcpToolPrefix)",
+    "replace": "t[:len(mcpToolPrefix)] == mcpToolPrefix /* MUTATION: case-sensitive */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/agentdef_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_GrantForms"
+    ]
+  },
+  {
+    "label": "the subtractive (Denied) form is treated as reaching no MCP tool \u2014 'everything except X' over an open namespace claims enforced again",
+    "file": "internal/peer/driver/harness/agentdef.go",
+    "find": "\t\treturn nil, true\n",
+    "replace": "\t\treturn nil, false // MUTATION: subtractive form ignores MCP\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/agentdef_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_SubtractiveFormDowngrades"
+    ]
+  },
+  {
+    "label": "the Detail stops naming which MCP tools caused the downgrade",
+    "file": "internal/peer/driver/harness/agentdef.go",
+    "find": "mcpClause = \"grants MCP tool(s) \" + strings.Join(mcpNames, \", \")",
+    "replace": "mcpClause = \"grants MCP tool(s)\" // MUTATION: names dropped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/agentdef_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_OneToolDowngrades",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_GrantForms",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_NamesEveryTool",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_FromAgentFile"
+    ]
+  },
+  {
+    "label": "the MCP downgrade picks the wrong honor class (unmeasured, implying a wired lever that does not exist)",
+    "file": "internal/peer/driver/harness/agentdef.go",
+    "find": "\t\t\t\tprofile.HonorReason = fence.ReasonUnbuilt\n\t\t\t\tdetail += \" \u2014 downgraded to not enforced: the agent definition \"",
+    "replace": "\t\t\t\tprofile.HonorReason = fence.ReasonUnmeasured // MUTATION\n\t\t\t\tdetail += \" \u2014 downgraded to not enforced: the agent definition \"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/agentdef_mcp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_OneToolDowngrades",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_GrantForms",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_NamesEveryTool",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestDeriveCeiling_MCP_FromAgentFile"
+    ]
+  },
+  {
+    "label": "a user-home agent definition may be a dotfile-manager symlink; rejecting it discards the same concrete tool roster Claude follows and silently falls through to a weaker rung.",
+    "file": "internal/peer/driver/harness/agentdef.go",
+    "find": "\tcontent, err := os.ReadFile(path)\n",
+    "replace": "\tcontent, err := os.ReadFile(path)\n\tif info, lerr := os.Lstat(path); lerr == nil && info.Mode()&os.ModeSymlink != 0 {\n\t\treturn nil, fmt.Errorf(\"harness: refuse symlinked agent definition %s\", path) // MUTATION: a valid home definition no longer follows its symlink\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/agentdef_ladder_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestResolveAgentDefinition_HomeSymlinkFollowed"
+    ]
+  }
+]

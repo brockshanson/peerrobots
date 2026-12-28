@@ -1,0 +1,56 @@
+[
+  {
+    "label": "Doctor's Gemini slug parser keeps a leading version, so gemini-4-helium-medium and gemini-helium-medium parse as different families and the remedy ranking shifts.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tif len(parts) > 0 && isGeminiVersion(parts[0]) {\n",
+    "replace": "\tif false && len(parts) > 0 && isGeminiVersion(parts[0]) { // MUTATION: keep the version\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestGeminiModelParts",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiModelAvailability/absent_marks_not_ready_and_offers_catalog_alternatives"
+    ]
+  },
+  {
+    "label": "Doctor's Gemini slug parser requires a third part again, so unversioned catalog slugs such as gemini-helium-medium drop out of the PEER_MODEL_GEMINI remedy.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tif len(parts) < 2 || slices.Contains(parts, \"orchestrator\") {\n",
+    "replace": "\tif len(parts) < 3 || slices.Contains(parts, \"orchestrator\") { // MUTATION: require a third part\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestGeminiModelParts",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiModelAvailability/absent_default_offers_unversioned_catalog_slugs"
+    ]
+  },
+  {
+    "label": "Doctor's Gemini slug parser stops skipping agy orchestrator modes, so the model remedy can offer an agent mode as a plain model.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tif len(parts) < 2 || slices.Contains(parts, \"orchestrator\") {\n",
+    "replace": "\tif len(parts) < 2 || slices.Contains(parts, \"orchestrator-\") { // MUTATION: offer orchestrator modes\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestGeminiModelParts"
+    ]
+  },
+  {
+    "label": "Doctor's Gemini slug parser accepts an empty dash part, so a malformed catalog row such as gemini-helium- is offered as a model remedy with an empty effort.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tif slices.Contains(parts, \"\") {\n",
+    "replace": "\tif false && slices.Contains(parts, \"\") { // MUTATION: accept empty parts\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestGeminiModelParts"
+    ]
+  }
+]

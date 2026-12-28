@@ -1,0 +1,539 @@
+[
+  {
+    "label": "Copilot's subprocess allowlist must reject every non-approved variable. Accepting GH_TOKEN reopens the measured gh authentication fallback even though the driver authored a scoped COPILOT_HOME.",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\t\tif !allowedEnvName(name) {\n\t\t\treturn envVerdict{Reason: fmt.Sprintf(\"subprocess env carries %q outside the allowlist\", name)}\n\t\t}",
+    "replace": "\t\tif false { // MUTATION: non-allowlisted token variables now reach Copilot\n\t\t\treturn envVerdict{Reason: fmt.Sprintf(\"subprocess env carries %q outside the allowlist\", name)}\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestVerifyEnvAllowlist_RejectsTokenAndReachableGhPath"
+    ]
+  },
+  {
+    "label": "Tool execution records are the post-spawn roster witness. Ignoring a name outside the posture-specific roster would turn a widened provider tool surface into an apparently safe run.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\t\tif !admitted && result.offRoster == \"\" {\n\t\t\t\tresult.offRoster = toolName\n\t\t\t}",
+    "replace": "\t\t\tif false && !admitted && result.offRoster == \"\" { // MUTATION: off-roster execution now passes\n\t\t\t\tresult.offRoster = toolName\n\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvoke_OffRosterToolFailsClosedWithoutDroppingMessage"
+    ]
+  },
+  {
+    "label": "read_bash is a tolerated post-run lifecycle event only when its shellId was reported by an admitted bash call. Removing that link turns a named hire-roster exception into an unrestricted shell-output reader.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\t\tif admitted && toolName == \"read_bash\" {\n\t\t\t\tadmitted = bashShells[shellID]\n\t\t\t}",
+    "replace": "\t\t\tif admitted && toolName == \"read_bash\" {\n\t\t\t\tadmitted = true || bashShells[shellID] // MUTATION: any read_bash shellId is accepted\n\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestParseJSONL_HireRejectsReadBashWithoutStartedShell"
+    ]
+  },
+  {
+    "label": "Copilot's measured signed-out stderr must become seat_unavailable with the login remedy, not a generic invocation failure that conceals the operator action.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tcase strings.HasPrefix(message, \"Error: No authentication information found.\"), strings.Contains(lower, \"401\"):",
+    "replace": "\t\tcase false || strings.Contains(lower, \"401\"): // MUTATION: signed-out stderr loses its seat-unavailable mapping",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvoke_SignedOutMapsToSeatSignedOutWithRemedy"
+    ]
+  },
+  {
+    "label": "macOS Copilot hire must spawn the private Copilot binary directly; reintroducing sandbox-exec would block Copilot's own Seatbelt from becoming the sole fence.",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "\tcase \"darwin\":\n\t\treturn hireSpawn{path: executable, args: args}, nil\n",
+    "replace": "\tcase \"darwin\":\n\t\treturn hireSpawn{path: \"/usr/bin/sandbox-exec\", args: args}, nil // MUTATION: restores an outer Seatbelt\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvoke_HireDarwinUsesCopilotSandboxAndPolicy"
+    ]
+  },
+  {
+    "label": "macOS Copilot hire must pass --sandbox, so the driver-authored network and path policy is actually active.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif d.cfg.Platform == \"darwin\" || d.cfg.Platform == \"linux\" {\n\t\treturn \"--sandbox\"\n",
+    "replace": "\tif d.cfg.Platform == \"darwin\" || d.cfg.Platform == \"linux\" {\n\t\treturn \"--no-sandbox\" // MUTATION: disables Copilot's policy\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvoke_HireDarwinUsesCopilotSandboxAndPolicy"
+    ]
+  },
+  {
+    "label": "The hire PATH must prove gh unreachable as well as omitting its token variables. Skipping this check reopens Copilot's measured gh authentication fallback whenever a system directory grows gh.",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\tif executableOnPath(values[envallow.Key(\"PATH\")], \"gh\") {\n\t\treturn envVerdict{Reason: \"hire PATH can execute gh, reopening Copilot's measured gh token fallback\"}\n\t}",
+    "replace": "\tif false && executableOnPath(values[envallow.Key(\"PATH\")], \"gh\") { // MUTATION: reachable gh is accepted\n\t\treturn envVerdict{Reason: \"hire PATH can execute gh, reopening Copilot's measured gh token fallback\"}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestVerifyHireEnv_RejectsReachableGh"
+    ]
+  },
+  {
+    "label": "the measured Copilot ask ceiling claims every raised slat on any installed version, not only the measured pin, so a drifted binary keeps enforcement words nobody measured.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif !d.cfg.WorkspaceWrite && measured && proven {\n",
+    "replace": "\tif !d.cfg.WorkspaceWrite && measured {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_AskVersionDriftKeepsEverySlatHonor"
+    ]
+  },
+  {
+    "label": "Copilot ask claims are measured on darwin, linux and windows only. Dropping the platform check turns an unmeasured platform into an enforced boundary.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif !d.cfg.WorkspaceWrite && measured && proven {\n",
+    "replace": "\tif !d.cfg.WorkspaceWrite && proven { // MUTATION: any platform inherits the evidence\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_AskHonorsOnAnUnmeasuredPlatform"
+    ]
+  },
+  {
+    "label": "the measured Copilot ask ceiling leaks into the hire posture, whose roster offers apply_patch and a shell, so hire reads enforcement words on evidence that does not cover it.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif !d.cfg.WorkspaceWrite && measured && proven {\n",
+    "replace": "\tif proven { // MUTATION: ask-only claim applied to hire\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_HireFSEnforcedOnlyOnPinnedDarwinAndLinux"
+    ]
+  },
+  {
+    "label": "the Copilot ask net parent must remain an enforced claim only while its closed roster evidence is wired; lowering it hides the capability-omission boundary from callers.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tMode: \"deny\", Enforcement: fence.Enforced, Detail: fence.Detail(copilotNetDetail),\n\t\tSummary: copilotAskNetSummary, How: copilotAskNetHow,",
+    "replace": "\t\tMode: \"deny\", Enforcement: fence.Honor, HonorReason: fence.ReasonUnmeasured, Detail: fence.Detail(copilotNetDetail), // MUTATION: net capability omission no longer claims enforcement\n\t\tSummary: copilotAskNetSummary, How: copilotAskNetHow,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_AskMeasuredVersionEnforcesEverySlat"
+    ]
+  },
+  {
+    "label": "the Copilot ask services claim depends on the closed no-shell/no-network-tool roster and disabled MCPs; accepting honor here silently loses that measured boundary.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tfence.SlatServices: {\n\t\t\tMode: \"deny\", Enforcement: fence.Enforced, Detail: fence.Detail(copilotServicesDetail),\n\t\t\tSummary: copilotAskServicesSummary, How: copilotAskServicesHow,\n\t\t},",
+    "replace": "\t\tfence.SlatServices: {\n\t\t\tMode: \"deny\", Enforcement: fence.Honor, HonorReason: fence.ReasonUnmeasured, Detail: fence.Detail(copilotServicesDetail), // MUTATION: service boundary no longer claims enforcement\n\t\t\tSummary: copilotAskServicesSummary, How: copilotAskServicesHow,\n\t\t},",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_AskMeasuredVersionEnforcesEverySlat"
+    ]
+  },
+  {
+    "label": "the Copilot ask ledger claim is a composite of its closed net and services paths; changing it to honor discards the direct-ledger boundary callers receive.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tMode: \"none\", Enforcement: fence.Enforced, Detail: fence.Detail(copilotLedgerDetail),\n\t\tSummary: copilotAskLedgerSummary, How: copilotAskLedgerHow,",
+    "replace": "\t\tMode: \"none\", Enforcement: fence.Honor, HonorReason: fence.ReasonUnmeasured, Detail: fence.Detail(copilotLedgerDetail), // MUTATION: composite ledger boundary no longer claims enforcement\n\t\tSummary: copilotAskLedgerSummary, How: copilotAskLedgerHow,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_AskMeasuredVersionEnforcesEverySlat"
+    ]
+  },
+  {
+    "label": "the Copilot ask secrets word must use the environment rehearsal rather than a presumed success; otherwise a bad subprocess environment remains marked enforced.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tsecrets := procwall.Claim(copilotAskSecretsProfile(d.envRehearsal()), d.cfg.Platform)\n",
+    "replace": "\tsecrets := procwall.Claim(copilotAskSecretsProfile(envVerdict{OK: true}), d.cfg.Platform) // MUTATION: broken allowlist rehearsal is ignored\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_AskPinnedSecretsHonorWhenAllowlistRehearsalFails"
+    ]
+  },
+  {
+    "label": "the copilot hire claim switch admits Windows to the Linux branch, so Windows hire (no outer fence) reads fs enforced.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif d.cfg.WorkspaceWrite && proven && (d.cfg.Platform == \"darwin\" || d.cfg.Platform == \"linux\") {\n\t\tswitch d.cfg.Platform {\n\t\tcase \"darwin\":\n\t\t\tceiling[fence.SlatFS] = fence.SlatProfile{Mode: \"worktree\", Enforcement: fence.Enforced, Detail: fence.Detail(copilotDarwinHireFSDetail),\n\t\t\t\tSummary: copilotDarwinHireFSSummary, How: copilotDarwinHireFSHow}\n\t\t\tceiling[fence.SlatSecrets] = procwall.ShellClaim(copilotHireSecretsProfile(d.hireEnvRehearsal()), d.cfg.Platform, true)\n\t\t\tceiling[fence.SlatNet] = copilotDarwinHireNetProfile()\n\t\t\tceiling[fence.SlatServices] = fence.SlatProfile{Mode: \"deny\", Enforcement: fence.Enforced, Detail: fence.Detail(copilotDarwinShellSandboxDetail),\n\t\t\t\tSummary: \"Enforced: the hire shell cannot connect to services on this machine.\", How: copilotDarwinShellSandboxHow}\n\t\t\tceiling[fence.SlatLedger] = fence.SlatProfile{Mode: \"write\", Enforcement: fence.Brokered, Detail: fence.Detail(\"seat writes intents in its worktree; the orchestrator applies them on harvest. \" +\n\t\t\t\t\"The seat's own reach to the ledger is closed: \" + copilotDarwinShellSandboxDetail),\n\t\t\t\tSummary: \"Brokered: the seat proposes ledger changes; peer applies them.\", How: copilotDarwinShellSandboxHow}\n\t\tcase \"linux\":\n",
+    "replace": "\tif d.cfg.WorkspaceWrite && installed == copilotVersionMeasured { // MUTATION: no platform gate, and Windows takes the Linux claims\n\t\tswitch d.cfg.Platform {\n\t\tcase \"darwin\":\n\t\t\tceiling[fence.SlatFS] = fence.SlatProfile{Mode: \"worktree\", Enforcement: fence.Enforced, Detail: fence.Detail(copilotDarwinHireFSDetail),\n\t\t\t\tSummary: copilotDarwinHireFSSummary, How: copilotDarwinHireFSHow}\n\t\t\tceiling[fence.SlatSecrets] = procwall.ShellClaim(copilotHireSecretsProfile(d.hireEnvRehearsal()), d.cfg.Platform, true)\n\t\t\tceiling[fence.SlatNet] = copilotDarwinHireNetProfile()\n\t\t\tceiling[fence.SlatServices] = fence.SlatProfile{Mode: \"deny\", Enforcement: fence.Enforced, Detail: fence.Detail(copilotDarwinShellSandboxDetail),\n\t\t\t\tSummary: \"Enforced: the hire shell cannot connect to services on this machine.\", How: copilotDarwinShellSandboxHow}\n\t\t\tceiling[fence.SlatLedger] = fence.SlatProfile{Mode: \"write\", Enforcement: fence.Brokered, Detail: fence.Detail(\"seat writes intents in its worktree; the orchestrator applies them on harvest. \" +\n\t\t\t\t\"The seat's own reach to the ledger is closed: \" + copilotDarwinShellSandboxDetail),\n\t\t\t\tSummary: \"Brokered: the seat proposes ledger changes; peer applies them.\", How: copilotDarwinShellSandboxHow}\n\t\tcase \"linux\", \"windows\":\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_HireFSEnforcedOnlyOnPinnedDarwinAndLinux"
+    ]
+  },
+  {
+    "label": "the user's trustedFolders in the seat's config would make Copilot run a trusted repository's hooks during an ask.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "scopedLoginConfig(raw), 0o600)",
+    "replace": "raw, 0o600)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTrustedRepositoryHooksDoNotRunInATurn",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestScopedConfigIsOnlyTheLastLogin"
+    ]
+  },
+  {
+    "label": "another account's token must not reach the seat's home.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tidentity.keepOnlyLastUserTokens()\n\tout, err",
+    "replace": "\tout, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestScopedConfigIsOnlyTheLastLogin"
+    ]
+  },
+  {
+    "label": "an npm-installed copilot is a node script; without node beside it in the private PATH every Linux turn fails with env: node: No such file.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif !strings.HasPrefix(line, \"#!\") || !strings.Contains(line, \"node\") {\n",
+    "replace": "\tif true || line == \"\" { // MUTATION: never link the interpreter\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestLinkScriptInterpreter_NodeScriptGetsNode"
+    ]
+  },
+  {
+    "label": "the hire PATH shadow keeps gh, so on a distro where gh lives in /usr/bin Copilot's token fallback is reachable again (the spawn gate then refuses every Linux hire).",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\t\tentryCommand := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))\n\t\t\tif strings.EqualFold(entryCommand, \"gh\") || entry.IsDir() {\n",
+    "replace": "\t\t\tentryCommand := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))\n\t\t\tif entryCommand == \"\" || entry.IsDir() { // MUTATION: gh is shadowed too\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestHirePath_ShadowsASystemDirThatHoldsGh"
+    ]
+  },
+  {
+    "label": "Copilot's primary billed unit is an AI credit whenever its report carries nano AI units. Reclassifying it as a premium request loses the pinned denominator the ledger needs.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tunit := envelope.BilledUnitAICredit\n",
+    "replace": "\tunit := envelope.BilledUnitPremiumRequest // MUTATION: AI-credit evidence is mislabeled as premium requests\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestUsageReport_CompleteCarriesTokensAndNativeBilling"
+    ]
+  },
+  {
+    "label": "A usage report's token counters remain diagnostics under credits billing. Marking an otherwise complete report unreported discards them before the envelope and ledger can retain them.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "usage.Output != nil || usage.CacheRead != nil || usage.CacheWrite != nil || usage.Thinking != nil {",
+    "replace": "usage.Output != nil || usage.CacheRead != nil || usage.CacheWrite != nil || usage.Thinking != nil {\n\t\tusage.Availability = envelope.UsageUnreported\n\t} else if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestUsageReport_CompleteCarriesTokensAndNativeBilling"
+    ]
+  },
+  {
+    "label": "Copilot's optional credit cap has a provider-enforced floor of 30. Removing the floor lets an impossible cap pass after the caller has asked for a bounded spend.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif cap != nil && *cap < 30 {\n",
+    "replace": "\tif false { // MUTATION: below-floor Copilot cap reaches setup and spawn\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvoke_UsageReportAndCapFloor"
+    ]
+  },
+  {
+    "label": "provider_billed's unit is closed. Admitting an arbitrary token unit reopens the old ambiguity between Copilot's billed credits and its diagnostic counters.",
+    "file": "internal/peer/envelope/envelope.go",
+    "find": "\tcase BilledUnitAICredit, BilledUnitPremiumRequest:\n",
+    "replace": "\tcase BilledUnitAICredit, BilledUnitPremiumRequest, \"tokens\": // MUTATION: unpinned billed unit admitted\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/envelope/envelope_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/envelope.TestProviderBilled_PinsIntegerCreditUnitWithoutRejectingTokens"
+    ]
+  },
+  {
+    "label": "nano AI credits are an integer wire unit. Permitting a JSON number makes fractional nanocredits indistinguishable from a provider report.",
+    "file": "schemas/envelope.v1.json",
+    "find": "\"nano_amount\": {\"type\": \"integer\", \"minimum\": 0}",
+    "replace": "\"nano_amount\": {\"type\": \"number\", \"minimum\": 0}",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/schema-conformance.test.js"
+    ],
+    "expect_fail": [
+      "contract conditionals reject contradictions credits billing keeps token diagnostics and pins an integer native unit"
+    ]
+  },
+  {
+    "label": "The Copilot ledger pool must sum its native billed fields while keeping token diagnostics and burn units non-fungible. Skipping the native billed accumulator makes a real usage report disappear from both outputs.",
+    "file": "internal/peer/ledger/ledger.go",
+    "find": "\tif hasProviderBilled {\n\t\ts.addProviderBilled(*env.Usage.ProviderBilled)\n\t}",
+    "replace": "\tif false { // MUTATION: Copilot native billed counters are discarded\n\t\ts.addProviderBilled(*env.Usage.ProviderBilled)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/ledger/ledger_test.go",
+      "cmd/peer/ledger_wait_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/ledger.TestAggregateCopilotKeepsCreditsPremiumCostAndTokensSeparate",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestLedgerJSONRowsKeepDenominatorsAndSkipMeter"
+    ]
+  },
+  {
+    "label": "AI credits are priced only from the provider-billed unit at the sourced credit rate. Falling through to token pricing would manufacture a dollar estimate from diagnostics the provider does not bill by.",
+    "file": "internal/peer/pricing/pricing.go",
+    "find": "\tif u.Billing.Mode == envelope.BillingCredits {\n\t\tc.ListEquivalentMicros, c.ListBasis, c.Pricebook, why = aiCreditEstimate(u.ProviderBilled)\n",
+    "replace": "\tif false { // MUTATION: AI credits fall through to token pricing\n\t\tc.ListEquivalentMicros, c.ListBasis, c.Pricebook, why = aiCreditEstimate(u.ProviderBilled)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pricing/pricing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestOf_CopilotWithholdsTokenPriceEvenIfCountersAppear",
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestOf_WithheldSaysWhy/AI_credits"
+    ]
+  },
+  {
+    "label": "a partial AI-credit report gets priced, understating the list-price figure for a turn whose credits were only partly reported.",
+    "file": "internal/peer/pricing/pricing.go",
+    "find": "\tif b == nil || b.Unit != envelope.BilledUnitAICredit || b.Status != envelope.BilledStatusComplete || CopilotAICreditUSDMicros == nil {\n",
+    "replace": "\tif b == nil || b.Unit != envelope.BilledUnitAICredit || CopilotAICreditUSDMicros == nil { // MUTATION: partial priced\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pricing/pricing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestOf_CopilotCompleteAICreditsPriceAtTheSourcedRate"
+    ]
+  },
+  {
+    "label": "copilot's recorded input is uncached (Copilot's tokenDetails.input), so treating it as cache-inclusive drops every cache read from the token total.",
+    "file": "internal/peer/pricing/pricing.go",
+    "find": "\t\"copilot\": {inputIncludesCache: false, priceFromTokens: false},\n",
+    "replace": "\t\"copilot\": {inputIncludesCache: true, priceFromTokens: false}, // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pricing/pricing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestOf_CopilotTokenTotalCountsUncachedInputPlusCacheReads"
+    ]
+  },
+  {
+    "label": "hire secrets is claimed enforced without rehearsing the hire env (allowlist plus gh-free PATH), so a widened hire env would keep the word.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif v := verifySpawnEnvForPlatform(env, home.root, home.hirePath(), true, worktree, d.cfg.Platform); !v.OK {\n\t\treturn v\n\t}\n\treturn verifyHireEnv(env, home, worktree)\n",
+    "replace": "\t_ = env\n\treturn envVerdict{OK: true} // MUTATION: no hire rehearsal\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_HireSecretsDegradesWhenRehearsalFails"
+    ]
+  },
+  {
+    "label": "Darwin and Linux hires must enable Copilot's own shell sandbox, or the shell regains the measured outbound and loopback network paths.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\treturn \"--sandbox\"\n",
+    "replace": "\t\treturn \"--no-sandbox\" // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestHire_DarwinAndLinuxUseCopilotSandboxWithNetworkOff"
+    ]
+  },
+  {
+    "label": "the Darwin and Linux hire sandbox policy allows outbound network, so Copilot's sandbox stops blocking shell egress.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "var offline = map[string]any{\"allowOutbound\": false,",
+    "replace": "var offline = map[string]any{\"allowOutbound\": true,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestHire_DarwinAndLinuxUseCopilotSandboxWithNetworkOff"
+    ]
+  },
+  {
+    "label": "pinned macOS hire must select its Copilot-sandbox claim branch; routing macOS away from that platform gate leaves its enforced net, services and brokered-ledger words unsupported.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tcase \"darwin\":\n",
+    "replace": "\t\tcase \"windows\": // MUTATION: macOS skips its sandbox claim branch\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_HireFSEnforcedOnlyOnPinnedDarwinAndLinux"
+    ]
+  },
+  {
+    "label": "the hire shell sandbox stops listing the main repository's git dir as read-only. Copilot's sandbox then grants it read-write itself: measured on macOS, the seat wrote into the main .git and created a branch there; on Linux every shell command is refused against peer's read-only bwrap.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif len(readonly) > 0 {\n\t\tfs[\"readonlyPaths\"] = readonly\n\t}\n",
+    "replace": "\tif len(readonly) < 0 { // MUTATION: drop the git read grant\n\t\tfs[\"readonlyPaths\"] = readonly\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestGitReadPaths_LinkedWorktreeGrantsTheMainGitDir"
+    ]
+  },
+  {
+    "label": "hire hands Copilot the system TMPDIR again; Copilot's sandbox grants whatever TMPDIR names, so the shell regains write access to the operator's temp dir (measured: real temp denied only when TMPDIR is scoped).",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\tif values[envallow.Key(\"TMPDIR\")] != home.tmpDir() {\n",
+    "replace": "\tif false { // MUTATION: any TMPDIR accepted\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestVerifyHireEnv_RejectsReachableGh"
+    ]
+  },
+  {
+    "label": "workspace-write hire must assign both Go cache variables inside the engagement worktree; dropping them makes the cache contract unverifiable before spawn.",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\t\t\"GOCACHE=\"+workspaceGoBuildDir(worktree),\n\t\t\"GOTMPDIR=\"+workspaceGoTmpDir(worktree),\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/workspace_tmp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestWorkspaceWriteForcesGoCachesInsideWorktree"
+    ]
+  },
+  {
+    "label": "ask-side environment verification must reject ambient Go cache variables; skipping the cache check allows a read-only ask to inherit parent-controlled cache paths.",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\treturn verifyWorkspaceGoCaches(env, workspaceWrite, worktree)\n",
+    "replace": "\treturn envVerdict{OK: true} // MUTATION: skip Go cache verification\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestVerifySpawnEnv_RefusesGoCachesOutsideWorkspaceWrite"
+    ]
+  },
+  {
+    "label": "workspace-write verification must require exactly one value for each Go cache variable; accepting duplicates lets conflicting cache paths enter the Copilot subprocess environment.",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\t\t\tif len(got) != 1 || got[0] != value {\n",
+    "replace": "\t\t\tif len(got) == 0 || got[0] != value { // MUTATION: duplicate Go cache values accepted\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestVerifyHireEnv_RejectsReachableGh"
+    ]
+  },
+  {
+    "label": "the workspace cache setup must refuse every planted symlink before creating cache directories; following one permits writes outside the worktree boundary.",
+    "file": "internal/peer/driver/copilot/workspace_tmp.go",
+    "find": "\t\t\tif fi.Mode()&os.ModeSymlink != 0 {\n\t\t\t\treturn nil, fmt.Errorf(\"copilot: refusing workspace Go cache symlink: %s\", path)\n\t\t\t}\n\t\t\tif !fi.IsDir() {\n",
+    "replace": "\t\t\tif fi.Mode()&os.ModeSymlink != 0 {\n\t\t\t\tfi, err = os.Stat(path) // MUTATION: follow planted workspace cache symlink\n\t\t\t}\n\t\t\tif !fi.IsDir() {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/workspace_tmp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPrepareWorkspaceGoCacheRefusesPlantedSymlink"
+    ]
+  },
+  {
+    "label": "workspace cache cleanup may remove only roots it created; deleting a pre-existing .peer-tmp removes caller-owned cache content.",
+    "file": "internal/peer/driver/copilot/workspace_tmp.go",
+    "find": "\t\tif !existing[root] {\n\t\t\t_ = os.RemoveAll(root)\n\t\t\treturn\n\t\t}\n",
+    "replace": "\t\tif true { // MUTATION: cleanup removes pre-existing workspace cache root\n\t\t\t_ = os.RemoveAll(root)\n\t\t\treturn\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/workspace_tmp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPrepareWorkspaceGoCacheCleanupPreservesPreexistingRoot"
+    ]
+  },
+  {
+    "label": "the Copilot subprocess stops pinning COPILOT_AUTO_UPDATE=false (GitHub's recommendation for automation), so a caller's COPILOT_AUTO_UPDATE could let the CLI replace the measured binary.",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\tout = append(out, \"PATH=\"+binDir, \"HOME=\"+home, \"COPILOT_HOME=\"+home, \"COPILOT_AUTO_UPDATE=false\")\n",
+    "replace": "\tout = append(out, \"PATH=\"+binDir, \"HOME=\"+home, \"COPILOT_HOME=\"+home) // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSpawnEnv_PinsAutoUpdateOffForAskAndHire"
+    ]
+  },
+  {
+    "label": "Copilot reads a prompt that starts with a dash as an option unless it is joined to its flag.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "const promptFlag = \"--prompt=\"",
+    "replace": "const promptFlag = \"--prompt \"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/dash_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestDashLeadingBriefReachesTheModelAsText"
+    ]
+  }
+]

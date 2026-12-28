@@ -1,0 +1,80 @@
+[
+  {
+    "label": "a hire with no tracker identity goes back to needing Beads",
+    "file": "cmd/peer/hire_dev_build.go",
+    "find": "(actor == \"\" && parent == \"\" && strings.TrimSpace(getenv(bead.ActorEnv)) == \"\")",
+    "replace": "(false && actor == parent && strings.TrimSpace(getenv(bead.ActorEnv)) == \"\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDefaultsToLocal"
+    ]
+  },
+  {
+    "label": "a requested tracked hire silently runs without Beads",
+    "file": "cmd/peer/hire_dev_build.go",
+    "find": "actor == \"\" && parent == \"\"",
+    "replace": "(actor == \"\" || true) && (parent == \"\" || true)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireTrackingNeverFallsBackToLocal"
+    ]
+  },
+  {
+    "label": "a local hire applies Beads changes its seat wrote",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif !row.SkipsSharedLedger() {\n\t\tintents, intentErr",
+    "replace": "\tif true {\n\t\tintents, intentErr",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_ledger_broker_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_LocalHireIgnoresLedgerIntents"
+    ]
+  },
+  {
+    "label": "a planned hire writes to Beads after the user turned Beads off",
+    "file": "cmd/peer/main.go",
+    "find": "\t\t\tif hireNoBead(os.Getenv, false) {",
+    "replace": "\t\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireRefusesWhenBeadsAreOff"
+    ]
+  },
+  {
+    "label": "a local hire with no runner given defaults to the real bd",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tif recordedLedgerMode(opts) != registry.LedgerSharedBeads {",
+    "replace": "\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_ledger_broker_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNormalizeHireOptions_LocalHireNeverDefaultsToBd"
+    ]
+  },
+  {
+    "label": "a local hire prints a bead line on stdout",
+    "file": "cmd/peer/main.go",
+    "find": "\tif !local {\n\t\tfmt.Fprintln(stdout, result.BeadID)",
+    "replace": "\tif true {\n\t\tfmt.Fprintln(stdout, \"none\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDefaultsToLocal"
+    ]
+  }
+]

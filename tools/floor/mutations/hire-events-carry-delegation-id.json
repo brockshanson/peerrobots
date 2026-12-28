@@ -1,0 +1,15 @@
+[
+  {
+    "label": "prepareHireVoice must stamp its shared event writer with the resolved delegation id — omitting it silently drops delegation_id from every hire voice's (and parent's) events",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\t\treturn nil, nil, fmt.Errorf(\"mint delegation id: %w\", err)\n\t\t}\n\t}\n\tevents.SetWriterDelegationID(delegationID)",
+    "replace": "\t\t\treturn nil, nil, fmt.Errorf(\"mint delegation id: %w\", err)\n\t\t}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_CompetingVoices_ShareOneDelegationID"
+    ]
+  }
+]

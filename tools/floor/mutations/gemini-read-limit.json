@@ -1,0 +1,189 @@
+[
+  {
+    "label": "peer ask builds a launcher the read limit accepts",
+    "file": "internal/peer/askseat/askseat.go",
+    "find": "WorkspaceWrite: true, Ask: true,",
+    "replace": "WorkspaceWrite: true, /* MUTATION */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askseat/askseat_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askseat.TestOnlyTheRealGeminiAskCanLimitReads"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a hire keeps its own read limit, not the one for asks",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "return d.cfg.Ask && d.cfg.WorkspaceWrite && ",
+    "replace": "return d.cfg.WorkspaceWrite && /* MUTATION */ ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askseat/askseat_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askseat.TestOnlyTheRealGeminiAskCanLimitReads"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a read-limited ask does not claim it can read everything",
+    "file": "internal/peer/driver/gemini/readlimit.go",
+    "find": "\tfs.Mode = \"worktree\"\n\tif fs.Detail != nil",
+    "replace": "\tfs.Mode = \"worktree\" // MUTATION\n\tif false && fs.Detail != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestALinuxViewThatChangedStopsTheLaunch"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the fence is read after reads are limited",
+    "file": "internal/peer/engage/role.go",
+    "find": "r.readLimit(verb), r.secretsLimit(), r.role.SearchesWeb(), r.role.Sites())",
+    "replace": "\"\", r.secretsLimit(), r.role.SearchesWeb(), r.role.Sites()) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestTheFenceIsReadAfterReadsAreLimited"
+    ]
+  },
+  {
+    "label": "a worker that cannot limit reads does not start",
+    "file": "internal/peer/engage/role.go",
+    "find": "if read != \"\" && !limitReads(verb, launcher, read) {",
+    "replace": "if read != \"\" && !limitReads(verb, launcher, read) && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestARecordedReadLimitOutlivesItsPolicy"
+    ]
+  },
+  {
+    "label": "a limited ask on macOS starts inside peer's own fence",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\td.jobFence = d.CanLimitReads()\n\treturn d.jobFence",
+    "replace": "\treturn d.CanLimitReads() // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/read_limit_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLimitReadsWrapsEveryAskLaunch"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a broken fence claims no secrets limit",
+    "file": "internal/peer/driver/gemini/jobclaims.go",
+    "find": "c[fence.SlatFS].Enforcement == fence.Enforced && p.HonorReason == fence.ReasonUnbuilt",
+    "replace": "p.Enforcement != fence.Enforced /* MUTATION */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobRecordsTheFenceItRanIn"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a refusal caused by the seat's version says what to do",
+    "file": "internal/peer/role/check.go",
+    "find": "\tif r.Advice != \"\" {",
+    "replace": "\tif false && r.Advice != \"\" { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestARefusalSaysHowToGetBackToATestedVersion"
+    ]
+  },
+  {
+    "label": "Gemini's view on Linux opens the resolver file that a link names",
+    "file": "internal/peer/driver/outerfence/linuxview.go",
+    "find": "err == nil && file != resolvConf",
+    "replace": "false && err == nil && file != resolvConf /* MUTATION */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/outerfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestLinuxViewArgvOpensTheResolverFileALinkNames"
+    ]
+  },
+  {
+    "label": "a limited Gemini launch may try any read, so a refused one does not end its turn",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "append(want.Permissions.Allow, anyReadRule)",
+    "replace": "append(want.Permissions.Allow /* MUTATION */)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/read_limit_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestALimitedLaunchMayTryAnyReadButNotTheSignIn"
+    ]
+  },
+  {
+    "label": "agy's own sandbox keeps the job's folder writable on Linux",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "want.Permissions.Allow = append(want.Permissions.Allow, anyReadRule)",
+    "replace": "want.AllowNonWorkspaceAccess = true // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/read_limit_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestALimitedLaunchMayTryAnyReadButNotTheSignIn"
+    ]
+  },
+  {
+    "label": "agy's file tool stays off its own sign-in files",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "for _, p := range s.signIns {",
+    "replace": "for _, p := range s.signIns[:0] { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/read_limit_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestALimitedLaunchMayTryAnyReadButNotTheSignIn"
+    ]
+  },
+  {
+    "label": "a Gemini job runs the quick check first",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "if err = quickCheckJob(check, ctx, paths); err != nil {",
+    "replace": "if err = quickCheckJob(check, ctx, paths); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobStopsWhenPeersQuickCheckFails"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  }
+]

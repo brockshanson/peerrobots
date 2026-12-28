@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a started peer_hire stops naming its CLI close-out (peer hire harvest / kill), so an MCP-only user is left with a claimed bead and no way to finish it.",
+    "file": "internal/peer/mcpserver/hire.go",
+    "find": "\tif outcome == \"started\" {\n\t\tsteps := hireCloseoutSteps",
+    "replace": "\tif false {\n\t\tsteps := hireCloseoutSteps",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireRunsPlannedCLIAndReturnsItsObject"
+    ]
+  }
+]

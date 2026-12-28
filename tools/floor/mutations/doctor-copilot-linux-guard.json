@@ -1,0 +1,15 @@
+[
+  {
+    "label": "doctor's linux guard must actually stay narrow (PeerRobots lane R): without it, copilot's status reads ready on linux instead of the deliberate unknown/not-probed wording SL-21 calls for.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tif deps.Platform == \"linux\" {\n",
+    "replace": "\t\t\t\tif false && deps.Platform == \"linux\" { // MUTATION: drop the linux privacy guard\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorCopilotVersionDriftLinuxKeepsWordingButStaysUnprobed"
+    ]
+  }
+]

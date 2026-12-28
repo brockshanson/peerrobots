@@ -1,0 +1,94 @@
+[
+  {
+    "label": "concurrentDispatch: tools/call must run off the stdin reader, or a cancel, a ping or a peer_status cannot even be read until the provider returns (measured 2026-11-07: 0 responses in 3 s and the cancel never reached the seat)",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\t\t\ts.startCall(ctx, id, trimmed)\n",
+    "replace": "\t\t\t\t_ = id\n\t\t\t\ts.handleLine(ctx, trimmed) // MUTATION (concurrentDispatch): back to the serial loop\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRun_PingAnsweredDuringInFlightCall"
+    ]
+  },
+  {
+    "label": "concurrentDispatch: a concurrent loop that reads the cancel but never acts on it is the same bug one layer down; notifications/cancelled must cancel the named call's context",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tcase \"notifications/cancelled\":\n\t\ts.cancelRequest(req.Params)\n",
+    "replace": "\tcase \"notifications/cancelled\":\n\t\t// MUTATION (concurrentDispatch): the cancel is read and dropped\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRun_QueuedCallCancellable",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRun_ModernEraCancelReachesQueuedCall"
+    ]
+  },
+  {
+    "label": "concurrentDispatch: once calls run off the reader, EOF no longer implies the last call finished; Run must wait for in-flight calls or a client that writes its last request and closes stdin loses the answer",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tdefer s.inflight.wg.Wait()\n",
+    "replace": "\t// MUTATION (concurrentDispatch): Run returns on EOF without waiting\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRun_EOFWaitsForInFlightCall"
+    ]
+  },
+  {
+    "label": "concurrentDispatch: a MonotonicEntropy is not safe for concurrent use and the MCP server now mints from concurrent tool calls; minting must hold entropyMu",
+    "file": "internal/peer/idgen/idgen.go",
+    "find": "\tentropyMu.Lock()\n\tid, err := ulid.New(ulid.Now(), entropy)\n\tentropyMu.Unlock()\n",
+    "replace": "\tid, err := ulid.New(ulid.Now(), entropy) // MUTATION (concurrentDispatch): unguarded concurrent mint\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/idgen/idgen_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/idgen.TestNewEngagementID_ConcurrentMintsAreSerializedAndDistinct"
+    ]
+  },
+  {
+    "label": "concurrentDispatch: maxConcurrentCalls must actually bound seat work; an unbounded pool lets a burst of tool calls start every seat at once",
+    "file": "internal/peer/mcpserver/concurrency.go",
+    "find": "slots: make(chan struct{}, maxConcurrentCalls)}",
+    "replace": "slots: make(chan struct{}, 1024 /* MUTATION (concurrentDispatch): unbounded */)}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRun_QueuedCallCancellable"
+    ]
+  },
+  {
+    "label": "concurrentDispatch: a cancel the server cannot honour must be ignored, not half-honoured; marking a running CLI-routed call cancelled withholds its answer, and a detached ask's engagement id is lost",
+    "file": "internal/peer/mcpserver/concurrency.go",
+    "find": "\tif ok && call.uncancellable {\n",
+    "replace": "\tif false && call.uncancellable { // MUTATION (concurrentDispatch)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRun_CancelDoesNotKillCLIChild"
+    ]
+  },
+  {
+    "label": "concurrentDispatch: a cancel that lands after a call gets its slot but before callCLI must stop the CLI child from starting; otherwise the child runs, its answer is withheld, and a detached ask's engagement id is lost",
+    "file": "internal/peer/mcpserver/concurrency.go",
+    "find": "\tif call.cancelled {\n\t\treturn false\n\t}\n\tcall.uncancellable = true",
+    "replace": "\tcall.uncancellable = true // MUTATION (concurrentDispatch): a prior cancel is ignored",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/concurrency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCallCLI_CancelBeforeClaimNeverStartsChild"
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "label": "WarningLine's trailing \"(contracts \u00a75)\" self-citation restored \u2014 the owner-ratified cut undone, so a caller reading the line again sees the citation token cited but not acted on",
+    "file": "internal/peer/fence/fence.go",
+    "find": "\tline := fmt.Sprintf(\"peer: warning: fence for %s \u2014 not enforced (the seat is only asked to comply): %s\", subject, joinSlats(honor))\n\tif len(enforced) > 0 {\n\t\tline += fmt.Sprintf(\"; enforced: %s\", joinSlats(enforced))\n\t}\n\treturn line\n}",
+    "replace": "\tline := fmt.Sprintf(\"peer: warning: fence for %s \u2014 not enforced (the seat is only asked to comply): %s\", subject, joinSlats(honor))\n\tif len(enforced) > 0 {\n\t\tline += fmt.Sprintf(\"; enforced: %s\", joinSlats(enforced))\n\t}\n\treturn line + \" (contracts \u00a75)\" /* MUTATION: the cut token restored; the citation is pure self-reference and cutting it was the ruling, so a test asserting it stays cut must catch this */\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/warning_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestWarningLine_KeepsTheContractualWarningShapeWithoutTheSelfCitation"
+    ]
+  },
+  {
+    "label": "--why stops being recognized as a flag in runHelp \u2014 it falls through as an ordinary topic, so \"peer help seats --why\" hits the pre-existing too-many-topics error instead of rendering SlatProfile.Detail \u2014 anchor re-pinned 2026-10-18 after Wave J converted the `if a == \"--why\"` check into a switch/case in runHelp",
+    "file": "cmd/peer/help.go",
+    "find": "\t\tcase \"--why\":\n\t\t\twhy = true\n\t\t\tcontinue",
+    "replace": "\t\tcase \"--why-disabled-by-mutation\": // MUTATION: \"--why\" never matches, so it falls through as a second positional topic and \"peer help seats --why\" hits the too-many-topics error instead of rendering per-slat Detail\n\t\t\twhy = true\n\t\t\tcontinue",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyRendersSummaryNotDetail",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyRendersHonorReasonClass",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyLiftsTheNetHold",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpWhyOnlyAppliesToSeats",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpWhyDoesNotCountAgainstTheTopicLimit"
+    ]
+  }
+]

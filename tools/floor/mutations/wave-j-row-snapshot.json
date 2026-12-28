@@ -1,0 +1,93 @@
+[
+  {
+    "label": "J budget snapshot: active registry writer exclusion prevents partial publication and replacement reads",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "err := registry.WithAdmissionReadLock(ctx, r, id, func() error {\n\t\t\t\tdata, e := b.read(ctx, r, name, b.bounds.rowBytes)\n\t\t\t\tif e != nil {\n\t\t\t\t\treturn e\n\t\t\t\t}\n\t\t\t\trow, e = registry.DecodeStoredRow(data)\n\t\t\t\tif e != nil || row.EngagementID != id {\n\t\t\t\t\treturn fail(\"budget_evidence_invalid\")\n\t\t\t\t}\n\t\t\t\treturn nil\n\t\t\t})",
+    "replace": "err := func() error {\n\t\t\t\tdata, e := b.read(ctx, r, name, b.bounds.rowBytes)\n\t\t\t\tif e != nil {\n\t\t\t\t\treturn e\n\t\t\t\t}\n\t\t\t\trow, e = registry.DecodeStoredRow(data)\n\t\t\t\tif e != nil || row.EngagementID != id {\n\t\t\t\t\treturn fail(\"budget_evidence_invalid\")\n\t\t\t\t}\n\t\t\t\treturn nil\n\t\t\t}()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_snapshot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAdmissionWaitsForRegistryPublicationAndReplacement"
+    ]
+  },
+  {
+    "label": "J budget snapshot: registry reader lease obeys admission cancellation. The askbudget deadline test caught this mutant only when run alone: in a whole-package run its wall-clock slack absorbed the extra retries, which is how the entry survived the first full sweep. The replacement asserts the error identity instead, context.Canceled rather than ErrLocked, so it does not depend on how loaded the machine is.",
+    "file": "internal/peer/registry/admission_read.go",
+    "find": "acquireLockPath(ctx, id+\".lock\", lockRetryAttempts, ops)",
+    "replace": "acquireLockPath(context.Background(), id+\".lock\", lockRetryAttempts, ops)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/admission_read_cancel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestWithAdmissionReadLockReturnsTheCancellationNotTheContention"
+    ]
+  },
+  {
+    "label": "J budget snapshot: vanished unticketed historical evidence remains fail closed",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "\t\t\tif err != nil {\n\t\t\t\treturn nil, nil, safeError(err)\n\t\t\t}\n\t\t\toriginal, hasOriginal := registry.MCPAdmissionOf(row)",
+    "replace": "\t\t\tif err != nil {\n\t\t\t\tif os.IsNotExist(err) {\n\t\t\t\t\tcontinue\n\t\t\t\t}\n\t\t\t\treturn nil, nil, safeError(err)\n\t\t\t}\n\t\t\toriginal, hasOriginal := registry.MCPAdmissionOf(row)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_snapshot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAdmissionMissingHistoricalRowStillRefuses"
+    ]
+  },
+  {
+    "label": "J budget snapshot: lock uses exact opened directory anchor",
+    "file": "internal/peer/registry/admission_read.go",
+    "find": "ops := registryLockOps{root.OpenFile, func(name string) ([]byte, error) { return readRootLockToken(root, name) },",
+    "replace": "reopened, e := os.OpenRoot(root.Name()); if e != nil {return e}; defer reopened.Close(); root = reopened\n ops := registryLockOps{root.OpenFile, func(name string) ([]byte, error) { return readRootLockToken(root, name) },",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_snapshot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAdmissionReadLeaseStaysInsideOpenedRootAfterPathSwap"
+    ]
+  },
+  {
+    "label": "J budget snapshot: root lease token release reads bounded bytes",
+    "file": "internal/peer/registry/admission_read.go",
+    "find": "data, err := io.ReadAll(io.LimitReader(f, maxRootLockTokenBytes+1))\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tif len(data) > maxRootLockTokenBytes {",
+    "replace": "data, err := io.ReadAll(io.LimitReader(f, 1<<30))\n if err != nil {return nil,err}\n if false && len(data)>maxRootLockTokenBytes {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_snapshot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAdmissionReadLeaseTokenReleaseIsBounded"
+    ]
+  },
+  {
+    "label": "J budget snapshot: token open cannot block on raced FIFO",
+    "file": "internal/peer/registry/admission_read_open_unix.go",
+    "find": "os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW",
+    "replace": "os.O_RDONLY|syscall.O_NOFOLLOW",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/admission_read_open_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAdmissionTokenReaderRefusesSymlinkAndRacedFIFO"
+    ]
+  },
+  {
+    "label": "J budget snapshot: reader cannot take over stale writer custody",
+    "file": "internal/peer/registry/admission_read.go",
+    "find": "release, err := acquireLockPath(ctx, id+\".lock\", lockRetryAttempts, ops)",
+    "replace": "_ = ops // MUTATION: give reader the existing pathname writer takeover protocol\n release, err := acquireLockPath(ctx, root.Name()+string(os.PathSeparator)+id+\".lock\", lockRetryAttempts, pathLockOps)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_snapshot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAdmissionStaleRowLeaseRequiresWriterRecovery"
+    ]
+  }
+]

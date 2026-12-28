@@ -1,0 +1,80 @@
+[
+  {
+    "label": "attention footer reports each transition once",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "prev[r.EngagementID] == c {",
+    "replace": "prev[r.EngagementID] == \"never\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterFiresOncePerTransition"
+    ]
+  },
+  {
+    "label": "attention footer first snapshot is a silent baseline",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "if !seen || silent",
+    "replace": "if (!seen && false) || silent",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterFiresOncePerTransition"
+    ]
+  },
+  {
+    "label": "attention footer skips the delegation the call named",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "if touched[r.EngagementID] || (r.DelegationID != \"\" && touched[r.DelegationID]) {",
+    "replace": "if touched[\"never\"] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterSkipsTheDelegationTheCallNamed"
+    ]
+  },
+  {
+    "label": "peer_status rebaselines without a footer",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "!seen || silent || c",
+    "replace": "!seen || false || c",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterPeerStatusRebaselinesSilently"
+    ]
+  },
+  {
+    "label": "attention footer reads status at most once per interval",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "return force || !read || t.now().Sub(last) >= t.every",
+    "replace": "return force || !read || true || t.now().Sub(last) >= t.every",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterReadsAtMostOncePerInterval"
+    ]
+  },
+  {
+    "label": "attention footer carries handled ids across skipped calls",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "t.touched[dir][h] = true",
+    "replace": "t.touched[dir][h] = false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterReadsAtMostOncePerInterval"
+    ]
+  }
+]

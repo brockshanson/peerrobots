@@ -1,0 +1,1 @@
+{"argv": ["exec", "--json", "re:^cassette:refusal"], "stdout_file": "refusal.jsonl", "exit": 0}

@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/bridge-capability.v1.json",
+  "title": "Peer Robots Bridge Capability Document",
+  "description": "What one host bridge declares about itself at setup/handshake time. See docs/design/bridge-contract.md §4. EXCHANGE MECHANISM (G6): the canonical copy is a file at .peerrobots/bridge-capability.json RELATIVE TO THE INSTALLED BRIDGE'S OWN ROOT (not the workspace \u2014 see bridge-contract.md \u00a74.1: the document describes an installation, and a per-workspace copy made peer-setup's own apply and verify disagree about the same machine), authored by the EMITTER at install time and never rewritten by the running bridge, which re-verifies it at load; a transport with a richer native handshake MAY additionally carry it inline, but the file is what setup receipts point at. The document is published by the bridge, so its host block is host-authored and untrusted; everything a runtime relies on for negotiation (contract version, capability booleans, tool surface) is validated here and checked by peer-setup. THE FLOOR: this schema deliberately permits a below-floor declaration (all-false is honest), but peer-setup treats a document without a consult tool and inline_result=true as a FAILED install, not a degraded one — a bridge below that floor has no reason to exist (§4, the honest-but-useless failure mode).",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": [
+    "bridge_capability_version",
+    "bridge_contract_version",
+    "host",
+    "capabilities",
+    "tools"
+  ],
+  "properties": {
+    "bridge_capability_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Version of THIS document's schema. 1.1.0.",
+      "examples": ["1.1.0"]
+    },
+    "bridge_contract_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "The bridge-contract version this bridge implements. Negotiation is on MAJOR equality: a runtime MUST refuse a MAJOR-mismatched bridge explicitly rather than best-effort (docs/design/bridge-contract.md §8).",
+      "examples": ["1.0.0"]
+    },
+    "host": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["id", "version"],
+      "description": "Host identity. HOST-AUTHORED AND UNTRUSTED: these strings must pass the internal/peer/bridge admission boundary before entering any parent context (bridge-contract.md §7). They are never load-bearing for negotiation beyond display.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "description": "Stable host identifier, e.g. claude-code, codex-cli. Same charset discipline as engagement names.",
+          "examples": ["claude-code", "codex-cli"]
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Host's own version string, verbatim from the host."
+        },
+        "display": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional human-facing host name. Display only."
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "implicit_skill_activation",
+        "inline_result",
+        "background_activity",
+        "thread_inspection",
+        "interactive_steering",
+        "mcp",
+        "hooks",
+        "packaged_distribution"
+      ],
+      "description": "The eight capability booleans from the spec (peer-arrival-and-cockpit.md §Host-neutral bridge contract). All eight are required so absence is never ambiguous with false: a bridge states every one, honestly. Unsupported behavior degrades explicitly at call time (error code capability_unsupported); it is never simulated with an unannounced fallback.",
+      "properties": {
+        "implicit_skill_activation": { "type": "boolean", "description": "Host can activate the bridge's surface without an explicit user command (e.g. model-invoked skills)." },
+        "inline_result": { "type": "boolean", "description": "Host can return a Peer inline result into the current conversation context. Part of the mandatory floor." },
+        "background_activity": { "type": "boolean", "description": "Host can surface Peer engagement activity while other work proceeds." },
+        "thread_inspection": { "type": "boolean", "description": "Host can render a delegate's thread/transcript detail on demand." },
+        "interactive_steering": { "type": "boolean", "description": "Host can address a live delegate (steer intent) from its native surface." },
+        "mcp": { "type": "boolean", "description": "Bridge reaches Peer through an MCP server surface." },
+        "hooks": { "type": "boolean", "description": "Bridge installs host lifecycle hooks (e.g. PreToolUse adoption)." },
+        "packaged_distribution": { "type": "boolean", "description": "Bridge ships as a host-native package (plugin/marketplace) rather than ad-hoc files." }
+      }
+    },
+    "seats": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,31}$"
+      },
+      "description": "OPTIONAL and informational (G5): seats are runtime configuration, and requiring the bridge to pin them at handshake time invites drift and a circular dependency (the bridge would have to ask Peer for the list only to hand it back). Current examples are codex, gemini, and claude. Seat validation stays a runtime check by the Peer engine — an unknown seat fails with seat_unknown regardless of what this document declared.",
+      "examples": [["codex", "gemini", "claude"]]
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/tool" },
+      "description": "The tool surface this bridge exposes. A bridge may NARROW the contract surface (not expose delegate in a sandboxed host) but may never relabel an effect or invent a tool without declaring intent+effect (bridge-contract.md §9)."
+    },
+    "payload_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "OPTIONAL. Which bridge payload this installation was made from: sha256 over the installed plugin tree's sorted relative paths and file contents, EXCLUDING this document. Stamped by peer-setup at install, never by the running bridge. peer-setup compares it against the payload its own build would install, because the contract version alone cannot detect changed files under an unchanged contract. A document without it predates this field and is treated as drift, so it is replaced once.",
+      "examples": ["sha256:0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+  },
+  "$defs": {
+    "tool": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["name", "intent", "effect"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^peer_[a-z0-9_]{1,56}$",
+          "description": "Canonical tool name in the reserved peer_* namespace. v1 canon: peer_ask (consult), peer_hire (delegate), peer_status (observe), peer_steer (steer), peer_harvest (harvest). Future tools (including child-to-parent verbs) choose names freely within the namespace but must declare intent and effect.",
+          "examples": ["peer_ask"]
+        },
+        "intent": {
+          "type": "string",
+          "enum": ["consult", "delegate", "observe", "steer", "harvest"],
+          "description": "Which of the five universal intents this tool serves (bridge-contract.md §2)."
+        },
+        "effect": {
+          "type": "string",
+          "enum": ["read", "engage", "ledger"],
+          "description": "Structural mutation class the host applies sandbox/approval/exfiltration rules from (bridge-contract.md §3). read = no durable writes (observe, harvest). engage = Peer-internal records only — registry, envelopes, events — never the beads ledger, never the workspace (consult, steer; matches promote/nudge being ungated in cmd/peer/main.go). ledger = engage plus the beads ledger and worktree custody (delegate; matches hireLedgerGate). A bridge MUST label each tool with the contract's effect for its intent — narrowing the surface is allowed, relabeling is not."
+        },
+        "native_alias": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional host-native spelling this tool is also reachable as (e.g. /peer:ask). Recorded so setup receipts can verify the mapping. Host-authored; display only."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "intent": { "const": "consult" } } },
+          "then": { "properties": { "effect": { "const": "engage" } } }
+        },
+        {
+          "if": { "properties": { "intent": { "const": "delegate" } } },
+          "then": { "properties": { "effect": { "const": "ledger" } } }
+        },
+        {
+          "if": { "properties": { "intent": { "const": "observe" } } },
+          "then": { "properties": { "effect": { "const": "read" } } }
+        },
+        {
+          "if": { "properties": { "intent": { "const": "steer" } } },
+          "then": { "properties": { "effect": { "const": "engage" } } }
+        },
+        {
+          "if": { "properties": { "intent": { "const": "harvest" } } },
+          "then": { "properties": { "effect": { "const": "read" } } }
+        }
+      ]
+    }
+  }
+}

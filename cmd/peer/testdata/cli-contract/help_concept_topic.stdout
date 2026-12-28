@@ -1,0 +1,43 @@
+Each seat runs with five limits:
+
+  fs          readonly | worktree | live
+  ledger      none | read | write
+  net         deny | allow
+  services    deny | allow
+  secrets     deny | inherit
+
+HOW A LIMIT IS HELD
+  enforced      the operating system or a sandbox stops the seat
+  brokered      the seat has no access; peer acts for it
+  not enforced  the seat is asked to comply. "honor" in JSON
+
+WHAT A SEAT CAN READ
+  fs limits writes. On macOS and Linux, an ask reads your project and nothing
+  else of yours, on every seat. On Windows, a codex ask does the same, and a
+  claude or copilot ask reads only its own folder. Hires, and gemini asks on
+  Windows, start with no read limit:
+  claude and gemini stay out of your other files anyway, but
+  codex and copilot can read any file your account can read, apart from the
+  credential files that the secrets line says are hidden. "read: worktree" in a
+  role or policy.yaml keeps a seat to its own folder (peer help role). What a
+  seat reads is sent to its provider.
+
+WHAT A COMMAND ASKS FOR
+  peer ask   fs=worktree (its own folder, not your repository), ledger=none,
+             net=deny, services=deny, secrets=deny. Only a role turns on web search
+             or lets commands reach named sites (peer help role).
+             Codex and Gemini can write in that folder.
+             Claude receives the same fs=worktree ask request, but it and
+             Copilot have no write-capable tool.
+  peer hire  fs=worktree, a Git worktree of your repository.
+  --unfenced --confirm-unfenced is for a seat that cannot be write-limited.
+  A Claude, Gemini or Copilot version that peer can't test here runs without
+  it, and warns.
+  Where the write limit is enforced, it is refused rather than lifted.
+
+BLOCKING SEATS IN A FOLDER
+  A .peerrobots.deny file blocks every seat in its folder and below. Attached
+  files are checked too. For a whole machine, list absolute globs, one per line,
+  in /etc/peerrobots/deny.conf or %ProgramData%\peerrobots\deny.conf. A list
+  that cannot be read or trusted blocks every seat. peer doctor shows whether
+  the current folder is blocked.

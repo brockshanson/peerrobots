@@ -1,0 +1,19 @@
+[
+  {
+    "label": "A nonconverged failpoint finding must retain bounded, normalized stdout from each control and crash observation.",
+    "file": "internal/peer/statecheck/sweep_failpoint_test.go",
+    "find": "\treturn fmt.Sprintf(\"control_status=%q control_result=%q crash_status=%q crash_result=%q\",\n\t\tboundedNormalizedText(controlStatus.stdout, controlRoot),\n\t\tboundedNormalizedText(controlResult.stdout, controlRoot),\n\t\tboundedNormalizedText(crashStatus.stdout, crashRoot),\n\t\tboundedNormalizedText(crashResult.stdout, crashRoot))\n",
+    "replace": "\treturn \"MUTATION: comparison stdout omitted\"\n",
+    "runner": "go",
+    "tags": [
+      "failpoint",
+      "stress"
+    ],
+    "specs": [
+      "internal/peer/statecheck/sweep_failpoint_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/statecheck.TestStateOutputEvidenceNormalizesAndBoundsControlAndCrash"
+    ]
+  }
+]

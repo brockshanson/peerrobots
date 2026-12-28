@@ -1,0 +1,15 @@
+[
+  {
+    "label": "compile gate rejects mutants that do not build",
+    "file": "tools/floor/check_mutation_anchors.py",
+    "find": "            if not should_compile_entry:\n",
+    "replace": "            if True:\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation-anchors.test.js"
+    ],
+    "expect_fail": [
+      "whole-table mutation anchors --compile rejects non-building Go mutants and invalid JavaScript without changing source files"
+    ]
+  }
+]

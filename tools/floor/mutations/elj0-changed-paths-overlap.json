@@ -1,0 +1,132 @@
+[
+  {
+    "label": "an observed changed path must be entered into the cross-hire overlap set",
+    "file": "internal/peer/status/changed_paths.go",
+    "find": "\t\t\tids[snapshot.EngagementID] = struct{}{}\n",
+    "replace": "\t\t\tif false { ids[snapshot.EngagementID] = struct{}{} } // MUTATION: discard this hire's changed path\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestElj0ChangedPathsAndOverlapAcrossHireWorktrees"
+    ]
+  },
+  {
+    "label": "an unavailable active hire must disclose that its overlap result is incomplete on the JSON wire",
+    "file": "internal/peer/status/format.go",
+    "find": "\t\tPathOverlapsComplete: !report.PathOverlapsIncomplete,\n",
+    "replace": "\t\tPathOverlapsComplete: true, // MUTATION: incomplete overlap comparison claimed complete\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestElj0ChangedPathHookMarksIncompleteAndSkipsIneligibleRows"
+    ]
+  },
+  {
+    "label": "the real Git observer must union nonignored untracked paths with diff paths",
+    "file": "internal/peer/status/changed_paths.go",
+    "find": "\tuntracked, err := changedPathsGit(ctx, lane, \"ls-files\", \"--others\", \"--exclude-standard\", \"--full-name\", \"-z\")\n",
+    "replace": "\tuntracked := []string{} // MUTATION: omit untracked paths from the comparison\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestElj0ChangedPathsAndOverlapAcrossHireWorktrees"
+    ]
+  },
+  {
+    "label": "harvested hires are not overlap participants even when terminal rows are included",
+    "file": "internal/peer/status/changed_paths.go",
+    "find": "snapshot.Verb != \"hire\" || snapshot.Harvested",
+    "replace": "snapshot.Verb != \"hire\" || false /* MUTATION: harvested worktrees remain in the overlap comparison */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestElj0ChangedPathHookMarksIncompleteAndSkipsIneligibleRows"
+    ]
+  },
+  {
+    "label": "a hidden captured hire remains in the default listing's comparison set",
+    "file": "internal/peer/status/query.go",
+    "find": "\t} else if opts.EngagementID == \"\" {\n\t\toverlapSnapshots = comparisonSnapshots\n",
+    "replace": "\t} else if opts.EngagementID == \"\" {\n\t\toverlapSnapshots = report.Snapshots // MUTATION: hidden captured hire is omitted from comparison\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestElj0DefaultListingComparesHiddenCapturedHire"
+    ]
+  },
+  {
+    "label": "an unreadable peer row makes a single-hire overlap comparison incomplete",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\t\tcomparisonIncomplete = true\n\t\t\tcontinue\n",
+    "replace": "\t\t\tcomparisonIncomplete = false // MUTATION: unreadable row disappears as a clean skip\n\t\t\tcontinue\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestElj0SingleComparisonReadFailureIsIncomplete"
+    ]
+  },
+  {
+    "label": "readonly-fence hires are not path-observed or counted as overlap participants",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif row.Fence[fence.SlatFS].Mode == \"readonly\" {\n\t\tsnapshot.pathObservationNotApplicable = true\n",
+    "replace": "\tif false && row.Fence[fence.SlatFS].Mode == \"readonly\" { // MUTATION: readonly checkout is compared\n\t\tsnapshot.pathObservationNotApplicable = true\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestElj0ReadonlyHireIsNotObservedOrCompared"
+    ]
+  },
+  {
+    "label": "a containment loader must provide a contained changed-path observer instead of falling through to Git",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif opts.ChangedPaths == nil && (opts.LoadRow != nil || opts.LoadEnvelope != nil) {\n",
+    "replace": "\tif false && opts.ChangedPaths == nil && (opts.LoadRow != nil || opts.LoadEnvelope != nil) { // MUTATION: adapter containment bypassed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestElj0ContainmentAdapterRequiresChangedPathAdapter"
+    ]
+  },
+  {
+    "label": "single-hire path comparison shares one deadline and starts default Git observations in parallel",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\tgo func(record *pathComparisonRecord) {\n",
+    "replace": "\t\tfunc(record *pathComparisonRecord) { // MUTATION: observe rows serially\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/query_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestSingleIDChangedPathObservationUsesOneDeadlineAndParallelRows"
+    ]
+  },
+  {
+    "label": "a render mode that skips path observation must disclose an incomplete overlap comparison",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif opts.SkipChangedPaths || !snapshotRequiresPathObservation(snapshot) || row.Workdir == nil || *row.Workdir == \"\" || row.BaseCommit == \"\" {\n",
+    "replace": "\tif false || !snapshotRequiresPathObservation(snapshot) || row.Workdir == nil || *row.Workdir == \"\" || row.BaseCommit == \"\" { // MUTATION: skipped observer claims complete\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/query_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestSkipChangedPathsLeavesOverlapIncomplete"
+    ]
+  }
+]

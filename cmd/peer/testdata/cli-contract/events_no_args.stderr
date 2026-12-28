@@ -1,0 +1,3 @@
+peer events: name one <id>
+usage: peer events <id> [--since <cursor>] [--limit <n>] [--json]
+peer help events

@@ -1,0 +1,122 @@
+[
+  {
+    "label": "`peer --help` answers on STDOUT at exit 0 \u2014 the walkthrough's G7 was that the first thing every new user types came back as an ERROR, so a help path that regresses to stderr/exit-2 must fail rather than merely look different \u2014 anchor re-pinned 2026-08-23 after runHelp gained --why parsing; same branch, same intent",
+    "file": "cmd/peer/help.go",
+    "find": "\t\tusage(stdout)\n\t\treturn exitOK\n\t}",
+    "replace": "\t\tusage(stderr) // MUTATION: help is an error again\n\t\treturn exitUsage\n\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpGoesToStdoutAtZero"
+    ]
+  },
+  {
+    "label": "an unknown verb still SUGGESTS the near miss \u2014 a threshold pinned to zero silently degrades every typo to a bare refusal, and nothing about the output's shape would reveal it",
+    "file": "cmd/peer/help.go",
+    "find": "\tlimit := len(typed)/3 + 1\n",
+    "replace": "\tlimit := 0 // MUTATION: only an exact match is ever suggested\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSuggest",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownVerbStaysAnError"
+    ]
+  },
+  {
+    "label": "`peer help seats` reports the ENFORCEMENT claim alongside the mode \u2014 dropping it leaves a table that reads as a guarantee on every slat, including the ones peer only asked the provider to honour",
+    "file": "cmd/peer/help.go",
+    "find": "wrapList(fence.LimitsLine(profile, reads), pageWidth()-12)",
+    "replace": "wrapList(\"writes, reads, ledger, net, services, secrets\"+reads, pageWidth()-12)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsIsMeasuredNotWritten"
+    ]
+  },
+  {
+    "label": "the help INDEX and the topic map are pinned to each other \u2014 a topic that no group lists is unreachable by browsing, which is the failure mode that made the surface unanswerable in the first place",
+    "file": "cmd/peer/help.go",
+    "find": "{topicsTitle, []string{\"seats\", \"fences\", \"envelopes\", \"lifecycle\", \"exit-codes\"}},",
+    "replace": "{topicsTitle, []string{\"seats\", \"envelopes\", \"lifecycle\", \"exit-codes\"}}, // MUTATION: fences drops out of the index",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go",
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpIndexAndTopicsAgree",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract"
+    ]
+  },
+  {
+    "label": "Argument errors retain a verb synopsis and help pointer rather than dumping the index; anchor moved with bounded usage presentation",
+    "file": "cmd/peer/help.go",
+    "find": "fmt.Fprintf(w, \"%s\\npeer help %s\\n\", synopsis, verb)",
+    "replace": "usage(w) // MUTATION: every usage error dumps the index again",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract"
+    ]
+  },
+  {
+    "label": "plain `peer version --json` stays EXACTLY as it was \u2014 there is a standing, tested proof that a shape change here silently breaks `make install`'s self-check, so --components must never leak into the default encoding",
+    "file": "cmd/peer/main.go",
+    "find": "\t\tif components {\n\t\t\tdata, err = json.Marshal(newComponentReport())\n\t\t} else {\n\t\t\tdata, err = json.Marshal(r)\n\t\t}",
+    "replace": "\t\tdata, err = json.Marshal(newComponentReport()) // MUTATION: components leak into the default encoding\n\t\t_ = components",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/components_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlainVersionJSONIsUnchanged"
+    ]
+  },
+  {
+    "label": "the component report covers HandMaintainedHosts as well as Layouts \u2014 codex reaches the report only through the former, so a Layouts-only report omits precisely the host the acceptance criterion names by name, and still looks complete",
+    "file": "cmd/peer/components.go",
+    "find": "\tnotes := make(map[string]string, len(pluginpkg.HandMaintainedHosts))\n\tfor id, why := range pluginpkg.HandMaintainedHosts {\n\t\thosts[id] = bridge.ContractVersion\n\t\tnotes[id] = why\n\t}",
+    "replace": "\tnotes := map[string]string{} // MUTATION: codex silently vanishes from host_bridges",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/components_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestComponentsReportsEveryComponentTheACNames"
+    ]
+  },
+  {
+    "label": "the generated bash completion is SOURCED and DRIVEN in a live bash, not syntax-checked \u2014 the proof-ladder audit's clause-3 objection was that a script can be well-formed and still register nothing, and only a live shell can tell the difference",
+    "file": "cmd/peer/completion_cmd.go",
+    "find": "\tb.WriteString(\"_peer_complete() {\\n\")",
+    "replace": "\tb.WriteString(\"_peer_broken() {\\n\") // MUTATION: the script parses fine and defines nothing bash will call",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionSourcesInALiveShell"
+    ]
+  },
+  {
+    "label": "a flag a user can TAB into must be a flag they can look up \u2014 an advertised flag with no help entry is worse than an undocumented one, because the tool has already told them it exists",
+    "file": "cmd/peer/completion_cmd.go",
+    "find": "\t\"wait\":       {\"--timeout\", \"--json\"},",
+    "replace": "\t\"wait\":       {\"--timeout\", \"--json\", \"--force\"}, // MUTATION: completable, undocumented, invented",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionFlagsAreDocumented"
+    ]
+  }
+]

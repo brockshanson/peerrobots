@@ -1,0 +1,119 @@
+[
+  {
+    "label": "peer_hire needs the explicit opt-in",
+    "file": "internal/peer/mcpserver/hire.go",
+    "find": "\treturn s.experimental() && s.cfg.HireAvailable != nil && s.cfg.HireAvailable()",
+    "replace": "\treturn s.cfg.HireAvailable != nil && s.cfg.HireAvailable()",
+    "specs": [
+      "internal/peer/mcpserver/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireIsHiddenAndRefusedWithoutOptInAndAuthority"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "peer_hire needs capable configured authority",
+    "file": "internal/peer/mcpserver/hire.go",
+    "find": "\treturn s.experimental() && s.cfg.HireAvailable != nil && s.cfg.HireAvailable()",
+    "replace": "\treturn s.experimental()",
+    "specs": [
+      "internal/peer/mcpserver/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireIsHiddenAndRefusedWithoutOptInAndAuthority"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "peer_hire keeps a brief that starts with - literal",
+    "file": "internal/peer/mcpserver/hire.go",
+    "find": "\treturn append(argv, a.Seat, \"--\", a.Brief), nil",
+    "replace": "\treturn append(argv, a.Seat, a.Brief), nil",
+    "specs": [
+      "internal/peer/mcpserver/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireRunsPlannedCLIAndReturnsItsObject"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a refused hire is still its object, flagged as an error",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "IsError: outcome != \"started\" || partial}",
+    "replace": "IsError: outcome == \"\" || partial}",
+    "specs": [
+      "internal/peer/mcpserver/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireRunsPlannedCLIAndReturnsItsObject"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "an unconfigured planned hire is a refusal (exit 3), not a failure",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "\t\tif errors.As(err, &r) {\n\t\t\treturn plannedHireRefusal(id, r.Code), exitRefused\n\t\t}\n\t\treturn plannedHireRefusal(id, \"hire_configuration_unavailable\"), exitRefused",
+    "replace": "\t\tif errors.As(err, &r) {\n\t\t\treturn plannedHireRefusal(id, r.Code), exitTransactionError\n\t\t}\n\t\treturn plannedHireRefusal(id, \"hire_configuration_unavailable\"), exitRefused",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireUnconfiguredRefusesWithoutAdmission"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "one worker per admitted voice, never the judge",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "\t\tif m.Role == \"judge\" {\n\t\t\tcontinue\n\t\t}\n\t\tpublic := plannedHireMember{",
+    "replace": "\t\tpublic := plannedHireMember{",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireStartsOneWorkerPerAdmittedVoice"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a voice whose worker failed to start is settled, not left live",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "\t\t\t\tpublic.Terminalization = terminalizePlannedHireMember(ctx, cfg, opts, m.ID)",
+    "replace": "\t\t\t\tpublic.Terminalization = \"uncertain\"",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireSpawnFailureIsSettledNotLive"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "the archive root resolves the way hireauth canonicalizes it",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "\tarchive, err := hireauth.Physical(a.Config.ArchiveRoot)\n\tif err != nil {\n\t\treturn nil, hireauth.Refuse(\"hire_configuration_unavailable\")\n\t}",
+    "replace": "\tarchive, err := filepath.EvalSymlinks(a.Config.ArchiveRoot)\n\tif err != nil {\n\t\tarchive = a.Config.ArchiveRoot\n\t}",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireStartsOneWorkerPerAdmittedVoice"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "the start object conforms to peer-hire-start.v1.json",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "\tout := plannedHireStart{Kind: \"hire_start\", Outcome: \"failed\",",
+    "replace": "\tout := plannedHireStart{Kind: \"hire_started\", Outcome: \"failed\",",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireObjectsMatchTheirSchema"
+    ],
+    "runner": "go"
+  }
+]

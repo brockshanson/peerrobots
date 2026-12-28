@@ -1,0 +1,10 @@
+usage: peer version [--json] [--components]
+
+  --json        one JSON object
+  --components  versions of every part of this build
+  -h, --help    show this message
+
+Untagged and modified builds cannot write shared state.
+
+More: peer help version --long
+Exit codes: peer help exit-codes

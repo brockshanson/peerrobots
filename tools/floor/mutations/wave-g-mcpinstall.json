@@ -1,0 +1,80 @@
+[
+  {
+    "label": "G4 standalone compact JSON stays manual and never claims installation",
+    "file": "internal/peer/mcpinstall/mcpinstall.go",
+    "find": "Outcome: OutcomeNoConfig, ServerName: ServerName, PreviewJSON: snippet",
+    "replace": "Outcome: OutcomeWritten, ServerName: ServerName, PreviewJSON: snippet",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpinstall/compact_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinstall.TestCompactJSONManualBoundaryNeverReadsOrWrites"
+    ]
+  },
+  {
+    "label": "G4 manual snippets refuse unresolved executable names",
+    "file": "internal/peer/mcpinstall/mcpinstall.go",
+    "find": "if !filepath.IsAbs(command) {",
+    "replace": "if !filepath.IsAbs(command) && command == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpinstall/compact_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinstall.TestManualSnippetRequiresAbsoluteCommand"
+    ]
+  },
+  {
+    "label": "G4 Claude bridge uses isolated profile rather than default HOME config",
+    "file": "internal/peer/setup/apply.go",
+    "find": "configDir = env.Getenv(surface.ConfigDirEnv)",
+    "replace": "configDir = \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/registration_custody_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestClaudeRegistrationIsolatedProfileAndVisibleOutcomes"
+    ]
+  },
+  {
+    "label": "G4 matched registration no-op remains visible in receipt",
+    "file": "internal/peer/setup/apply.go",
+    "find": "e.Message = \"matched-existing registration; no-op: \" + s.Summary",
+    "replace": "e.Message = s.Summary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/registration_custody_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestClaudeRegistrationIsolatedProfileAndVisibleOutcomes"
+    ]
+  },
+  {
+    "label": "G4 supported bridge boundary rejects compact foreign JSON without writing",
+    "file": "internal/peer/setup/command.go",
+    "find": "return fmt.Errorf(\"MCP configuration lacks mcpServers object\")",
+    "replace": "return nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/compact_bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestCompactBridgeRewriteRefusesForeignJSONWithoutMutation"
+    ]
+  },
+  {
+    "label": "G4 compact and multiline supported bridge rewrites retain absolute command",
+    "file": "internal/peer/setup/command.go",
+    "find": "entry[\"command\"] = command",
+    "replace": "entry[\"command\"] = \"peer\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/compact_bridge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestCompactBridgeRewriteKnownPositive"
+    ]
+  }
+]

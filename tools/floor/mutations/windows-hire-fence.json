@@ -1,0 +1,89 @@
+[
+  {
+    "label": "codex claims Windows fs, net and services only in the mxc sandbox it selects. Dropping the mode check leaves every Windows codex slat at honor, which the ceiling test and the docs/windows/support.md row must both catch.",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": "\twindows := platform == \"windows\" && windowsMode == windowsMeasuredMode",
+    "replace": "\twindows := false && platform == \"windows\" && windowsMode == windowsMeasuredMode // MUTATION: mxc no longer recognised",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/windows_sandbox_test.go",
+      "internal/peer/driver/codex/docmatrix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestDeriveCodexCeiling_WindowsMXC",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWindowsDocRowMatchesCeiling"
+    ]
+  },
+  {
+    "label": "codex's Windows sandbox mode is read only from the [windows] table of config.toml. Reading a sandbox key from any table would report a mode codex is not running.",
+    "file": "internal/peer/driver/codex/windows_sandbox.go",
+    "find": "\t\t\tinWindows = line == \"[windows]\"",
+    "replace": "\t\t\tinWindows = true // MUTATION: every table counts",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/windows_sandbox_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWindowsSandboxMode_ReadsTheWindowsTable"
+    ]
+  },
+  {
+    "label": "On Windows codex lowercases the project path it writes a trust grant under. Without the case-insensitive match the guard leaves that grant in the user's config.",
+    "file": "internal/peer/driver/codex/trust_guard.go",
+    "find": "\t\tif r == p || (runtime.GOOS == \"windows\" && strings.EqualFold(r, p)) {",
+    "replace": "\t\tif r == p || (runtime.GOOS == \"windows\" && false && strings.EqualFold(r, p)) { // MUTATION: case-sensitive on Windows",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/driver/codex/trust_guard_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustGuard_WindowsRevertsDriveLetterGrantForms"
+    ]
+  },
+  {
+    "label": "Each Windows-confirmed gemini slat is raised from honor only by the confirmed-claims loop. If the loop stops raising them, the ceiling test and the docs/windows/support.md row must both catch it.",
+    "file": "internal/peer/driver/gemini/ceiling_winplatform.go",
+    "find": "\t\tp.Enforcement = fence.Enforced\n\t\tif claim.enforcement != \"\" {",
+    "replace": "\t\tp.Enforcement = fence.Honor // MUTATION: confirmed Windows cells claim nothing\n\t\tif claim.enforcement != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_winplatform_test.go",
+      "internal/peer/driver/gemini/docmatrix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDeriveGeminiCeiling_WindowsClaimsOnlyConfirmedSlats",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestWindowsDocRowMatchesCeiling"
+    ]
+  },
+  {
+    "label": "EnforcedPlatforms must list Linux: every registered cell enforces at the Linux pin, so dropping it loses a Linux user's measured cells and reverts doctor's platform remedy to the pre-fix wording.",
+    "file": "internal/peer/driver/gemini/versioncheck.go",
+    "find": "var enforcedPlatforms = []string{shippedPlatform, \"linux\", \"windows\"}",
+    "replace": "var enforcedPlatforms = []string{shippedPlatform, \"windows\"} // MUTATION: drop Linux",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/versioncheck_test.go",
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestEnforcedPlatformsYieldsEnforcedFenceAtPin",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiFailsClosedOnEveryCeilingGate"
+    ]
+  },
+  {
+    "label": "MeasurementFor returns Linux's own measurement metadata rather than falling back to Darwin.",
+    "file": "internal/peer/driver/gemini/versioncheck.go",
+    "find": "\tcase \"linux\":\n\t\treturn agyVersionMeasuredLinux, agyMeasurementDateLinux, \"linux/amd64\"",
+    "replace": "\tcase \"linux-mutated\": // MUTATION: linux falls through to darwin\n\t\treturn agyVersionMeasuredLinux, agyMeasurementDateLinux, \"linux/amd64\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestMeasurementFor_ReturnsPlatformPin"
+    ]
+  }
+]

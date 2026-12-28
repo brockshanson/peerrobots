@@ -1,0 +1,527 @@
+[
+  {
+    "label": "a policy's list caps a role's",
+    "file": "internal/peer/role/sites.go",
+    "find": "return !slices.Contains(allowed, s)",
+    "replace": "return false && !slices.Contains(allowed, s)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestNamedSitesAreHeldExactly"
+    ]
+  },
+  {
+    "label": "a seat that says it cannot hold sites is refused",
+    "file": "internal/peer/role/check.go",
+    "find": "len(sites) > 0 && reach.NoSites != \"\"",
+    "replace": "false && len(sites) > 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestNamedSitesAreHeldExactly"
+    ]
+  },
+  {
+    "label": "a role gets the sites it names and no others",
+    "file": "internal/peer/role/check.go",
+    "find": "r != nil && !slices.Equal(reach.Sites, sites)",
+    "replace": "r != nil && false && !slices.Equal(reach.Sites, sites)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestNamedSitesAreHeldExactly"
+    ]
+  },
+  {
+    "label": "sites need limited reads and secrets",
+    "file": "internal/peer/role/check.go",
+    "find": "{\"net\", \"net with named sites\", len(r.Sites()) > 0}",
+    "replace": "{\"net\", \"net with named sites\", false}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestNamedSitesAreHeldExactly"
+    ]
+  },
+  {
+    "label": "an open network is not a role setting",
+    "file": "internal/peer/role/role.go",
+    "find": "if key == \"net\" && word == \"open\" {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestNetTakesExactSites"
+    ]
+  },
+  {
+    "label": "sites are claimed only where commands are held",
+    "file": "internal/peer/fence/sites.go",
+    "find": "s.Mode == \"deny\" && s.Enforcement == Enforced",
+    "replace": "s.Mode == \"deny\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestOpenSitesClaimsAListOnlyWhereCommandsAreHeld"
+    ]
+  },
+  {
+    "label": "a launch opens the recorded sites",
+    "file": "internal/peer/engage/role.go",
+    "find": "\tif err := openSites(launcher, sites); err != nil && failed == nil {",
+    "replace": "\tif err := openSites(launcher, nil); err != nil && failed == nil { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestOnlyARoleOpensSites",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestSitesAreAppliedByWhicheverProcessLaunches"
+    ]
+  },
+  {
+    "label": "Codex sends commands through peer's proxy",
+    "file": "internal/peer/driver/codex/sites.go",
+    "find": "\"HTTPS_PROXY=\"+proxy.URL()",
+    "replace": "\"HTTPS_PROXY=\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestNamedSitesGoThroughPeersProxy"
+    ]
+  },
+  {
+    "label": "Codex refuses the sites it reaches itself",
+    "file": "internal/peer/driver/codex/sites.go",
+    "find": "if ownSite(site) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexSaysWhyItCannotOpenASite"
+    ]
+  },
+  {
+    "label": "Codex keeps the network off without sites",
+    "file": "internal/peer/driver/codex/sites.go",
+    "find": "return networkOff, d.hookArgs",
+    "replace": "return \"{enabled=true}\", d.hookArgs // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestNamedSitesGoThroughPeersProxy"
+    ]
+  },
+  {
+    "label": "agy's settings name another proxy",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "if !reflect.DeepEqual(got.SandboxProxy, want.SandboxProxy) {",
+    "replace": "if !reflect.DeepEqual(got.SandboxProxy, want.SandboxProxy) && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgysShellGetsPeersProxyAndNoOther"
+    ]
+  },
+  {
+    "label": "Gemini's Linux commands keep the machine's certificates",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "env = append(env, \"BASH_ENV=\"+s.shellStart, ",
+    "replace": "env = append(env, \"BASH_ENV=\", ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgysShellGetsPeersProxyAndNoOther"
+    ]
+  },
+  {
+    "label": "Copilot's list is not sent through peer's proxy",
+    "file": "internal/peer/driver/copilot/sites.go",
+    "find": "\"proxy\": map[string]any{\"url\"",
+    "replace": "\"unused\": map[string]any{\"url\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxSendsNamedSitesThroughPeersProxy"
+    ]
+  },
+  {
+    "label": "a Copilot policy with no network chosen opens the network",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif network == nil {",
+    "replace": "\tif network == nil && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxSendsNamedSitesThroughPeersProxy"
+    ]
+  },
+  {
+    "label": "every Copilot hire on Linux gets the tunnel device",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "if len(d.sites) > 0 || d.web != nil {",
+    "replace": "if true { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPeersLinuxWallPassesTheTunnelOnlyForSites"
+    ]
+  },
+  {
+    "label": "an ask drops --net without saying so",
+    "file": "cmd/peer/main.go",
+    "find": "if err := refuseNetFlag(args); err != nil {",
+    "replace": "if err := refuseNetFlag(args); err != nil && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPolicyRefusesWithNoRole"
+    ]
+  },
+  {
+    "label": "an ask's record drops the network it asked for",
+    "file": "internal/peer/engage/ask.go",
+    "find": "FenceRequest:    opts.FenceRequest,",
+    "replace": "FenceRequest:    DefaultAskRequest(),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/scratch_artifact_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_NetRecorded_RequestedWidthPersists"
+    ]
+  },
+  {
+    "label": "codex on Windows refuses sites while its shell is off",
+    "file": "internal/peer/driver/codex/sites.go",
+    "find": "if d.shellOff() {\n\t\treturn errors.New(\"Codex",
+    "replace": "if false {\n\t\treturn errors.New(\"Codex",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexSaysWhyItCannotOpenASite"
+    ]
+  },
+  {
+    "label": "gemini on Windows refuses sites while its shell is off",
+    "file": "internal/peer/driver/gemini/sites.go",
+    "find": "if tmpdirPlatform == \"windows\" && d.shellOff() {",
+    "replace": "if tmpdirPlatform == \"never\" && d.shellOff() {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiOpensSitesOnlyWithAReadLimit"
+    ]
+  },
+  {
+    "label": "copilot on Windows refuses sites with the reason",
+    "file": "internal/peer/driver/copilot/sites.go",
+    "find": "case d.cfg.Platform == \"windows\":",
+    "replace": "case d.cfg.Platform == \"never\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestOnlyACopilotHireWhoseSandboxFiltersCanNameSites"
+    ]
+  },
+  {
+    "label": "a missing sandbox network tool is not named",
+    "file": "internal/peer/driver/copilot/sites.go",
+    "find": "\t\t\tmissing = append(missing, name)\n",
+    "replace": "\t\t\t_ = name // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestEveryMissingNetworkToolIsNamed"
+    ]
+  },
+  {
+    "label": "a sandbox network tool that is too old passes",
+    "file": "internal/peer/driver/copilot/sites.go",
+    "find": "major == oldest[0] && minor < oldest[1]",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestEveryMissingNetworkToolIsNamed"
+    ]
+  },
+  {
+    "label": "a missing tunnel device is not named",
+    "file": "internal/peer/driver/copilot/sites.go",
+    "find": "return append(missing, \"access to \"+tunnel)",
+    "replace": "return missing",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestEveryMissingNetworkToolIsNamed"
+    ]
+  },
+  {
+    "label": "a Linux Copilot hire claims secrets on a host with no process wall",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "procwall.Claim(copilotHireSecretsProfile(d.hireEnvRehearsal()), d.cfg.Platform)",
+    "replace": "copilotHireSecretsProfile(d.hireEnvRehearsal())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxHireClaimsSecretsOnlyBehindTheProcessWall"
+    ]
+  },
+  {
+    "label": "a Windows hook changes a command that leaves agy's sandbox",
+    "file": "internal/peer/sitepipe/hook.go",
+    "find": "case call.Agy.Args.BypassSandbox:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/sitepipe/sitepipe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/sitepipe.TestTheHookAddsTheSitesAndKeepsTheCommand"
+    ]
+  },
+  {
+    "label": "a script with a param block gets the line in front of it",
+    "file": "internal/peer/sitepipe/firstline.go",
+    "find": "if err == nil && paramBlock.MatchString(s[i:]) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/sitepipe/sitepipe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/sitepipe.TestTheLineGoesWherePowerShellAllowsIt"
+    ]
+  },
+  {
+    "label": "a script that cannot take the line runs without sites",
+    "file": "internal/peer/sitepipe/firstline.go",
+    "find": "err == nil && namedBlock.MatchString(s[i:])",
+    "replace": "false && namedBlock.MatchString(s[i:])",
+    "runner": "go",
+    "specs": [
+      "internal/peer/sitepipe/sitepipe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/sitepipe.TestAScriptPeerCannotChangeIsRefusedNotRun"
+    ]
+  },
+  {
+    "label": "a job whose hook never ran stays silent",
+    "file": "internal/peer/sitepipe/sitepipe.go",
+    "find": "if !ranCommands || j.HookRan() {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/sitepipe/sitepipe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/sitepipe.TestAJobWhoseHookNeverRanSaysSo"
+    ]
+  },
+  {
+    "label": "a failed check of the sites is remembered as passed",
+    "file": "internal/peer/sitepipe/check.go",
+    "find": "case !reached.Load():",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/sitepipe/sitepipe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/sitepipe.TestACheckRunsOnceForEachProgram"
+    ]
+  },
+  {
+    "label": "any program can start the helper with any pipe",
+    "file": "internal/peer/sitepipe/hook.go",
+    "find": "`^peer-sites-[A-Z2-7]{26}$`",
+    "replace": "`peer-sites-[A-Z2-7]{26}`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/sitepipe/sitepipe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/sitepipe.TestOnlyTheHelpersOwnWordsRunIt"
+    ]
+  },
+  {
+    "label": "on Windows a program outside the job can use its way to the sites",
+    "file": "internal/peer/sitepipe/pipe_windows.go",
+    "find": "if in == 0 {",
+    "replace": "if false {",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/sitepipe/sitepipe_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/sitepipe.TestOnlyTheJobsProgramsReachItsProxy"
+    ]
+  },
+  {
+    "label": "the request before a site follows the user's own curl settings",
+    "file": "internal/peer/sitepipe/sitepipe.go",
+    "find": "return []string{\"-q\", ",
+    "replace": "return []string{",
+    "runner": "go",
+    "specs": [
+      "internal/peer/sitepipe/sitepipe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/sitepipe.TestTheRequestBeforeASiteCarriesNothingOfTheJob"
+    ]
+  },
+  {
+    "label": "a refused Codex command counts as one that ran",
+    "file": "internal/peer/driver/codex/sites.go",
+    "find": " && e.Item.Status != \"declined\"",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlyACommandThatRanCounts"
+    ]
+  },
+  {
+    "label": "a Gemini command that has not run counts as one that ran",
+    "file": "internal/peer/driver/gemini/sites.go",
+    "find": " && f.StepUpdate.State == \"DONE\"",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestOnlyACommandThatRanCounts"
+    ]
+  },
+  {
+    "label": "Gemini's commands that run in zsh get no named sites",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "\"ZDOTDIR=\"+filepath.Dir(s.shellStart), ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgysShellGetsPeersProxyAndNoOther"
+    ]
+  },
+  {
+    "label": "a Gemini job starts though its commands never got the named sites",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "\tcase !in.sites:\n",
+    "replace": "\tcase false:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Copilot refuses a whole line that uses printf unless peer approves it",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\"--allow-tool=shell(chmod:*)\", \"--allow-tool=shell(printf:*)\",",
+    "replace": "\"--allow-tool=shell(chmod:*)\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestHireCommandsReachOnlyNamedSites"
+    ]
+  },
+  {
+    "label": "Copilot refuses curl to a named site unless peer approves the program",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "args = append(args, hireSiteRules...)",
+    "replace": "_ = args",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go",
+      "internal/peer/driver/copilot/sites_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireApprovesCommandsForItsSitesOnly"
+    ]
+  },
+  {
+    "label": "Copilot refuses curl to a named site unless peer approves the address",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "args = append(args, \"--allow-url=https://\"+site)",
+    "replace": "_ = site",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireApprovesCommandsForItsSitesOnly"
+    ]
+  },
+  {
+    "label": "Copilot is approved for a role's sites only",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "args = append(args, \"--allow-url=https://\"+site)",
+    "replace": "args = append(args, \"--allow-all-urls\", \"--allow-url=https://\"+site)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireApprovesCommandsForItsSitesOnly"
+    ]
+  }
+]

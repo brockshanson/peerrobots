@@ -1,0 +1,28 @@
+[
+  {
+    "label": "progressNotifications: progress is opt-in per request; reporting without a progressToken writes frames a host never asked for.",
+    "file": "internal/peer/mcpserver/progress.go",
+    "find": "\tif len(tok) == 0 || string(tok) == \"null\" {\n\t\treturn ctx\n\t}\n",
+    "replace": "\tif len(tok) == 0 || string(tok) == \"null\" {\n\t\ttok = json.RawMessage(`\"always\"`) // MUTATION: report without a token\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/progress_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestProgressSilentWithoutToken"
+    ]
+  },
+  {
+    "label": "progressNotifications: progress must strictly increase; a counter that never moves breaks the spec's MUST.",
+    "file": "internal/peer/mcpserver/progress.go",
+    "find": "\tr.n++\n",
+    "replace": "\t// MUTATION: progress never increases\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/progress_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestProgressBeforeResultWithToken"
+    ]
+  }
+]

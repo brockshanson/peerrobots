@@ -1,0 +1,28 @@
+[
+  {
+    "label": "version drift must preserve the older/newer/unparseable distinction in the shared diagnostic helper",
+    "file": "internal/peer/version/version.go",
+    "find": "case Older:\n\t\tverb = \"is older than\"",
+    "replace": "case Older:\n\t\tverb = \"differs from\" // MUTATION: lose semantic direction",
+    "runner": "go",
+    "specs": [
+      "internal/peer/version/version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/version.TestDriftMessageUsesDirectionOnlyWhenComparable/older"
+    ]
+  },
+  {
+    "label": "an unparseable version must not be given an ordering claim",
+    "file": "internal/peer/version/version.go",
+    "find": "case Newer:\n\t\tverb = \"is newer than\"",
+    "replace": "case Newer:\n\t\tverb = \"differs from\" // MUTATION: report newer without a semantic parse",
+    "runner": "go",
+    "specs": [
+      "internal/peer/version/version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/version.TestDriftMessageUsesDirectionOnlyWhenComparable/newer"
+    ]
+  }
+]

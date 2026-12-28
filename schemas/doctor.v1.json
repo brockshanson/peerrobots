@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/doctor.v1.json",
+  "$comment": "schema-version: 1.8.0",
+  "title": "Offline seat readiness",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "ready", "platform", "platform_note", "seats", "rate_notices", "start_deny_gate"],
+  "properties": {
+    "schema": {"const": "doctor.v1"},
+    "ready": {"type": "boolean"},
+    "platform": {"type": "string", "description": "Local platform detail. WSL2 includes the distro when known."},
+    "platform_note": {"type": "string", "description": "Platform-specific fence limits and mitigations, and why a hire cannot start with the installed Git; empty when no extra detail applies."},
+    "seats": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["seat", "status", "executable", "version", "source", "note", "fix", "claims_unmeasured", "warning", "honor_reason", "caveat"],
+        "properties": {
+          "seat": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "description": "Configured seat name. Current examples are codex, gemini, and claude; the runtime registry determines which seats appear in this report."},
+          "status": {"enum": ["ready", "not installed", "not ready", "not signed in", "unknown"]},
+          "executable": {"type": "string"},
+          "version": {"type": "string"},
+          "source": {"type": "string", "description": "Where the resolved executable came from. For agy: PEER_AGY_BIN, setup-saved, or PATH. For seats resolved via seatpaths (codex, claude): \"from seat-paths.json (<path>)\" or \"from PATH\". Empty for copilot, whose own resolver does not report a source."},
+          "note": {"type": "string"},
+          "fix": {"type": "string"},
+          "claims_unmeasured": {"type": "boolean", "description": "The seat is locally ready, but its installed version was not the version whose fence claims were measured."},
+          "warning": {"type": "string"},
+          "honor_reason": {"enum": ["", "unset", "unbuilt", "unmeasured", "underived", "structural"]},
+          "caveat": {"type": "string"},
+          "self_check": {
+            "description": "The checks that peer runs before a job, run fresh by the peer doctor command with a scripted local model. Absent when peer did not run them.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["checked", "jobs", "not_covered", "checked_at", "problem"],
+            "properties": {
+              "checked": {"type": "array", "uniqueItems": true, "items": {"enum": ["files", "file changes", "network", "services", "secrets", "programs"]}, "description": "Limits that held for every kind of job in jobs."},
+              "jobs": {"type": "array", "uniqueItems": true, "items": {"enum": ["ask", "hire"]}},
+              "not_covered": {"type": "array", "uniqueItems": true, "items": {"enum": ["ask", "hire"]}, "description": "Kinds of job that this seat accepts and peer does not check on this system."},
+              "checked_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$"},
+              "problem": {"type": "string", "description": "Why a check failed or could not finish; empty when each one passed."}
+            }
+          }
+        },
+        "allOf": [
+          {"if": {"properties": {"status": {"const": "ready"}}},
+            "then": {"properties": {"fix": {"const": ""}}},
+            "else": {"properties": {"fix": {"type": "string", "minLength": 1}}}},
+          {"if": {"properties": {"warning": {"type": "string", "pattern": "fence (claims honor|limits count as not enforced)"}}},
+            "then": {"properties": {"honor_reason": {"type": "string", "minLength": 1}}}}
+        ]
+      }
+    },
+    "rate_notices": {
+      "description": "List-price rate rows that have expired or end within 14 days. Cost estimates for those models go null (estimate_withheld: rates_expired) until peer is updated. Never affects ready.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["model", "valid_until", "expired"],
+        "properties": {
+          "model": {"type": "string", "minLength": 1},
+          "valid_until": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+          "expired": {"type": "boolean"}
+        }
+      }
+    },
+    "peer_warnings": {
+      "description": "Enabled Desktop or MCP registrations. comparison=older proves the registered peer is older; comparison=incomparable preserves a registration whose command or version could not be compared. This advisory does not change seat readiness.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["surface", "config_path", "executable", "version", "cli_executable", "cli_version"],
+        "properties": {
+          "surface": {"enum": ["Claude Desktop extension", "Claude Desktop MCP", "Codex MCP"]},
+          "config_path": {"type": "string", "minLength": 1},
+          "executable": {"type": "string"},
+          "version": {"anyOf": [{"const": ""}, {"type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+(?:-rc\\.[1-9][0-9]*)?$"}]},
+          "cli_executable": {"type": "string"},
+          "cli_version": {"anyOf": [{"const": ""}, {"type": "string", "pattern": "^(?:v[0-9]+\\.[0-9]+\\.[0-9]+(?:-rc\\.[1-9][0-9]*)?|[A-Za-z][A-Za-z0-9._+-]{0,63})$"}]},
+          "comparison": {"enum": ["older", "incomparable"]},
+          "reason": {"type": "string"}
+        }
+      }
+    },
+    "start_deny_gate": {
+      "description": "Operator deny-list status. A missing list permits starts; an invalid list refuses every start.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["list_path", "present", "valid", "rule_count", "cwd_denied"],
+      "properties": {
+        "list_path": {"type": "string", "minLength": 1},
+        "present": {"type": "boolean"},
+        "valid": {"type": "boolean"},
+        "rule_count": {"type": "integer", "minimum": 0},
+        "cwd_denied": {"type": "boolean"}
+      }
+    }
+  }
+}

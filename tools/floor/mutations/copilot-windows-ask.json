@@ -1,0 +1,132 @@
+[
+  {
+    "label": "A Windows Copilot login whose token is in neither config.json nor Credential Manager must stop before a provider leg.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "if !identity.hasStoredToken() && !d.windowsCredentialExists(",
+    "replace": "if false && !d.windowsCredentialExists(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPreflightSignIn_UsesScopedEnvironmentAndFallsBackWithoutStatusVerb"
+    ]
+  },
+  {
+    "label": "cmdkey prints the target as a heading even when nothing is stored, so one mention is not a login.",
+    "file": "internal/peer/driver/copilot/windows.go",
+    "find": "strings.Count(listing, target) >= 2",
+    "replace": "strings.Count(listing, target) >= 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestWindowsCredentialIsMatchedByNameForTheLastLogin"
+    ]
+  },
+  {
+    "label": "USERPROFILE left at the real home would show the seat the user's own agent configuration on Windows.",
+    "file": "internal/peer/driver/copilot/env.go",
+    "find": "\t\treturn name + \"=\" + home\n",
+    "replace": "\t\t_ = name\n\t\treturn kv\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestScopedProfileHidesTheRealWindowsHome"
+    ]
+  },
+  {
+    "label": "Windows on an architecture peer has not measured must be refused.",
+    "file": "internal/peer/driver/copilot/windows.go",
+    "find": "if goarch != \"amd64\" {",
+    "replace": "if false && goarch != \"amd64\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestNativeCopilotStartsTheProgramBehindTheNPMShim"
+    ]
+  },
+  {
+    "label": "Doctor on Windows must report a Copilot login that Credential Manager does not hold as not signed in.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "if !copilot.WindowsCredentialListed(listing, credential) {",
+    "replace": "if false && !copilot.WindowsCredentialListed(listing, credential) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotOnWindowsChecksCredentialManagerByNameOnly"
+    ]
+  },
+  {
+    "label": "A build with extra version parts is not the measured version.",
+    "file": "internal/peer/driver/copilot/version.go",
+    "find": "([-+.][0-9A-Za-z.+-]+)?$`",
+    "replace": "`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestNormalizeVersion_MeasuredOutput"
+    ]
+  },
+  {
+    "label": "A program that moved after Fence must not run on Windows.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "path == d.lastSeatPath {\n\t\treturn nil\n\t}\n\treturn &driver.SeatBinaryError{",
+    "replace": "true {\n\t\treturn nil\n\t}\n\treturn &driver.SeatBinaryError{",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestWindowsRefusesASeatThatMovedAfterItsLimitsWereChecked"
+    ]
+  },
+  {
+    "label": "The sign-in check must not run a copy that no longer matches Fence.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "if err := d.verifyHomeCopy(home); err != nil {",
+    "replace": "if err := d.verifyHomeCopy(home); false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestResumeRefusesAReopenedCopyThatNoLongerMatchesFence"
+    ]
+  },
+  {
+    "label": "Doctor must not call a failed Credential Manager lookup signed out.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\t\t\tif lookupErr != nil {\n",
+    "replace": "\t\t\t\t\t\tif false && lookupErr != nil {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotOnWindowsChecksCredentialManagerByNameOnly"
+    ]
+  },
+  {
+    "label": "Doctor must not report ready for a login config the driver refuses.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "listed := len(config.LoggedInUsers) > 0 &&",
+    "replace": "listed := true || len(config.LoggedInUsers) > 0 &&",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCopilotLoginConfigNeedsTheUserListTheDriverNeeds"
+    ]
+  }
+]

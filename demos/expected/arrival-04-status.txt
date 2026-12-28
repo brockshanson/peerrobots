@@ -1,0 +1,8 @@
+engagement_id  disposition  seat   verb  state  lease  tool  last_event           last_event_at                inspect
+<ENGAGEMENT>         recent       codex  ask   idle   idle   —     engagement_captured  <WALL>  peer status <ENGAGEMENT_ID>
+status_version: <STATUS_VERSION>
+checked_at:     <WALL>
+latest_observation: <WALL>
+diff_shape: unavailable
+next_check_after: 5s
+state_root: <ROOT>/project/.peerrobots

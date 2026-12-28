@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-hire-start.v1.json",
+  "$comment": "schema-version: 1.0.0",
+  "title": "peer hire --planned --json start object",
+  "description": "What `peer hire --planned --json` writes and the MCP peer_hire tool returns as structuredContent. A reviewed projection of planned-mint custody: it names what was reserved, minted and dispatched, never native execution roots or grant material.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "outcome",
+    "engagement_id",
+    "requested_engagement_id",
+    "plan_id",
+    "bead_id",
+    "reservation",
+    "partial",
+    "members",
+    "failure",
+    "warnings"
+  ],
+  "properties": {
+    "kind": {
+      "const": "hire_start"
+    },
+    "outcome": {
+      "enum": [
+        "started",
+        "refused",
+        "failed",
+        "unavailable"
+      ]
+    },
+    "engagement_id": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^eng_[A-Za-z0-9_-]+$",
+          "maxLength": 160
+        }
+      ],
+      "description": "Confirmed engagement, or null when none was confirmed."
+    },
+    "requested_engagement_id": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "pattern": "^eng_[A-Za-z0-9_-]+$",
+          "maxLength": 160
+        }
+      ]
+    },
+    "plan_id": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "pattern": "^eng_[A-Za-z0-9_-]+$",
+          "maxLength": 160
+        }
+      ]
+    },
+    "bead_id": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$"
+        }
+      ]
+    },
+    "reservation": {
+      "enum": [
+        "not_attempted",
+        "confirmed",
+        "attempted_unknown",
+        "not_reserved"
+      ]
+    },
+    "partial": {
+      "type": "boolean"
+    },
+    "members": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "role",
+          "row",
+          "dispatch",
+          "terminalization"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^eng_[A-Za-z0-9_-]+$",
+            "maxLength": 160
+          },
+          "role": {
+            "type": "string",
+            "pattern": "^voice_[0-3]$"
+          },
+          "row": {
+            "enum": [
+              "not_attempted",
+              "confirmed",
+              "attempted_unknown",
+              "not_reserved"
+            ]
+          },
+          "dispatch": {
+            "enum": [
+              "not_attempted",
+              "refused",
+              "spawned",
+              "spawn_failed"
+            ]
+          },
+          "terminalization": {
+            "enum": [
+              "not_attempted",
+              "confirmed",
+              "uncertain"
+            ]
+          }
+        }
+      }
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "admitted",
+        "mode",
+        "enforced",
+        "charged_units",
+        "count_unit",
+        "pool_scope",
+        "count_before",
+        "count_after",
+        "limit",
+        "window_seconds"
+      ],
+      "properties": {
+        "admitted": {
+          "type": "boolean"
+        },
+        "mode": {
+          "enum": [
+            "enforced",
+            "off"
+          ]
+        },
+        "enforced": {
+          "type": "boolean"
+        },
+        "charged_units": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "count_unit": {
+          "type": "string"
+        },
+        "pool_scope": {
+          "type": "string"
+        },
+        "count_before": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "count_after": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "window_seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "hire_admission": {
+      "$ref": "https://peerrobots/schemas/peer-status.v1.json#/$defs/hire_admission"
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "precondition"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "precondition": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

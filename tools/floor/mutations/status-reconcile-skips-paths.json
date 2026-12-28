@@ -1,0 +1,41 @@
+[
+  {
+    "label": "reconcile-line skips changed-path observation because it never renders paths",
+    "file": "cmd/peer/status_cmd.go",
+    "find": "\t\tSkipChangedPaths: parsed.reconcileLine,\n",
+    "replace": "\t\tSkipChangedPaths: false, // MUTATION: reconcile-line runs Git path observation\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/elj0_status_single_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusReconcileLineSkipsChangedPathObservation"
+    ]
+  },
+  {
+    "label": "a single-id status read compares its changed paths against every active hire",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif opts.EngagementID != \"\" && !opts.SkipChangedPaths {\n",
+    "replace": "\tif false && opts.EngagementID != \"\" && !opts.SkipChangedPaths { // MUTATION: single-id sees only itself\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/elj0_status_single_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusSingleIDReportsChangedPathOverlap"
+    ]
+  },
+  {
+    "label": "wait polling does not pay for changed-path observation it never uses",
+    "file": "cmd/peer/wait_cmd.go",
+    "find": "\t\tSkipChangedPaths: true,\n",
+    "replace": "\t\tSkipChangedPaths: false, // MUTATION: wait polls every worktree's Git state\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wait_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunWaitSkipsChangedPathObservation"
+    ]
+  }
+]

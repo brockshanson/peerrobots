@@ -1,0 +1,71 @@
+[
+  {
+    "label": "charged_micros=0 must only ever rest on an OBSERVED subscription. If the mode check is dropped, metered or unknown billing could silently validate as a zero charge.",
+    "file": "internal/peer/envelope/envelope.go",
+    "find": "\tif u.ChargedMicros != nil && *u.ChargedMicros == 0 && mode != BillingSubscription {",
+    "replace": "\tif false { // MUTATION: subscription guard dropped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/envelope/envelope_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/envelope.TestValidate_ChargedZeroRequiresObservedSubscription"
+    ]
+  },
+  {
+    "label": "a zero-value Billing must fail safe to unknown WHEREVER it is marshaled, not only when reached through Usage. If the substitution is dropped, a bare Billing{} (e.g. inside pricing.Cost) writes an empty, schema-invalid mode string.",
+    "file": "internal/peer/envelope/envelope.go",
+    "find": "\tif b.Mode == \"\" {\n\t\tb = UnknownBilling()\n\t}",
+    "replace": "\tif false { // MUTATION: billing normalization dropped\n\t\tb = UnknownBilling()\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/envelope/envelope_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/envelope.TestBilling_MarshalJSON_NormalizesEverywhereItIsMarshaled",
+      "github.com/peerrobots/peerrobots/internal/peer/envelope.TestUsage_MarshalJSON_ZeroValueBillingDefaultsToUnknown"
+    ]
+  },
+  {
+    "label": "a pre-4.0.0 envelope's cost_micros must still migrate to list_equivalent_micros. If the shape probe is dropped, every decode takes the current-shape path and a legacy record's cost_micros is silently discarded.",
+    "file": "internal/peer/envelope/envelope.go",
+    "find": "\tif _, current := probe[\"billing\"]; current {",
+    "replace": "\tif true { // MUTATION: legacy migration never reached",
+    "runner": "go",
+    "specs": [
+      "internal/peer/envelope/envelope_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/envelope.TestUsage_UnmarshalJSON_MigratesLegacyCostMicros",
+      "github.com/peerrobots/peerrobots/internal/peer/envelope.TestLegacyEnvelopeFixture_MigratesWholeEnvelope"
+    ]
+  },
+  {
+    "label": "claude's apiKeySource=none must observe a subscription, not metered billing. If the comparison is dropped, every claude turn reads metered_api regardless of the real signal — the exact H3 confusion this bead exists to fix.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tif src == \"none\" {",
+    "replace": "\tif false { // MUTATION: subscription signal ignored",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/claude_test.go",
+      "internal/peer/driver/claude/roster_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvoke_SubscriptionObservesZeroCharge",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestReadGatedStream_RealCaptureFixture"
+    ]
+  },
+  {
+    "label": "charged_micros must be set to 0 on an observed subscription. If this is dropped, a subscription turn's list-price figure (the H3 rerun 2 confusion) is never distinguished from a real charge by charged_micros staying null.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tif parsed.Billing.Mode == envelope.BillingSubscription {",
+    "replace": "\tif false { // MUTATION: subscription charge derivation dropped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/claude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvoke_SubscriptionObservesZeroCharge"
+    ]
+  }
+]

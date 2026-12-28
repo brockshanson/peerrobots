@@ -1,0 +1,8 @@
+usage: peer-setup journey
+
+Choose a preset in the terminal and preview its plan. Changes nothing.
+The same plan without a terminal:
+
+  peer-setup plan --preset <name> --out "$HOME/.peerrobots/plan.json"
+
+Without a terminal it exits 2.

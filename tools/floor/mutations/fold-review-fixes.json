@@ -1,0 +1,81 @@
+[
+  {
+    "label": "peer nudge checks the operator start-deny marker before it reads a --brief-file or stdin message. Reading first lets a denied directory block on a FIFO or report an input error instead of the refusal.",
+    "file": "cmd/peer/main.go",
+    "find": "\tif refusal := startDenyRefusal(\"nudge\", stderr, nil); refusal != nil {",
+    "replace": "\tif refusal := startDenyRefusal(\"nudge\", stderr, nil); false \u0026\u0026 refusal != nil { // MUTATION: nudge skips the start-deny gate",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/start_deny_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStartDenyGateRefusesEveryCLIStartBeforeState/nudge_brief_file"
+    ]
+  },
+  {
+    "label": "An unreadable nudge message source is an input-read failure (exit 5) and its JSON kind must say so; usage_error with exit 5 tells a caller the invocation was wrong.",
+    "file": "cmd/peer/main.go",
+    "find": "\t\t\tif readCode == exitTransactionError {\n\t\t\t\tkind = \"input_read_failed\"\n\t\t\t}\n\t\t\twriteAskCLIError(stdout, kind, cliErrorMessage(\"could not read message\", err), \"\")",
+    "replace": "\t\t\tif readCode == exitTransactionError {\n\t\t\t\tkind = \"usage_error\" // MUTATION: read failure reported as usage\n\t\t\t}\n\t\t\twriteAskCLIError(stdout, kind, cliErrorMessage(\"could not read message\", err), \"\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/nudge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunNudgeUnreadableBriefFileIsAnInputReadFailure"
+    ]
+  },
+  {
+    "label": "A trailing --help right after a value-taking flag is that flag's missing value. Treating it as help turns a malformed ask or hire into exit 0.",
+    "file": "cmd/peer/main.go",
+    "find": "\u0026\u0026 !trailingHelpValueFlags[prev] {",
+    "replace": "\u0026\u0026 !trailingHelpValueFlags[\"--\"+prev] { // MUTATION: value flags no longer recognised",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract/ask_model_value_is_help",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract/hire_model_value_is_help"
+    ]
+  },
+  {
+    "label": "govulncheck reports a found vulnerability with exit 3. Treating that as a failed scan aborts the triage runner on exactly the result it exists to report.",
+    "file": "tools/release/vulncheck.sh",
+    "find": "if [ \"$rc\" -ne 0 ] \u0026\u0026 [ \"$rc\" -ne 3 ]; then",
+    "replace": "if [ \"$rc\" -ne 0 ]; then # MUTATION: findings abort the run",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-vulncheck.test.js"
+    ],
+    "expect_fail": [
+      "a reported vulnerability is a triage result, not a failed scan"
+    ]
+  },
+  {
+    "label": "A --dist with no release archives must not pass as a binary-mode triage that scanned nothing.",
+    "file": "tools/release/vulncheck.sh",
+    "find": "[ \"$scanned\" -gt 0 ] ||",
+    "replace": "true || [ \"$scanned\" -gt 0 ] ||",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-vulncheck.test.js"
+    ],
+    "expect_fail": [
+      "a --dist with no release archives is a setup error, not a silent source-only scan"
+    ]
+  },
+  {
+    "label": "attest rewrites SHA256SUMS after package.py signed it. Without the re-sign, the release ships a SHA256SUMS.sig that no longer verifies over SHA256SUMS.",
+    "file": "tools/release/attest.py",
+    "find": "    if signed:\n        sign_sums(dist, signing_key)",
+    "replace": "    if signed and False:  # MUTATION: stale signature left in place\n        sign_sums(dist, signing_key)",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/release-attest.test.js"
+    ],
+    "expect_fail": [
+      "attest re-signs the SHA256SUMS it rewrites, and refuses a signed release without a key"
+    ]
+  }
+]

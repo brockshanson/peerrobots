@@ -1,0 +1,1 @@
+{"argv": ["exec", "--json", "re:^cassette:slow"], "stdout_file": "ok.jsonl", "exit": 0, "delay_ms": 30000}

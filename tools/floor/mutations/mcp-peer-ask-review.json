@@ -1,0 +1,41 @@
+[
+  {
+    "label": "peer_ask must advertise review as a string input, or MCP clients cannot discover the review boundary.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\t\t\"review\": map[string]interface{}{\n\t\t\t\t\"type\":        \"string\",\n\t\t\t\t\"description\": \"Git revision, A..B or A...B to review. Attaches review.diff and the changed files from the project folder. The limits of attach apply.\",\n\t\t\t},\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/mcpserver_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolsListShape"
+    ]
+  },
+  {
+    "label": "peer_ask review must reach the CLI as --review before the request delimiter.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tif args.Review != nil {\n\t\targv = append(argv, \"--review\", *args.Review)\n\t}\n",
+    "replace": "\tif false { // MUTATION: drop review argv mapping\n\t\targv = append(argv, \"--review\", *args.Review)\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/findings_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerAskReviewMapsOnlyWhenAsked"
+    ]
+  },
+  {
+    "label": "an allowed child directory cannot authorize a review of its repository parent.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tif args.Review != nil {\n\t\tif err := s.reviewWorkdirAllowed(dir); err != nil {\n\t\t\treturn errorResult(\"peer_ask: review refused: \" + err.Error()), nil\n\t\t}\n\t}\n",
+    "replace": "\tif false { // MUTATION: bypass review repository-root confinement\n\t\tif err := s.reviewWorkdirAllowed(dir); err != nil {\n\t\t\treturn errorResult(\"peer_ask: review refused: \" + err.Error()), nil\n\t\t}\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/findings_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerAskReviewRequiresAnAllowedRepositoryRoot"
+    ]
+  }
+]

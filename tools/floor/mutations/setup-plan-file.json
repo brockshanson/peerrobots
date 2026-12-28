@@ -1,0 +1,229 @@
+[
+  {
+    "label": "apply trusts a plan another user owns",
+    "file": "internal/peer/setup/planfile_other.go",
+    "find": "int(st.Uid) != planUID()",
+    "replace": "false && (int(st.Uid) != planUID())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_other_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesAnotherUsersFile"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "apply trusts a plan the group can change",
+    "file": "internal/peer/setup/planfile_other.go",
+    "find": "(unix.S_IWGRP|unix.S_IWOTH)",
+    "replace": "unix.S_IWOTH",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_other_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesWhatOthersControl/group_can_write"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "apply trusts a plan anyone can change",
+    "file": "internal/peer/setup/planfile_other.go",
+    "find": "(unix.S_IWGRP|unix.S_IWOTH)",
+    "replace": "unix.S_IWGRP",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_other_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesWhatOthersControl/anyone_can_write"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "apply follows a link to a plan",
+    "file": "internal/peer/setup/planfile_other.go",
+    "find": "unix.O_NOFOLLOW|",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_other_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesWhatOthersControl/symbolic_link"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "apply trusts a hard link to an older plan",
+    "file": "internal/peer/setup/planfile_other.go",
+    "find": "st.Nlink != 1",
+    "replace": "false && (st.Nlink != 1)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_other_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesWhatOthersControl/hard_link"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "apply trusts a folder another user owns",
+    "file": "internal/peer/setup/planfile_other.go",
+    "find": "uid != 0 && uid != planUID()",
+    "replace": "false && (uid != 0 && uid != planUID())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_other_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesAnotherUsersFolder"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "apply trusts a folder anyone can change",
+    "file": "internal/peer/setup/planfile_other.go",
+    "find": "st.Mode&unix.S_IWOTH != 0 && st.Mode&unix.S_ISVTX == 0",
+    "replace": "false && (st.Mode&unix.S_IWOTH != 0 && st.Mode&unix.S_ISVTX == 0)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_other_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesWhatOthersControl/folder_anyone_can_change"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "apply refuses a private plan in a sticky shared folder",
+    "file": "internal/peer/setup/planfile_other.go",
+    "find": " && st.Mode&unix.S_ISVTX == 0",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_other_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileAcceptsAPrivatePlanInASharedFolder"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "plan does not create the folder every guide names",
+    "file": "internal/peer/setup/planfile.go",
+    "find": "filepath.Dir(own) == filepath.Dir(path)",
+    "replace": "false && (filepath.Dir(own) == filepath.Dir(path))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestPlanFileRoundTripsThroughANewSetupFolder"
+    ]
+  },
+  {
+    "label": "the apply command reads the plan without checking it",
+    "file": "cmd/peer-setup/main.go",
+    "find": "pl, err := setup.ReadPlanFile(f.planPath)",
+    "replace": "raw, _ := os.ReadFile(f.planPath)\n\tpl, err := setup.LoadPlan(raw)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/plan_file_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestApplyRefusesALinkedPlan"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a guide keeps the plan in the shared temp folder",
+    "file": "docs/guides/codex.md",
+    "find": "--out \"$HOME/.peerrobots/plan.json\" &&",
+    "replace": "--out /tmp/peer.plan.json",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/plan_file_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuidesKeepSetupFilesPrivateAndChained"
+    ]
+  },
+  {
+    "label": "on Windows apply trusts a plan another user owns",
+    "file": "internal/peer/setup/planfile_windows.go",
+    "find": "owner == nil || !trusted(owner)",
+    "replace": "false && (owner == nil || !trusted(owner))",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/setup/planfile_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesWhatOthersControl/another_user's_file"
+    ]
+  },
+  {
+    "label": "on Windows apply trusts a plan other accounts can change",
+    "file": "internal/peer/setup/planfile_windows.go",
+    "find": "ace.Mask&canChange != 0 &&",
+    "replace": "false &&",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/setup/planfile_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesWhatOthersControl/users_can_write"
+    ]
+  },
+  {
+    "label": "on Windows apply trusts a hard link to an older plan",
+    "file": "internal/peer/setup/planfile_windows.go",
+    "find": "info.NumberOfLinks != 1",
+    "replace": "false && (info.NumberOfLinks != 1)",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/setup/planfile_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesAHardLink"
+    ]
+  }
+]

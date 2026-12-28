@@ -1,0 +1,276 @@
+[
+  {
+    "label": "I3: literal known commands admit with counts",
+    "file": "internal/peer/toolsummary/command.go",
+    "find": "b, count, _ := Admit(binary, &n)\n\treturn b, count",
+    "replace": "b, count, _ := Admit(binary, &n)\n _ = b; _ = count\n return \"other\", nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/toolsummary/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/toolsummary.TestWaveICommandPositive"
+    ]
+  },
+  {
+    "label": "I3: shell operators never summarized as literal argv",
+    "file": "internal/peer/toolsummary/command.go",
+    "find": "if strings.ContainsAny(s, \"\\n\\r\\t\\\\$`;&|<>(){}*?[]#!~\") {",
+    "replace": "if false && strings.ContainsAny(s, \"\\n\\r\\t\\\\$`;&|<>(){}*?[]#!~\") {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/toolsummary/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/toolsummary.TestWaveICommandHostile"
+    ]
+  },
+  {
+    "label": "I3: wrapper extra operands are refused",
+    "file": "internal/peer/toolsummary/command.go",
+    "find": "if len(words) != 3 || (words[1] != \"-lc\" && words[1] != \"-c\") {",
+    "replace": "if len(words) < 3 || (words[1] != \"-lc\" && words[1] != \"-c\") {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/toolsummary/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/toolsummary.TestWaveICommandHostile"
+    ]
+  },
+  {
+    "label": "I3: unknown vocabulary and paths fail closed",
+    "file": "internal/peer/toolsummary/command.go",
+    "find": "if !binaries[binary] || argc == nil || *argc < 0 || *argc > 4096 {",
+    "replace": "if argc == nil || *argc < 0 || *argc > 4096 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/toolsummary/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/toolsummary.TestWaveICommandSummaryRevalidation"
+    ]
+  },
+  {
+    "label": "I3: negative argc rejected",
+    "file": "internal/peer/toolsummary/command.go",
+    "find": "*argc < 0 || *argc > 4096",
+    "replace": "false || *argc > 4096",
+    "runner": "go",
+    "specs": [
+      "internal/peer/toolsummary/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/toolsummary.TestWaveICommandSummaryRevalidation"
+    ]
+  },
+  {
+    "label": "I3: oversize argc rejected",
+    "file": "internal/peer/toolsummary/command.go",
+    "find": "*argc < 0 || *argc > 4096",
+    "replace": "*argc < 0 || false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/toolsummary/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/toolsummary.TestWaveICommandSummaryRevalidation"
+    ]
+  },
+  {
+    "label": "I3: outcome admits witnessed success",
+    "file": "internal/peer/status/boundary.go",
+    "find": "return \"exit_zero\", true",
+    "replace": "return OutcomeUnobserved, true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusPositiveAdmission"
+    ]
+  },
+  {
+    "label": "I3: outcome rejects non-exit numeric values",
+    "file": "internal/peer/status/boundary.go",
+    "find": "code < 0 || code > 255",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusHostileAdmission"
+    ]
+  },
+  {
+    "label": "I3: boundary independently validates mapper summaries",
+    "file": "internal/peer/status/boundary.go",
+    "find": "return toolsummary.Admit(summary.Binary, summary.Argc)",
+    "replace": "if summary.Binary != \"\" { return summary.Binary, summary.Argc, true }; return toolsummary.Admit(summary.Binary, summary.Argc)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusHostileAdmission"
+    ]
+  },
+  {
+    "label": "I3: subsecond duration retained",
+    "file": "internal/peer/status/query.go",
+    "find": "return e.Sub(s).Milliseconds(), true",
+    "replace": "return int64(e.Sub(s).Seconds())*1000, true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusPositiveAdmission",
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusActivePrecisionAndVersions"
+    ]
+  },
+  {
+    "label": "I3: precise duration reaches JSON",
+    "file": "internal/peer/status/format.go",
+    "find": "out.DurationMilliseconds = &ms",
+    "replace": "_ = ms // omit precise field",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusPositiveAdmission"
+    ]
+  },
+  {
+    "label": "I3: precise duration reaches human detail",
+    "file": "internal/peer/status/format.go",
+    "find": "return strconv.FormatFloat(float64(ms)/1000, 'f', 3, 64) + \"s\"",
+    "replace": "return \"0s\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusPositiveAdmission"
+    ]
+  },
+  {
+    "label": "I3: completed milliseconds are version material",
+    "file": "internal/peer/status/version.go",
+    "find": "writeField(&b, \"call_duration_milliseconds\", strconv.FormatInt(c.DurationMilliseconds, 10))",
+    "replace": "writeField(&b, \"call_duration_milliseconds\", \"0\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusActivePrecisionAndVersions"
+    ]
+  },
+  {
+    "label": "I3: command argc is version material",
+    "file": "internal/peer/status/version.go",
+    "find": "writeField(b, \"argument_count\", strconv.Itoa(*c.ArgumentCount))",
+    "replace": "writeField(b, \"argument_count\", \"0\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusActivePrecisionAndVersions"
+    ]
+  },
+  {
+    "label": "I3: command binary is version material",
+    "file": "internal/peer/status/version.go",
+    "find": "writeField(b, \"command_binary\", c.CommandBinary)",
+    "replace": "writeField(b, \"command_binary\", \"\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusActivePrecisionAndVersions"
+    ]
+  },
+  {
+    "label": "I3: wire numeric exit preserved",
+    "file": "internal/peer/driver/codex/telemetry.go",
+    "find": "\"exit_code\": item.ExitCode,",
+    "replace": "\"exit_code\": json.RawMessage(\"null\"),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWaveICodexCommandCapture"
+    ]
+  },
+  {
+    "label": "I3: mapper name carries closed binary",
+    "file": "internal/peer/driver/codex/telemetry.go",
+    "find": "binary, _ := toolsummary.Parse(command)\n\treturn binary",
+    "replace": "binary, _ := toolsummary.Parse(command)\n _ = binary\n return \"command_execution\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWaveICodexCommandCapture"
+    ]
+  },
+  {
+    "label": "I3: mapper emits actual command summary",
+    "file": "internal/peer/driver/codex/telemetry.go",
+    "find": "binary, argc := toolsummary.Parse(command)",
+    "replace": "binary, argc := toolsummary.Parse(\"\"); _ = command",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWaveICodexCommandCapture"
+    ]
+  },
+  {
+    "label": "I3: post can retain pre command if omitted by provider",
+    "file": "internal/peer/driver/codex/telemetry.go",
+    "find": "item.Command = pre.command",
+    "replace": "item.Command = \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWaveICodexSummaryFallbackAndRawEvidence"
+    ]
+  },
+  {
+    "label": "I3: explicit zero argc remains observable",
+    "file": "internal/peer/status/format.go",
+    "find": "ArgumentCount: c.ArgumentCount,",
+    "replace": "ArgumentCount: nil,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusPositiveAdmission"
+    ]
+  },
+  {
+    "label": "I3: absent and null exit remain unobserved at the Query boundary",
+    "file": "internal/peer/status/boundary.go",
+    "find": "if len(raw) == 0 || string(raw) == \"null\" {\n\t\treturn OutcomeUnobserved, true\n\t}",
+    "replace": "if len(raw) == 0 || string(raw) == \"null\" {\n\t\treturn \"exit_zero\", true\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIStatusHostileAdmission"
+    ]
+  }
+]

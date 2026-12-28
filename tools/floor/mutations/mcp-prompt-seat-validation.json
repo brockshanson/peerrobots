@@ -1,0 +1,15 @@
+[
+  {
+    "label": "promptInputs: the ask prompt checks its seat; unchecked, a prompt writes peer_ask arguments the tool refuses, or a flag-shaped seat.",
+    "file": "internal/peer/mcpserver/prompts.go",
+    "find": "\t\tif !validAskSeat(seat) {\n",
+    "replace": "\t\tif false && !validAskSeat(seat) { // MUTATION: unchecked prompt seat\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/prompts_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPromptsGetBuildsValidAskArguments"
+    ]
+  }
+]

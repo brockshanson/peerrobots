@@ -1,0 +1,3 @@
+peer ack: name an <id>, or use --all
+usage: peer ack <id>... [--undo]
+peer help ack

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the sibling branch is the one every Homebrew-installed peer-setup takes \u2014 if it stops rewriting to the opt path, the MCP config peer-setup writes points at the versioned keg again, and `brew upgrade` breaks it on Linux exactly as before this fix",
+    "file": "internal/peer/setup/command.go",
+    "find": "\t\t\t\treturn brewpath.Stable(abs), \"peer-setup executable sibling\"",
+    "replace": "\t\t\t\treturn abs, \"peer-setup executable sibling\" // MUTATION: sibling branch skips the Homebrew opt-path rewrite",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/command_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestResolvePeerCommandPrefersHomebrewOptPath"
+    ]
+  }
+]

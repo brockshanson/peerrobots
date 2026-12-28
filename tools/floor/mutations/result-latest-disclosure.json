@@ -1,0 +1,15 @@
+[
+  {
+    "label": "--latest is a guess, not a recovered identity; stderr must name the run it picked",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\t\tfmt.Fprintf(stderr, \"latest: %s\\n\", id)\n",
+    "replace": "\t\tfmt.Fprintln(stderr, \"latest\") // MUTATION: say a run was picked but not which\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultLatestNamesWhatItChose"
+    ]
+  }
+]

@@ -1,0 +1,69 @@
+[
+  {
+    "label": "DirtyBuild fails OPEN — a missing/malformed Dirty stamp reads as clean, so an unstamped dev binary passes CleanRelease and hire's §3.3 gate goes blind.",
+    "file": "internal/peer/buildinfo/buildinfo.go",
+    "find": "func DirtyBuild() bool { return Dirty != \"false\" }",
+    "replace": "func DirtyBuild() bool { return Dirty == \"true\" } // MUTATION: fails open — absent stamp reads clean",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/version_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestVersionJSON_FailsClosedOnMissingDirtyStamp"
+    ]
+  },
+  {
+    "label": "the hire ledger gate is disconnected from runHire — every build, however dirty or unstamped, proceeds to write the shared beads ledger.",
+    "file": "cmd/peer/main.go",
+    "find": "if code := hireLedgerGate(stderr, local); code != exitOK {\n\t\treturn code\n\t}",
+    "replace": "// MUTATION: gate disconnected\n\t_ = hireLedgerGate",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireGate_UnstampedBuildRefused",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireGate_DirtyBuildRefused",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireGate_UntaggedBuildRefused"
+    ]
+  },
+  {
+    "label": "the Q4 bd preflight is skipped — a clean release on a fleet-less machine sails past the gate and dies mid-engagement on a wrapped exec error instead of refusing with the named remedy.",
+    "file": "cmd/peer/main.go",
+    "find": "if capabilityErr != nil {",
+    "replace": "if false && capabilityErr != nil {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireGate_NoBdOnPathRefusedWithNamedRemedy"
+    ]
+  },
+  {
+    "label": "buildinfo stops treating vX.Y.Z-rc.N as a release, so an rc install is refused shared-state writes",
+    "file": "internal/peer/buildinfo/buildinfo.go",
+    "find": "var releaseTag = regexp.MustCompile(`^v\\d+\\.\\d+\\.\\d+(-rc\\.[1-9]\\d*)?$`)",
+    "replace": "var releaseTag = regexp.MustCompile(`^v\\d+\\.\\d+\\.\\d+$`) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/version_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestVersionJSON_ReleaseShape"
+    ]
+  },
+  {
+    "label": "buildinfo treats git describe output past an rc tag as a release",
+    "file": "internal/peer/buildinfo/buildinfo.go",
+    "find": "var releaseTag = regexp.MustCompile(`^v\\d+\\.\\d+\\.\\d+(-rc\\.[1-9]\\d*)?$`)",
+    "replace": "var releaseTag = regexp.MustCompile(`^v\\d+\\.\\d+\\.\\d+(-rc\\.[1-9]\\d*.*)?$`) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/version_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestVersionJSON_ReleaseShape"
+    ]
+  }
+]

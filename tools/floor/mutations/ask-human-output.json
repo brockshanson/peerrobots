@@ -1,0 +1,28 @@
+[
+  {
+    "label": "ask-human: the terminal layout must not replace piped peer: lines",
+    "file": "cmd/peer/ask_human.go",
+    "find": "\t\tisTerminal(stdout) && isTerminal(stderr)\n",
+    "replace": "\t\ttrue\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskHumanOffTerminalKeepsStableLines"
+    ]
+  },
+  {
+    "label": "ask-human: a findings view points at the full answer, not a re-read",
+    "file": "cmd/peer/ask_human.go",
+    "find": "labelled{label: \"answer\", text: \"peer result \" + id, command: true}",
+    "replace": "labelled{label: \"answer\", text: \"peer status \" + id, command: true}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskHumanFindingsReplaceRawBlock"
+    ]
+  }
+]

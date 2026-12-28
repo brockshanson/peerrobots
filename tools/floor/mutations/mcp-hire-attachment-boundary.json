@@ -1,0 +1,28 @@
+[
+  {
+    "label": "voiceComposition (MCP): context and answer_format are held to the project folder over MCP; without the check a model can send any file on disk to a provider.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\tif f.path == \"\" {\n\t\t\tcontinue\n\t\t}\n",
+    "replace": "\t\tif true { // MUTATION: no folder boundary on panel inputs\n\t\t\tcontinue\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPanelArgumentsAreCheckedBeforeTheCLI"
+    ]
+  },
+  {
+    "label": "voiceComposition (MCP): a cancelled panel must stop every voice; skipping the kill leaves each seat spending quota.",
+    "file": "internal/peer/mcpserver/panel.go",
+    "find": "\tfor _, id := range ids {\n\t\ts.CancelAsk(id)\n\t}\n",
+    "replace": "\t_ = ids // MUTATION: no voice is killed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPanelCancelKillsEveryVoice"
+    ]
+  }
+]

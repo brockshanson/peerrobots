@@ -1,0 +1,28 @@
+[
+  {
+    "label": "ask kill becomes a no-op and leaves the detached seat process alive",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "\t\tsignaled, killErr := killVoiceProcess(opts.RegistryRoot, engagementID, supervisor.DefaultPidProbe, killGraceTerminate)\n",
+    "replace": "\t\tsignaled, killErr := false, error(nil) // MUTATION: do not signal the tracked seat or provider tree\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKill_StopsTheSeatProcessAndRecordsCancelled"
+    ]
+  },
+  {
+    "label": "ask kill deletes a receipt already written by the seat",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "\thasReceipt, err := hasAskReceipt(opts.EnvelopeRoot, engagementID, updated.Turns+1)\n",
+    "replace": "\t_ = os.RemoveAll(filepath.Join(opts.EnvelopeRoot, engagementID)) // MUTATION: delete partial receipts\n\thasReceipt, err := hasAskReceipt(opts.EnvelopeRoot, engagementID, updated.Turns+1)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKill_PreservesPartialReceipt"
+    ]
+  }
+]

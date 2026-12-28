@@ -1,0 +1,95 @@
+[
+  {
+    "label": "no project folder still refuses to run peer unrestricted",
+    "file": "integrations/claude-desktop/server/launch.mjs",
+    "find": "  if (projects.dirs.length === 0) return serveFallback(\"no project folder is configured\", noFolderText());",
+    "replace": "  // MUTATION: no-folder gate removed",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-extension.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop Extension launcher serves peer_setup_needed naming the exact Desktop setting when no project folder is configured",
+      "Claude Desktop Extension launcher also serves peer_setup_needed when Desktop passes the unexpanded project_dirs literal"
+    ]
+  },
+  {
+    "label": "the no-folder message names the real Desktop setting path",
+    "file": "integrations/claude-desktop/server/launch.mjs",
+    "find": "    \"1. Open Settings → Extensions → peer → Project folders and add at least one folder peer may work in.\",",
+    "replace": "    \"1. Open Settings → Extensions → peer → Project folders.\", // MUTATION",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-extension.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop Extension launcher serves peer_setup_needed naming the exact Desktop setting when no project folder is configured"
+    ]
+  },
+  {
+    "label": "manifest.json's Project folders setting must stay optional",
+    "file": "integrations/claude-desktop/manifest.json",
+    "find": "      \"multiple\": true\n    },",
+    "replace": "      \"multiple\": true,\n      \"required\": true\n    },",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-extension.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop Extension manifest project folders is optional: Desktop may start the server with none chosen"
+    ]
+  },
+  {
+    "label": "build.sh stops refusing a placeholder manifest without --allow-placeholders",
+    "file": "integrations/claude-desktop/build.sh",
+    "find": "    if (allowPlaceholders !== \"1\") {",
+    "replace": "    if (false) { // MUTATION",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-build.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop build.sh placeholder gate refuses to pack while author.name and repository.url are unsigned placeholders",
+      "Claude Desktop build.sh placeholder gate refuses on a single remaining placeholder even once the other is signed"
+    ]
+  },
+  {
+    "label": "--allow-placeholders stops substituting the unvalidatable remote-URL marker in the staged copy",
+    "file": "integrations/claude-desktop/build.sh",
+    "find": "      m.repository.url = \"https://example.invalid/peer\";",
+    "replace": "      ; // MUTATION: url substitution removed",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-build.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop build.sh placeholder gate --allow-placeholders packs a rehearsal build and substitutes a fake URL in the staged copy only"
+    ]
+  },
+  {
+    "label": "build.sh stops detecting an unsigned author.name placeholder",
+    "file": "integrations/claude-desktop/build.sh",
+    "find": "  if (typeof m.author?.name === \"string\" && m.author.name.includes(OWNER_ACCEPT)) unstamped.push(\"author.name\");",
+    "replace": "  if (false) unstamped.push(\"author.name\"); // MUTATION",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-build.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop build.sh placeholder gate refuses to pack while author.name and repository.url are unsigned placeholders"
+    ]
+  },
+  {
+    "label": "package.py stops actually building peer.mcpb (silently claims success)",
+    "file": "tools/release/package.py",
+    "find": "        mcpb_result = subprocess.run(mcpb_cmd, cwd=source, capture_output=True, text=True)",
+    "replace": "        mcpb_result = subprocess.CompletedProcess(mcpb_cmd, 0, '', '')  # MUTATION: build.sh never actually runs",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "G2 package matrix uses one product and clean exact stamps with matching artifact checksums"
+    ]
+  }
+]

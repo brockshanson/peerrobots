@@ -1,0 +1,74 @@
+[
+  {
+    "label": "the competing-hire judge must spawn claude with the seat's allowlisted env; left unset, the child inherits NODE_OPTIONS, LD_PRELOAD and every ambient secret.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "\tcmd.Env = env\n\tcmd.Dir = dir\n\tcmd.Stdin",
+    "replace": "\t_ = env // MUTATION: the judge inherits the caller's whole env\n\tcmd.Dir = dir\n\tcmd.Stdin",
+    "runner": "go",
+    "specs": ["internal/peer/gate/judge_env_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/gate.TestClaudeJudge_ChildSeesNoForgedVariables"]
+  },
+  {
+    "label": "the MCP judge must spawn claude with the seat's allowlisted env.",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "\t\tcmd.Env = env\n\t}",
+    "replace": "\t\t_ = env // MUTATION: the judge inherits the caller's whole env\n\t}",
+    "runner": "go",
+    "specs": ["internal/peer/gate/judge_env_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPClaudeJudge_ChildSeesNoForgedVariables"]
+  },
+  {
+    "label": "JudgeEnv must filter through the claude allowlist, not hand back the caller's env.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "\tenv := scrubJudgeWSLInteropEnvFn(signin.BrowserNoopEnv(buildSecretsEnv(envallow.WithUser(base)), runtime.GOOS))\n\tif err := verifyEnvAllowlist(env); err != nil {\n\t\treturn nil, err\n\t}\n\treturn env, nil",
+    "replace": "\treturn base, nil // MUTATION: no filter",
+    "runner": "go",
+    "specs": ["internal/peer/driver/claude/secrets_forge_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnEnv_DropsForgedLoaderVariables"]
+  },
+  {
+    "label": "the claude allowlist must never admit an LD_ or DYLD_ loader variable.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "\t\"LC_CTYPE\",\n\t\"BROWSER\",\n}\n\nvar secretsAllowlistSet",
+    "replace": "\t\"LC_CTYPE\",\n\t\"DYLD_INSERT_LIBRARIES\", // MUTATION\n\t\"BROWSER\",\n}\n\nvar secretsAllowlistSet",
+    "runner": "go",
+    "specs": ["internal/peer/driver/claude/secrets_forge_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSecretsAllowlist_AdmitsNoLoaderPrefix", "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnEnv_DropsForgedLoaderVariables"]
+  },
+  {
+    "label": "codex's Env must drop every name off its allowlist, the forged loader variables included.",
+    "file": "internal/peer/driver/codex/env.go",
+    "find": "\t\tif envallow.Has(secretsAllowlistSet, name) && !envallow.Has(workspaceForcedEnv, name) {\n\t\t\tout = append(out, kv)\n\t\t}",
+    "replace": "\t\tif (envallow.Has(secretsAllowlistSet, name) && !envallow.Has(workspaceForcedEnv, name)) || strings.HasPrefix(name, \"LD_\") { // MUTATION\n\t\t\tout = append(out, kv)\n\t\t}",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/env_forge_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_DropsForgedLoaderVariables"]
+  },
+  {
+    "label": "the codex allowlist must never admit an LD_ or DYLD_ loader variable.",
+    "file": "internal/peer/driver/codex/env.go",
+    "find": "\t\"LC_CTYPE\",\n\t\"BROWSER\",\n}",
+    "replace": "\t\"LC_CTYPE\",\n\t\"LD_PRELOAD\", // MUTATION\n\t\"BROWSER\",\n}",
+    "runner": "go",
+    "specs": ["internal/peer/driver/codex/env_forge_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSecretsAllowlist_AdmitsNoLoaderPrefix"]
+  },
+  {
+    "label": "gemini's scoped Env must drop every name off its allowlist, the forged loader variables included.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tif envallow.Has(secretsAllowlistSet, name) {\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\tfor _, v := range homeRedirectVars {",
+    "replace": "\t\tif envallow.Has(secretsAllowlistSet, name) || strings.HasPrefix(name, \"NODE_\") { // MUTATION\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\tfor _, v := range homeRedirectVars {",
+    "runner": "go",
+    "specs": ["internal/peer/driver/gemini/env_forge_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestScopedHomeEnv_DropsForgedLoaderVariables"]
+  },
+  {
+    "label": "the gemini allowlist must never admit an LD_ or DYLD_ loader variable.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\"LC_CTYPE\",\n\t\"BROWSER\",\n}\n\nvar secretsAllowlistSet",
+    "replace": "\t\"LC_CTYPE\",\n\t\"LD_LIBRARY_PATH\", // MUTATION\n\t\"BROWSER\",\n}\n\nvar secretsAllowlistSet",
+    "runner": "go",
+    "specs": ["internal/peer/driver/gemini/env_forge_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSecretsAllowlist_AdmitsNoLoaderPrefix"]
+  }
+]

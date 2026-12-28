@@ -1,0 +1,16 @@
+[
+  {
+    "label": "result reads the response by digest from the active state root",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "body, err = blob.ReadResponse(blobRootFromEnv(os.Getenv), env.Response.SHA256, env.Response.BlobPath)",
+    "replace": "body, err = os.ReadFile(env.Response.BlobPath) // MUTATION: trust persisted absolute path",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultReadsResponseAfterStateRootRelocation",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultNeverReadsResponseBlobPathOutsideActiveRoot"
+    ]
+  }
+]

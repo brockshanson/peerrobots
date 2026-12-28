@@ -1,0 +1,49 @@
+{
+  "receipt_version": "1.0.0",
+  "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0za",
+  "name": "bridge-parity-fixture",
+  "intent": "delegate",
+  "verb": "hire",
+  "seat": "codex",
+  "status": "success",
+  "bead_id": "PeerRobots-other",
+  "parent_bead_id": "sample0041",
+  "artifacts": [
+    {
+      "sha256": "deadbeef10c2287110f5634f0c64c8880a61482bfe98849ce9b1c14df470cbd9",
+      "kind": "response",
+      "blob_path": "/home/dev/.peerrobots/blobs/sha256/deadbeef10c2287110f5634f0c64c8880a61482bfe98849ce9b1c14df470cbd9.raw"
+    }
+  ],
+  "model": {
+    "requested": "gpt-5.6-terra",
+    "observed": null,
+    "verification": "unverified"
+  },
+  "usage": {
+    "availability": "unreported",
+    "input": null,
+    "output": null,
+    "thinking": null,
+    "cache_read": null,
+    "cache_write": null,
+    "billing": {
+      "mode": "unknown",
+      "evidence": "none",
+      "observed": ""
+    },
+    "charged_micros": null,
+    "list_equivalent_micros": null,
+    "list_basis": null
+  },
+  "started_at": "2026-08-19T17:00:09Z",
+  "ended_at": "2026-08-19T17:07:02Z",
+  "lineage": {
+    "session_id": "codex-thread-8842",
+    "run_id": "exec-20260819-170009"
+  },
+  "host": {
+    "id": "codex-cli",
+    "version": "0.146.0"
+  }
+}

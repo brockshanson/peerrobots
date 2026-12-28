@@ -1,0 +1,30 @@
+[
+  {
+    "label": "linux-gemini-cells: the Linux outer fs wrapper binds / read-write instead of read-only",
+    "file": "internal/peer/driver/gemini/outer_wrap_linux_probe_test.go",
+    "find": "\targs := []string{\"--ro-bind\", \"/\", \"/\", \"--dev-bind\", \"/dev\", \"/dev\", \"--proc\", \"/proc\"}",
+    "replace": "\targs := []string{\"--bind\", \"/\", \"/\", \"--dev-bind\", \"/dev\", \"/dev\", \"--proc\", \"/proc\"} // MUTATION (linux-gemini-cells)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/outer_wrap_linux_probe_test.go",
+      "internal/peer/driver/gemini/outer_seatbelt_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxOuterFSArgv_Shape"
+    ]
+  },
+  {
+    "label": "linux-gemini-cells: the Linux pin hands back the original agy instead of its private staged copy",
+    "file": "internal/peer/driver/gemini/fence_probe_nonfreeze_test.go",
+    "find": "\treturn pinnedAgyInfo{path: dst, sha: want, version: normalizeAgyVersion(string(out)), originalPath: src}, nil",
+    "replace": "\treturn pinnedAgyInfo{path: src, sha: want, version: normalizeAgyVersion(string(out)), originalPath: src}, nil // MUTATION (linux-gemini-cells)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fence_probe_nonfreeze_test.go",
+      "internal/peer/driver/gemini/refusal_classify_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildPinnedAgy_CopiesHashesAndReadsVersion"
+    ]
+  }
+]

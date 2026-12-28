@@ -1,0 +1,11 @@
+[
+  {
+    "label": "the second clock read comes back — sinceRaw measured from its own later `now` instead of the one `now` the emission is built from. The defect is a race, so the entry's spec proves it by repetition (64 rounds), not by one observation.",
+    "file": "internal/peer/driver/provstream/provstream.go",
+    "find": "sinceRaw := now.Sub(t.lastRaw)",
+    "replace": "sinceRaw := time.Since(t.lastRaw)  // MUTATION: a second, later clock read",
+    "runner": "go",
+    "specs": ["internal/peer/driver/provstream/telemetry_silent_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/provstream.TestOzo_TheTwoClocksAreReadAtOneInstant"]
+  }
+]

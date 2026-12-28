@@ -1,0 +1,42 @@
+[
+  {
+    "label": "a version peer cannot compare must not choose a credential layout. Refusing only a newer row lets an unparseable version carry the newest locations, where before the fallback existed it matched nothing and failed closed. agy is the self-updating binary this feature exists for, so its version string is exactly what may change shape.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\t\tswitch version.Compare(row.Versions.MinInclusive, providerVersion) {\n\t\tcase version.Newer, version.Uncomparable:\n\t\t\treturn Row{}, false\n\t\t}",
+    "replace": "\t\tswitch version.Compare(row.Versions.MinInclusive, providerVersion) {\n\t\tcase version.Newer:\n\t\t\treturn Row{}, false\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/carry_forward_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestAVersionThatDoesNotParseIsRefused"
+    ]
+  },
+  {
+    "label": "a carried row must never read as measured. Leaving the evidence as source-confirmed would let a sign-in check, a receipt or a reader treat a version nobody measured as one somebody did.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\tbest.Evidence = CarriedForward",
+    "replace": "\t_ = CarriedForward // MUTATION: the carried row keeps the measured evidence",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/carry_forward_test.go",
+      "internal/peer/driver/gemini/carry_forward_claims_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestCarriedForwardNamesExactlyTheNewestMeasuredLocations"
+    ]
+  },
+  {
+    "label": "a hole between measured rows stays an absence: a row above a version is evidence the layout moved at that boundary, so carrying the older locations guesses against what was measured.",
+    "file": "internal/peer/authloc/authloc.go",
+    "find": "\t\tcase version.Newer, version.Uncomparable:\n\t\t\treturn Row{}, false",
+    "replace": "\t\tcase version.Uncomparable: // MUTATION: an interior hole is carried too\n\t\t\treturn Row{}, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/authloc/carry_forward_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/authloc.TestVersionInsideAHoleBetweenMeasuredRowsIsNotCarried"
+    ]
+  }
+]

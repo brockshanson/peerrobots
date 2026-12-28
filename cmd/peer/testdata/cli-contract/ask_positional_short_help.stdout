@@ -1,0 +1,29 @@
+usage: peer ask <seat> "<request>" [flags]
+       peer ask kill <id>
+
+  <seat>                      codex, gemini, claude or copilot; a,b asks several
+  - | --brief-file <path>     request from stdin or a UTF-8 file; -- ends flags
+  --attach <path>             copy in a file; repeatable (1 MiB each, 8 MiB total)
+  --review <rev> [--review-diff-only]  attach a diff and the files it changed
+  --context | --answer-format <path>   shared material, or an outline to follow
+  --model <name>              model for this call
+  --effort <level>            codex only: reasoning effort
+  --role <name>               a persona with limits peer checks first
+  --at <commit-ish>           run from a temporary checkout of a commit
+  --timeout <duration>        stop waiting after this long; the ask keeps running
+  --detach                    print the id and return
+  --seats a,b | --voice <seat>[:<persona>|:@<role>][@<model>]            panel
+  --voice-file <path>         add an answer you already have to the panel
+  --synthesize <seat>[@<model>] [--synthesis-brief <path>]  combine the answers
+  --findings                  ask for a findings list
+  --idempotency-key <key>     with --json: a retry replays the first call
+  --json                      one JSON object
+  --unfenced --confirm-unfenced  run a seat whose write limit is not enforced
+  -h, --help                  show this message
+
+Seats do not inherit your chat, shell or open files: put paths and context in
+the request. What a seat can read: peer help seats. The answer is saved; print
+it again with peer result <id>.
+
+More: peer help ask --long
+Exit codes: peer help exit-codes

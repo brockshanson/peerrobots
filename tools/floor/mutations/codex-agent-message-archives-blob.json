@@ -1,0 +1,15 @@
+[
+  {
+    "label": "codex agent_message_observed must actually archive the message text, not just hash it \u2014 a disabled archive write still computes the same digest, so only a blob-read assertion catches the discarded payload",
+    "file": "internal/peer/driver/codex/telemetry.go",
+    "find": "\tif ref, err := blob.Write(m.blobRoot, []byte(text)); err == nil {\n\t\treturn ref.SHA256\n\t}\n\tsum := sha256.Sum256([]byte(text))",
+    "replace": "\tsum := sha256.Sum256([]byte(text))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTelemetry_ObservedMessage_ArchivesRetrievableBlob"
+    ]
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "label": "SL-08 doctor: uniform drift block includes measured platform for all four seats",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tconsequence := fmt.Sprintf(\"%s (measured %s on %s)\", spec.claimsEffect, spec.date, spec.measuredPlatform)",
+    "replace": "\tconsequence := fmt.Sprintf(\"%s (measured %s)\", spec.claimsEffect, spec.date) + strings.Repeat(\"\", len(spec.measuredPlatform))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go",
+      "internal/peer/doctor/copilot_test.go",
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectUniformDriftBlockAllFourSeats",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotStatesUseOnlyItsOwnOfflineEvidence",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorDriftGoldenAllFourSeats"
+    ]
+  },
+  {
+    "label": "SL-08 doctor: copilot drift marks claims_unmeasured",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tdrift := copilot.CheckCopilotVersion(s.Version)\n\t\t\t\tmeasuredVer, measuredDate, measuredPlatform := copilot.Measurement()\n\t\t\t\ts.ClaimsUnmeasured = drift.Absent || drift.Drifted",
+    "replace": "\t\t\t\tdrift := copilot.CheckCopilotVersion(s.Version)\n\t\t\t\tmeasuredVer, measuredDate, measuredPlatform := copilot.Measurement()\n\t\t\t\ts.ClaimsUnmeasured = false // MUTATION: copilot drift hides unmeasured claims",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go",
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotStatesUseOnlyItsOwnOfflineEvidence",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorDriftGoldenAllFourSeats"
+    ]
+  }
+]

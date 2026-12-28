@@ -1,0 +1,15 @@
+[
+  {
+    "label": "status must not silently drop an ask-plan row's public admission projection",
+    "file": "internal/peer/status/format.go",
+    "find": "\t\t\tAdmission:            jsonAdmissionOf(s.Admission),\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/admission_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestStatusJSONAdmissionForAskPlanParentAndChild"
+    ]
+  }
+]

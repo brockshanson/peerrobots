@@ -1,0 +1,15 @@
+[
+  {
+    "label": "Redispatch must write the stored ledger mode to the parent engagement_started event, not the caller's stale build mode",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "hireStartedData(redispatchOpts, map[string]interface{}{",
+    "replace": "hireStartedData(opts, map[string]interface{}{",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_redispatch_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRedispatchParentHire_StartedEventUsesStoredLedgerMode"
+    ]
+  }
+]

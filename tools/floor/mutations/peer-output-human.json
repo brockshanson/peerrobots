@@ -1,0 +1,223 @@
+[
+  {
+    "label": "the observed-model provenance line goes silent, so a reader is back to assuming verification=observed was an independent check",
+    "file": "cmd/peer/output_human.go",
+    "find": "\tif m.Observed == nil || m.Source == nil {",
+    "replace": "\tif true { // MUTATION: never say where observed came from",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestModelProvenanceNamesTheSeatsOwnRecord"
+    ]
+  },
+  {
+    "label": "findings claims stop wrapping, so peer result --findings overflows a narrow terminal",
+    "file": "cmd/peer/output_human.go",
+    "find": "\t\tcase displayWidth(cur)+1+displayWidth(word) <= width:",
+    "replace": "\t\tcase true: // MUTATION: never wrap",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestFindingsHumanFitsNarrowTerminals"
+    ]
+  },
+  {
+    "label": "a word longer than the terminal is never broken, so a long path or URL in a finding overflows a narrow terminal",
+    "file": "cmd/peer/output_human.go",
+    "find": "\t\tfor displayWidth(word) > width {",
+    "replace": "\t\tfor false { // MUTATION: never hard-break",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestFindingsHumanFitsNarrowTerminals"
+    ]
+  },
+  {
+    "label": "peer ask on a terminal falls back to the stable peer: lines, so a person reads bookkeeping instead of the answer-first layout",
+    "file": "cmd/peer/ask_human.go",
+    "find": "\treturn result.Envelope != nil &&\n\t\tisTerminal(stdout)",
+    "replace": "\treturn false && result.Envelope != nil &&\n\t\tisTerminal(stdout)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskReceiptLinesOnlyOffATerminal"
+    ]
+  },
+  {
+    "label": "peer ask --findings stops printing the parsed findings after the answer",
+    "file": "cmd/peer/result_findings.go",
+    "find": "\twriteFindingsHuman(stderr, \"peer ask: \", doc, outputWidth())",
+    "replace": "\t_ = doc // MUTATION: findings list never printed",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPrintsFindingsListAfterAnswer"
+    ]
+  },
+  {
+    "label": "the admission line goes back to raw seconds, so a person reads per 3600s instead of this hour",
+    "file": "cmd/peer/ask_budget.go",
+    "find": "\tcase 3600:\n\t\treturn \"this hour\"",
+    "replace": "\tcase 3600:\n\t\treturn \"per 3600s\" // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAdmissionWindowInPlainWords"
+    ]
+  },
+  {
+    "label": "a long id that does not fit after its prefix is hard-broken across lines, so it cannot be copied",
+    "file": "cmd/peer/output_human.go",
+    "find": "\t\t\tindent = \"  \"\n\t\t\tbreak",
+    "replace": "\t\t\tbreak // MUTATION: keep the full indent",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWrappedLinesNeverSplitAnID"
+    ]
+  },
+  {
+    "label": "PEER_DELEGATION_ID is ignored, so a demo or fixture cannot show a stable delegation id",
+    "file": "internal/peer/idgen/idgen.go",
+    "find": "\tif fixed := fixtureOverride(\"PEER_DELEGATION_ID\"); fixed != \"\" {",
+    "replace": "\tif fixed := fixtureOverride(\"PEER_DELEGATION_ID\"); false { // MUTATION\n\t\t_ = fixed",
+    "runner": "go",
+    "specs": [
+      "internal/peer/idgen/idgen_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/idgen.TestDelegationIDFixtureSeam"
+    ]
+  },
+  {
+    "label": "output width ignores the terminal's own size, so a narrow terminal gets 80-column lines",
+    "file": "cmd/peer/output_human.go",
+    "find": "\t\tif n, err := terminalWidth(os.Stderr); err == nil && n > 0 {",
+    "replace": "\t\tif n, err := terminalWidth(os.Stderr); false { // MUTATION\n\t\t\t_, _ = n, err",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOutputWidthFollowsTheTerminal"
+    ]
+  },
+  {
+    "label": "display cells are counted as code points, so CJK and emoji overflow the terminal",
+    "file": "cmd/peer/output_human.go",
+    "find": "func displayWidth(s string) int { return runewidth.StringWidth(s) }",
+    "replace": "func displayWidth(s string) int { _ = runewidth.StringWidth; return len([]rune(s)) } // MUTATION: code points are not terminal cells",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWideGlyphsFitTerminalColumns"
+    ]
+  },
+  {
+    "label": "a successful ask prints its admission line before the answer instead of after it",
+    "file": "cmd/peer/ask_timeout.go",
+    "find": "\tif !success {\n\t\twriteAskBudgetDisclosure(stderr, result.Budget)\n\t}\n\tprintResult(stdout, stderr, result, \"ask\")",
+    "replace": "\twriteAskBudgetDisclosure(stderr, result.Budget) // MUTATION: success bookkeeping preempts answer\n\tprintResult(stdout, stderr, result, \"ask\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskHumanBudgetOrderingFollowsOutcome/success"
+    ]
+  },
+  {
+    "label": "fixture identity overrides leak into a production-style id mint",
+    "file": "internal/peer/idgen/idgen.go",
+    "find": "\tif !fixtureOverridesAllowed() {",
+    "replace": "\tif false { // MUTATION: accept fixture ids outside Go test binaries",
+    "runner": "go",
+    "specs": [
+      "internal/peer/idgen/idgen_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/idgen.TestFixtureOverridesRequireTestBuild"
+    ]
+  },
+  {
+    "label": "a seat answer reaches a terminal with its escape sequences intact, so it can write the clipboard or redraw the screen",
+    "file": "cmd/peer/output_human.go",
+    "find": "\tif f, ok := w.(*os.File); ok && isTerminal(f) {",
+    "replace": "\tif f, ok := w.(*os.File); false && ok && isTerminal(f) { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAnswersReachATerminalWithoutControlCodes"
+    ]
+  },
+  {
+    "label": "control codes are stripped from piped output too, so a script no longer reads the recorded bytes",
+    "file": "cmd/peer/output_human.go",
+    "find": "\tif f, ok := w.(*os.File); ok && isTerminal(f) {",
+    "replace": "\tif _, ok := w.(*os.File); ok { // MUTATION: strip off a terminal too",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAnswersReachATerminalWithoutControlCodes"
+    ]
+  },
+  {
+    "label": "the control-character filter is gone, so OSC sequences survive colour stripping",
+    "file": "cmd/peer/output_human.go",
+    "find": "\t\tif (unicode.IsControl(r) && r != '\\n' && r != '\\t') || unicode.Is(unicode.Bidi_Control, r) {",
+    "replace": "\t\tif false && unicode.IsControl(r) { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestTerminalSafeRemovesWhatATerminalWouldObey"
+    ]
+  },
+  {
+    "label": "peer result --raw loses its exact bytes on a terminal",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\tstdout.Write(body)",
+    "replace": "\twriteAnswer(stdout, body) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAnswersReachATerminalWithoutControlCodes"
+    ]
+  },
+  {
+    "label": "a provider error message reaches a terminal with its escape sequences intact",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "verb, seatText(stderr, message))",
+    "replace": "verb, message)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/output_human_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSeatErrorsAndFindingsReachATerminalWithoutControlCodes"
+    ]
+  }
+]

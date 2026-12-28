@@ -1,0 +1,15 @@
+[
+  {
+    "label": "workspace Go caches must keep GOCACHE under the lane worktree; dropping that assignment sends Go back to a denied parent cache",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tout = append(out, \"TMPPREFIX=\"+filepath.Join(dir, \"zsh\"), \"GOCACHE=\"+goBuildDir, \"GOTMPDIR=\"+goTmpDir)\n",
+    "replace": "\tout = append(out, \"TMPPREFIX=\"+filepath.Join(dir, \"zsh\"), \"GOTMPDIR=\"+goTmpDir) // MUTATION: drop the driver-authored GOCACHE\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/workspace_tmp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWorkspaceWriteForcesGoCachesInsideWorktree"
+    ]
+  }
+]

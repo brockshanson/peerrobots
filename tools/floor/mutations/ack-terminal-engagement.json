@@ -1,0 +1,81 @@
+[
+  {
+    "label": "ONLY A FINISHED ROW CAN BE ACKNOWLEDGED \u2014 this is the whole safety argument. Acked rows are hidden from the default listing, so dropping the terminality precondition turns `peer ack` into the tool that loses live work: the one row on the measured registry that genuinely wanted a human was non-terminal",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "\t\tif !r.State.Terminal() {\n",
+    "replace": "\t\tif false { // MUTATION: a run still in flight can be acknowledged\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckRefusesARowStillInFlight",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckAllSkipsLiveWorkAndAcknowledgesTheRest"
+    ]
+  },
+  {
+    "label": "--all SKIPS live work rather than refusing the whole sweep or acking it \u2014 and says on stderr that it did. Silently passing over the one row that is still running is how the bulk clear stops being auditable",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "\tif skipped > 0 {\n\t\tfmt.Fprintf(stderr, \"peer ack: %d still running, skipped",
+    "replace": "\tif false { // MUTATION: --all passes over live work silently\n\t\tfmt.Fprintf(stderr, \"peer ack: %d still running, skipped",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckAllSkipsLiveWorkAndAcknowledgesTheRest"
+    ]
+  },
+  {
+    "label": "re-acking keeps the ORIGINAL timestamp \u2014 refreshing it turns a record of when somebody first finished with the row into a record of the last time anyone typed the command, and `peer ack --all` WILL be re-run, because 'clear the pile' is a gesture made by someone who does not know what is in it",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "\t\tif acked {\n\t\t\toutcome = ackNoop\n\t\t\treturn errAckNoWrite\n\t\t}\n\t\tif !r.State.Terminal() {",
+    "replace": "\t\tif acked { // MUTATION: a re-ack overwrites the first acknowledgement\n\t\t\tstamp := now\n\t\t\tr.HarvestedAt = &stamp\n\t\t\treturn nil\n\t\t}\n\t\tif !r.State.Terminal() {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckIsIdempotentAndKeepsTheOriginalTimestamp"
+    ]
+  },
+  {
+    "label": "--undo is the recovery path \u2014 without it a fat-fingered `peer ack --all` hides a row permanently and the only way back is editing JSON on disk, which is not a recovery path a human under time pressure has",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "\t\t\tr.HarvestedAt = nil\n\t\t\treturn nil\n",
+    "replace": "\t\t\treturn errAckNoWrite // MUTATION: --undo stops undoing anything\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckUndoPutsARowBackInThePile"
+    ]
+  },
+  {
+    "label": "an acknowledged row is not news \u2014 leaving it in `peer watch`'s everything-mode stream puts the backlog an earlier fix removed straight back into the channel, one acknowledgement later",
+    "file": "cmd/peer/watch_cmd.go",
+    "find": "\t\t\tif opts.EngagementID == \"\" && snap.Harvested {\n\t\t\t\tcontinue\n\t\t\t}\n",
+    "replace": "\t\t\t// MUTATION: acknowledged rows are news again\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckedRowsAreNotNewsToWatch"
+    ]
+  },
+  {
+    "label": "the verb surface is pinned byte-for-byte by golden fixtures \u2014 `peer ack` silently disappearing from the index, or drifting in wording, must fail rather than being noticed by a reader who happened to look. ANCHOR REPOINTED: the advertisement moved from main.go's usage() to help.go's grouped index, so the original anchor named a line that no longer exists \u2014 a rotted anchor proves nothing, and this one was only discovered because the next lane to touch cli_contract_test.go had to run it",
+    "file": "cmd/peer/help.go",
+    "find": "{\"ASK\", []string{\"ask\", \"nudge\", \"result\", \"ack\"}},",
+    "replace": "{\"ASK\", []string{\"ask\", \"nudge\", \"result\"}}, // MUTATION: the verb stops being advertised",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract"
+    ]
+  }
+]

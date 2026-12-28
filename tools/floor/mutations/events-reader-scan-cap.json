@@ -1,0 +1,15 @@
+[
+  {
+    "label": "peer events reader must retain capacity for the writer's maximum JSONL line",
+    "file": "cmd/peer/events_cmd.go",
+    "find": "scanner.Buffer(make([]byte, 0, 64*1024), pevent.ReaderMaxLineBytes)",
+    "replace": "scanner.Buffer(make([]byte, 0, 64*1024), 64*1024) // MUTATION: restore Scanner default cap",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/events_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestEventsReaderReadsWriterMaxLine"
+    ]
+  }
+]

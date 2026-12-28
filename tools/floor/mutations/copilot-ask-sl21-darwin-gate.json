@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a pinned Copilot ask on Windows has its own measurement; dropping Windows from the measured platforms makes `peer help seats --why` withdraw limits that hold.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": " || (d.cfg.Platform == \"windows\" && !d.cfg.WorkspaceWrite)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_evidence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhy_CopilotWindowsAskReadsEnforced"
+    ]
+  }
+]

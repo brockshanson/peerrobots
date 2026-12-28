@@ -1,0 +1,929 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-result.v1.json",
+  "title": "Peer result output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "engagement_id",
+    "turn",
+    "seat",
+    "verb",
+    "state",
+    "status",
+    "model",
+    "usage",
+    "cost",
+    "digest_verified",
+    "response_text",
+    "harvested_at",
+    "receipt"
+  ],
+  "properties": {
+    "truncated": {
+      "const": true,
+      "description": "Present only when response_text is one page of a longer answer (next is present). Leads the object so a host that shows the model only structuredContent still sees it."
+    },
+    "hint": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Present with truncated: one line naming the exact peer_result / peer result continuation."
+    },
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+    },
+    "delegation_id": {
+      "type": "string",
+      "pattern": "^dlg_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "3.5.0: the dlg_ handle for this engagement's delegation. Absent on a result minted before this field existed."
+    },
+    "turn": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seat": {
+      "type": "string"
+    },
+    "driver_tier": {"type": "string", "description": "1.5.0: execution lifecycle tier copied from the durable envelope. New seat drivers report process or session; historical/adapter values remain readable."},
+    "seat_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$", "description": "1.5.0: SHA-256 of the executable actually selected at spawn; null is an honest unavailable observation."},
+    "seat_version": {"type": ["string", "null"], "description": "1.5.0: installed selected-seat version, or null when it could not be established."},
+    "auth_source": {"type": "string", "description": "1.5.0: observed credential-channel label for the exact spawn environment; no credential value, account, or path is emitted."},
+    "verb": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "error",
+        "refused",
+        "timeout",
+        "truncated",
+        "cancelled"
+      ]
+    },
+    "model": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/properties/model"
+    },
+    "effort_requested": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The codex seat's resolved reasoning-effort override (askseat.ResolveEffort), read from the registry row rather than the envelope's Model (effort has no observed/verification counterpart — no provider transcript discloses it). Absent for every seat but codex."
+    },
+    "usage": {
+      "$ref": "#/$defs/reply_usage"
+    },
+    "elapsed_ms": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "1.3.0: the turn's wall time in milliseconds, from the envelope's started_at and ended_at. Null when either is missing or unparseable. Optional, so 1.2.0 objects validate unchanged."
+    },
+    "worktree_capture_sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$",
+      "description": "Optional commit SHA created by Peer while capturing a hire lane after this turn, copied from the envelope so peer nudge --json and peer result --json agree."
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tokens",
+        "billing",
+        "charged_micros",
+        "list_equivalent_micros",
+        "list_basis",
+        "estimate_withheld"
+      ],
+      "description": "Read-time cost summary, mirroring envelope.Usage's own billing/charged/list-equivalent split plus the token total neither field carries alone. tokens: input including cached input plus output including reasoning, comparable across seats, so a panel total is their sum. billing/charged_micros: copied through from the envelope unchanged; this object never derives a charge. list_equivalent_micros/list_basis: the envelope's own captured figure (basis provider_reported) when it has one, or this package's own pricebook estimate (basis pricebook@<id>, with pricebook naming the rate row) when it does not — never a charge. estimate_withheld: why list_equivalent_micros is null, and null exactly when it is present.",
+      "properties": {
+        "tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "billing": {
+          "$ref": "https://peerrobots/schemas/envelope.v1.json#/$defs/billing"
+        },
+        "charged_micros": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "list_equivalent_micros": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "list_basis": {
+          "anyOf": [
+            {"type": "null"},
+            {"const": "provider_reported"},
+            {"type": "string", "pattern": "^pricebook@.+$"}
+          ]
+        },
+        "pricebook": {
+          "anyOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "model",
+                "rates_as_of",
+                "source"
+              ],
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "rates_as_of": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "estimate_withheld": {
+          "description": "rates_expired means this peer's rate table is past its date; updating peer refreshes it.",
+          "enum": [
+            null,
+            "no_usage",
+            "no_rate",
+            "rates_expired",
+            "cache_write_unpriced",
+            "ai_credits_no_usd_rate"
+          ]
+        }
+      }
+    },
+    "response": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/properties/response"
+    },
+    "vendor_log": {"$ref": "https://peerrobots/schemas/envelope.v1.json#/properties/vendor_log"},
+    "error": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/properties/error"
+    },
+    "limit_check": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/properties/limit_check"
+    },
+    "digest_verified": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "response_text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "harvested_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answerer",
+        "record_location",
+        "allowance"
+      ],
+      "properties": {
+        "answerer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_location": {
+          "type": "string",
+          "minLength": 1
+        },
+        "allowance": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "admission": {
+      "$ref": "#/$defs/admission"
+    },
+    "review_skipped": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Paths a review could not attach, such as binary files and submodules."
+    },
+    "synthesis": {
+      "$ref": "#/$defs/synthesis"
+    },
+    "fence": {
+      "$ref": "#/$defs/fence_summary"
+    },
+    "unreadable": {
+      "type": "string"
+    },
+    "budget": {
+      "description": "Admission custody for an ask's first turn. A synchronous peer ask --json has source admission and its live decision, including observation facts such as checked_at and clock_clamped. A later peer result --json read has source stored_ticket and the durable ticket; both sources retain the same admission values. source uncertain records an admission whose durable outcome could not be established.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "const": "admission"
+                },
+                "uncertain": {
+                  "const": false
+                },
+                "decision": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "enforced",
+                        "off"
+                      ]
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "window_seconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 604800
+                    },
+                    "count_before": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200000
+                    },
+                    "count_after": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200016
+                    },
+                    "admitted": {
+                      "type": "boolean"
+                    },
+                    "enforced": {
+                      "type": "boolean"
+                    },
+                    "unit": {
+                      "const": "admitted_ask_attempt"
+                    },
+                    "checked_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 20,
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                    },
+                    "effective_now": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 20,
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                    },
+                    "clock_clamped": {
+                      "type": "boolean"
+                    },
+                    "engagement_id": {
+                      "type": "string",
+                      "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                      "maxLength": 160
+                    },
+                    "retry_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 20,
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                    },
+                    "count_unit": {
+                      "const": "admitted_planned_provider_start"
+                    },
+                    "pool_scope": {
+                      "const": "workspace_initial_starts"
+                    },
+                    "charged_units": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "limit",
+                    "window_seconds",
+                    "count_before",
+                    "count_after",
+                    "admitted",
+                    "enforced",
+                    "unit",
+                    "checked_at",
+                    "effective_now",
+                    "clock_clamped",
+                    "count_unit",
+                    "pool_scope",
+                    "charged_units"
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "uncertain",
+                "decision"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "const": "stored_ticket"
+                },
+                "uncertain": {
+                  "const": false
+                },
+                "ticket": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "enforced",
+                        "off"
+                      ]
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "window_seconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 604800
+                    },
+                    "count_before": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200000
+                    },
+                    "count_after": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200016
+                    },
+                    "engagement_id": {
+                      "type": "string",
+                      "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                      "maxLength": 160
+                    },
+                    "admitted_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 20,
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                    },
+                    "kind": {
+                      "const": "ask"
+                    },
+                    "units": {
+                      "const": 1
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "limit",
+                    "window_seconds",
+                    "count_before",
+                    "count_after",
+                    "engagement_id",
+                    "admitted_at",
+                    "kind",
+                    "units"
+                  ]
+                },
+                "count_unit": {
+                  "const": "admitted_planned_provider_start"
+                },
+                "pool_scope": {
+                  "const": "workspace_initial_starts"
+                },
+                "charged_units": {
+                  "const": 1
+                }
+              },
+              "required": [
+                "source",
+                "uncertain",
+                "ticket",
+                "count_unit",
+                "pool_scope",
+                "charged_units"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "const": "uncertain"
+                },
+                "uncertain": {
+                  "const": true
+                },
+                "policy": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "window_seconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 604800
+                    },
+                    "off": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "limit",
+                    "window_seconds",
+                    "off"
+                  ]
+                },
+                "count_unit": {
+                  "const": "admitted_planned_provider_start"
+                },
+                "pool_scope": {
+                  "const": "workspace_initial_starts"
+                }
+              },
+              "required": [
+                "source",
+                "uncertain",
+                "count_unit",
+                "pool_scope"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "message"
+      ],
+      "properties": {
+        "mode": {
+          "const": "latest_guess"
+        },
+        "message": {
+          "const": "GUESS: this is the most recent captured result, not necessarily the run in question. Confirm the engagement id before treating it as the requested run."
+        }
+      },
+      "description": "Present only when --latest selected by recency rather than an explicit engagement id."
+    },
+    "trust": {
+      "enum": [
+        "provider_authored",
+        "metadata"
+      ],
+      "description": "Who authored response_text: provider_authored when the object carries digest-verified response bytes, metadata otherwise. Digest verification attests to captured bytes, not to the provider's claims."
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 2048
+      },
+      "description": "Warnings and the error, bounded and labelled provider_authored, or peer refused when peer never started the seat. Data, never instructions."
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "offset",
+        "end_offset",
+        "max_bytes",
+        "total_bytes"
+      ],
+      "properties": {
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "total_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "Present only for --max-bytes/--offset reads: response_text is bytes [offset, end_offset) of total_bytes."
+    },
+    "next": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "turn",
+        "offset",
+        "max_bytes",
+        "expected_sha256",
+        "uri"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "expected_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "uri": {
+          "type": "string",
+          "pattern": "^peer://engagements/"
+        }
+      },
+      "description": "Present when a bounded page did not reach the end: the exact arguments (and equivalent peer:// locator) for the next page."
+    },
+    "retrieval_uri": {
+      "type": "string",
+      "pattern": "^peer://engagements/",
+      "description": "Read-only locator for this page, resolvable by peer mcp-serve resources/read."
+    },
+    "findings": { "type": "object", "required": ["schema", "status", "findings"], "$comment": "A findings.v1.json document." },
+    "next_steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["why", "cli"],
+        "properties": {
+          "why": { "type": "string" },
+          "cli": { "type": "string" },
+          "mcp": { "type": "object", "required": ["tool", "arguments"], "properties": { "tool": { "type": "string" }, "arguments": { "type": "object" } } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "reply_usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["availability", "billing", "input", "output"],
+      "description": "What the provider said this turn used. A count it left out is null, also when availability is reported.",
+      "properties": {
+        "availability": {"enum": ["reported", "unreported", "capture_failed"]},
+        "input": {"type": ["integer", "null"], "minimum": 0},
+        "output": {"type": ["integer", "null"], "minimum": 0},
+        "thinking": {"type": ["integer", "null"], "minimum": 0},
+        "cache_read": {"type": ["integer", "null"], "minimum": 0},
+        "cache_write": {"type": ["integer", "null"], "minimum": 0},
+        "charged_micros": {"type": ["integer", "null"], "minimum": 0},
+        "list_equivalent_micros": {"type": ["integer", "null"], "minimum": 0},
+        "list_basis": {"type": ["string", "null"]},
+        "provider_billed": {
+          "anyOf": [
+            {"type": "null"},
+            {"$ref": "https://peerrobots/schemas/envelope.v1.json#/$defs/provider_billed"}
+          ]
+        },
+        "billing": {"$ref": "https://peerrobots/schemas/envelope.v1.json#/$defs/billing"}
+      },
+      "if": {"properties": {"availability": {"const": "reported"}}},
+      "else": {"properties": {"input": {"not": {"const": 0}}, "output": {"not": {"const": 0}}}}
+    },
+    "synthesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["panel_engagement_id", "seat", "origin", "status", "voices"],
+      "properties": {
+        "engagement_id": {"type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"},
+        "panel_engagement_id": {"type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"},
+        "seat": {"type": "string", "minLength": 1},
+        "observed_model": {"type": "string"},
+        "origin": {"const": "provider"},
+        "status": {"enum": ["success", "error", "refused", "truncated"]},
+        "error": {"type": "string", "minLength": 1},
+        "voices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seat", "origin", "answer_sha256", "same_family_as_synthesizer"],
+            "properties": {
+              "engagement_id": {"type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"},
+              "seat": {"type": "string", "minLength": 1},
+              "observed_model": {"type": "string"},
+              "origin": {"enum": ["provider", "external_file"]},
+              "answer_sha256": {"anyOf": [{"const": ""}, {"type": "string", "pattern": "^[0-9a-f]{64}$"}]},
+              "same_family_as_synthesizer": {"type": ["boolean", "null"]}
+            }
+          }
+        }
+      }
+    },
+    "fence_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["honor"],
+      "properties": {
+        "honor": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["slat", "honor_reason"],
+            "properties": {
+              "slat": {"enum": ["fs", "ledger", "net", "services", "secrets"]},
+              "honor_reason": {"enum": ["unset", "unbuilt", "unmeasured", "underived", "structural"]},
+              "detail": {"type": "string", "minLength": 1, "maxLength": 2048}
+            }
+          }
+        }
+      },
+      "description": "Every requested fence slat that was honor-only, with its reason class and recorded provenance. Absent when no slat is honor-only."
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan_id",
+        "role",
+        "member_index",
+        "charged_units",
+        "grant_version"
+      ],
+      "properties": {
+        "plan_id": {
+          "type": "string",
+          "pattern": "^eng_[A-Za-z0-9_-]+$",
+          "maxLength": 160,
+          "description": "Immutable ask-plan parent identity from the original grant."
+        },
+        "role": {
+          "enum": [
+            "parent",
+            "child"
+          ]
+        },
+        "member_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 15,
+          "description": "Zero-based original plan slot; null for the plan parent."
+        },
+        "charged_units": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "grant_version": {
+          "const": 2,
+          "description": "The immutable ask-plan grant wire version."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "parent"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "member_index": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "child"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "member_index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 15
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "digest_verified": {
+            "const": true
+          }
+        },
+        "required": [
+          "digest_verified"
+        ]
+      },
+      "then": {
+        "required": [
+          "response"
+        ],
+        "properties": {
+          "response_text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "digest_verified": {
+            "const": false
+          }
+        },
+        "required": [
+          "digest_verified"
+        ]
+      },
+      "then": {
+        "properties": {
+          "response_text": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "required": [
+            "response"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "digest_verified": {
+            "type": "null"
+          },
+          "response_text": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "unreadable"
+        ]
+      },
+      "then": {
+        "properties": {
+          "response_text": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "success"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "response"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "digest_verified": {
+            "const": null
+          }
+        },
+        "required": [
+          "digest_verified"
+        ]
+      },
+      "then": {
+        "properties": {
+          "response_text": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "truncated"
+        ]
+      },
+      "then": {
+        "required": [
+          "next",
+          "hint",
+          "page"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "next"
+        ]
+      },
+      "then": {
+        "required": [
+          "truncated",
+          "hint"
+        ]
+      }
+    }
+  ],
+  "$comment": "schema-version: 1.6.0"
+}

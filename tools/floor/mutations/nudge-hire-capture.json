@@ -1,0 +1,54 @@
+[
+  {
+    "label": "a resumed hire must capture the lane before harvesting, or its second-turn file is absent from the hire branch",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\tif row.Verb != \"hire\" || row.Workdir == nil || *row.Workdir == \"\" {\n",
+    "replace": "\tif true { // MUTATION: skip every resumed-hire capture\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_capture_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_HireCapturesResumedWorktree"
+    ]
+  },
+  {
+    "label": "a capture failure after a successful resumed hire must become worktree_capture_failed rather than a successful turn",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\t\tif env.Status == envelope.StatusSuccess {\n",
+    "replace": "\t\tif false && env.Status == envelope.StatusSuccess { // MUTATION: capture failure leaves a success envelope\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_capture_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_HireCaptureFailureTerminalizesResumedTurn"
+    ]
+  },
+  {
+    "label": "ask nudges must not enter the shared hire-capture path even when their row has a workdir",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\tif row.Verb != \"hire\" || row.Workdir == nil || *row.Workdir == \"\" {\n",
+    "replace": "\tif row.Verb == \"hire\" || row.Workdir == nil || *row.Workdir == \"\" { // MUTATION: capture asks\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_capture_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_AskDoesNotCaptureResumedWorktree"
+    ]
+  },
+  {
+    "label": "nudge JSON must expose the hire capture commit from the resumed envelope",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\t\tWorktreeCaptureSHA: env.WorktreeCaptureSHA,\n",
+    "replace": "\t\tWorktreeCaptureSHA: \"\", // MUTATION: hide capture commit from result output\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/nudge_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeJSONIsTheResultObjectForTheResumedTurn"
+    ]
+  }
+]

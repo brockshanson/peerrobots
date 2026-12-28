@@ -1,0 +1,54 @@
+[
+  {
+    "label": "provider-authored response text handed to an orchestrator must be labelled untrusted BEFORE the content, so a prompt injection inside the content cannot be read as an instruction that arrived ahead of any warning.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "func trustLabel(trust string) string {\n\tif trust != resultread.TrustProviderAuthored {\n\t\treturn \"\"\n\t}\n\treturn TrustLabelProviderAuthored\n}",
+    "replace": "func trustLabel(trust string) string {\n\tif true { // MUTATION: the untrusted-provider label never attaches\n\t\treturn \"\"\n\t}\n\treturn TrustLabelProviderAuthored\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/fencebreak_content_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestFencebreakResultPromptInjectionIsLabelledBeforeContent"
+    ]
+  },
+  {
+    "label": "Finish must mark a result provider_authored whenever it carries response text, so the reader downstream (mcpserver's trustLabel) knows the bytes came from the seat, not from peer's own metadata, and treats them as data.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\to.Trust = resultread.TrustMetadata\n\tif o.ResponseText != nil {\n\t\to.Trust = resultread.TrustProviderAuthored\n\t}",
+    "replace": "\to.Trust = resultread.TrustMetadata\n\tif false && o.ResponseText != nil { // MUTATION: provider-authored trust label never applied\n\t\to.Trust = resultread.TrustProviderAuthored\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/fencebreak_content_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestFencebreakResultLabelsPromptInjection"
+    ]
+  },
+  {
+    "label": "Page's own read loop must refuse response content that fails to decode as UTF-8, not just hand back whatever bytes the blob store returned; a seat's hostile binary payload reaching this page boundary would cross from provider-authored bytes into text an MCP client decodes as a string.",
+    "file": "internal/peer/resultread/page.go",
+    "find": "\t\tif ch == utf8.RuneError && size == 1 {\n\t\t\treturn nil, fmt.Errorf(\"response is not valid UTF-8\")\n\t\t}",
+    "replace": "\t\tif false && ch == utf8.RuneError && size == 1 { // MUTATION: invalid-UTF-8 content passes the page boundary\n\t\t\treturn nil, fmt.Errorf(\"response is not valid UTF-8\")\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/fencebreak_content_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestFencebreakResultPayloads"
+    ]
+  },
+  {
+    "label": "splitNUL must split on the NUL byte `git diff --cached --name-only -z` actually delimits with, not on a byte a hostile filename can itself contain. Splitting on anything else lets a strange filename (an embedded newline, for instance) masquerade as two capture paths instead of one, which is exactly the FilesChanged accounting a caller relies on to know how many paths a capture touched.",
+    "file": "internal/peer/worktree/capture_stage.go",
+    "find": "func splitNUL(s string) []string {\n\tparts := strings.Split(s, \"\\x00\")",
+    "replace": "func splitNUL(s string) []string {\n\tparts := strings.Split(s, \"\\n\") // MUTATION: split on newline instead of NUL",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/fencebreak_content_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestFencebreakCaptureContent"
+    ]
+  }
+]

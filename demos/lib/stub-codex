@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+VERSION="codex-cli 0.146.0"
+THREAD="${STUB_CODEX_THREAD:-thread_fixture_0000000000000001}"
+MODE="${STUB_CODEX_MODE:-ok}"
+
+# The production Codex driver gives every provider invocation an explicit
+# allowlisted environment (internal/peer/driver/codex/env.go:36-99), so the
+# fixture-only STUB_CODEX_MODE cannot reach this stub. Encode the two fixed
+# fixture modes in their durable briefs instead; this preserves the real
+# secrets boundary while allowing build-fixture.sh to produce its error and
+# abandoned-worker records without hand-authoring state.
+for a in "$@"; do
+  if [[ "$a" == *"Port the event writer's rotation logic to the new schema."* ]]; then
+    MODE="hang"
+  fi
+  if [[ "$a" == *"Summarise the migration plan in docs/design/peer-deployment.md."* ]]; then
+    MODE="fail"
+  fi
+done
+
+case "${1:-}" in
+  --version|-V|version)
+    echo "$VERSION"
+    exit 0
+    ;;
+  plugin)
+    echo '{"installed": []}'
+    exit 0
+    ;;
+  exec)
+    ;;
+  *)
+    echo "stub-codex: unhandled invocation: $*" >&2
+    exit 64
+    ;;
+esac
+
+
+model="gpt-5.6-terra"
+prev=""
+for a in "$@"; do
+  [ "$prev" = "--model" ] && model="$a"
+  prev="$a"
+done
+
+codex_home="${CODEX_HOME:-$HOME/.codex}"
+mkdir -p "$codex_home/sessions/2026/08/22"
+printf '%s\n' "{\"type\":\"turn_context\",\"payload\":{\"model\":\"$model\"}}" \
+  > "$codex_home/sessions/2026/08/22/rollout-2026-08-22T00-00-00-$THREAD.jsonl"
+
+printf '%s\n' "{\"type\":\"thread.started\",\"thread_id\":\"$THREAD\"}"
+printf '%s\n' '{"type":"turn.started"}'
+
+if [ "$MODE" = "hang" ]; then
+  sleep "${STUB_CODEX_SLEEP:-600}"
+  exit 0
+fi
+
+if [ "$MODE" = "fail" ]; then
+  printf '%s\n' '{"type":"turn.failed","error":{"message":"stream disconnected before completion (fixture)"}}'
+  exit 1
+fi
+
+artifact=""
+for a in "$@"; do
+  m="$(printf '%s\n' "$a" | sed -nE 's/^[[:space:]]*(\/[^[:space:]]+\.result)[[:space:]]*$/\1/p' | head -1)"
+  [ -n "$m" ] && artifact="$m"
+done
+
+body="${STUB_CODEX_REPLY:-Two things. 1) The retry loop in retry.go swallows the context deadline: it re-enters on ctx.Err() != nil, so a cancelled request retries three more times. 2) The backoff is unjittered, so N callers wake together. Both are one-line fixes; the first is the one that will page you.}"
+if [ -n "$artifact" ]; then
+  printf '%s\n' "$body" > "$artifact"
+fi
+printf '{"type":"item.completed","item":{"type":"agent_message","text":%s}}\n' \
+  "$(printf '%s' "$body" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')"
+printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":2841,"cached_input_tokens":2304,"output_tokens":112,"reasoning_output_tokens":448}}'

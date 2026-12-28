@@ -1,0 +1,20 @@
+[
+  {
+    "label": "the disposition values are stripped from the human table, reproducing the defect where JSON gets the pile but terminal rows do not",
+    "file": "internal/peer/status/format.go",
+    "find": "\t\t\t\tdash(string(s.Disposition)),\n\t\t\t\tdash(s.Seat),",
+    "replace": "\t\t\t\tdash(\"\"), // MUTATION: disposition value removed\n\t\t\t\tdash(s.Seat),",
+    "runner": "go",
+    "specs": ["internal/peer/status/format_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/status.TestFormatTable_ShowsDispositionPile"]
+  },
+  {
+    "label": "the pile-first grouping sort is removed — rows revert to the reducer's engagement_id order, so the attention pile no longer leads",
+    "file": "internal/peer/status/format.go",
+    "find": "return dispositionRank(rows[i].Disposition) < dispositionRank(rows[j].Disposition)",
+    "replace": "return false // MUTATION: pile grouping neutralized, back to engagement_id order",
+    "runner": "go",
+    "specs": ["internal/peer/status/format_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/status.TestFormatTable_ShowsDispositionPile"]
+  }
+]

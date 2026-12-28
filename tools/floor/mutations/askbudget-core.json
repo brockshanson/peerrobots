@@ -1,0 +1,158 @@
+[
+  {
+    "label": "B1 owner default24 must remain24",
+    "file": "internal/peer/askbudget/policy.go",
+    "find": "const DefaultLimit = 24",
+    "replace": "const DefaultLimit = 25",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestConfigDefaultsAndInvalidFailClosed"
+    ]
+  },
+  {
+    "label": "B1 repeated IDs cannot mint another permit",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "if allIDs[id] {",
+    "replace": "if false && allIDs[id] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestEvaluateDuplicateDoesNotGrantOrRefresh"
+    ]
+  },
+  {
+    "label": "B1 ticket and registry identity count as one unit",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "times[t.ID] = at",
+    "replace": "times[t.ID+\"_duplicate\"] = at",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestEvaluateUnionPrecisionKindsAndExpiry"
+    ]
+  },
+  {
+    "label": "B1 hire parent/voice rows cannot consume ask capacity",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "if r.Verb == KindAsk {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreOffAndHistoricalKinds"
+    ]
+  },
+  {
+    "label": "B1 cap denial must durably advance highwater",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "st.HighWater = d.EffectiveNow",
+    "replace": "if d.Admitted { st.HighWater = d.EffectiveNow }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreDenialPersistsHighwater"
+    ]
+  },
+  {
+    "label": "B1 aggregate scan bytes fail closed",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "b.total > b.bounds.aggregate",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreBoundsCancelAndUncertainCommit"
+    ]
+  },
+  {
+    "label": "B1 kernel lock serializes distinct processes",
+    "file": "internal/peer/askbudget/lock_unix.go",
+    "find": "unix.LOCK_EX|unix.LOCK_NB",
+    "replace": "unix.LOCK_SH|unix.LOCK_NB",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/process_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestCrossProcessReservationAndDuplicateExclusion"
+    ]
+  },
+  {
+    "label": "B1 subsecond admission must accept canonical same-second registry timestamp",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "r.Verb != KindAsk || rt.Before(at)",
+    "replace": "r.Verb != KindAsk || !rt.After(at)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreFractionalTimeAndPolicyWidening"
+    ]
+  },
+  {
+    "label": "B1 reservations count even when preparation never produced a registry row",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "times[t.ID] = at",
+    "replace": "// MUTATION: unminted attempt discarded",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreFailureRetentionDuplicateLookupAndWindow"
+    ]
+  },
+  {
+    "label": "B1 checked time cannot move backwards after denied observation",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "effective = high",
+    "replace": "effective = now",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestEvaluateClockAndEvidence"
+    ]
+  },
+  {
+    "label": "B1 cancelled scans stop at bounded read chunk boundary",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "if err = check(ctx); err != nil {\n\t\t\treturn nil, err\n\t\t}\n\t\tn, e := f.Read(chunk)",
+    "replace": "n, e := f.Read(chunk)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestScanCancellationStopsAtChunkBoundary"
+    ]
+  },
+  {
+    "label": "B1 short policy window must not discard wider-window custody",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "t.Kind == KindAskPlan || at.After(high.Add(-time.Duration(MaxWindowSeconds)*time.Second)) {\n\t\t\tkept = append(kept, t)",
+    "replace": "t.Kind == KindAskPlan || at.After(high.Add(-time.Duration(p.WindowSeconds)*time.Second)) {\n\t\t\tkept = append(kept, t)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreFractionalTimeAndPolicyWidening"
+    ]
+  }
+]

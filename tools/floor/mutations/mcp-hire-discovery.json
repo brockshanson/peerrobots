@@ -1,0 +1,15 @@
+[
+  {
+    "label": "M6 local capability shares canonical release gate",
+    "file": "internal/peer/hireauth/local_capability.go",
+    "find": "if e = CheckLedgerCapability(ctx, d.CleanRelease(), exe); e != nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hireauth/local_capability_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hireauth.TestLocalCapabilitySharesRuntimeGate"
+    ]
+  }
+]

@@ -1,0 +1,110 @@
+[
+  {
+    "label": "readers open the recorded absolute blob_path again, so a moved state dir fails every answer read.",
+    "file": "internal/peer/resultread/blobpath.go",
+    "find": "\tif blobRoot != \"\" && digest != \"\" {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/blobpath_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestMovedStateDirPageAndBoundedReadsSucceed"
+    ]
+  },
+  {
+    "label": "a missing blob is no longer classified, so the error is the opaque path failure instead of 'blob not found under state root'.",
+    "file": "internal/peer/resultread/blobpath.go",
+    "find": "\tif errors.Is(err, fs.ErrNotExist) || isEscape(err) {",
+    "replace": "\tif false && (errors.Is(err, fs.ErrNotExist) || isEscape(err)) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/blobpath_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestMissingBlobIsNamed"
+    ]
+  },
+  {
+    "label": "the CLI stops recognising BlobMissingError, so PEER_DEBUG output loses the cause.",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "\tif errors.As(err, &blobMissing) {",
+    "replace": "\tif false && errors.As(err, &blobMissing) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_blob_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIErrorNamesMissingBlob"
+    ]
+  },
+  {
+    "label": "full result recovery permits an in-state recorded path outside the blob directory",
+    "file": "internal/peer/blob/blob.go",
+    "find": "stateRoot := filepath.Dir(root)",
+    "replace": "stateRoot := filepath.Clean(root)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/blobpath_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestResponseBlobFallbackContracts/recorded_under_state_root"
+    ]
+  },
+  {
+    "label": "rooted readers select a dangling canonical entry before attempting the single open",
+    "file": "internal/peer/resultread/blobpath.go",
+    "find": "os.Lstat(canonical)",
+    "replace": "os.Stat(canonical)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/blobpath_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestResponseBlobFallbackContracts/canonical_is_dangling_symlink"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "both rooted readers use the configured opener for the selected path",
+    "file": "internal/peer/resultread/blobpath.go",
+    "find": "if open == nil {",
+    "replace": "if true || open == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/blobpath_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestRootedBlobOpenUsesSelectedPathOnce/canonical_open_error"
+    ]
+  },
+  {
+    "label": "a malformed stored digest is reported before checking a stale page continuation",
+    "file": "internal/peer/resultread/page.go",
+    "find": "\tdigest, err := hex.DecodeString(env.Response.SHA256)\n\tif err != nil || len(digest) != sha256.Size {\n\t\treturn nil, fmt.Errorf(\"invalid response digest\")\n\t}\n\tif q.ExpectedSHA256 != \"\" && q.ExpectedSHA256 != env.Response.SHA256 {\n\t\treturn nil, fmt.Errorf(\"stale continuation: response digest changed\")\n\t}\n",
+    "replace": "\tif q.ExpectedSHA256 != \"\" && q.ExpectedSHA256 != env.Response.SHA256 {\n\t\treturn nil, fmt.Errorf(\"stale continuation: response digest changed\")\n\t}\n\tdigest, err := hex.DecodeString(env.Response.SHA256)\n\tif err != nil || len(digest) != sha256.Size {\n\t\treturn nil, fmt.Errorf(\"invalid response digest\")\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/blobpath_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestResponseBlobErrorOrder/limits_and_stored_digest_before_open"
+    ]
+  },
+  {
+    "label": "bounded cancellation wins over simultaneous limit and digest errors",
+    "file": "internal/peer/resultread/bounded.go",
+    "find": "func (r Reader) ReadVerifiedBlobLimited(ctx context.Context, path, digest string, size int64, max int) ([]byte, error) {\n\tif ctx.Err() != nil {",
+    "replace": "func (r Reader) ReadVerifiedBlobLimited(ctx context.Context, path, digest string, size int64, max int) ([]byte, error) {\n\tif ctx.Err() != nil && max > 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/blobpath_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestBoundedBlobCancellationPrecedesValidationAndOpen"
+    ]
+  }
+]

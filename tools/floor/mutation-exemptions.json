@@ -1,0 +1,20 @@
+[
+  {
+    "file": "internal/peer/driver/fencebreak/content_live_test.go",
+    "reason": "Opt-in live-seat test (PEER_TEST_FENCEBREAK_LIVE_CODEX/_CLAUDE): it skips unless quota is spent, so no mutant can be killed offline. The offline FB-CONTENT tests guarding the same code are mutation-proven in fencebreak-content.json.",
+    "approved_by": "owner",
+    "approved_at": "2026-12-13"
+  },
+  {
+    "file": "cmd/peer/detach_lease_e2e_test.go",
+    "reason": "Windows fixture change only: the G4 state check now waits for the detached row to reach invoking instead of reading it once, because the worker can lag on Windows. The assertion (state must be invoking before kill) is unchanged and no new guard exists to mutate. Owner chose a dated exemption for fixture-only test changes (cmsg_014pZzNTSDiHSnDA5k9Nkcm5QPQqgU2R1jiZEGB5fFM8Zx).",
+    "approved_by": "owner",
+    "approved_at": "2026-12-20"
+  },
+  {
+    "file": "cmd/peer/hire_kill_job_windows_test.go",
+    "reason": "Windows-only test, so no macOS or Linux mutant can run it. Fixture-only change: the detached-worker polls use the shared detachedTestWait budget, and voices whose pids the test has just proven dead leave the exit-receipt join, since a hard-killed worker cannot write its receipt. The tree-death assertion is unchanged. Owner approved a dated exemption (cmsg_014pZzNTSDiHSnDA5k9Nkcm5GWXNZPpqFcoLnW8PDhMUZC).",
+    "approved_by": "owner",
+    "approved_at": "2026-12-20"
+  }
+]

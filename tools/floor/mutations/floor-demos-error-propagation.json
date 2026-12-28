@@ -1,0 +1,41 @@
+[
+  {
+    "label": "--check-demos stops actually checking checkDemos's error, so a failing demos-verify is silently treated as a pass under --live",
+    "file": "tools/release/preflight/main.go",
+    "find": "\t\tif err := checkDemos(live); err != nil {",
+    "replace": "\t\tif err := checkDemos(live); false { // MUTATION: never treat demos-verify as failed\n\t\t\t_ = err",
+    "runner": "go",
+    "specs": [
+      "tools/release/preflight/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/release/preflight.TestRunWith_CheckDemosLive_FailureRefuses"
+    ]
+  },
+  {
+    "label": "--live blocks on demos-verify failure even without --check-demos having been requested, over-firing the gate the owner never asked for",
+    "file": "tools/release/preflight/main.go",
+    "find": "\tif doCheckDemos {",
+    "replace": "\tif true { // MUTATION: demos check fires unconditionally",
+    "runner": "go",
+    "specs": [
+      "tools/release/preflight/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/release/preflight.TestRunWith_CheckDemosOff_IgnoresDemosResult"
+    ]
+  },
+  {
+    "label": "--live no longer turns a demos-verify failure into a refusal, collapsing the gate to pure advisory in every mode",
+    "file": "tools/release/preflight/main.go",
+    "find": "\t\t\tif live {\n\t\t\t\tfmt.Fprintf(os.Stderr,\n\t\t\t\t\t\"preflight: REFUSED",
+    "replace": "\t\t\tif false { // MUTATION: --live stops blocking\n\t\t\t\tfmt.Fprintf(os.Stderr,\n\t\t\t\t\t\"preflight: REFUSED",
+    "runner": "go",
+    "specs": [
+      "tools/release/preflight/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/release/preflight.TestRunWith_CheckDemosLive_FailureRefuses"
+    ]
+  }
+]

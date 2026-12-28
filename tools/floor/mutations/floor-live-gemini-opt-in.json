@@ -1,0 +1,15 @@
+[
+  {
+    "label": "an ordinary floor run must explicitly decline live Gemini fence probes when the caller did not opt in",
+    "file": "tools/floor/floor.sh",
+    "find": "      : \"${PEER_TEST_GEMINI_FENCE_PROBES:=0}\"\n      export PEER_TEST_GEMINI_FENCE_PROBES",
+    "replace": "      export PEER_TEST_GEMINI_FENCE_PROBES # MUTATION: unset opt-in reaches the required probe gate\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-gemini-fence-default.test.js"
+    ],
+    "expect_fail": [
+      "floor Gemini fence opt-in an unset opt-in becomes an explicit skip, while floor reports the package green"
+    ]
+  }
+]

@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-hire-harvest.v1.json",
+  "$comment": "schema-version: 1.0.0",
+  "title": "peer hire harvest output",
+  "description": "A read-only, family-aware review of a hire. Git observation failures remain attached to their voice instead of being represented as zero changes.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/success"
+    },
+    {
+      "$ref": "#/$defs/cli_error"
+    }
+  ],
+  "$defs": {
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[A-Za-z0-9_-]+$",
+      "maxLength": 160
+    },
+    "nullable_engagement_id": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/engagement_id"
+        }
+      ]
+    },
+    "nullable_string": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "git_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "message"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "nullable_git_error": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/git_error"
+        }
+      ]
+    },
+    "diffstat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "insertions",
+        "deletions"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "insertions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "deletions": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "state",
+        "terminal",
+        "healthy",
+        "branch",
+        "head_oid",
+        "commits_ahead_of_base",
+        "diffstat",
+        "worktree_missing",
+        "has_response",
+        "envelope_status",
+        "error"
+      ],
+      "properties": {
+        "engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "state": {
+          "type": "string"
+        },
+        "terminal": {
+          "type": "boolean"
+        },
+        "healthy": {
+          "type": "boolean"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "head_oid": {
+          "$ref": "#/$defs/nullable_string"
+        },
+        "commits_ahead_of_base": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "diffstat": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/diffstat"
+            }
+          ]
+        },
+        "worktree_missing": {
+          "type": "boolean"
+        },
+        "has_response": {
+          "type": "boolean"
+        },
+        "envelope_status": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/$defs/nullable_git_error"
+        }
+      }
+    },
+    "diff_page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "base_oid",
+        "head_oid",
+        "offset",
+        "max_bytes",
+        "content_base64",
+        "truncated",
+        "next_offset"
+      ],
+      "properties": {
+        "engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "base_oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "head_oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 33554432
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576
+        },
+        "content_base64": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "next_offset": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 33554432
+            }
+          ]
+        }
+      }
+    },
+    "success": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parent_engagement_id",
+        "family_engagement_id",
+        "family_kind",
+        "parent_state",
+        "winner_engagement_id",
+        "gate_source",
+        "bead_id",
+        "base_ref",
+        "base_oid",
+        "base_error",
+        "base_source",
+        "errors",
+        "voices",
+        "diff"
+      ],
+      "properties": {
+        "parent_engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "family_engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "family_kind": {
+          "enum": [
+            "parent",
+            "single_voice"
+          ]
+        },
+        "parent_state": {
+          "type": "string"
+        },
+        "winner_engagement_id": {
+          "$ref": "#/$defs/nullable_engagement_id"
+        },
+        "gate_source": {
+          "$ref": "#/$defs/nullable_string"
+        },
+        "bead_id": {
+          "$ref": "#/$defs/nullable_string"
+        },
+        "base_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_oid": {
+          "$ref": "#/$defs/nullable_string"
+        },
+        "base_error": {
+          "$ref": "#/$defs/nullable_git_error"
+        },
+        "base_source": {
+          "enum": [
+            "recorded",
+            "caller",
+            "head"
+          ]
+        },
+        "errors": {
+          "type": "boolean"
+        },
+        "voices": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/voice"
+          }
+        },
+        "diff": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/diff_page"
+            }
+          ]
+        }
+      }
+    },
+    "cli_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "budget",
+        "error"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cli_error"
+        },
+        "engagement_id": {"type": "string"},
+        "budget": {
+          "type": "null"
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "enum": [
+                "usage_error",
+                "transaction_failed",
+                "ambiguous_delegation"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

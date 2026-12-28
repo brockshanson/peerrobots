@@ -1,0 +1,3 @@
+peer version: unrecognized argument "--bogus"
+usage: peer version [--json] [--components]
+peer help version

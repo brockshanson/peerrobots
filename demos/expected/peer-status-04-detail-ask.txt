@@ -1,0 +1,25 @@
+delegation_id:  <DELEGATION_ID>
+engagement_id:  000ask
+inspect:        peer status eng_01k7m4h0000000000000000ask
+result:         peer result eng_01k7m4h0000000000000000ask
+name:           ask-codex-000ask
+verb:           ask
+seat:           codex
+driver_tier:    process
+state:          idle
+turns:          1
+elapsed:        <ELAPSED>
+lease_state:    idle
+lease:          (none — pre-lease window, tier-2, or released)
+last_event:     engagement_captured at 2026-08-21T09:41:07Z
+event_silence:  <ELAPSED>
+events_seen:    4
+cursor:         4
+assessment:     this engagement is terminal (idle)
+status_version: v1:b459f5890685aaa0
+checked_at:     <WALL>
+latest_observation: 2026-08-21T09:41:07Z
+diff_shape: unavailable
+next_check_after: 60s
+note: provider-side thread/conversation state (if any) is not reclaimable by peer.
+state_root: <ROOT>/peer-status/.peerrobots

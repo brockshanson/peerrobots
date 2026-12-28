@@ -1,0 +1,42 @@
+[
+  {
+    "label": "doctor probes claude auth with the caller's env even when USER is unset, so a scrubbed env reads as signed out.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tif deps.Getenv(\"USER\") == \"\" {",
+    "replace": "\t\t\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/user_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestClaudeProbeDerivesUserWhenUnset",
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestClaudeUndeterminableUserIsNotSignedOut"
+    ]
+  },
+  {
+    "label": "an empty USER= counts as set, so WithUser never derives the login name.",
+    "file": "internal/peer/envallow/user.go",
+    "find": "if v, ok := strings.CutPrefix(kv, \"USER=\"); ok && v != \"\" {",
+    "replace": "if _, ok := strings.CutPrefix(kv, \"USER=\"); ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/envallow/user_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/envallow.TestWithUser"
+    ]
+  },
+  {
+    "label": "the claude seat spawn drops the derived USER, so a scrubbed caller env spawns a signed-out seat.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "\tenv := scrubSpawnWSLInteropEnvFn(signin.BrowserNoopEnv(buildSecretsEnv(envallow.WithUser(d.environ())), d.platform))\n\tif err := verifyEnvAllowlistForPlatform(env, d.platform); err != nil {\n\t\tfmt.Fprintf",
+    "replace": "\tenv := scrubSpawnWSLInteropEnvFn(signin.BrowserNoopEnv(buildSecretsEnv(d.environ()), d.platform))\n\tif err := verifyEnvAllowlistForPlatform(env, d.platform); err != nil {\n\t\tfmt.Fprintf",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnEnv_DerivesUserWhenUnset"
+    ]
+  }
+]

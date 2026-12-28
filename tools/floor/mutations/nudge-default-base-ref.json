@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a hire nudge with no caller base must reuse the row's pinned base_commit for its observer",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tif opts.BaseRef == \"\" && row.Verb == \"hire\" && row.BaseCommit != \"\" {\n\t\tif !fullCommitOID.MatchString(row.BaseCommit) {\n\t\t\treturn nil, fmt.Errorf(\"nudge: hire row %s has invalid base_commit\", engagementID)\n\t\t}\n\t\topts.BaseRef = row.BaseCommit\n\t}\n",
+    "replace": "\tif false && opts.BaseRef == \"\" && row.Verb == \"hire\" && row.BaseCommit != \"\" { // MUTATION: leave nudge observer at moving HEAD\n\t\tif !fullCommitOID.MatchString(row.BaseCommit) {\n\t\t\treturn nil, fmt.Errorf(\"nudge: hire row %s has invalid base_commit\", engagementID)\n\t\t}\n\t\topts.BaseRef = row.BaseCommit\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_capture_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_HireCapturesResumedWorktree"
+    ]
+  }
+]

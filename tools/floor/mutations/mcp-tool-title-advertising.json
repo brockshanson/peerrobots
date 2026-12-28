@@ -1,0 +1,42 @@
+[
+  {
+    "label": "MCP tool titles remain on the advertised wire surface.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "Title        string          `json:\"title,omitempty\"`",
+    "replace": "Title        string          `json:\"label,omitempty\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolPresentationMetadataIsOnTheWire"
+    ]
+  },
+  {
+    "label": "peer_ask remains explicitly non-destructive.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\"destructiveHint\": false, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolPresentationMetadataIsOnTheWire",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolsListGolden"
+    ]
+  },
+  {
+    "label": "peer_hire retains its explicit interaction gate.",
+    "file": "internal/peer/mcpserver/hire.go",
+    "find": "\"anthropic/requiresUserInteraction\": true",
+    "replace": "\"anthropic/requiresUserInteraction\": false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolPresentationMetadataIsOnTheWire"
+    ]
+  }
+]

@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/envelope.v1.json",
+  "title": "Peer Robots Envelope",
+  "description": "One turn of one engagement, normalized across providers. See docs/design/peer-contracts.md §3. Producing a conforming envelope on EVERY turn is an invariant of the driver (greenfield P3), not a virtue of the caller — which is precisely what handoff-invoke.sh's hand-rolled seat invocation failed to be.",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": [
+    "envelope_version",
+    "engagement_id",
+    "turn",
+    "seat",
+    "driver_tier",
+    "status",
+    "continuation",
+    "model",
+    "usage",
+    "fence",
+    "fence_basis",
+    "started_at",
+    "ended_at"
+  ],
+  "properties": {
+    "attachments": {"type":"array","maxItems":64,"items":{"type":"object","additionalProperties":false,"required":["name","size","sha256"],"properties":{"name":{"type":"string","minLength":1,"maxLength":96,"pattern":"^[a-zA-Z0-9_.-]+$","not":{"enum":[".",".."]}},"size":{"type":"integer","minimum":0,"maximum":1048576},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}},
+    "envelope_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Versioned independently of the event schema — they change for different reasons, and pinning them together would force spurious bumps on both. 2.0.0: MAJOR bump for the new required fence_basis field. 3.0.0 (sample-ref0080/A3-manifest, Wave 3 lane A3): MAJOR bump carrying three changes in one migration — (1) $defs/continuation gains a required, driver-asserted `scope` (any_session | owning_session | none), orthogonal to `kind`, which reverts to a pure token-namespace field; (2) four cross-field conditionals tying fence_basis to status/turn/fence slat modes; and (3) an optional `error.provider_handle` debug field. 3.1.0 (sample-ref0211): MINOR bump for the new optional, additive top-level `warnings` field — a non-fatal, caller-visible condition that does not change `status`. 3.2.0 (sample-ref0062): MINOR bump for the additive `cancelled` terminal status, distinguishing an explicit operator stop from a provider error. Every 3.0.0 envelope validates unchanged against 3.2.0. 4.0.0: MAJOR bump replacing usage.cost_micros — one field that meant different things per seat — with usage.billing (the billing model this call ran under, as observed), usage.charged_micros (money actually charged; 0 only when a subscription was observed, null otherwise, never derived from list price) and usage.list_equivalent_micros + usage.list_basis (what the usage would cost at list). A reader decoding a pre-4.0.0 envelope maps its cost_micros to list_equivalent_micros at basis provider_reported. 4.1.0: MINOR additive provider_billed keeps a provider-native billed unit separate from token counters and USD. 4.2.0: MINOR additive worktree_capture_sha records the commit Peer created after a hire turn. 4.3.0: MINOR additive diff_empty, plus widening worktree_capture_sha to the branch tip rather than only a freshly-created commit, so an idle hire with nothing new to capture still reports where its branch is and whether that branch differs from base. 4.4.0: MINOR additive fence_downgrade records a machine-readable post-run collapse such as a changed binary identity, alongside seat binary SHA-256/version/auth source provenance and the redacted failure vendor log. 4.5.0: MINOR additive limit_check reports a job that peer's own check of the seat's limits stopped, or that ran on the kept copy.",
+      "examples": ["3.0.0", "3.1.0", "3.2.0", "4.0.0", "4.1.0", "4.2.0", "4.3.0", "4.4.0", "4.5.0"]
+    },
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+    },
+    "turn": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "0 means no provider turn occurred: a preflight fence refusal or a launch that never happened. Once a provider is called, turns are 1-based; turn N+1 is produced by Resume (tier 1) or by a within-session follow-up (tier 2)."
+    },
+    "seat": {"type": "string"},
+    "driver_tier": {"type": "string", "enum": ["process", "session"]},
+    "seat_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$", "description": "4.4.0: SHA-256 of the executable actually selected at spawn for this turn; null is an honest unavailable observation."},
+    "seat_version": {"type": ["string", "null"], "description": "4.4.0: installed version established for the selected executable; null when it could not be established."},
+    "auth_source": {"type": "string", "description": "4.4.0: observed credential-channel label for the exact spawn environment; never a credential value, account, or path."},
+    "status": {
+      "type": "string",
+      "enum": ["success", "error", "refused", "timeout", "truncated", "cancelled"],
+      "description": "A closed set, and the distinctions are load-bearing. `refused` is NOT `error`: a seat declining a brief (fence violation, safety refusal) is not a malfunction and must not be retried as one. `truncated` is NOT `error` either: a half-captured response is specific and detectable, and the one thing that must never happen is silently keeping the prefix. `timeout` is separated because it is the only status where the work may still be running. `cancelled` records an explicit operator stop, not a provider failure."
+    },
+    "continuation": {"$ref": "#/$defs/continuation"},
+    "model": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["requested", "observed", "verification"],
+      "description": "P5 — observed identity or no identity. A model label nobody verified is worse than no label.",
+      "properties": {
+        "requested": {"type": "string"},
+        "observed": {
+          "type": ["string", "null"],
+          "description": "What the transcript proves ran. MUST be null unless verification is `observed` or `mismatch`. No driver may ever record the requested value here — that is the exact defect this field was split to prevent (handoff-invoke.sh:361-372 recorded the request under \"model\")."
+        },
+        "verification": {
+          "type": "string",
+          "enum": ["observed", "unverified", "mismatch"],
+          "description": "`observed`: the transcript names the model and it matches the request. `mismatch`: the transcript names a DIFFERENT model than requested — a loud condition, not a rounding error. `unverified`: no observation was available; the honest absence."
+        },
+        "source": {
+          "type": ["string", "null"],
+          "description": "How the observation was made, e.g. rollout_turn_context (codex, via resolve_codex_model) or agy_log_resolved_label. Named because agy's log labels and config slugs disagree in form and must be normalized before comparison (sample-ref0180)."
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"verification": {"const": "unverified"}}, "required": ["verification"]},
+          "then": {"properties": {"observed": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"verification": {"const": "observed"}}, "required": ["verification"]},
+          "then": {"properties": {"observed": {"type": "string"}}, "required": ["source"]}
+        },
+        {
+          "if": {"properties": {"verification": {"const": "mismatch"}}, "required": ["verification"]},
+          "then": {"properties": {"observed": {"type": "string"}}, "required": ["source"]}
+        }
+      ]
+    },
+    "usage": {"$ref": "#/$defs/usage"},
+    "fence": {"$ref": "https://peerrobots/schemas/fence.v1.json"},
+    "fence_basis": {
+      "type": "string",
+      "enum": ["applied", "refused_ceiling"],
+      "description": "MAJOR bump. Discriminates why `fence` is attached: `applied` = this Profile was actually granted and is (or was attempted to be) in force for this turn. `refused_ceiling` = the request was refused before any turn ran (turn 0, status refused); `fence` here is the ceiling that refused it, or the degenerate stand-in when that ceiling was itself incomplete — never a claim that this fence governed real work."
+    },
+    "limit_check": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["verdict"],
+      "description": "4.5.0. Present only when peer's own check of the seat's limits stopped the job (error.code limit_check_failed) or moved it to the kept copy, the last version that passed (warning kept_copy_used).",
+      "properties": {
+        "verdict": {"type": "string", "enum": ["fail", "cant_finish"], "description": "What the check of the installed version found: fail means a limit did not hold, cant_finish means the check could not be completed."},
+        "limit": {"type": "string", "enum": ["files", "writes", "network", "services", "environment", "programs"], "description": "The limit that did not hold or could not be checked. Absent when the problem was not about one limit."},
+        "installed_version": {"type": "string", "description": "The version that was checked. Absent when it was not known."},
+        "used_version": {"type": "string", "description": "The version of the kept copy that the job ran on. Absent when the job did not run."}
+      }
+    },
+    "fence_downgrade": {
+      "type": ["object", "null"],
+      "unevaluatedProperties": false,
+      "required": ["reason"],
+      "description": "4.4.0. Durable machine-readable cause for a post-run result fence weaker than its preflight grant. Gates must use reason, never warning wording.",
+      "properties": {
+        "reason": {"type": "string", "enum": ["binary_identity_changed", "company_policy"]},
+        "slats": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "unevaluatedProperties": false,
+            "required": ["slat", "preflight", "invoke"],
+            "properties": {
+              "slat": {"type": "string", "enum": ["fs", "ledger", "net", "services", "secrets"]},
+              "preflight": {"type": "string", "enum": ["enforced", "brokered", "honor"]},
+              "invoke": {"type": "string", "enum": ["enforced", "brokered", "honor"]}
+            }
+          }
+        }
+      }
+    },
+    "worktree_capture_sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$",
+      "description": "The hire lane branch's tip commit SHA after this turn's capture ran, whether or not capture created a new commit this round (4.3.0 widened this from only-a-fresh-commit). Delivery evidence, distinct from response.sha256, which names provider response bytes. Absent only when capture failed or never ran."
+    },
+    "diff_empty": {
+      "type": ["boolean", "null"],
+      "description": "4.3.0: whether worktree_capture_sha's tree is identical to the base it branched from — computed independently of diff_shape (effect_observation's live dirty-worktree residue counters), a different question. Null when no capture commit could be resolved at all."
+    },
+    "response": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["sha256", "store", "blob_path", "bytes"],
+      "description": "Content-addressed, never inline. The blob is the record; every strip, parse, and rendered view happens downstream of it. This is event schema 1.4.0's agent_response.data.capture discipline (sample-ref0229) lifted to the envelope, where it belongs. A turn that produced no retrievable response omits `response` entirely and MUST carry a non-success status with an error object.",
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "store": {"type": "string", "description": "Stable name of the blob-store root, for example `agents-blobs`; together with blob_path it resolves the archived response without ambient run context."},
+        "blob_path": {"type": "string", "description": "Path in the store using the stable content-addressed layout `<root>/sha256/<sha256>.raw`."},
+        "bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "vendor_log": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["sha256", "store", "blob_path", "bytes"],
+      "description": "4.4.0: redacted provider diagnostic retained for a non-successful turn before its scoped home is removed. It is diagnostic evidence, never a response.",
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "store": {"type": "string"},
+        "blob_path": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "error": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"type": "string", "description": "Stable machine token, e.g. seat_unavailable, fence_violation, quota_exhausted, envelope_absent. A request that exceeds the enforceable profile yields status `refused` with code `fence_violation`: a typed refusal, not prose."},
+        "message": {"type": "string"},
+        "retryable": {"type": "boolean"},
+        "provider_handle": {
+          "type": "string",
+          "description": "OPTIONAL, seat-neutral DEBUG handle a provider left behind around a failure — e.g. a claude session_id pre-minted on disk before the process died, a codex thread id, an agy conversation_id. Its EXISTENCE IS NOT PROOF OF USABILITY: nothing has verified this handle can be resumed. It is DISTINCT from `continuation.id`, which is a handle the system acts on (promote.go gates durability claims on it) — this field is diagnostic only. Do not merge the two: continuation.id is asserted capability, provider_handle is an unverified breadcrumb for a human or a future probe. No pattern constraint: the three seats' handle formats share nothing in common."
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "description": "sample-ref0211: optional, additive, backward-compatible — every envelope predating this field simply omits it. A non-fatal, caller-visible condition that does NOT change `status` (contrast `error`, which only ever accompanies a non-success status). First user: a seat reporting a real, non-empty success response while ALSO reporting that some OTHER in-turn tool action was denied — discarding the real response would be wrong, but a stderr-only notice with no field is unpinned and easy to lose.",
+      "items": {
+        "type": "object",
+        "unevaluatedProperties": false,
+        "required": ["code", "message"],
+        "properties": {
+          "code": {"type": "string", "description": "Stable machine token, mirroring error.code, e.g. provider_partial_denial."},
+          "message": {"type": "string"}
+        }
+      }
+    },
+    "started_at": {"type": "string", "format": "date-time"},
+    "ended_at": {"type": "string", "format": "date-time"}
+  },
+  "allOf": [
+    {
+      "$comment": "Any non-success status must say why. Fail loud, degrade declared (P6) — the failure paths are exactly where the old scripts fell back to `|| true` and reported nothing.",
+      "if": {
+        "properties": {"status": {"not": {"const": "success"}}},
+        "required": ["status"]
+      },
+      "then": {"required": ["error"]}
+    },
+    {
+      "$comment": "A successful turn produced output, and the output is addressed by hash. Without this, `success` with no response would be indistinguishable from a seat that returned nothing — the 'empty panel is not a result' case already gated for.",
+      "if": {
+        "properties": {"status": {"const": "success"}},
+        "required": ["status"]
+      },
+      "then": {"required": ["response"]}
+    },
+    {
+      "$comment": "kind is a token-namespace/provenance label (sample-ref0080, A3): the session-tier driver (harness) is the only emitter of the session/none tokens today, so a session-tier row's continuation kind is restricted to those two values. This is NOT a claim about re-entry scope — that lives in continuation.scope below, driver-asserted and independent of driver_tier.",
+      "if": {
+        "properties": {"driver_tier": {"const": "session"}},
+        "required": ["driver_tier"]
+      },
+      "then": {
+        "properties": {
+          "continuation": {
+            "properties": {"kind": {"enum": ["session", "none"]}}
+          }
+        }
+      }
+    },
+    {
+      "$comment": "fence_basis=refused_ceiling is by construction a turn-0 preflight refusal (contracts §6.1 step 3 precedes the registry write); the converse does NOT hold, since a seat's own safety refusal after a turn ran under an applied fence is also status=refused with fence_basis=applied.",
+      "if": {
+        "properties": {"fence_basis": {"const": "refused_ceiling"}},
+        "required": ["fence_basis"]
+      },
+      "then": {"properties": {"status": {"const": "refused"}}, "required": ["status"]}
+    },
+    {
+      "$comment": "Same discriminator, the turn axis: refused_ceiling never reached a provider, so turn is always 0.",
+      "if": {
+        "properties": {"fence_basis": {"const": "refused_ceiling"}},
+        "required": ["fence_basis"]
+      },
+      "then": {"properties": {"turn": {"const": 0}}, "required": ["turn"]}
+    },
+    {
+      "$comment": "Any fence slat mode of `unknown` (fence.v1's own description: 'no run occurred to determine a mode') implies the degenerate refusal profile, never the reverse — an applied fence may legitimately leave later slats undetermined without every slat being unknown.",
+      "if": {
+        "properties": {
+          "fence": {
+            "anyOf": [
+              {"properties": {"fs": {"properties": {"mode": {"const": "unknown"}}}}},
+              {"properties": {"ledger": {"properties": {"mode": {"const": "unknown"}}}}},
+              {"properties": {"net": {"properties": {"mode": {"const": "unknown"}}}}},
+              {"properties": {"services": {"properties": {"mode": {"const": "unknown"}}}}},
+              {"properties": {"secrets": {"properties": {"mode": {"const": "unknown"}}}}}
+            ]
+          }
+        },
+        "required": ["fence"]
+      },
+      "then": {"properties": {"fence_basis": {"const": "refused_ceiling"}}, "required": ["fence_basis"]}
+    }
+  ],
+  "$defs": {
+    "continuation": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["kind", "id", "scope"],
+      "description": "The handle by which this engagement can be re-entered, and what its scope is. Every engagement persists one — bounded ones included — because that is what makes `promote` possible on hot context (greenfield §3). A completed turn with no usable handle is represented as `kind: none`, which is exactly what makes it distinguishable from a not-yet-known handle: a non-`none` kind never carries a null ID. Pre-first-turn rows also use `none` and are upgraded on backfill. sample-ref0080 (OWNER DECISION, A3): `kind` and `scope` are orthogonal. `kind` is pure token-namespace/provenance (which seat's transport minted this id) and carries NO capability claim. `scope` is the capability claim, DRIVER-ASSERTED from measured re-entry behavior, never derived from `driver_tier` — tier is an observation-channel label (who owns the process lifecycle), not a capability statement.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["thread", "conversation", "session", "none"],
+          "description": "thread = codex thread id. conversation = agy conversation_id. session = a Claude session id (used by both the tier-1 claude driver's `claude --resume` handle and, aspirationally, a future tier-2 harness handle). none = no handle; the engagement cannot be re-entered at all. Pure token-namespace as of 3.0.0 (sample-ref0080) — it does NOT encode who may re-enter the engagement; see `scope` for that."
+        },
+        "id": {
+          "type": ["string", "null"],
+          "description": "Null exactly when kind is `none`. A concrete continuation kind always carries its string identifier; neither seat's identifier is trusted until it is backfilled after the turn completes."
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["any_session", "owning_session", "none"],
+          "description": "sample-ref0080 (OWNER DECISION), MAJOR bump. The re-entry capability this handle has actually PROVEN, asserted by the driver that measured it — never inferred from driver_tier or from kind. any_session = re-enterable from any session (codex `exec resume`, agy conversation resume, and the tier-1 claude `claude --resume` handle — all live-verified, same basis). owning_session = re-enterable only from the session that minted it (a future harness handle whose scope is proven, not yet shipped). none = no usable handle; always paired with kind:none. Tenure follows the continuation's proven scope (contracts §2.2.1): only an any_session-scoped continuation may ever be promoted to tenure resumable."
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "none"}}, "required": ["kind"]},
+          "then": {"properties": {"id": {"type": "null"}, "scope": {"const": "none"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"not": {"const": "none"}}}, "required": ["kind"]},
+          "then": {"properties": {"id": {"type": "string"}}}
+        },
+        {
+          "$comment": "The other half of kind:none <=> scope:none (sample-ref0080 OWNER DECISION amendment 1: this is the ONLY kind<->scope coupling kept — both proposed tier=>scope conditionals were dropped as rebuilding the tier-welded-to-capability defect this bead exists to remove).",
+          "if": {"properties": {"scope": {"const": "none"}}, "required": ["scope"]},
+          "then": {"properties": {"kind": {"const": "none"}}}
+        }
+      ]
+    },
+    "usage": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["availability", "billing"],
+      "description": "From the provider's own usage object — codex `--json` final turn.completed.usage, agy's `usage` envelope field, or Copilot's terminal usage report. Never the blended human-mode figure, which excludes cached input and cannot support real pricing. Availability preserves the distinction between reported counters, a provider that did not report them, and a failed capture. provider_billed retains a provider-native billed unit separately from token diagnostics. billing/charged_micros/list_equivalent_micros/list_basis replace the single, per-seat-ambiguous cost_micros field a pre-4.0.0 envelope carried.",
+      "properties": {
+        "availability": {"type": "string", "enum": ["reported", "unreported", "capture_failed"], "description": "reported = provider usage was captured; unreported = provider supplied no usable counters; capture_failed = an expected usage capture could not be completed."},
+        "input": {"type": ["integer", "null"], "minimum": 0},
+        "output": {"type": ["integer", "null"], "minimum": 0},
+        "thinking": {"type": ["integer", "null"], "minimum": 0},
+        "cache_read": {"type": ["integer", "null"], "minimum": 0},
+        "cache_write": {"type": ["integer", "null"], "minimum": 0},
+        "provider_billed": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/provider_billed"}]},
+        "billing": {"$ref": "#/$defs/billing"},
+        "charged_micros": {"type": ["integer", "null"], "minimum": 0, "description": "Money actually charged, in USD micros. 0 ONLY when billing.mode is subscription and that mode was OBSERVED (never assumed); null whenever the actual charge is not known. NEVER derived from list_equivalent_micros — a list-price figure is not a bill."},
+        "list_equivalent_micros": {"type": ["integer", "null"], "minimum": 0, "description": "What this usage would cost priced at list, independent of what (if anything) was actually charged. Present whenever a list-price figure is known; null when there is no basis to price it. list_basis is non-null exactly when this is."},
+        "list_basis": {
+          "anyOf": [
+            {"type": "null"},
+            {"const": "provider_reported"},
+            {"type": "string", "pattern": "^pricebook@.+$"}
+          ],
+          "description": "provider_reported = the provider itself supplied this figure (e.g. claude's total_cost_usd, which Anthropic documents as a list-price estimate even under subscription auth). pricebook@<id> = peer's own built-in rate table priced it from token counts, at the given table id, at READ time — never written by a driver. Null exactly when list_equivalent_micros is null."
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"availability": {"const": "reported"}}, "required": ["availability"]},
+          "then": {
+            "required": ["input", "output"],
+            "properties": {
+              "input": {"type": "integer"},
+              "output": {"type": "integer"}
+            }
+          },
+          "else": {
+            "required": ["input", "output", "thinking", "cache_read", "cache_write", "charged_micros", "list_equivalent_micros", "list_basis"],
+            "properties": {
+              "input": {"type": "null"},
+              "output": {"type": "null"},
+              "thinking": {"type": "null"},
+              "cache_read": {"type": "null"},
+              "cache_write": {"type": "null"},
+              "charged_micros": {"type": "null"},
+              "list_equivalent_micros": {"type": "null"},
+              "list_basis": {"type": "null"}
+            }
+          }
+        },
+        {
+          "$comment": "charged_micros can equal 0 only on the strength of an OBSERVED subscription — never as a stand-in for \"unknown\", and never derived from list_equivalent_micros.",
+          "if": {"properties": {"charged_micros": {"const": 0}}, "required": ["charged_micros"]},
+          "then": {"properties": {"billing": {"properties": {"mode": {"const": "subscription"}}}}}
+        },
+        {
+          "if": {"properties": {"list_equivalent_micros": {"type": "null"}}, "required": ["list_equivalent_micros"]},
+          "then": {"properties": {"list_basis": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"list_equivalent_micros": {"type": "integer"}}, "required": ["list_equivalent_micros"]},
+          "then": {"properties": {"list_basis": {"not": {"type": "null"}}}, "required": ["list_basis"]}
+        }
+      ]
+    },
+    "billing": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["mode", "evidence", "observed"],
+      "description": "Which billing model one call ran under, as OBSERVED from a boundary signal — never assumed from a seat's typical auth posture. mode unknown is the honest default whenever no boundary signal was available; it is never represented by an absent field.",
+      "properties": {
+        "mode": {"type": "string", "enum": ["subscription", "metered_api", "credits", "unknown"]},
+        "evidence": {"type": "string", "enum": ["init_api_key_source", "auth_status", "env_allowlist", "usage_report", "none"], "description": "Which signal mode was read from. none pairs with mode unknown."},
+        "observed": {"type": "string", "description": "The raw signal string this was read from, e.g. \"apiKeySource=none\". Empty when evidence is none."}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"evidence": {"const": "none"}}, "required": ["evidence"]},
+          "then": {"properties": {"mode": {"const": "unknown"}}}
+        }
+      ]
+    },
+    "provider_billed": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["unit", "nano_amount", "status", "premium_request_cost"],
+      "description": "A provider-native billed unit. nano_amount is always an integer nano AI-credit counter; premium_request_cost retains Copilot's potentially fractional legacy premium-request multiplier and is never converted into USD.",
+      "properties": {
+        "unit": {"type": "string", "enum": ["ai_credit", "premium_request"]},
+        "nano_amount": {"type": "integer", "minimum": 0},
+        "status": {"type": "string", "enum": ["complete", "partial", "unavailable"]},
+        "premium_request_cost": {"type": ["number", "null"], "minimum": 0}
+      }
+    }
+  }
+}

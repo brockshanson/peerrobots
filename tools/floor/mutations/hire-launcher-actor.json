@@ -1,0 +1,237 @@
+[
+  {
+    "label": "bd create must carry the launcher's --actor; without it the created issue is attributed to whatever identity bd falls back to, normally the operator.",
+    "file": "internal/peer/bead/bead.go",
+    "find": "r.run(ctx, \"create\", \"--actor\", actor, \"--title=\"+title",
+    "replace": "r.run(ctx, \"create\", \"--title=\"+title",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/actor_test.go",
+      "internal/peer/bead/bound_test.go",
+      "internal/peer/bead/bound_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestCLIRunnerPassesActorOnEveryHireWrite"
+    ]
+  },
+  {
+    "label": "a bare actor equal to the operator's own tracker identity must be refused, or the ledger cannot tell the hire's writes from the operator's.",
+    "file": "internal/peer/bead/actor.go",
+    "find": "\t\tif o = strings.TrimSpace(o); o != \"\" && strings.EqualFold(o, actor) {",
+    "replace": "\t\tif o = strings.TrimSpace(o); false && strings.EqualFold(o, actor) { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/actor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestResolveActor"
+    ]
+  },
+  {
+    "label": "a hire row must record the launcher actor so later writes reuse it.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\treturn \"\"\n\t}\n\treturn opts.BeadActor\n}",
+    "replace": "\t\treturn \"\"\n\t}\n\treturn \"\" // MUTATION\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_actor_test.go",
+      "internal/peer/engage/hire_parent_test.go",
+      "internal/peer/engage/hire_planned_test.go",
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestMintHireRecordsTheLauncherActor"
+    ]
+  },
+  {
+    "label": "the planned (MCP) hire must refuse before any tracker write when no launcher actor was given.",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "\tif opts.BeadActor == \"\" {\n\t\treturn nil, hireauth.Refuse(bead.ActorRequiredCode)\n\t}",
+    "replace": "\tif false { // MUTATION\n\t\treturn nil, hireauth.Refuse(bead.ActorRequiredCode)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedHireRefusesWithoutLauncherActor"
+    ]
+  },
+  {
+    "label": "finish, kill and redispatch must reuse the actor the hire was minted under, not a later caller's.",
+    "file": "cmd/peer/hire_actor.go",
+    "find": "\t\tif row.BeadActor != \"\" {",
+    "replace": "\tif false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_actor_test.go",
+      "cmd/peer/detach_cmd_test.go",
+      "cmd/peer/hire_authority_test.go",
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResolveHireActor"
+    ]
+  },
+  {
+    "label": "peer receipt must print the actor the hire's tracker writes carried.",
+    "file": "cmd/peer/receipt_cmd.go",
+    "find": "\t\treceipt.BeadActor = snap.Row.BeadActor\n",
+    "replace": "\t\t_ = snap.Row.BeadActor // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_actor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReceiptPrintsTheHireActor"
+    ]
+  },
+  {
+    "label": "the receipt's bead_actor is classified invariant; reclassifying it must trip the allowlist.",
+    "file": "internal/peer/bridge/receipt.go",
+    "find": "`json:\"bead_actor,omitempty\" equivalence:\"invariant\"`",
+    "replace": "`json:\"bead_actor,omitempty\" equivalence:\"host-variant\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bridge/equivalence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bridge.TestReflectedEquivalenceAllowlist"
+    ]
+  },
+  {
+    "label": "the row schema version must move with additive ledger provenance and base_commit custody.",
+    "file": "internal/peer/registry/registry.go",
+    "find": "const SchemaVersion = \"3.12.0\"",
+    "replace": "const SchemaVersion = \"3.9.0\" // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/redispatch_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestSaveLoad_RedispatchOf_RoundTrips"
+    ]
+  },
+  {
+    "label": "peer hire's token classifier must know --actor takes a value, or the flag is refused as unknown before it is parsed.",
+    "file": "cmd/peer/ask_json.go",
+    "find": "\"--voices\", \"--parent\", \"--actor\"}",
+    "replace": "\"--voices\", \"--parent\"}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_actor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireTokenClassifierAcceptsActor"
+    ]
+  },
+  {
+    "label": "a hire that no copy finished has no winner.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "return Decision{}, ErrNoneFinished",
+    "replace": "return Decision{Source: \"no-success-fallback\"}, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/gate_test.go",
+      "internal/peer/engage/hire_test.go",
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestPick_ZeroSuccessesSkipsJudge_G3",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_EveryCopyFailedNamesNoWinner",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3FinishUsesReservedJudgeAndCheapShortcuts"
+    ]
+  },
+  {
+    "label": "peer result must say why when no copy of a hire finished.",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "row); none {",
+    "replace": "row); false && none {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_StatusSaysWhenEveryCopyFailed"
+    ]
+  },
+  {
+    "label": "releasing a bead must not take it from someone who claimed it since.",
+    "file": "internal/peer/bead/bead.go",
+    "find": "if holder != actor {",
+    "replace": "if false && holder != actor {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/actor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestReleaseLeavesABeadThatSomeoneElseHolds"
+    ]
+  },
+  {
+    "label": "a release must use flags that bd has.",
+    "file": "internal/peer/bead/bead.go",
+    "find": "\"--status\", \"open\", \"--assignee\", \"\"",
+    "replace": "\"--unclaim\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/actor_test.go",
+      "internal/peer/bead/bound_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestCLIRunnerPassesActorOnEveryHireWrite",
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundLedgerRoutingEnvironment"
+    ]
+  },
+  {
+    "label": "a seat's comment must not reach bd as a flag: --file would copy a file the seat can't read.",
+    "file": "internal/peer/bead/bead.go",
+    "find": "\"comments\", \"add\", \"--\", beadID",
+    "replace": "\"comments\", \"add\", beadID",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/actor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestACommentIsNeverReadAsAFlag"
+    ]
+  },
+  {
+    "label": "a bead id that is a flag must be refused before bd starts.",
+    "file": "internal/peer/bead/bead.go",
+    "find": "strings.HasPrefix(id, \"-\") || r.bound",
+    "replace": "r.bound",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/actor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestABeadIDThatIsAFlagNeverReachesBd"
+    ]
+  },
+  {
+    "label": "a conversation id that is a flag must not reach a seat.",
+    "file": "internal/peer/registry/registry.go",
+    "find": " && !strings.HasPrefix(*c.ID, \"-\")",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_RefusesAConversationIDThatIsAFlag"
+    ]
+  },
+  {
+    "label": "a base ref that is a flag must not count as a commit.",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\"rev-parse\", \"--verify\", \"--end-of-options\", ref+",
+    "replace": "\"rev-parse\", ref+",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestBase_ARefThatIsAFlagIsRefused"
+    ]
+  }
+]

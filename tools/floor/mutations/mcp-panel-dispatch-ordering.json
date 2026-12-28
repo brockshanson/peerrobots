@@ -1,0 +1,132 @@
+[
+  {
+    "label": "peer_result's panel-shape dispatch must run strictly after the generic CLI-error guard, never before it -- otherwise a non-zero `peer result` exit that still printed panel-shaped JSON on stdout reads back as MCP success.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\tmetadataOnlyRecordedResult := toolName == peerResultTool.Name && hasArg(args, \"--metadata-only\") && recordedResult(structured, err)\n\tfindingsResult := toolName == peerResultTool.Name && hasArg(args, \"--findings\") && decodeErr == nil && structured[\"schema\"] == findings.Schema\n\tif err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {\n\t\treturn errorResult(cliFailureText(toolName, args, structured, diag, err))\n\t}\n\tif decodeErr != nil {\n\t\treturn errorResult(fmt.Sprintf(\"%s: peer %s returned invalid JSON: %v\", toolName, args[0], decodeErr))\n\t}\n",
+    "replace": "\tif toolName == peerResultTool.Name { // MUTATION: panel dispatch runs before the error guard and drops the err check entirely\n\t\tif parent, ok := structured[\"parent_engagement_id\"].(string); ok && parent != \"\" {\n\t\t\treturn panelResult(s, structured, false)\n\t\t}\n\t}\n\tmetadataOnlyRecordedResult := toolName == peerResultTool.Name && hasArg(args, \"--metadata-only\") && recordedResult(structured, err)\n\tfindingsResult := toolName == peerResultTool.Name && hasArg(args, \"--findings\") && decodeErr == nil && structured[\"schema\"] == findings.Schema\n\tif err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {\n\t\treturn errorResult(cliFailureText(toolName, args, structured, diag, err))\n\t}\n\tif decodeErr != nil {\n\t\treturn errorResult(fmt.Sprintf(\"%s: peer %s returned invalid JSON: %v\", toolName, args[0], decodeErr))\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPanelShapedResultWithNonZeroExitStaysAnError"
+    ]
+  },
+  {
+    "label": "a panel must never answer a findings or metadata_only read, which may exit non-zero on purpose",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "toolName == peerResultTool.Name && !hasArg(args, \"--findings\") && !hasArg(args, \"--metadata-only\") && decodeErr",
+    "replace": "toolName == peerResultTool.Name && decodeErr",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestASavedPanelIsShownWhateverItsVoicesDid"
+    ]
+  },
+  {
+    "label": "peer_result shows a panel that is running or failed",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "[]int{0, exitCLIRefused, exitCLIProviderFailed, exitAskWaitTimeout}",
+    "replace": "[]int{0}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestASavedPanelIsShownWhateverItsVoicesDid"
+    ]
+  },
+  {
+    "label": "one cancelled ask stops the usage summary",
+    "file": "internal/peer/ledger/ledger.go",
+    "find": ", envelope.StatusCancelled:",
+    "replace": ":",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_formats_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSavedPanelsOpenByIDAndEveryReplyKeepsItsFormat"
+    ]
+  },
+  {
+    "label": "a status with a measured diff breaks its published format",
+    "file": "schemas/peer-status.v1.json",
+    "find": "        \"diff_basis\": {",
+    "replace": "        \"diff_base\": {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/schema_drift_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPeerStatusSchema_FreshnessKeysMatchGoType"
+    ]
+  },
+  {
+    "label": "a panel with a cancelled voice breaks its published format",
+    "file": "schemas/peer-result.v1.json",
+    "find": "        \"truncated\",\n        \"cancelled\"\n",
+    "replace": "        \"truncated\"\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_formats_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSavedPanelsOpenByIDAndEveryReplyKeepsItsFormat"
+    ]
+  },
+  {
+    "label": "a refusal code is missing from the published format",
+    "file": "schemas/peer-ask-output.v1.json",
+    "find": "                \"folder_untrusted\",\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_formats_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublishedFormatsNameEveryErrorCode"
+    ]
+  },
+  {
+    "label": "an answer whose usage has no counts breaks its published format",
+    "file": "schemas/peer-result.v1.json",
+    "find": "      \"$ref\": \"#/$defs/reply_usage\"",
+    "replace": "      \"$ref\": \"https://peerrobots/schemas/envelope.v1.json#/$defs/usage\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_formats_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSavedPanelsOpenByIDAndEveryReplyKeepsItsFormat"
+    ]
+  },
+  {
+    "label": "a code that a seat's failed start sends is missing from the published format",
+    "file": "schemas/peer-ask-output.v1.json",
+    "find": "                \"session_not_kept\",\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_formats_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublishedFormatsNameEveryErrorCode"
+    ]
+  },
+  {
+    "label": "a refusal of peer hire land is missing from its published format",
+    "file": "schemas/peer-hire-land.v1.json",
+    "find": "                    \"envelope_unreadable\",\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_formats_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublishedFormatsNameEveryErrorCode"
+    ]
+  }
+]

@@ -1,0 +1,359 @@
+[
+  {
+    "label": "agy does not start when this Mac does not hold the rules",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "\tif err := checkJobRules(ctx, sandboxExec, os.TempDir(), want.sites, want.plain); err != nil {",
+    "replace": "\tif err := checkJobRules(ctx, sandboxExec, os.TempDir(), want.sites, want.plain); err != nil && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobDoesNotStartWhenTheFenceRulesFail"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "agy's own shell sandbox is off, because it cannot start inside peer's",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "return a == \"--sandbox\"",
+    "replace": "return false /* MUTATION */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobRunsInsidePeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "only a hire uses the job fence",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "\tif d.jobFence {\n\t\targs",
+    "replace": "\tif !d.jobFence { // MUTATION\n\t\targs",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobRunsInsidePeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "hidden places are denied inside the job fence",
+    "file": "internal/peer/driver/outerfence/jobfence.go",
+    "find": "\t\t\tcontinue\n\t\t}\n\t\trule(\"deny file-read-data file-write*\", \"subpath\", path)",
+    "replace": "\t\t\tcontinue\n\t\t}\n\t\t// MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestJobRulesHoldOnThisMac"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a command cannot reach the proxy",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "  (require-all (remote ip (param \"PROXY\")) (process-path (param \"PROGRAM\"))))",
+    "replace": "  (remote ip (param \"PROXY\")))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestJobRulesHoldOnThisMac"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a command cannot start agy",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "(deny process-exec* (literal (param \"PROGRAM\")))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestJobRulesHoldOnThisMac"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a command cannot read files outside its folders",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "\n(deny file-read-data)\n",
+    "replace": "\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestJobRulesHoldOnThisMac"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "modules come from the starting commit, never from an edited go.sum",
+    "file": "internal/peer/driver/jobplaces/jobplaces.go",
+    "find": "git(\"cat-file\", \"blob\", commit+\":\"+file)",
+    "replace": "git(\"cat-file\", \"blob\", \"HEAD:\"+file)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/jobplaces_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestAJobReadsOnlyTheModulesItsStartingCommitLists"
+    ]
+  },
+  {
+    "label": "a go.sum line cannot point outside the module cache",
+    "file": "internal/peer/driver/jobplaces/jobplaces.go",
+    "find": "!filepath.IsLocal(module) || ",
+    "replace": "/* MUTATION */ ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/jobplaces_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestAJobReadsOnlyTheModulesItsStartingCommitLists"
+    ]
+  },
+  {
+    "label": "a command cannot ask macOS for other programs' command lines",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "  (global-name \"com.apple.sysmond\")\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestCommandsInAJobCanBuildGoAndReachNothingElse"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a hire without a read limit runs in peer's own fence",
+    "file": "internal/peer/driver/gemini/websearch.go",
+    "find": "\td.jobFence = d.plainJob\n",
+    "replace": "\td.jobFence = false\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go",
+      "internal/peer/driver/gemini/real_agy_programs_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPlainHireRunsInsidePeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a read limit turns the wider reads off",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "d.jobFence, d.plainJob = d.CanLimitJobReads(), false",
+    "replace": "d.jobFence = d.CanLimitJobReads()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPlainHireRunsInsidePeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "named sites still need a read limit",
+    "file": "internal/peer/driver/gemini/sites.go",
+    "find": "!d.walled() && !d.agyLimit || d.plainJob",
+    "replace": "!d.walled() && !d.agyLimit",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPlainHireRunsInsidePeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "only agy's program gets its open network",
+    "file": "internal/peer/driver/outerfence/jobfence.go",
+    "find": "(allow network-outbound (process-path (param \\\"PROGRAM\\\")))",
+    "replace": "(allow network-outbound)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPlainHireRunsInsidePeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a plain hire keeps the system folders it could read before",
+    "file": "internal/peer/driver/outerfence/jobfence.go",
+    "find": "range plainJobReads",
+    "replace": "range plainJobReads[:0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPlainHireRunsInsidePeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a plain hire can listen on localhost as before",
+    "file": "internal/peer/driver/outerfence/jobfence.go",
+    "find": "(allow network-bind network-inbound (local ip \\\"localhost:*\\\"))",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPlainHireRunsInsidePeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "agy can save a renewed sign-in",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "    (subpath (param \"KEYCHAINS\"))\n    (process-path \"/usr/bin/security\")",
+    "replace": "    (subpath (param \"KEYCHAINS\"))\n    (process-path \"/usr/bin/false\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestOnlyAgyCanSaveARenewedSignIn"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a plain Mac hire is built with peer's own fence",
+    "file": "internal/peer/askseat/askseat.go",
+    "find": "WorkspaceWrite: true, OwnFence: true,",
+    "replace": "WorkspaceWrite: true, OwnFence: false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askseat/askseat_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askseat.TestAGeminiHireOnMacStartsInPeersOwnFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "mktemp must use the job's own temporary folder: dirhelper alone still names the shared one",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "  (global-name \"com.apple.bsd.dirhelper\")\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestCommandsInAJobCanBuildGoAndReachNothingElse"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "mktemp must use the job's own temporary folder: the membership service alone still names the shared one",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "\n  (global-name \"com.apple.system.opendirectoryd.membership\"))\n",
+    "replace": ")\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestCommandsInAJobCanBuildGoAndReachNothingElse"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "clang and Swift keep their module cache in the job's own folder",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": ", name + \"=\" + dir}\n",
+    "replace": "}\n\t\t_, _ = name, dir // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/sites_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgysShellGetsPeersProxyAndNoOther"
+    ]
+  },
+  {
+    "label": "a Mac job opens an Xcode kept outside its usual place",
+    "file": "internal/peer/driver/jobplaces/jobplaces.go",
+    "find": "xcode := selectedXcode(xcodeLink); xcode != \"\"",
+    "replace": "xcode := selectedXcode(xcodeLink); xcode == \"never\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/jobplaces_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestAMacJobOpensTheSelectedXcode"
+    ]
+  },
+  {
+    "label": "a Gemini job on a Mac opens the install folders of go, node and python3",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "range jobplaces.Tools(d.cfg.Getenv, \"darwin\")",
+    "replace": "range []string(nil)",
+    "runner": "go",
+    "goos": [
+      "darwin"
+    ],
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobUsesProgramsAVersionManagerInstalled"
+    ]
+  }
+]

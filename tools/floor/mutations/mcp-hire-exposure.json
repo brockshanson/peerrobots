@@ -1,0 +1,67 @@
+[
+  {
+    "label": "M6 no-envelope result retains secure row only",
+    "file": "internal/peer/resultread/page.go",
+    "find": "return nil, unavailableMetadata(snap, fmt.Errorf(\"no envelope captured yet\"))",
+    "replace": "return nil, fmt.Errorf(\"no envelope captured yet\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/hire_history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestM6UnavailableResultRetainsSecureAdmission"
+    ]
+  },
+  {
+    "label": "M6 entire absent envelope root retains known custody",
+    "file": "internal/peer/resultread/page.go",
+    "find": "turns, err := r.secureTurns(id)\n\tif err != nil {\n\t\treturn nil, unavailableMetadata(snap, err)",
+    "replace": "turns, err := r.secureTurns(id)\n\tif err != nil {\n\t\treturn nil, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/root_missing_envelope_root_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestRootMissingEnvelopeRootRetainsCanonicalCustody"
+    ]
+  },
+  {
+    "label": "M6 private execution family mismatch refuses projection",
+    "file": "internal/peer/registry/admission_family.go",
+    "find": " || pa.Execution != ca.Execution",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/admission_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestM6AdmissionFamilyFullBinding"
+    ]
+  },
+  {
+    "label": "M6 every public admission source affects equality",
+    "file": "internal/peer/status/hire_admission.go",
+    "find": "put(\"hire_admission_source\", a.Source)",
+    "replace": "put(\"hire_admission_source\", \"\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hire_admission_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestM6EveryPublicAdmissionFieldIsVersionMaterial"
+    ]
+  },
+  {
+    "label": "M6 public schema rejects fabricated unit and mode relationships",
+    "file": "schemas/peer-status.v1.json",
+    "find": "{\"const\": 1}, \"judge_slot_reserved\": {\"const\": false}",
+    "replace": "{\"const\": 5}, \"judge_slot_reserved\": {\"const\": false}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hire_admission_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestM6SchemaTiesTheModeUnitsAndJudgeTogether"
+    ]
+  }
+]

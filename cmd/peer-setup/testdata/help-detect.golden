@@ -1,0 +1,12 @@
+usage: peer-setup detect [--probe] [--json]
+
+Report this machine's platform, peer runtime, Go toolchain, and host
+surfaces with their installed peer bridges. Changes nothing.
+
+Without --probe no host CLI is run, and its version and plugin registration
+show as "not probed". --probe runs each host's own --version and plugin-list
+commands, which may write their own files and reach the network.
+
+  --probe             also run installed host CLIs for their version
+                      and plugin registration
+  --json              machine-readable detection

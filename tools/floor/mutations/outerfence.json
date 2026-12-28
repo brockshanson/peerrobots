@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the embedded outer Seatbelt profile must prove the pre-extraction golden bytes. Returning any other digest would let the Copilot wrapper claim a profile whose filesystem boundary was never reviewed.",
+    "file": "internal/peer/driver/outerfence/darwin.go",
+    "find": "func DarwinProfileSHA256() string { return darwinProfileSHA256 }",
+    "replace": "func DarwinProfileSHA256() string { return \"\" } // MUTATION: embedded profile no longer proves its golden bytes",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/outerfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestDarwinProfileRenderingMatchesGeminiGolden"
+    ]
+  }
+]

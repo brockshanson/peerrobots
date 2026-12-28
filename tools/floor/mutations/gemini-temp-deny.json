@@ -1,0 +1,106 @@
+[
+  {
+    "label": "the scoped settings stop carrying the darwin temp-dir deny rules, so agy 1.5.19's shell sandbox writes /private/tmp and the user temp dir again.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "Deny: deny}",
+    "replace": "Deny: deny[:0] /* MUTATION */}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestScopedHomeWritesTheTempDenyRules"
+    ]
+  },
+  {
+    "label": "the deny list leaves out the per-user temp dir, the default darwin $TMPDIR the seat's shell would otherwise write.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tdirs = append(dirs, darwinUserTempDirs()...)\n",
+    "replace": "\t// MUTATION: user temp dir dropped\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestShellTempDenyRules_DarwinCoversEveryHostTempDir"
+    ]
+  },
+  {
+    "label": "verifyFence stops comparing permissions.deny, so a settings file that lost a temp rule between write and spawn still reads verified.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif !slices.Equal(got.Permissions.Deny, want.Permissions.Deny) {\n",
+    "replace": "\tif false { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestVerifyFence_RefusesDriftedTempDenyRules"
+    ]
+  },
+  {
+    "label": "verifyFence accepts a darwin engagement whose deny list was never built, comparing empty to empty.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif tmpdirPlatform == \"darwin\" && !slices.ContainsFunc(want.Permissions.Deny, func(rule string) bool { return strings.HasPrefix(rule, \"write_file(\") }) {\n",
+    "replace": "\tif false { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestVerifyFence_RefusesDriftedTempDenyRules"
+    ]
+  },
+  {
+    "label": "hire's worktree TMPDIR goes back to Linux-only, leaving darwin's shell pointed at a temp dir the deny rules make unusable.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "func (s *scopedHome) setLinuxTmpDir(goos string) error {\n\tif goos != \"linux\" && goos != \"darwin\" {\n",
+    "replace": "func (s *scopedHome) setLinuxTmpDir(goos string) error {\n\tif goos != \"linux\" { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSetLinuxTmpDir"
+    ]
+  },
+  {
+    "label": "verifyFence stops degrading a darwin engagement whose worktree sits under a temp dir, so the claim reads enforced while that dir is left undenied for the shell.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif _, omitted := shellTempDenyRulesFn(tmpdirPlatform, addDir); len(omitted) > 0 {\n",
+    "replace": "\tif _, omitted := shellTempDenyRulesFn(tmpdirPlatform, addDir); len(omitted) < 0 { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestVerifyFence_WorktreeUnderTempDirIsUnverified"
+    ]
+  },
+  {
+    "label": "the deny list keeps the temp dir that holds the worktree, so agy's tool layer denies write_to_file in the worktree itself.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tif dirContainsAny(d, ws) {\n",
+    "replace": "\t\tif false && dirContainsAny(d, ws) { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestShellTempDenyRules_OmitsTheDirHoldingTheWorkspace"
+    ]
+  },
+  {
+    "label": "containment becomes a bare string prefix, so /private/tmpfoo reads as under /private/tmp and a real deny is dropped.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "strings.HasPrefix(p, dir+\"/\")",
+    "replace": "strings.HasPrefix(p, dir) /* MUTATION */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestShellTempDenyRules_OmitsTheDirHoldingTheWorkspace"
+    ]
+  }
+]

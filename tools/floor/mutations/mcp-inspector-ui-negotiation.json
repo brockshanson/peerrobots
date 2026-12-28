@@ -1,0 +1,93 @@
+[
+  {
+    "label": "the ui extension is declared only by an experimental server",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "\tif s.experimental() {\n\t\tcaps[\"extensions\"]",
+    "replace": "\tif true {\n\t\tcaps[\"extensions\"]",
+    "specs": [
+      "internal/peer/mcpserver/inspector_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInspectorIsHiddenByDefault"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "inspector tools are listed only by an experimental server",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "\tif !s.experimental() {\n\t\treturn nil\n\t}\n\tinspect := peerInspectTool",
+    "replace": "\tinspect := peerInspectTool",
+    "specs": [
+      "internal/peer/mcpserver/inspector_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInspectorIsHiddenByDefault"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "Apps negotiation is ignored on a default server",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "\tif !s.experimental() {\n\t\treturn false\n\t}\n\tif era != eraModern {",
+    "replace": "\tif era != eraModern {",
+    "specs": [
+      "internal/peer/mcpserver/inspector_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInspectorIsHiddenByDefault"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "the inspector callback needs negotiated Apps",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "\tif !apps {\n\t\treturn nil, &rpcError{Code: -32602, Message: \"inspector callback requires",
+    "replace": "\tif false {\n\t\treturn nil, &rpcError{Code: -32602, Message: \"inspector callback requires",
+    "specs": [
+      "internal/peer/mcpserver/inspector_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInspectorWithoutAppsIsTextOnly"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "the inspector callback reads only status or result",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "\treturn nil, errors.New(\"only status or result reads are allowed\")",
+    "replace": "\treturn []string{a.Operation, \"--json\", a.ID}, nil",
+    "specs": [
+      "internal/peer/mcpserver/inspector_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInspectorWithAppsReadsOnlyStatusAndResultObjects"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "the view keeps a page's byte bounds from the CLI result object",
+    "file": "internal/peer/mcpinspector/view.html",
+    "find": "r.response={sha256:q.sha256,bytes:p.total_bytes,digest_verified:c.digest_verified,offset:p.offset,end_offset:p.end_offset};",
+    "replace": "r.response={sha256:q.sha256,bytes:p.total_bytes,digest_verified:c.digest_verified,offset:0,end_offset:p.end_offset};",
+    "specs": [
+      "internal/peer/mcpinspector/view_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinspector.TestViewBridgeSafetyAndPaging"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a vendored file without a licence entry is refused",
+    "file": "internal/peer/mcpinspector/testdata/upstream/provenance.json",
+    "find": "\"license\": \"license text (Apache-2.0 / MIT / CC-BY-4.0 transition notice)\"",
+    "replace": "\"license\": \"\"",
+    "specs": [
+      "internal/peer/mcpinspector/protocol_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinspector.TestPinnedAppsSchemaAndContract"
+    ],
+    "runner": "go"
+  }
+]

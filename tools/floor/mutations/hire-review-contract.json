@@ -1,0 +1,223 @@
+[
+  {
+    "label": "L1 parentless voice remains a one-voice family",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\t\treturn loadHireFamilyVoices(registryRoot, row)\n\t}\n\treturn nil, []*registry.Row{row}, nil\n}",
+    "replace": "\t\treturn loadHireFamilyVoices(registryRoot, row)\n\t}\n\treturn nil, []*registry.Row{}, nil\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_ParentlessVoiceIsOneVoiceFamily"
+    ]
+  },
+  {
+    "label": "L1 family resolver follows a member to its parent",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "return loadHireFamilyVoices(registryRoot, parent)",
+    "replace": "_ = parent\n\t\treturn nil, []*registry.Row{row}, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResolveHireFamily_ResolvesParentFromVoice"
+    ]
+  },
+  {
+    "label": "L1 legacy MCP row without base_commit uses the admission base",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if hasAdmission && admission.Execution.BaseCommit != \"\" {",
+    "replace": "if false && hasAdmission && admission.Execution.BaseCommit != \"\" { // MUTATION: ignore recorded MCP base custody",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_RecordedBaseSurvivesMovedHead"
+    ]
+  },
+  {
+    "label": "L1 harvest carries the recorded election and bead",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "WinnerEngagementID: parentString(parent, func(row *registry.Row) *string { return row.WinnerEngagementID }),",
+    "replace": "WinnerEngagementID: nil,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResolveHireFamily_ResolvesParentFromVoice"
+    ]
+  },
+  {
+    "label": "L1 failed commit count is unknown, not zero",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "func commitsAheadOfPinnedBase(ctx context.Context, repoRoot string, baseOID *string, baseErr error, headOID *string, headErr error) (*int, error) {\n\tif baseErr != nil {\n\t\treturn nil, fmt.Errorf(\"base oid unavailable: %w\", baseErr)",
+    "replace": "func commitsAheadOfPinnedBase(ctx context.Context, repoRoot string, baseOID *string, baseErr error, headOID *string, headErr error) (*int, error) {\n\tif baseErr != nil {\n\t\treturn new(int), nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_GitFailureIsPerVoiceAndCountIsUnknown"
+    ]
+  },
+  {
+    "label": "L1 harvest JSON failures emit cli_error envelopes",
+    "file": "cmd/peer/hire_harvest_cmd.go",
+    "find": "if asJSON {\n\t\twriteAskCLIError(stdout, code, message, \"\")\n\t}",
+    "replace": "if false && asJSON {\n\t\twriteAskCLIError(stdout, code, message, \"\")\n\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_harvest_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunHireHarvest_JSONErrorsMatchSchema"
+    ]
+  },
+  {
+    "label": "L1 diff pages declare their continuation",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "page.Truncated = true",
+    "replace": "page.Truncated = false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_DiffPageIsBoundedAndResumable"
+    ]
+  },
+  {
+    "label": "L1 CLI preserves requested diff page bounds",
+    "file": "cmd/peer/hire_harvest_cmd.go",
+    "find": "parsed.MaxBytes = maxBytes",
+    "replace": "parsed.MaxBytes = defaultHarvestDiffMaxBytes",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_harvest_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestParseHireHarvestArgs_DiffPaging"
+    ]
+  },
+  {
+    "label": "L1 count uses the resolved base and voice OIDs",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "*baseOID+\"..\"+*headOID",
+    "replace": "\"HEAD..\"+*headOID",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_RecordedBaseSurvivesMovedHead"
+    ]
+  },
+  {
+    "label": "L1 diff bytes remain lossless across base64 pages",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "page.ContentBase64 = base64.StdEncoding.EncodeToString(data[:maxBytes])",
+    "replace": "page.ContentBase64 = \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_DiffPageIsBoundedAndResumable"
+    ]
+  },
+  {
+    "label": "L1 resolver rejects non-hire rows before inventing a family",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\t\treturn nil, nil, fmt.Errorf(\"engage: hire family: load %s: %w\", id, err)\n\t}\n\tif row.Verb != \"hire\" {",
+    "replace": "\t\treturn nil, nil, fmt.Errorf(\"engage: hire family: load %s: %w\", id, err)\n\t}\n\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResolveHireFamily_RejectsNonHireAndDoesNotInferParentFromFence"
+    ]
+  },
+  {
+    "label": "L1 requested diff errors terminate the command path",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "return nil, fmt.Errorf(\"engage: hire harvest: cannot page diff without a resolved base: %w\", base.Err)",
+    "replace": "return result, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_DiffFailureIsFatal"
+    ]
+  },
+  {
+    "label": "L1 reports aggregate observation failure at the family boundary",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if harvestErr != nil {\n\t\t\tresult.Errors = true\n\t\t}",
+    "replace": "if false {\n\t\t\tresult.Errors = true\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_VoiceGitFailureSetsTheFamilyFlag"
+    ]
+  },
+  {
+    "label": "L1 paging flags are refused without a diff voice even at defaults",
+    "file": "cmd/peer/hire_harvest_cmd.go",
+    "find": "if parsed.DiffVoice == \"\" && (maxBytesSet || offsetSet) {",
+    "replace": "if parsed.DiffVoice == \"\" && (maxBytesSet && offsetSet) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_harvest_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestParseHireHarvestArgs_DiffPaging"
+    ]
+  },
+  {
+    "label": "L1 harvest rejects a resolvable abbreviated row base_commit before git observation",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if family.BaseCommit != \"\" && !fullCommitOID.MatchString(family.BaseCommit) {",
+    "replace": "if false && family.BaseCommit != \"\" && !fullCommitOID.MatchString(family.BaseCommit) { // MUTATION: accept an abbreviated row base",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestBase_RejectsMalformedAndMismatchedRecordedCustody"
+    ]
+  },
+  {
+    "label": "L1 harvest rejects divergent row and MCP admission base custody",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if hasAdmission && family.BaseCommit != \"\" && admission.Execution.BaseCommit != \"\" && family.BaseCommit != admission.Execution.BaseCommit {",
+    "replace": "if false && hasAdmission && family.BaseCommit != \"\" && admission.Execution.BaseCommit != \"\" && family.BaseCommit != admission.Execution.BaseCommit { // MUTATION: accept divergent base custody",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestBase_RejectsMalformedAndMismatchedRecordedCustody"
+    ]
+  },
+  {
+    "label": "L1 harvest reports an explicit caller base override distinctly",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if opts.BaseRef != \"\" {",
+    "replace": "if false && opts.BaseRef != \"\" { // MUTATION: discard the caller base override",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestBase_ExplicitCallerRefWinsRecordedBase"
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "label": "O11 self-application: --expect-blocked's Go matcher excuses a build/vet failure once the never-excusable guard is removed",
+    "file": "tools/floor/blocked_set.py",
+    "find": "    if item.get('build_failure'):\n        return False  # rule 5: never excusable, regardless of the manifest.",
+    "replace": "    if item.get('build_failure'):\n        pass  # MUTATION: rule 5 guard removed on purpose.",
+    "specs": ["tests/unit/floor-blocked-set.test.js"],
+    "expect_fail": [
+      "O10 — Go matcher, disclosed synthetic O10b — a build/vet failure inside go test is never excusable, even if declared (synthetic:true)"
+    ]
+  }
+]

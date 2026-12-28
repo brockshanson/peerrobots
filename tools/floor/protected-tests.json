@@ -1,0 +1,125 @@
+{
+  "schema": "peerrobots/protected-tests/v1",
+  "tests": [
+    {
+      "file": "internal/peer/driver/claude/secrets_test.go",
+      "name": "TestBuildSecretsEnv_DropsUnlistedVariables",
+      "reason": "Claude seat environments must drop API keys and ambient credentials.",
+      "sha256": "2bce94fc4da5b608afee71ae9e2058050d4604bbd026b17a6d63fd3bcc046019"
+    },
+    {
+      "file": "internal/peer/driver/claude/secrets_test.go",
+      "name": "TestVerifyEnvAllowlist_CatchesALeakBuildSecretsEnvWouldNeverProduce",
+      "reason": "The Claude environment verifier must refuse an injected secret.",
+      "sha256": "1f5053f17361f7b27025e06af54db5f0800302f22b0677ce0642f1347372004a"
+    },
+    {
+      "file": "internal/peer/driver/claude/secrets_test.go",
+      "name": "TestSecretsVerdict_RehearsalMatchesInvokeConstruction",
+      "reason": "The Claude construction rehearsal must exercise the real spawn environment.",
+      "sha256": "10147ae6936b2504b67c3a3e57e926b8687c20057f6a9000f4dcf42936959369"
+    },
+    {
+      "file": "internal/peer/driver/claude/secrets_forge_test.go",
+      "name": "TestSpawnEnv_DropsForgedLoaderVariables",
+      "reason": "Claude spawn environments must reject forged loader variables.",
+      "sha256": "c4244fd3ddfb4186e5514788609d75e37e8f77bd87e37ce0fb203e05ec888f4a"
+    },
+    {
+      "file": "internal/peer/driver/claude/secrets_forge_test.go",
+      "name": "TestSecretsAllowlist_AdmitsNoLoaderPrefix",
+      "reason": "The Claude allowlist must never admit dynamic-loader inputs.",
+      "sha256": "7b6ad18630c330e2be3e7b87ec38a8475c95d67b09a666e4d6f30070740853e0"
+    },
+    {
+      "file": "internal/peer/driver/codex/env_test.go",
+      "name": "TestCodexEnv_DropsUnlistedVariables",
+      "reason": "Codex seat environments must drop API keys and ambient credentials.",
+      "sha256": "9f7f3b3b2331d8cecb5454629563767317d55088345188f7764d86d902bbc61b"
+    },
+    {
+      "file": "internal/peer/driver/codex/env_test.go",
+      "name": "TestVerifyEnvAllowlist_RejectsAnythingOutsideTheList",
+      "reason": "The Codex environment verifier must refuse an injected API key.",
+      "sha256": "70e5a9b9a1a85bd3847ce092ed4dfc33186675a22db04a0de600413cbe35c993"
+    },
+    {
+      "file": "internal/peer/driver/codex/env_forge_test.go",
+      "name": "TestInvoke_DropsForgedLoaderVariables",
+      "reason": "The Codex invoke path must not forward forged loader variables.",
+      "sha256": "ef6a1348d8236c740cde83c2fa589306fea2d153a423f4fff761d999c4ae27e2"
+    },
+    {
+      "file": "internal/peer/driver/codex/env_forge_test.go",
+      "name": "TestSecretsAllowlist_AdmitsNoLoaderPrefix",
+      "reason": "The Codex allowlist must never admit dynamic-loader inputs.",
+      "sha256": "6b6c30970cfd901ef0f9b0a045a932764f93e7a2a433ca7c9e52196988cf9045"
+    },
+    {
+      "file": "internal/peer/driver/gemini/env_forge_test.go",
+      "name": "TestScopedHomeEnv_DropsForgedLoaderVariables",
+      "reason": "Gemini scoped homes must drop forged loader variables.",
+      "sha256": "11d53a0fcecb1004d44de904f41e1df47120d81dc0099a6454f59c640b9e0c25"
+    },
+    {
+      "file": "internal/peer/driver/gemini/env_forge_test.go",
+      "name": "TestSecretsAllowlist_AdmitsNoLoaderPrefix",
+      "reason": "The Gemini allowlist must never admit dynamic-loader inputs.",
+      "sha256": "dd35fc27ab5083a77b06c51a9844b0f11d4728367bae2350a44287712fae3533"
+    },
+    {
+      "file": "internal/peer/driver/gemini/env_windows_test.go",
+      "name": "TestScopedEnv_WindowsKeepsPathAndSystemDropsCanary",
+      "reason": "Windows scoped environments must preserve platform essentials while dropping canaries.",
+      "sha256": "13163cc0ed0de62d0df442161597528feb222f57ba807808cd705324fa55f13f"
+    },
+    {
+      "file": "internal/peer/driver/claude/refusal_test.go",
+      "name": "TestInvoke_CapturedRefusalFixture_IsStatusRefused",
+      "reason": "Claude refusal evidence must be classified as refused rather than successful.",
+      "sha256": "66af2e9325d2a52345fb54f59700ad4e55250712774686ed0d8c83a15cbe0fe9"
+    },
+    {
+      "file": "internal/peer/driver/codex/refusal_test.go",
+      "name": "TestInvoke_CapturedContentRefusal_HasNoStructuralMarker_ShipsUnmapped",
+      "reason": "Codex refusal classification must retain the unmarked-content boundary.",
+      "sha256": "0930c6cacd4b5244fed644022ae1aaa9bb93573f3ecd553051c3381b383d96be"
+    },
+    {
+      "file": "internal/peer/driver/gemini/refusal_test.go",
+      "name": "TestInvoke_CapturedRefusalFixture_IsStatusRefused",
+      "reason": "Gemini refusal evidence must be classified as refused rather than successful.",
+      "sha256": "11d59efc2815c2aa2f95862345ab4f37a71cc4e51f2930dc680ccd27b4da6714"
+    },
+    {
+      "file": "internal/peer/driver/claude/testdata_redaction_test.go",
+      "name": "TestRefusalFixture_RedactionIsNarrowAndPinned",
+      "reason": "Refusal fixtures must redact only the intended sensitive evidence.",
+      "sha256": "aa0c2fe8aa24ace4630e4f24580656c5e973c50818bea4cad8dddb3bbc182a38"
+    },
+    {
+      "file": "internal/peer/driver/codex/sandbox_guard_test.go",
+      "name": "TestRequireFenceProbesEnabled_D8",
+      "reason": "Codex safety probes must remain a fail-closed admission guard.",
+      "sha256": "576da722724880228d9f046ccf700af98a6636a4306aaea335b004267bdcd3f4"
+    },
+    {
+      "file": "internal/peer/fence/fence_test.go",
+      "name": "TestGrant_ExceedingCeilingRefuses",
+      "reason": "A fence must refuse a requested capability above its ceiling.",
+      "sha256": "009fdb755b3e347aef88822e4b38c5f17dd5b603a3ebe4f67e7c0623755a7ea4"
+    },
+    {
+      "file": "cmd/peer/doctor_test.go",
+      "name": "TestDoctorGeminiUsesNativeHomeResolver",
+      "reason": "Doctor may observe token-file presence but must neither leak nor alter token bytes.",
+      "sha256": "93bad959cc6f0745cf3d79ba4cae22e1d9279d6a68d6fcac3e8b9bb4cb945ee8"
+    },
+    {
+      "file": "cmd/peer/ask_multi_test.go",
+      "name": "TestAskMultiConcurrentOrderedAndReplay",
+      "reason": "Concurrent ask output must retain each member's order and never replay the wrong result.",
+      "sha256": "e124dea54ae377570b63dcc6fce55b440b9ffeadf720df269d4f383a9ef7a721"
+    }
+  ]
+}

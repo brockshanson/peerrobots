@@ -1,0 +1,15 @@
+[
+  {
+    "label": "proof that the events-file invariant test actually bites: a provider-text leak hardcoded into engagement_captured's data map must fail TestAsk_EventsFileNeverCarriesTheSeatsAnswerText, not pass silently",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t\t\tcaptureData[\"message_blob_sha256\"] = messageBlobSHA256",
+    "replace": "\t\t\tcaptureData[\"message_blob_sha256\"] = messageBlobSHA256\n\t\t\tcaptureData[\"debug_leak\"] = \"The answer is 4. UNIQUE_SEAT_ANSWER_MARKER_jpq2m9\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_EventsFileNeverCarriesTheSeatsAnswerText"
+    ]
+  }
+]

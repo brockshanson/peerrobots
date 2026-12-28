@@ -1,0 +1,93 @@
+[
+  {
+    "label": "Needs-you rows must remain in the operator's first bucket; treating the canonical attention disposition as ordinary activity hides the one work class a cockpit exists to surface",
+    "file": "cmd/peer-tui/engagements.go",
+    "find": "\t\tcase snapshot.Disposition.NeedsAttention():\n\t\t\tbucket = cockpitNeedsYou\n",
+    "replace": "\t\tcase false: // MUTATION: attention falls through into Active\n\t\t\tbucket = cockpitNeedsYou\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-tui/engagements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-tui.TestCockpitRendersTheThreeDispositionBuckets"
+    ]
+  },
+  {
+    "label": "terminal dispositions belong in Recent; dropping them into Active hides completed work among live engagements",
+    "file": "cmd/peer-tui/engagements.go",
+    "find": "\t\tcase snapshot.Disposition.Terminal():\n\t\t\tbucket = cockpitRecent\n",
+    "replace": "\t\tcase false: // MUTATION: terminal rows fall through into Active\n\t\t\tbucket = cockpitRecent\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-tui/engagements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-tui.TestCockpitRendersTheThreeDispositionBuckets"
+    ]
+  },
+  {
+    "label": "cockpit navigation follows the bucket order on screen rather than status.Query's engagement-ID order",
+    "file": "cmd/peer-tui/engagements.go",
+    "find": "\tsort.SliceStable(rows, func(i, j int) bool {\n\t\treturn cockpitBucketRank(rows[i].bucket) < cockpitBucketRank(rows[j].bucket)\n\t})\n",
+    "replace": "\tsort.SliceStable(rows, func(i, j int) bool {\n\t\treturn false // MUTATION: retain source ID order behind the rendered buckets\n\t})\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-tui/engagements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-tui.TestCockpitKeyboardNavigationCrossesBuckets"
+    ]
+  },
+  {
+    "label": "an actionable stale notice is measured after width-constrained rendering, so its next action remains visible without pushing the frame below the terminal",
+    "file": "cmd/peer-tui/engagements.go",
+    "find": "\treturn lipgloss.NewStyle().Width(max(1, width)).Render(m.renderCockpitNotice())\n",
+    "replace": "\treturn m.renderCockpitNotice() // MUTATION: notice bypasses terminal-width rendering\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-tui/engagements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-tui.TestCockpitWrapsStaleNoticeWithinNarrowFrame"
+    ]
+  },
+  {
+    "label": "each cockpit row is ANSI-aware truncated before it enters the viewport, preserving scroll offsets and preventing wrapped rows from hiding selection",
+    "file": "cmd/peer-tui/engagements.go",
+    "find": "\treturn ansi.Truncate(line, max(1, width), tail)\n",
+    "replace": "\t_, _ = tail, ansi.Truncate // MUTATION: keep the mutant compiling\n\treturn line // MUTATION: long row reaches the viewport unbounded\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-tui/engagements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-tui.TestCockpitTruncatesLongRowsBeforeViewport"
+    ]
+  },
+  {
+    "label": "renaming the Needs-you bucket means the first frame no longer lands on the cockpit",
+    "file": "cmd/peer-tui/engagements.go",
+    "find": "\tcockpitNeedsYou cockpitBucket = \"Needs you\"\n",
+    "replace": "\tcockpitNeedsYou cockpitBucket = \"Attention\" // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-tui/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-tui.TestInitialModelLandsOnCockpit"
+    ]
+  },
+  {
+    "label": "a non-ASCII warn glyph in the ASCII set breaks the ASCII appearance mode",
+    "file": "cmd/peer-tui/theme.go",
+    "find": "\t\t\"warn\":            \"!\",\n",
+    "replace": "\t\t\"warn\":            \"⚠\", // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-tui/theme_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-tui.TestAsciiGlyphsAreAscii"
+    ]
+  }
+]

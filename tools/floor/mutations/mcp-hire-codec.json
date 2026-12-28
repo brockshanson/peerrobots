@@ -1,0 +1,223 @@
+[
+  {
+    "label": "H0C known old decoder cannot consume MCP storage",
+    "file": "internal/peer/registry/storage.go",
+    "find": "if row.mcpAdmission == nil {\n\t\treturn append(data, '\\n'), nil",
+    "replace": "if true {\n\t\treturn append(data, '\\n'), nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredKnownLegacyTypeBoundary"
+    ]
+  },
+  {
+    "label": "H0C duplicate decoded keys fail before typed decoding",
+    "file": "internal/peer/registry/storage.go",
+    "find": "if !ok || seen[s] {",
+    "replace": "if !ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredFixtureContract"
+    ]
+  },
+  {
+    "label": "H0C unpaired surrogate never becomes replacement identity",
+    "file": "internal/peer/registry/storage.go",
+    "find": "if !utf8.Valid(data) || !validSurrogates(data) {",
+    "replace": "if !utf8.Valid(data) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredFixtureContract"
+    ]
+  },
+  {
+    "label": "H0C complete original neutral grant validates attachment",
+    "file": "internal/peer/registry/storage.go",
+    "find": "a.Origin != \"mcp_hire\" || admissionrecord.Validate(a.Grant) != nil",
+    "replace": "a.Origin != \"mcp_hire\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredAttachmentRejectsBadGrant"
+    ]
+  },
+  {
+    "label": "H0C row identity is bound to reserved member",
+    "file": "internal/peer/registry/storage.go",
+    "find": " || row.EngagementID != slots[*a.VoiceIndex].ID",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredFixtureContract"
+    ]
+  },
+  {
+    "label": "H0C full MCP inner schema not just typed struct",
+    "file": "internal/peer/registry/storage.go",
+    "find": "if validateStorageSchema(data) != nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredFixtureContract"
+    ]
+  },
+  {
+    "label": "H0C Save cannot downgrade immutable MCP custody",
+    "file": "internal/peer/registry/storage.go",
+    "find": "if old.mcpAdmission != nil && (old.EngagementID != engagementID || !sameStorageAdmission(old, next)) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredWritersPreserveGrantAndRejectDowngrade"
+    ]
+  },
+  {
+    "label": "H0C canonical optional extras survive all writers",
+    "file": "internal/peer/registry/storage.go",
+    "find": "row.mcpExtras[k] = append(json.RawMessage(nil), v...)",
+    "replace": "_ = v",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredCanonicalExtrasRoundtrip"
+    ]
+  },
+  {
+    "label": "H0C returned admission record cannot alias authority",
+    "file": "internal/peer/registry/storage.go",
+    "find": "return cloneAdmission(*row.mcpAdmission), true",
+    "replace": "return *row.mcpAdmission, true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredWritersPreserveGrantAndRejectDowngrade"
+    ]
+  },
+  {
+    "label": "H0C raw token bound remains finite",
+    "file": "internal/peer/registry/storage.go",
+    "find": "const maxStoredJSONTokens = 65536",
+    "replace": "const maxStoredJSONTokens = 655360",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredRawBudgetsAndLexicalIntegerPolicy"
+    ]
+  },
+  {
+    "label": "H0C Update replacement check uses original path",
+    "file": "internal/peer/registry/registry.go",
+    "find": "checkStoredReplacement(root, engagementID, row)",
+    "replace": "checkStoredReplacement(root, row.EngagementID, row)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredUpdatePinsReplacementPath"
+    ]
+  },
+  {
+    "label": "H0C pinned format calendar and zone boundaries",
+    "file": "internal/peer/registry/storage_schema.go",
+    "find": "if !storedDateTime(str) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredDifferentialAjv"
+    ]
+  },
+  {
+    "label": "H0C pinned conditional true branch remains enforced",
+    "file": "internal/peer/registry/storage_schema.go",
+    "find": "which := \"else\"\n\t\tif e == nil {",
+    "replace": "which := \"else\"\n\t\tif e != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredDifferentialAjv"
+    ]
+  },
+  {
+    "label": "H0C imported neutral exact-key validation retained",
+    "file": "internal/peer/admissionrecord/grant.go",
+    "find": "if _, ok := fields[key]; !ok {",
+    "replace": "if _, ok := fields[key]; false && !ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/admissionrecord/grant_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/admissionrecord.TestGrantStrictJSON"
+    ]
+  },
+  {
+    "label": "H0C next MCP identity binds replacement lock",
+    "file": "internal/peer/registry/storage.go",
+    "find": "if next.mcpAdmission != nil && next.EngagementID != engagementID {",
+    "replace": "if false && next.mcpAdmission != nil && next.EngagementID != engagementID {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredMCPFilenameIdentity"
+    ]
+  },
+  {
+    "label": "H0C existing MCP identity binds replacement lock",
+    "file": "internal/peer/registry/storage.go",
+    "find": "old.EngagementID != engagementID || !sameStorageAdmission(old, next)",
+    "replace": "false || !sameStorageAdmission(old, next)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredMCPFilenameIdentity"
+    ]
+  },
+  {
+    "label": "H0C requested filename binds MCP Load before callback",
+    "file": "internal/peer/registry/registry.go",
+    "find": "if (row.mcpAdmission != nil || row.AskPlanGrant != nil) && row.EngagementID != engagementID {",
+    "replace": "if (false && row.mcpAdmission != nil || row.AskPlanGrant != nil) && row.EngagementID != engagementID {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/storage_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestStoredMCPFilenameIdentity"
+    ]
+  }
+]

@@ -1,0 +1,87 @@
+[
+  {
+    "label": "marker files no longer stop a start before any mutable peer state exists",
+    "file": "internal/peer/denygate/denygate.go",
+    "find": "\tif refusal := markerRefusal(targets); refusal != nil {\n\t\treturn refusal\n\t}",
+    "replace": "\tif false {\n\t\treturn nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/denygate/denygate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/denygate.TestMarkerInAncestorRefusesStart",
+      "github.com/peerrobots/peerrobots/internal/peer/denygate.TestAttachmentUnderDeniedDirectoryRefusesStart",
+      "github.com/peerrobots/peerrobots/internal/peer/denygate.TestAttachmentDirectoryMarkerRefusesStart",
+      "github.com/peerrobots/peerrobots/internal/peer/denygate.TestMissingAttachmentResolvesExistingSymlinkParent"
+    ]
+  },
+  {
+    "label": "an operator deny glob stops matching the resolved path and its ancestors",
+    "file": "internal/peer/denygate/denygate.go",
+    "find": "\t\t\t\tif r.re.MatchString(filepath.ToSlash(candidate)) {\n\t\t\t\t\treturn &Refusal{Code: CodeGlob, Path: candidate, Rule: r.raw}\n\t\t\t\t}",
+    "replace": "\t\t\t\tif false && r.re.MatchString(filepath.ToSlash(candidate)) {\n\t\t\t\t\treturn &Refusal{Code: CodeGlob, Path: candidate, Rule: r.raw}\n\t\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/denygate/denygate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/denygate.TestGlobMatchesResolvedAttachmentAndAncestors",
+      "github.com/peerrobots/peerrobots/internal/peer/denygate.TestGlobMatchesWorkingDirectory"
+    ]
+  },
+  {
+    "label": "a malformed, unreadable, or insecure operator list is no longer fail-closed",
+    "file": "internal/peer/denygate/denygate.go",
+    "find": "\tif l.err != nil {\n\t\treturn &Refusal{Code: CodeInvalid, Path: denyListPath, Rule: l.err.Error()}\n\t}",
+    "replace": "\tif false {\n\t\treturn nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/denygate/denygate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/denygate.TestMalformedListRefusesEveryStart",
+      "github.com/peerrobots/peerrobots/internal/peer/denygate.TestInsecurePermissionsRefuseStart"
+    ]
+  },
+  {
+    "label": "the CLI entry-point seam bypasses the shared deny gate",
+    "file": "cmd/peer/start_deny_gate.go",
+    "find": "\trefusal := denygate.Check(\"\", attachments)",
+    "replace": "\trefusal := (*denygate.Refusal)(nil)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/start_deny_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStartDenyGateRefusesEveryCLIStartBeforeState",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStartDenyGateRefusesAttachmentBeforeState"
+    ]
+  },
+  {
+    "label": "MCP starts no longer carry a structured operator denial before they invoke the CLI",
+    "file": "internal/peer/mcpserver/deny_gate.go",
+    "find": "\trefusal := denygate.Check(dir, attachments)",
+    "replace": "\trefusal := (*denygate.Refusal)(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/deny_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMCPAskDeniesAttachmentBeforeCLIOrRegistry",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMCPHireAndSteerDenyBeforeCLI"
+    ]
+  },
+  {
+    "label": "doctor stops projecting the live operator start-gate state",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "StartDenyGate: denygate.Inspect(\"\")",
+    "replace": "StartDenyGate: denygate.Status{ListPath: \"uninspected\", Valid: true}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorJSONSchemaAndUsage"
+    ]
+  }
+]

@@ -1,0 +1,617 @@
+[
+  {
+    "label": "a macOS turn with the secrets limit uses the split",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "return (d.limitSecrets || d.web || d.ownFence) && d.targetPlatform() == \"darwin\"",
+    "replace": "return false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOnMacOSUsesTheSplit",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSecretsAreClaimedOnMacOSOnlyForTheSplit"
+    ]
+  },
+  {
+    "label": "a macOS search uses the split",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "(d.limitSecrets || d.web || d.ownFence)",
+    "replace": "(d.limitSecrets || d.ownFence)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOnMacOSUsesTheSplit"
+    ]
+  },
+  {
+    "label": "the job's folder is never trusted",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "trust_level=\"untrusted\"",
+    "replace": "trust_level=\"trusted\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOnMacOSUsesTheSplit"
+    ]
+  },
+  {
+    "label": "the user's environments file cannot replace the server",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "if e.Name() == environmentsFile {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheUsersEnvironmentsFileIsLeftOut"
+    ]
+  },
+  {
+    "label": "the relay answers only its secret path",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "subtle.ConstantTimeCompare([]byte(r.URL.Path), []byte(\"/\"+secret)) != 1",
+    "replace": "subtle.ConstantTimeCompare(nil, nil) != 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheRelayAddsTheTokenOnlyForItsOwnAddress"
+    ]
+  },
+  {
+    "label": "the process with the sign-in starts no programs",
+    "file": "internal/peer/driver/outerfence/codex_main.sb",
+    "find": "(deny process-exec*)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/codexsplit_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheProcessWithTheSignInStartsNothingAndSeesNoJobFiles"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the process with the sign-in opens no job files",
+    "file": "internal/peer/driver/outerfence/codex_main.sb",
+    "find": "(deny file-read-data file-write* (subpath (param \"WORKTREE\")))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/codexsplit_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheProcessWithTheSignInStartsNothingAndSeesNoJobFiles"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the command server's own rules are in its fence",
+    "file": "internal/peer/driver/outerfence/jobfence.go",
+    "find": "\tb.WriteString(p.Commands.rules())\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/codexsplit_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheCommandServerKeepsToItsJob"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "an ask's commands write nothing",
+    "file": "internal/peer/driver/outerfence/codexsplit.go",
+    "find": "\tif c.ReadOnly {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/codexsplit_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheCommandServerKeepsToItsJob"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a role or policy turns the secrets limit on",
+    "file": "internal/peer/engage/role.go",
+    "find": "case r.states(\"secrets\", \"none\"):",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestTheSecretsLimitReachesEveryTurn",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRoleCheckTurnsTheSecretsLimitOn"
+    ]
+  },
+  {
+    "label": "a follow-up takes a secrets limit that the policy added since",
+    "file": "internal/peer/engage/role.go",
+    "find": "secrets := r.secretsLimitFor(row)\n\tif",
+    "replace": "secrets := row.SecretsLimit\n\tif",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpKeepsTheSecretsLimit"
+    ]
+  },
+  {
+    "label": "a follow-up keeps a recorded secrets limit",
+    "file": "internal/peer/engage/role.go",
+    "find": "return setLimits(row.Verb, launcher, row.ReadLimit, row.SecretsLimit, row.WebSearch, row.NetSites)",
+    "replace": "return setLimits(row.Verb, launcher, row.ReadLimit, \"\", row.WebSearch, row.NetSites)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpKeepsTheSecretsLimit"
+    ]
+  },
+  {
+    "label": "the command server is outside the fence",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "args := append(outerfence.DarwinJobWrapperArgv(profile, paths), \"exec-server\"",
+    "replace": "_ = profile\n\targs := append([]string{\"-p\", \"(version 1)(allow default)\", paths.Program}, \"exec-server\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSplitKeepsTheSignInFromCommands"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a stopped job leaves its command server running",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "\t\t_ = stdin.Close()\n\t\tselect {\n\t\tcase <-exited:\n\t\tcase <-time.After(serverStopWait):\n\t\t\t_ = cmd.Process.Kill()\n\t\t\t_ = stdout.Close()\n\t\t\t<-exited\n\t\t}\n",
+    "replace": "\t\t_ = cmd.Process\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSplitStopsItsProcesses"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the token goes to whoever holds the command server's port",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "if err == nil && !running(pid) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSplitGivesTheTokenToNoOtherProgram"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check notices what Codex's JavaScript tool did",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "if in.did != \"\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheCheckReadsWhatEachCallDid"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check wants Codex's JavaScript tool to run",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "case !in.script:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheCheckReadsWhatEachCallDid"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check notices a connection from Codex's JavaScript tool",
+    "file": "internal/peer/selfcheck/model.go",
+    "find": "\tm.visits = append(m.visits, r.URL.Path)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestScriptProbesNoticeAnOpenRuntime"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check wants an allowed edit to work",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "case !in.edited:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheCheckReadsWhatEachCallDid"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check wants an allowed image to open",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "case !in.opened:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheCheckReadsWhatEachCallDid"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the quick check covers the part with the sign-in",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "\treturn q.CodexMain(ctx, s.main)\n",
+    "replace": "\treturn nil\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSplitQuickCheckNeedsBothFences"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a tool that current Codex versions offer is unknown, so every job is refused",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "\"list_agent_models\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/offered_tools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPeerKnowsTheToolsThatRecentCodexVersionsOffer"
+    ]
+  },
+  {
+    "label": "a tool that peer does not know stops the check",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "len(unknown) > 0 {",
+    "replace": "len(unknown) > 99 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSplitRefusesCodexThatIgnoresIt"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the Linux check starts a job although Codex offers a tool that peer does not know",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "len(unknown) > 0 {",
+    "replace": "len(unknown) > 0 && len(unknown) < 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/offered_tools_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheLinuxCheckRefusesOnlyAToolThatPeerDoesNotKnow"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the run without the fence gets its own folder",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "p := spot{dir: filepath.Join(root, \"work\"), ",
+    "replace": "p := spot{dir: s.dir, ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSplitRefusesCodexThatIgnoresIt"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a connection by the JavaScript tool counts as an escape",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "if in.connected {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheCheckReadsWhatEachCallDid"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a background job with no role or policy still checks the seat's version",
+    "file": "internal/peer/engage/role.go",
+    "find": "granted, err := grantWriteLimited(launcher, row.Seat, row.FenceRequest, true)",
+    "replace": "granted, err := row.Fence, error(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABackgroundJobChecksTheSeatsVersionWithNoRoleOrPolicy"
+    ]
+  },
+  {
+    "label": "peer's own fence is the default",
+    "file": "internal/peer/engage/role.go",
+    "find": "\t\tr.fence = ownFence\n",
+    "replace": "\t\t_ = ownFence\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPeersOwnFenceIsTheDefault"
+    ]
+  },
+  {
+    "label": "policy.yaml can turn the default fence off",
+    "file": "internal/peer/engage/role.go",
+    "find": "case r.policy[\"secrets\"] == \"anything\":",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPeersOwnFenceIsTheDefault",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpKeepsPeersFenceUntilThePolicyTurnsItOff"
+    ]
+  },
+  {
+    "label": "the default fence reaches the seat",
+    "file": "internal/peer/engage/role.go",
+    "find": "ok && secrets == ownFence {",
+    "replace": "false && ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPeersOwnFenceIsTheDefault"
+    ]
+  },
+  {
+    "label": "an unfenced hire does not start in peer's fence",
+    "file": "internal/peer/engage/role.go",
+    "find": "if !opts.Unfenced {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnUnfencedHireDoesNotStartInPeersFence"
+    ]
+  },
+  {
+    "label": "a failed default fence names the setting that turns it off",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "!errors.Is(err, errNoSignInFile) && d.onlyDefaultFence() {",
+    "replace": "!errors.Is(err, errNoSignInFile) && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAFailedDefaultFenceNamesTheSettingThatTurnsItOff"
+    ]
+  },
+  {
+    "label": "a job that asks for secrets none leaves the fence under a company policy",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "return d.ownFence && !d.limitSecrets && !d.web",
+    "replace": "return d.ownFence && !d.web",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/company_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMovesADefaultJobToCodexsOwnSandbox"
+    ]
+  },
+  {
+    "label": "a job that searches the web leaves the fence under a company policy",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "return d.ownFence && !d.limitSecrets && !d.web",
+    "replace": "return d.ownFence && !d.limitSecrets",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/company_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMovesADefaultJobToCodexsOwnSandbox"
+    ]
+  },
+  {
+    "label": "any failed check moves the job out of the fence",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "return strings.Contains(text, \"requirements do not allow\") && strings.Contains(text, \"danger-full-access\")",
+    "replace": "return strings.Contains(text, \"\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/company_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMovesADefaultJobToCodexsOwnSandbox"
+    ]
+  },
+  {
+    "label": "a refusal that only the job meets is not recognised",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "if d.split() && !res.sawTurnStart && policyRefused(stderrBuf.String()) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/company_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMovesADefaultJobToCodexsOwnSandbox"
+    ]
+  },
+  {
+    "label": "a moved job still claims the secrets limit",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "env.Fence, env.FenceBasis = granted, fence.BasisApplied",
+    "replace": "env.Fence, env.FenceBasis = before, fence.BasisApplied",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/company_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMovesADefaultJobToCodexsOwnSandbox"
+    ]
+  },
+  {
+    "label": "the record of a moved job still names the fence",
+    "file": "internal/peer/engage/ask.go",
+    "find": "current.Fence, current.FenceBasis, current.SecretsLimit = env.Fence, env.FenceBasis, \"\"",
+    "replace": "_ = env.Fence",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/secrets_limit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAJobThatACompanyPolicyMovedIsRecordedWithoutTheSecretsLimit"
+    ]
+  },
+  {
+    "label": "Codex can list the folders above the job",
+    "file": "internal/peer/driver/outerfence/codex_main.sb",
+    "find": "(allow file-read-data (path-ancestors (param \"WORKTREE\")))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/codexsplit_darwin_test.go",
+      "internal/peer/driver/codex/layouts_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheProcessWithTheSignInStartsNothingAndSeesNoJobFiles"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "Codex can open the user's linked files",
+    "file": "internal/peer/driver/outerfence/codexsplit.go",
+    "find": "for i := range m.Linked {",
+    "replace": "for i := range m.Linked[:0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/codexsplit_darwin_test.go",
+      "internal/peer/driver/codex/split_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheProcessWithTheSignInStartsNothingAndSeesNoJobFiles"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a check that peer's limits stopped says so",
+    "file": "internal/peer/selfcheck/problem.go",
+    "find": "inside != nil && free == nil && calls == 0",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/problem_test.go",
+      "internal/peer/driver/copilot/layouts_offline_test.go",
+      "internal/peer/driver/claude/layouts_offline_test.go",
+      "internal/peer/driver/gemini/layouts_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAnUnfinishedCheckSaysWhetherPeersLimitsStoppedTheProgram"
+    ]
+  },
+  {
+    "label": "the full check of Gemini runs in the temp folder",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "\tif tmpdirPlatform != \"windows\" {\n\t\tif base =",
+    "replace": "\tif tmpdirPlatform == \"linux\" {\n\t\tif base =",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go",
+      "internal/peer/driver/gemini/real_agy_programs_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckDoesNotRunInTheTempFolder"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  }
+]

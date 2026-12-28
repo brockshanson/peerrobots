@@ -1,0 +1,25 @@
+[
+  {
+    "label": "admitTargetPath's containment check is weakened to an error-only check, so a path outside the worktree (or reached through a symlink) is admitted instead of rejected",
+    "file": "internal/peer/status/boundary.go",
+    "find": "if err != nil || rel == \".\" || rel == \"..\" || strings.HasPrefix(rel, \"..\"+string(filepath.Separator)) || filepath.IsAbs(rel) {",
+    "replace": "if err != nil || strings.HasPrefix(rel, \"\\x00impossible\\x00\") { // MUTATION: containment check weakened",
+    "runner": "go",
+    "specs": ["internal/peer/status/toolfact_test.go", "internal/peer/status/boundary_test.go"],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolFact_PathOutsideWorktreeBecomesPlaceholder",
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestAdmitTargetPath_OutsideWorktreeRejected"
+    ]
+  },
+  {
+    "label": "toolActivityFact stops excluding toolsummary's \"other\" sentinel, so an unrecognized binary renders as its sentinel text instead of falling back to the placeholder",
+    "file": "internal/peer/status/boundary.go",
+    "find": "case commandBinary != \"\" && commandBinary != \"other\":",
+    "replace": "case commandBinary != \"\": // MUTATION: \"other\" sentinel no longer excluded",
+    "runner": "go",
+    "specs": ["internal/peer/status/toolfact_test.go"],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolFact_UnknownBinaryBecomesPlaceholder"
+    ]
+  }
+]

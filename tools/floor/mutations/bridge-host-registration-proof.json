@@ -1,0 +1,121 @@
+[
+  {
+    "label": "Verify goes back to proving a bridge by the capability document apply just wrote, and never asks the host. This is EXACTLY the behaviour at HEAD before this change - peer-setup apply and peer-setup verify agree with each other while `claude plugin list` says 'No plugins installed' - so this entry is the fails-at-head proof for the regression test.",
+    "file": "internal/peer/setup/verify.go",
+    "find": "\t\treturn verifyBridgeRegistration(surface, hostID, host, e)\n",
+    "replace": "\t\t/* MUTATION: the document is taken as proof the host loaded it */\n\t\te.State = StatePresent\n\t\te.Outcome = OutcomeUnchanged\n\t\te.Provenance.Method = MethodDocument\n\t\te.Provenance.Detail = \"capability document meets the contract floor\"\n\t\te.Targets = append(e.Targets, hashTarget(host.Bridge.CapabilityDocPath))\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/register_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestVerifyRefusesToCallAStagedBridgeInstalled",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestVerifyReportsPresentOnlyWhenTheHostListsIt"
+    ]
+  },
+  {
+    "label": "apply trusts the installer's exit code instead of asking the host afterwards. A zero exit from `plugin install` becomes evidence the host will load the plugin - which is the same assumption, one layer in from where it was found.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "\treg, err := pluginpkg.ParseInstalled(inst.ListFormat, out, inst.PluginID())\n",
+    "replace": "\treg, err := pluginpkg.RegistrationEnabled, error(nil) /* MUTATION: exit 0 is taken as registration */\n\t_ = out\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/register_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplyRegisterRefusesAnInstallerThatChangedNothing"
+    ]
+  },
+  {
+    "label": "the plan stops planning registration at all, so writing the tree is the whole of installing a bridge again. A capability whose steps vanish is a capability nobody can audit, and 'the plan said nothing about it' is how this defect stayed invisible through four rehearsals.",
+    "file": "internal/peer/setup/plan.go",
+    "find": "\treturn []Step{s, bridgeRegisterStep(surface, hostID, c, host)}, nil\n",
+    "replace": "\t_ = bridgeRegisterStep /* MUTATION: no registration step is planned */\n\treturn []Step{s}, nil\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/register_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestPlanAlwaysPlansRegistrationForAnInstallableHost",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestPlanWillNotClaimAnInstallForAHostWithNoMeasuredVerb"
+    ]
+  },
+  {
+    "label": "the registration probe collapses 'we could not tell' into 'the host says no'. That erases the distinction State draws everywhere else in this package, and would have peer-setup plan an install on the strength of a host that merely failed to answer.",
+    "file": "internal/peer/setup/detect.go",
+    "find": "\t\t*notes = append(*notes, err.Error())\n\t\treturn pluginpkg.RegistrationUnknown\n\t}\n\treturn reg\n}",
+    "replace": "\t\t*notes = append(*notes, err.Error())\n\t\treturn pluginpkg.RegistrationAbsent /* MUTATION: unknown collapses into absent */\n\t}\n\treturn reg\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/register_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestDetectDistinguishesUnknownFromAbsent"
+    ]
+  },
+  {
+    "label": "the emitted marketplace envelope stops being written, so apply points `claude plugin marketplace add` at a directory with no manifest. The tree is still complete and the host still refuses it - the shape this whole bead is about, reached from the packaging side.",
+    "file": "internal/peer/setup/apply.go",
+    "find": "\t\tif err := pluginpkg.WriteClaudeMarketplaceFor(marketplaceRoot, pluginOut, inst.MarketplaceName, marketplaceOwner); err != nil {",
+    "replace": "\t\t_, _, _ = marketplaceRoot, pluginOut, marketplaceOwner /* MUTATION: no marketplace envelope */\n\t\tif err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/register_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplyRegisterDrivesTheHostsOwnInstaller"
+    ]
+  },
+  {
+    "label": "a plugin-list row with no `enabled` key is read as enabled. The host said nothing about enablement and the tool decides it is fine - the bool-shaped assumption Registration exists as a four-state to prevent.",
+    "file": "internal/peer/pluginpkg/installer.go",
+    "find": "\t\t\tif r.Enabled == nil {\n\t\t\t\treturn RegistrationUnknown, nil\n\t\t\t}",
+    "replace": "\t\t\tif r.Enabled == nil {\n\t\t\t\treturn RegistrationEnabled, nil /* MUTATION: silence read as yes */\n\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pluginpkg/installer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestParseInstalledNeverGuessesEnablement"
+    ]
+  },
+  {
+    "label": "an unrecognised plugin-list format stops being an error and returns absent instead. A host nobody wrote a parser for would then be reported as definitely not having the bridge - a confident answer derived from having no way to ask.",
+    "file": "internal/peer/pluginpkg/installer.go",
+    "find": "\treturn RegistrationUnknown, fmt.Errorf(\"pluginpkg: unknown plugin list format %q\", format)",
+    "replace": "\treturn RegistrationAbsent, nil /* MUTATION: an unreadable host is reported as definitely lacking it */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pluginpkg/installer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestParseInstalledNeverGuessesEnablement"
+    ]
+  },
+  {
+    "label": "a leading progress banner stops being trimmed, so a host that prints 'Adding marketplace\u2026' before its JSON becomes unparseable and every registration probe on it reports unknown. Both measured CLIs write progress to the same stream as their JSON under CombinedOutput.",
+    "file": "internal/peer/pluginpkg/installer.go",
+    "find": "\tfor i, b := range out {\n\t\tif b == '[' || b == '{' {\n\t\t\treturn out[i:]\n\t\t}\n\t}\n\treturn out",
+    "replace": "\t/* MUTATION: no banner trimming */\n\treturn out",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pluginpkg/installer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestParseInstalledNeverGuessesEnablement"
+    ]
+  },
+  {
+    "label": "an install verb is invented for agy, a host no measured install has ever run against on this fleet (ladder sec4 items 1-3 are all NOT RUN for want of a machine). peer-setup would then claim an install nobody has seen succeed - the same defect, reintroduced by a table entry.",
+    "file": "internal/peer/pluginpkg/installer.go",
+    "find": "var Installers = map[string]HostInstaller{\n",
+    "replace": "var Installers = map[string]HostInstaller{\n\t/* MUTATION: a guessed agy installer */\n\t\"agy\": {MarketplaceRootRel: \".\", MarketplaceName: \"peerrobots\", PluginName: \"peer\", PluginDirRel: \"plugins/peer\", MarketplaceAdd: []string{\"plugin\", \"marketplace\", \"add\", MarketplaceRootPlaceholder}, Install: []string{\"plugin\", \"install\", PluginIDPlaceholder}, List: []string{\"plugin\", \"list\", \"--json\"}, ListFormat: ListFormatClaudeArray},\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pluginpkg/installer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestInstallersOnlyDescribeHostsSomebodyMeasured"
+    ]
+  }
+]

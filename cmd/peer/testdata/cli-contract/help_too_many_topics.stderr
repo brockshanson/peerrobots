@@ -1,0 +1,3 @@
+peer help: one topic at a time
+usage: peer help [<verb> | <topic>] [--long]
+peer help help

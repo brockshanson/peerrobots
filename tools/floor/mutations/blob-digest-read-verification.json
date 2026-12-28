@@ -1,0 +1,132 @@
+[
+  {
+    "label": "the digest is checked on EVERY read and a mismatch REFUSES. The blob's filename IS its digest, so bytes that do not hash to response.sha256 are not the answer this engagement recorded. A verb that prints a digest while handing back bytes that do not match it is worse than one that never claimed to verify — the bead's own correction is that content addressing makes an artifact verifiable, and a verification that never runs is decoration — anchor re-pinned 2026-10-18 after a later change moved the digest read into internal/peer/blob.ReadResponse",
+    "file": "internal/peer/blob/blob.go",
+    "find": "\tif hashutil.SHA256Hex(body) != digest {\n\t\treturn nil, ErrDigestMismatch\n\t}\n\treturn body, nil\n",
+    "replace": "\tif hashutil.SHA256Hex(body) != hashutil.SHA256Hex(body) { // MUTATION: every blob verifies against itself, whatever is in it\n\t\treturn nil, ErrDigestMismatch\n\t}\n\treturn body, nil\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultRefusesADigestMismatch"
+    ]
+  },
+  {
+    "label": "unverified bytes must not reach stdout by ANY route. The JSON path is the one an MCP client or a remote orchestrator takes, and it is exactly the caller that cannot go look at the blob itself — letting response_text through on a failed digest would make --json the door around the refusal the human path enforces",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\t\t\t\tmsg := \"digest mismatch: the bytes on disk do not hash to response.sha256\"\n\t\t\t\tout.Unreadable = &msg\n\t\t\t\tcode = exitTransactionError\n",
+    "replace": "\t\t\t\ttext := string(body) // MUTATION: --json hands back unverified bytes\n\t\t\t\tout.ResponseText = &text\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultRefusesADigestMismatch"
+    ]
+  },
+  {
+    "label": "READING IS NOT ACKNOWLEDGING. Auto-acking on fetch would empty the needs-you pile because somebody skimmed a result — the same defect as acking a live row, and quieter. The owner precedent is one concept per lifecycle step; --ack is the opt-in second gesture, never a side effect of the first",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "func resultAck(code int, stderr *os.File, registryRoot, id string, ack bool) int {\n\tif !ack || code != exitOK {",
+    "replace": "func resultAck(code int, stderr *os.File, registryRoot, id string, ack bool) int {\n\tack = true // MUTATION: fetching a result silently acknowledges it\n\tif !ack || code != exitOK {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultDoesNotAcknowledgeUnlessAsked"
+    ]
+  },
+  {
+    "label": "--raw writes the EXACT captured bytes. The trailing-newline fixup is a terminal convenience and is precisely what --raw must not do, because the one guarantee that makes --raw worth having is that piping it into a hasher reproduces the digest the header printed",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\tstdout.Write(body)",
+    "replace": "\tfmt.Fprintln(stdout, string(body)) // MUTATION: --raw appends a newline the seat never wrote",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultRawIsExactBytes"
+    ]
+  },
+  {
+    "label": "the default turn is the LAST turn, even when it failed. Falling back to the most recent turn that happens to carry bytes would make the verb answer a question it was not asked — the user asked what this engagement produced, and what it most recently produced was a failure. The older success is NAMED, never substituted",
+    "file": "internal/peer/resultread/resultread.go",
+    "find": "\tturn := turns[len(turns)-1]\n",
+    "replace": "\tturn := turns[0] // MUTATION: an older success is substituted for the turn asked about\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultDefaultsToTheLastTurnAndNamesTheOlderSuccess"
+    ]
+  },
+  {
+    "label": "a replay exits the way the live call did. exitRefused for a refusal and exitProviderFailed for an error/timeout are runAsk's own codes, and reusing them is the whole reason this verb substitutes for having been in the room — collapse them to exitOK and every script that branched on a live ask stops being able to branch on its record",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\tif env.Status == envelope.StatusRefused {\n\t\treturn exitRefused\n\t}\n\treturn exitProviderFailed\n",
+    "replace": "\treturn exitOK // MUTATION: a failed engagement replays as a success\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultReportsFailuresWithAskExitCodes"
+    ]
+  },
+  {
+    "label": "--latest NAMES the engagement it chose. It picks a run on the user's behalf, and the failure mode of every such convenience is handing back a different run's answer than the one somebody had in mind. Silent selection turns a wrong guess into an answer the reader has no way to catch",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\t\tfmt.Fprintf(stderr, \"latest: %s\\n\", id)\n",
+    "replace": "\t\t_ = id // MUTATION: --latest picks an engagement without saying which\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultLatestNamesWhatItChose"
+    ]
+  },
+  {
+    "label": "the verb surface is pinned byte-for-byte by the golden fixtures. `peer result` disappearing from the grouped index, or its summary drifting away from what the verb does, must FAIL rather than be noticed by a reader who happened to look — this is the surface a new user reads to learn the verb exists at all",
+    "file": "cmd/peer/help.go",
+    "find": "{\"ASK\", []string{\"ask\", \"nudge\", \"result\", \"ack\"}},",
+    "replace": "{\"ASK\", []string{\"ask\", \"nudge\", \"ack\"}}, // MUTATION: the verb stops being advertised",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIContract"
+    ]
+  },
+  {
+    "label": "`peer help envelopes` must answer the walkthrough's G4 with the VERB, not with a raw-file recipe. Documenting a jq incantation against the envelope while a verb exists is documenting the workaround over the tool — the exact drift the concept-topic assertions exist to catch, and the reason the gap was UNANSWERABLE in the first place",
+    "file": "cmd/peer/help.go",
+    "find": "Every turn is saved. Print an answer again with peer result <id>. To find an\nid: peer status --all.",
+    "replace": "Every turn is saved. Read an answer with:\n\n  cat .peerrobots/blobs/sha256/<digest>.raw",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestConceptTopicsAnswerTheWalkthrough"
+    ]
+  },
+  {
+    "label": "registryRootFromEnv must RESOLVE the root, not hand back \"\" for the caller to finish. rowPath(\"\", id) is \"<id>.json\" against the process cwd, so a verb calling registry.Load/Update directly looks in the wrong place and reports every row absent. Measured live before the fix: `peer ack <id>` failed with \"mkdir : no such file or directory\" and `peer ack --all` with \"registry unreadable\" — Wave 1's verb could not address a single row outside its own tests, because every test sets PEER_REGISTRY_ROOT and nothing took the unset branch",
+    "file": "cmd/peer/main.go",
+    "find": "return stateroot.Legacy(getenv, \"PEER_REGISTRY_ROOT\", \"registry\", nil)",
+    "replace": "return \"\" // MUTATION: reader root lost",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestVerbsResolveTheDefaultRegistryRoot"
+    ]
+  }
+]

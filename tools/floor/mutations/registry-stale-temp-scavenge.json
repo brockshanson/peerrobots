@@ -1,0 +1,15 @@
+[
+  {
+    "label": "A new row operation must remove an old same-row atomic-write temporary file while leaving a fresh writer's temporary file alone.",
+    "file": "internal/peer/registry/registry.go",
+    "find": "\t\tage := time.Since(info.ModTime())\n\t\tif age <= staleLockAfter {\n\t\t\tcontinue\n\t\t}\n\t\tif err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {\n",
+    "replace": "\t\tage := time.Since(info.ModTime())\n\t\tif true || age <= staleLockAfter { // MUTATION: stale temporary rows persist\n\t\t\tcontinue\n\t\t}\n\t\tif err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/registry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestCreate_ScavengesStaleTempForItsRow"
+    ]
+  }
+]

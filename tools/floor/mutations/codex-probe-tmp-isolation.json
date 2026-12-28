@@ -1,0 +1,16 @@
+[
+  {
+    "label": "workspace-write sandbox probes make /tmp a writable root again, so codex creates /tmp/.git during every floor run",
+    "file": "internal/peer/driver/codex/sandbox_probe_test.go",
+    "find": "\tif !ww || explicit {\n",
+    "replace": "\tif true || !ww || explicit {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/probe_tmp_exclusions_test.go",
+      "internal/peer/driver/codex/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWithShippedTmpExclusions"
+    ]
+  }
+]

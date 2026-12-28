@@ -1,0 +1,33 @@
+[
+  {
+    "label": "the gemini ExecRunner must still detach into its own session (setSpawnAttrs) so a signed-out agy refuses rather than inheriting peer's controlling terminal; pty_darwin_test.go and pty_linux_test.go supply the per-OS openPTY() this behavioural probe depends on.",
+    "file": "internal/peer/driver/gemini/runner.go",
+    "find": "\tsetSpawnAttrs(cmd)\n",
+    "replace": "\t_ = cmd // MUTATION: setSpawnAttrs no longer called, provider keeps peer's controlling terminal\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ctty_unix_test.go",
+      "internal/peer/driver/gemini/pty_darwin_test.go",
+      "internal/peer/driver/gemini/pty_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestExecRunner_ProviderHasNoControllingTerminal"
+    ]
+  },
+  {
+    "label": "the parent's own TMPPREFIX must never survive into the scoped environment; zsh reads it in place of TMPDIR for here-documents, so a leaked value reopens /tmp writes this driver's own sandbox profile is meant to deny.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tif strings.EqualFold(name, \"TMPPREFIX\") {",
+    "replace": "\t\tif strings.EqualFold(name, \"NOT_TMPPREFIX\") { // MUTATION: parent TMPPREFIX no longer stripped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/zsh_heredoc_darwin_test.go"
+    ],
+    "goos": [
+      "darwin"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDarwinZshHereDocUsesScopedTMPPREFIX"
+    ]
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "label": "a dlg_ naming several engagements must refuse rather than guess one — silently picking matches[0] would make result/status/wait/ack/nudge/events act on whichever voice happened to sort first, an operator-invisible wrong-engagement failure mode",
+    "file": "cmd/peer/delegation_resolve.go",
+    "find": "\tdefault:\n\t\treturn \"\", &ambiguousDelegationError{DelegationID: id, EngagementIDs: matches}",
+    "replace": "\tdefault:\n\t\treturn matches[0], nil // MUTATION: ambiguous dlg_ guesses instead of refusing",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/delegation_resolve_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResolveDelegationID_SeveralMatchesRefuseRatherThanGuess",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultRefusesAnAmbiguousDelegationID"
+    ]
+  }
+]

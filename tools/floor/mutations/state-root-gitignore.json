@@ -1,0 +1,30 @@
+[
+  {
+    "label": "default state directory creation writes the private ignore rule",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "n, writeErr := io.WriteString(file, \"*\\n\")",
+    "replace": "n, writeErr := 2, error(nil) // MUTATION: omit the state-root ignore contents",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/stateroot_contract_test.go",
+      "internal/peer/stateroot/root_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnifiedState_SubdirectoryAskReaders",
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestMkdirAllCreatesIgnoreOnce"
+    ]
+  },
+  {
+    "label": "concurrent state-root writers wait for ignore publication",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "for range 500 {",
+    "replace": "for range 0 { // MUTATION: skip waiting for the ignore publisher",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/root_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestEnsureWaitsForConcurrentIgnorePublisher"
+    ]
+  }
+]

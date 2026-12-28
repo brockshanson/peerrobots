@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the collection anchor re-derived from cwd instead of __dirname — an earlier defect, resurrected. Unkillable at the repo root (process.cwd() and __dirname/../.. agree there), which is why this entry runs from tests/.",
+    "file": "tests/unit/jest-collection-anchor.test.js",
+    "find": "const repoRoot = path.resolve(__dirname, '../..');",
+    "replace": "const repoRoot = path.resolve(process.cwd());  // MUTATION: anchor re-derived from cwd",
+    "cwd": "tests",
+    "specs": [
+      "tests/unit/jest-collection-anchor.test.js"
+    ],
+    "expect_fail": [
+      "jest collection is anchored to this checkout does not collect test files from a nested copy of the repo"
+    ]
+  }
+]

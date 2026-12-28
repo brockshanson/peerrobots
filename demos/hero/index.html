@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"theme","type":"enum","label":"Theme","default":"dark","options":[{"value":"dark","label":"Dark"},{"value":"light","label":"Light"}]}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1600, height=1000" />
+<script src="assets/gsap.min.js"></script>
+<script src="lines.js"></script>
+<style>
+  :root {
+    --sans: "Inter", sans-serif; --mono: "JetBrains Mono", monospace;
+    --win: #131417; --bar: #1f2125; --ink: #eceef2; --dim: #8d939e; --rule: #3a3e46;
+    --claude: #d97757; --peer: #e0703a; --green: #7fc97a; --band: #2a3a55;
+  }
+  body.dark { --g1: #2b1e15; --g2: #120d0a; --cap: #f6eee4; --sub: #cdbfae; }
+  body.light { --g1: #fbf5ea; --g2: #eadcc6; --cap: #22190f; --sub: #55473a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1600px; height: 1000px; overflow: hidden; font-family: var(--sans); }
+  #root { position: absolute; inset: 0; overflow: hidden; }
+  #ground { position: absolute; inset: 0; background: radial-gradient(120% 120% at 50% 0%, var(--g1), var(--g2)); }
+
+  #win { position: absolute; left: 40px; top: 60px; width: 1050px; height: 880px; background: var(--win); border-radius: 18px; overflow: hidden;
+         box-shadow: 0 30px 80px rgba(0,0,0,.42), 0 0 0 1.5px rgba(255,255,255,.09); }
+  #bar { position: absolute; left: 0; right: 0; top: 0; height: 48px; background: var(--bar); display: flex; align-items: center; gap: 11px; padding-left: 20px; z-index: 3; }
+  #bar i { width: 15px; height: 15px; border-radius: 50%; }
+  #bar span { position: absolute; left: 0; right: 0; text-align: center; font-size: 22px; color: var(--dim); }
+  #view { position: absolute; left: 0; right: 0; top: 48px; bottom: 124px; overflow: hidden; }
+  #flow { position: absolute; left: 30px; right: 30px; top: 22px; }
+  .tui, #flow, #input { font-family: var(--mono); font-size: 25px; line-height: 38px; color: var(--ink); }
+  #hello { border: 2px solid var(--claude); border-radius: 12px; padding: 12px 20px; width: 520px; margin-bottom: 22px; }
+  .star { color: var(--claude); display: inline-block; width: 2ch; }
+  .star svg { width: 24px; height: 24px; vertical-align: -3px; }
+  .dim { color: var(--dim); }
+  .you { background: #2a2c31; margin: 0 -12px 20px; padding: 3px 12px; }
+  .msg { position: relative; padding-left: 2ch; margin-bottom: 20px; }
+  .msg::before { content: ""; position: absolute; left: 1px; top: 12px; width: 15px; height: 15px; border-radius: 50%; background: var(--ink); }
+  .msg.tool::before { background: var(--green); }
+  .msg b { font-weight: 700; }
+  .out { position: relative; padding-left: 3ch; white-space: pre-wrap; }
+  .out::before { content: ""; position: absolute; left: 4px; top: 2px; width: 16px; height: 20px; border-left: 2px solid var(--dim); border-bottom: 2px solid var(--dim); }
+  .out > div { position: relative; isolation: isolate; }
+  .hl { position: absolute; left: -8px; right: -8px; top: 0; bottom: 0; background: var(--band); border-left: 4px solid var(--peer); z-index: -1; opacity: 0; }
+  .stack { position: relative; }
+  .out.run { position: absolute; left: 0; top: 0; }
+  #input { position: absolute; z-index: 2; left: 30px; right: 30px; bottom: 0; height: 124px; background: var(--win); padding-top: 8px; }
+  #box { border-top: 2px solid var(--rule); border-bottom: 2px solid var(--rule); padding: 7px 0; height: 58px; white-space: pre; }
+  #caret { display: inline-block; width: 14px; height: 30px; background: var(--ink); vertical-align: -6px; }
+  #hint { font-size: 21px; color: var(--dim); margin-top: 8px; line-height: 28px; }
+  #typed { position: relative; display: inline-block; }
+  #typed span { position: absolute; left: 0; top: 0; }
+
+  /* Codex's window uses the session's own type, rows and spacing. One block is
+     two 38px rows and a 20px gap; what sits outside the fence follows that grid. */
+  #scene { position: absolute; inset: 0; z-index: 5; }
+  #cx { position: absolute; left: 40px; top: 134px; width: 650px; height: 636px; background: var(--win); border-radius: 14px; overflow: hidden;
+        box-shadow: 0 0 0 1.5px rgba(255,255,255,.13); }
+  #cxbar { height: 42px; background: var(--bar); text-align: center; font-size: 21px; line-height: 42px; color: var(--dim); }
+  #cxin { position: absolute; left: 30px; right: 30px; top: 64px; font-family: var(--mono); font-size: 25px; line-height: 38px; color: var(--ink); }
+  #cxin .msg { height: 76px; }
+  #cxin .msg.no::before { background: var(--peer); }
+  #cxin .msg.no .out { color: #f09a6c; }
+  #fence { position: absolute; left: 22px; top: 116px; width: 686px; height: 672px; overflow: visible; }
+  #fence rect { fill: none; stroke: var(--peer); stroke-width: 4; }
+  #fence .glow { stroke-width: 14; opacity: .2; }
+  .wire { position: absolute; height: 3px; background: #8d939e; transform-origin: 0 50%; }
+  .halt { position: absolute; left: 687px; width: 38px; height: 38px; border-radius: 50%; background: var(--peer); box-shadow: 0 0 0 5px var(--win); }
+  .halt::after { content: ""; position: absolute; left: 10px; right: 10px; top: 16.5px; height: 5px; border-radius: 3px; background: #fff; }
+  .far { position: absolute; left: 772px; width: 236px; height: 64px; border-radius: 12px; background: #1b1d21; box-shadow: 0 0 0 1.5px var(--rule);
+         padding-left: 66px; font-size: 27px; line-height: 64px; font-weight: 600; color: var(--ink); }
+  .far svg { position: absolute; left: 20px; top: 16px; width: 32px; height: 32px; fill: none; stroke: #b7bdc8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The side text never moves. Only the bar and the emphasis change. */
+  #side { position: absolute; left: 1130px; top: 0; width: 436px; }
+  #name { position: absolute; top: 66px; font-size: 88px; line-height: 88px; font-weight: 900; letter-spacing: -2px; color: var(--cap); }
+  #tag { position: absolute; top: 172px; width: 436px; font-size: 31px; line-height: 42px; font-weight: 600; color: var(--sub); }
+  .step { position: absolute; left: 26px; width: 410px; }
+  .step h2 { font-size: 36px; line-height: 44px; font-weight: 700; letter-spacing: -.4px; color: var(--cap); }
+  .step p { font-size: 29px; line-height: 39px; font-weight: 500; color: var(--sub); margin-top: 8px; }
+  #mark { position: absolute; left: 0; top: 0; width: 6px; height: 100px; border-radius: 3px; background: var(--peer); transform-origin: 0 0; }
+</style>
+</head>
+<body class="dark">
+<div id="root" data-composition-id="main" data-start="0" data-duration="33" data-width="1600" data-height="1000">
+  <div id="ground"></div>
+
+  <div id="win">
+    <div id="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>Claude Code</span></div>
+    <div id="view"><div id="flow">
+      <div id="hello"><span class="star"><svg viewBox="0 0 24 24" stroke="#d97757" stroke-width="3" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"/></svg></span><b>Claude Code</b><br><span class="dim">&nbsp;&nbsp;~/shop</span></div>
+      <div class="you"><span class="dim">&gt; </span>add coupon codes to checkout</div>
+      <div class="msg tool" id="a1"><b>Update</b>(cart.go)<div class="out dim"><div>Added 31 lines</div></div></div>
+      <div class="msg" id="a2">Done. Coupons work at checkout.</div>
+      <div class="you" id="u2"><span class="dim">&gt; </span>get a second opinion from codex</div>
+      <div class="msg tool" id="t1"><span id="t1cmd"></span>
+        <div class="stack"><div class="out" id="o1"></div><div class="out dim run" id="run1"><div>Running…</div></div></div></div>
+      <div class="msg" id="a3">Codex is right. Fixing both.</div>
+      <div class="you" id="u3"><span class="dim">&gt; </span>show me that review again</div>
+      <div class="msg tool" id="t2"><span id="t2cmd"></span><div class="out" id="o2"></div></div>
+      <div class="msg tool" id="t3"><span id="t3cmd"></span><div class="out" id="o3"></div></div>
+    </div></div>
+    <div id="input"><div id="box"><span class="dim" style="display:inline-block;width:1ch;margin-right:1ch">&gt;</span><span id="typed"></span><span id="caret"></span></div><div id="hint">&nbsp;&nbsp;? for shortcuts</div></div>
+
+    <div id="scene">
+      <div id="cx"><div id="cxbar">Codex</div>
+        <div id="cxin">
+          <div class="you"><span class="dim">&gt; </span>Find bugs <span style="color:#6db3f5">cart.go</span></div>
+          <div class="msg tool" id="b0"><span><b>Read</b>(cart.go)</span><div class="out dim"><div>84 lines</div></div></div>
+          <div class="msg no" id="b1"><span><b>Edit</b>(~/shop/cart.go)</span><div class="out"><div>Blocked. The repo is read-only.</div></div></div>
+          <div class="msg no" id="b2"><span><b>Connect</b>(example.com)</span><div class="out"><div>Blocked. No network.</div></div></div>
+          <div class="msg no" id="b3"><span><b>Read</b>($API_KEY)</span><div class="out"><div>Empty. Shell keys are withheld.</div></div></div>
+          <div class="msg tool" id="b4"><span><b>Write</b>(review.md)</span><div class="out dim"><div>Saved in its own folder</div></div></div>
+        </div>
+      </div>
+      <svg id="fence" viewBox="0 0 686 672"><rect class="glow" id="f2" x="2" y="2" width="682" height="668" rx="26" pathLength="100"/><rect id="f1" x="2" y="2" width="682" height="668" rx="26" pathLength="100"/></svg>
+      <div class="wire" id="w1"></div><div class="wire" id="w2"></div><div class="wire" id="w3"></div>
+      <div class="halt" id="h1"></div><div class="halt" id="h2"></div><div class="halt" id="h3"></div>
+      <div class="far" id="c1"><svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2.5 3h8A1.5 1.5 0 0 1 21 9.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/></svg>Your repo</div>
+      <div class="far" id="c2"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Network</div>
+      <div class="far" id="c3"><svg viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4.5"/><path d="M11.3 12.3L20 3.5M16 7.5l3 3"/></svg>Shell keys</div>
+    </div>
+  </div>
+
+  <div id="side">
+    <div id="name">peer</div>
+    <div id="tag">Ask another model.<br>Keep the answer.</div>
+    <div id="mark"></div>
+    <div class="step" id="s1" style="top:320px"><h2>Ask</h2><p>Claude asks Codex to check its work.</p></div>
+    <div class="step" id="s2" style="top:478px"><h2>Fence</h2><p>Codex reads your files. It can’t change them or go online.</p></div>
+    <div class="step" id="s3" style="top:675px"><h2>Answer</h2><p>Two bugs, back in the same session.</p></div>
+    <div class="step" id="s4" style="top:833px"><h2>Record</h2><p>Saved with its model, time and tokens.</p></div>
+  </div>
+</div>
+<script>
+  const L = window.__LINES;
+  let theme = "dark";
+  try { theme = (window.__hyperframes && window.__hyperframes.getVariables().theme) || "dark"; } catch (e) {}
+  document.body.className = theme;
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const bash = c => `<b>Bash</b>(${esc(c)})`;
+  const row = (s, id) => `<div${id ? ` id="${id}"` : ""}>${id ? '<div class="hl"></div>' : ""}${esc(s)}</div>`;
+  const more = n => `<div class="dim">… +${n} lines (ctrl+o to expand)</div>`;
+  $("t1cmd").innerHTML = bash(L.ask);
+  $("o1").innerHTML = L.answer.map(s => row(s)).join("") + more(L.askHidden);
+  const text = a => a.map(l => l || "\u00a0").join("\n");
+  $("t2cmd").innerHTML = bash(L.status);
+  $("o2").innerHTML = row(text(L.statusHead)) + row(text(L.statusRow), "rRow");
+  $("t3cmd").innerHTML = bash(L.result);
+  $("o3").innerHTML = row(text(L.head), "rHead") + row(L.rule) + row(text(L.answer), "rAns") + row(L.rule) + row(text(L.foot), "rFoot");
+
+  document.fonts.ready.then(build);
+  function build() {
+  // Positions come from layout, once, before any tween runs.
+  const win = $("win").getBoundingClientRect(), box = id => $(id).getBoundingClientRect();
+  const up = Math.round(box("u3").top - box("view").top - 22);
+  [1, 2, 3].forEach(n => {
+    const call = $("b" + n).firstElementChild.getBoundingClientRect();
+    const mid = call.top + call.height / 2 - win.top, left = call.right - win.left + 18;
+    Object.assign($("w" + n).style, { left: left + "px", width: 687 - left + "px", top: mid - 1.5 + "px" });
+    $("h" + n).style.top = mid - 19 + "px";
+    $("c" + n).style.top = mid - 32 + "px";
+  });
+  const slot = [1, 2, 3, 4].map(n => ({ y: $("s" + n).offsetTop, scaleY: $("s" + n).offsetHeight / 100 }));
+  const tl = gsap.timeline({ paused: true });
+
+  const pop = (id, at) => tl.fromTo(id, { opacity: 0 }, { opacity: 1, duration: 0.02, ease: "none" }, at);
+  const drop = (id, at) => tl.fromTo(id, { opacity: 1 }, { opacity: 0, duration: 0.02, ease: "none", immediateRender: false }, at);
+  const fade = (id, from, to, at, d = 0.24, hidden = false) => tl.fromTo(id, { opacity: from }, { opacity: to, duration: d, ease: "power1.inOut", immediateRender: hidden }, at);
+  const typed = $("typed");
+  function say(text, at, sent) {
+    const o = { n: 0 };
+    tl.fromTo(o, { n: 0 }, { n: text.length, duration: text.length / 25, ease: "none", immediateRender: false,
+      onUpdate: () => { typed.textContent = text.slice(0, Math.round(o.n)); } }, at);
+    const c = { n: 0 };
+    tl.fromTo(c, { n: 0 }, { n: 1, duration: 0.02, ease: "none", immediateRender: false,
+      onUpdate: () => { typed.textContent = c.n > 0.5 ? "" : text; } }, sent);
+  }
+  const DIM = 0.45;
+  gsap.set(["#s2", "#s3", "#s4"], { opacity: DIM });
+  gsap.set("#mark", slot[0]);
+  const step = (n, at) => {
+    tl.fromTo("#mark", slot[n - 2], { ...slot[n - 1], duration: 0.5, ease: "power3.inOut", immediateRender: false }, at);
+    fade("#s" + (n - 1), 1, DIM, at + 0.1, 0.3); fade("#s" + n, DIM, 1, at + 0.1, 0.3);
+  };
+
+  // Terminal lines appear at once, as they do in a terminal.
+  pop("#a1", 0.8); pop("#a2", 1.6);
+  say("get a second opinion from codex", 2.5, 4.1);
+  pop("#u2", 4.1); pop("#t1", 4.7);
+
+  step(2, 6.4);
+  fade(["#view", "#input"], 1, 0, 6.4);
+  tl.fromTo("#cx", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 6.6);
+  tl.fromTo(["#f1", "#f2"], { strokeDasharray: 100, strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 0.8, ease: "power2.inOut" }, 7.1);
+  fade(["#c1", "#c2", "#c3"], 0, 1, 7.7, 0.3, true);
+  pop("#b0", 8.2);
+  const stop = (n, at) => {
+    const b = $("b" + n);
+    pop("#b" + n, at); pop(b.lastElementChild, at + 0.75);
+    tl.fromTo("#w" + n, { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: "power2.in" }, at + 0.35);
+    tl.fromTo("#h" + n, { scale: 0 }, { scale: 1, duration: 0.25, ease: "back.out(1.5)" }, at + 0.7);
+  };
+  stop(1, 9.2); stop(2, 11.2); stop(3, 13.2);
+  pop("#b4", 15.2);
+
+  fade("#scene", 1, 0, 17.4);
+  drop("#run1", 17.5); pop("#o1", 17.5);
+  fade(["#view", "#input"], 0, 1, 17.6);
+  step(3, 17.5);
+  pop("#a3", 19.6);
+
+  say("show me that review again", 21.6, 23.0);
+  step(4, 21.6);
+  tl.fromTo("#flow", { y: 0 }, { y: -up, duration: 0.02, ease: "none", immediateRender: false }, 23.0);
+  pop("#u3", 23.0); pop("#t2", 23.6); pop("#o2", 23.9);
+  const point = (r, at, off) => {
+    const h = r.map(id => $(id).getElementsByClassName("hl")[0]);
+    fade(h, 0, 1, at, 0.2, true); if (off) fade(h, 1, 0, off, 0.2);
+  };
+  point(["rRow"], 24.5, 26.2);
+  pop("#t3", 26.2); pop("#o3", 26.6);
+  point(["rHead", "rFoot"], 27.6, 30.2);
+
+  // The end is the whole story at full strength, in the places it always had.
+  fade(["#s1", "#s2", "#s3"], DIM, 1, 30.4, 0.4); fade("#mark", 1, 0, 30.4, 0.3);
+  tl.fromTo("#ground", { opacity: 1 }, { opacity: 1, duration: 0.1 }, 32.9);
+
+  window.__timelines["main"] = tl;
+  tl.seek(0);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+seat=${1:?seat}
+bin=${2:-$seat}
+command -v "$bin" >/dev/null || { echo "driftwatch: $bin not found" >&2; exit 2; }
+
+export NO_COLOR=1 TERM=dumb COLUMNS=200 CI=1
+
+die() { echo "driftwatch: $*" >&2; exit 2; }
+
+helptext() {
+  if [ -n "${HOME:-}" ]; then
+    "$bin" "$@" 2>&1 | sed -e 's/[[:space:]]*$//' -e "s#${HOME}#~#g"
+  else
+    "$bin" "$@" 2>&1 | sed -e 's/[[:space:]]*$//'
+  fi
+}
+
+platform_os() {
+  case "$1" in
+    Darwin|darwin) printf '%s\n' darwin ;;
+    Linux|linux) printf '%s\n' linux ;;
+    MINGW*|MSYS*|CYGWIN*|Windows_NT) printf '%s\n' windows ;;
+    *) printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' ;;
+  esac
+}
+
+platform_arch() {
+  case "$1" in
+    x86_64|amd64) printf '%s\n' amd64 ;;
+    arm64|aarch64) printf '%s\n' arm64 ;;
+    *) printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' ;;
+  esac
+}
+
+subcommands() {
+  awk '/^(Commands|Available subcommands):/{on=1; next} on && /^[^ ]/{on=0} on && /^  [a-z]/{print $1}' |
+    sed 's/[|,].*//' | awk '$0 != "help"' | sort -u
+}
+
+case "$seat" in
+  codex|claude|copilot|agy) ;;
+  *) die "unknown seat $seat" ;;
+esac
+
+ver=$(helptext --version) || die "could not capture $seat version"
+ver=${ver%%$'\n'*}
+if [[ "$ver" =~ ([0-9]+(\.[0-9]+)+) ]]; then
+  version_id=${BASH_REMATCH[1]}
+else
+  die "could not derive a version identifier from $ver"
+fi
+raw_os=$(uname -s) || die "could not determine operating system"
+raw_arch=$(uname -m) || die "could not determine architecture"
+os=$(platform_os "$raw_os")
+arch=$(platform_arch "$raw_arch")
+
+tmpdir=${TMPDIR:-/tmp}
+out=$(mktemp "${tmpdir%/}/driftwatch.XXXXXX") || die "could not create capture file in $tmpdir"
+trap 'rm -f -- "$out"' EXIT HUP INT TERM
+exec 3>&1
+exec >"$out"
+
+echo "# driftwatch fingerprint"
+echo "# seat: $seat"
+echo "# version: $ver"
+echo "# version-id: $version_id"
+echo "# platform: $os/$arch"
+echo
+section() {
+  echo "## $seat $*"
+  helptext "$@" --help || die "could not capture $seat $* help"
+  echo
+}
+section
+top=$(helptext --help | subcommands) || die "could not discover $seat subcommands"
+for s in $top; do
+  section "$s"
+  nested=$(helptext "$s" --help | subcommands) || die "could not discover $seat $s subcommands"
+  for t in $nested; do
+    section "$s" "$t"
+  done
+done
+if [ "$seat" = copilot ]; then
+  topics=$(helptext help | awk '/^Help Topics:/{on=1; next} on && /^  [a-z]/{print $1}' | sort -u) || die "could not discover copilot help topics"
+  for topic in $topics; do
+    echo "## $seat help $topic"
+    helptext help "$topic" || die "could not capture copilot help $topic"
+    echo
+  done
+fi
+echo "# complete: true"
+exec 1>&3
+cat "$out"
+rm -f -- "$out"
+trap - EXIT HUP INT TERM
+exec 3>&-

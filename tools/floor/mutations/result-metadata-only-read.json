@@ -1,0 +1,56 @@
+[
+  {
+    "label": "receipt must select metadata without opening the response blob; using the ordinary result reader makes an unreadable blob root fail before metadata can be returned.",
+    "file": "cmd/peer/receipt_cmd.go",
+    "find": "snap, err := reader.ReadMetadata(resultread.Selection{ID: id})",
+    "replace": "snap, err := reader.Read(resultread.Selection{ID: id})",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/receipt_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReceiptNeverOpensTheResponseBlob"
+    ]
+  },
+  {
+    "label": "SafeMetadata must discard the shared response object after copying only sha256 and bytes into its receipt projection; retaining it leaves local blob locators reachable through the projection.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\treceipt.Output.Response = nil\n",
+    "replace": "\t// MUTATION: retain the shared response and its blob locator\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/resultjson_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestSafeMetadataProjectsOnlySafeResponseAndDiagnostics"
+    ]
+  },
+  {
+    "label": "SafeMetadata must remove provider-authored error diagnostics from the embedded shared result while retaining only error_code in the receipt projection.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\treceipt.Output.Error = nil\n",
+    "replace": "\t// MUTATION: leave the provider-authored error in the receipt\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/resultjson_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestSafeMetadataProjectsOnlySafeResponseAndDiagnostics"
+    ]
+  },
+  {
+    "label": "SafeMetadata must exclude provider-authored warning diagnostics; keeping every warning would put provider text back onto the receipt wire.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\t\tif !strings.HasPrefix(warning, \"provider_authored \") && !strings.HasPrefix(warning, resultread.PeerRefusalPrefix) {\n",
+    "replace": "\t\tif strings.HasPrefix(warning, \"provider_authored \") || true { // MUTATION: retain provider-authored warning\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/resultjson_test.go",
+      "cmd/peer/receipt_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestSafeMetadataProjectsOnlySafeResponseAndDiagnostics",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReceiptHumanOutputExcludesProviderDiagnostics"
+    ]
+  }
+]

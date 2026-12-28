@@ -1,0 +1,55 @@
+[
+  {
+    "label": "answering server/discover with -32601 tells a dual-era stdio client the server is legacy, so the declared 2026-07-28 era (and every extension negotiated through it) becomes unreachable.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "return s.discover(era)",
+    "replace": "return nil, &rpcError{Code: -32601, Message: \"method not found: server/discover\"} // MUTATION: drop the handler",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/mcpserver_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestServerDiscoverIdentifiesAModernServer",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestServerDiscoverIsModernOnlyAndLegacyHandshakeStillWorks"
+    ]
+  },
+  {
+    "label": "DiscoverResult.supportedVersions must name every revision the server serves, the same list the -32022 error carries.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\"supportedVersions\": supportedVersions,",
+    "replace": "\"supportedVersions\": supportedVersions[:1], // MUTATION: under-report versions",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/mcpserver_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestServerDiscoverIdentifiesAModernServer"
+    ]
+  },
+  {
+    "label": "advertising the tasks extension before it is implemented is the unannounced non-conformance bridge-contract.md section 4 forbids.",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "\tcaps := map[string]interface{}{\"tools\": map[string]interface{}{}, \"resources\": map[string]interface{}{}, \"prompts\": map[string]interface{}{}, \"completions\": map[string]interface{}{}}",
+    "replace": "\tcaps := map[string]interface{}{\"tools\": map[string]interface{}{}, \"resources\": map[string]interface{}{}, \"prompts\": map[string]interface{}{}, \"completions\": map[string]interface{}{}, \"extensions\": map[string]interface{}{\"io.modelcontextprotocol/tasks\": map[string]interface{}{}}} // MUTATION: claim an unimplemented extension",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/mcpserver_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestServerDiscoverIdentifiesAModernServer"
+    ]
+  },
+  {
+    "label": "server/discover is a modern-era method; serving it to a legacy request hands a legacy client a shape from a revision it did not negotiate.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "if era != eraModern {\n\t\treturn nil, &rpcError{Code: -32601, Message: \"method not found: server/discover",
+    "replace": "if false && era != eraModern { // MUTATION: serve discover to legacy requests\n\t\treturn nil, &rpcError{Code: -32601, Message: \"method not found: server/discover",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/mcpserver_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestServerDiscoverIsModernOnlyAndLegacyHandshakeStillWorks"
+    ]
+  }
+]

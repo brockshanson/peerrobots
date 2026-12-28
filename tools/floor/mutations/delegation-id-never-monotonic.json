@@ -1,0 +1,15 @@
+[
+  {
+    "label": "dlg_ must never read the shared monotonic entropy source eng_ uses — that source is a ULID clock, so routing a delegation id through it would make dlg_ time-ordered and exposed to the same unguarded-concurrent-read hazard entropyMu exists to fix for eng_, defeating the point of minting it from crypto/rand alone",
+    "file": "internal/peer/idgen/idgen.go",
+    "find": "\tif _, err := rand.Read(raw[:]); err != nil {\n\t\treturn \"\", fmt.Errorf(\"idgen: mint delegation id: %w\", err)",
+    "replace": "\tif _, err := entropy.Read(raw[:]); err != nil { // MUTATION: dlg_ now reads the monotonic eng_ source\n\t\treturn \"\", fmt.Errorf(\"idgen: mint delegation id: %w\", err)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/idgen/idgen_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/idgen.TestNewDelegationID_NeverUsesMonotonicEntropySource"
+    ]
+  }
+]

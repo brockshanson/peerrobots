@@ -1,0 +1,15 @@
+[
+  {
+    "label": "peer reap --json must expose soft parent and ask-plan sweep failures in its successful-shape response before it exits transaction failure.",
+    "file": "cmd/peer/reap_cmd.go",
+    "find": "\tr.Errors = append(r.Errors, reapJSONError{Sweep: sweep, EngagementID: engagementID, Detail: detail})\n",
+    "replace": "\treturn // MUTATION: soft sweep errors are hidden from JSON\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/reap_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunReap_JSONIncludesUnreadableSweepRows"
+    ]
+  }
+]

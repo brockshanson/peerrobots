@@ -1,0 +1,28 @@
+[
+  {
+    "label": "o4ht: growing usage metrics stop updating lastActivity",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\t\tif isActivityMetricEvent(admitted.eventType) && usageIncreased(before, d.usage.total()) {\n\t\t\t\td.recordActivity(admitted.timestamp)\n\t\t\t}",
+    "replace": "\t\t\tif false && isActivityMetricEvent(admitted.eventType) && usageIncreased(before, d.usage.total()) {\n\t\t\t\td.recordActivity(admitted.timestamp)\n\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/o4ht_usage_activity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestO4ht_UsageGrowthUpdatesLastActivityAt"
+    ]
+  },
+  {
+    "label": "o4ht: agent_message_observed stops updating lastActivity",
+    "file": "internal/peer/status/query.go",
+    "find": "\tcase string(pevent.AgentMessageObserved):\n\t\td.recordActivity(admitted.timestamp)\n\t\treturn 0",
+    "replace": "\tcase string(pevent.AgentMessageObserved):\n\t\treturn 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/o4ht_usage_activity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestO4ht_AgentMessageObservedUpdatesLastActivityAt"
+    ]
+  }
+]

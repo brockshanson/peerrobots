@@ -1,0 +1,1343 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-ask-output.v1.json",
+  "title": "Peer ask output",
+  "oneOf": [
+    {
+      "$ref": "https://peerrobots/schemas/peer-result.v1.json"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id"
+      ],
+      "properties": {
+        "engagement_id": {
+          "type": "string",
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "admission"
+                    },
+                    "uncertain": {
+                      "const": false
+                    },
+                    "decision": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "enum": [
+                            "enforced",
+                            "off"
+                          ]
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "count_before": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "count_after": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200016
+                        },
+                        "admitted": {
+                          "type": "boolean"
+                        },
+                        "enforced": {
+                          "type": "boolean"
+                        },
+                        "unit": {
+                          "const": "admitted_ask_attempt"
+                        },
+                        "checked_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "effective_now": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "clock_clamped": {
+                          "type": "boolean"
+                        },
+                        "engagement_id": {
+                          "type": "string",
+                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                          "maxLength": 160
+                        },
+                        "retry_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "count_unit": {
+                          "const": "admitted_planned_provider_start"
+                        },
+                        "pool_scope": {
+                          "const": "workspace_initial_starts"
+                        },
+                        "charged_units": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "limit",
+                        "window_seconds",
+                        "count_before",
+                        "count_after",
+                        "admitted",
+                        "enforced",
+                        "unit",
+                        "checked_at",
+                        "effective_now",
+                        "clock_clamped",
+                        "count_unit",
+                        "pool_scope",
+                        "charged_units"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "decision"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "stored_ticket"
+                    },
+                    "uncertain": {
+                      "const": false
+                    },
+                    "ticket": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "enum": [
+                            "enforced",
+                            "off"
+                          ]
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "count_before": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "count_after": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200016
+                        },
+                        "engagement_id": {
+                          "type": "string",
+                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                          "maxLength": 160
+                        },
+                        "admitted_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "kind": {
+                          "const": "ask"
+                        },
+                        "units": {
+                          "const": 1
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "limit",
+                        "window_seconds",
+                        "count_before",
+                        "count_after",
+                        "engagement_id",
+                        "admitted_at",
+                        "kind",
+                        "units"
+                      ]
+                    },
+                    "count_unit": {
+                      "const": "admitted_planned_provider_start"
+                    },
+                    "pool_scope": {
+                      "const": "workspace_initial_starts"
+                    },
+                    "charged_units": {
+                      "const": 1
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "ticket",
+                    "count_unit",
+                    "pool_scope",
+                    "charged_units"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "uncertain"
+                    },
+                    "uncertain": {
+                      "const": true
+                    },
+                    "policy": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "off": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "window_seconds",
+                        "off"
+                      ]
+                    },
+                    "count_unit": {
+                      "const": "admitted_planned_provider_start"
+                    },
+                    "pool_scope": {
+                      "const": "workspace_initial_starts"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "count_unit",
+                    "pool_scope"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "review_skipped": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "hint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Next step for a detached ask: peer_status, then peer_result with this engagement id."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "error"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cli_error"
+        },
+        "engagement_id": {
+          "type": "string"
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "enum": [
+                "usage_error",
+                "input_read_failed",
+                "transaction_failed",
+                "worker_spawn_failed",
+                "budget_exceeded",
+                "budget_config_invalid",
+                "budget_locked",
+                "budget_evidence_invalid",
+                "budget_io_error",
+                "budget_already_admitted",
+                "budget_deadline_exceeded",
+                "budget_plan_conflict",
+                "budget_store_full",
+                "attachment_refused",
+                "review_refused",
+                "idempotency_key_refused",
+                "start_denied_marker",
+                "start_denied_glob",
+                "start_deny_list_invalid",
+                "folder_untrusted",
+                "folder_hidden",
+                "policy_limit_not_held",
+                "role_over_policy",
+                "role_limit_not_held",
+                "role_need_unmet",
+                "role_config_invalid",
+                "ambiguous_delegation",
+                "sign_in_required",
+                "sign_in_check_timed_out",
+                "sign_in_preflight_unmeasured",
+                "seat_unavailable",
+                "driver_contract_violation",
+                "fence_setup_failed",
+                "fence_config_error",
+                "fence_unenforced",
+                "git_unsupported",
+                "worktree_changed",
+                "provider_invocation_failed",
+                "session_not_kept",
+                "limit_check_failed"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "admission"
+                    },
+                    "uncertain": {
+                      "const": false
+                    },
+                    "decision": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "enum": [
+                            "enforced",
+                            "off"
+                          ]
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "count_before": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "count_after": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200016
+                        },
+                        "admitted": {
+                          "type": "boolean"
+                        },
+                        "enforced": {
+                          "type": "boolean"
+                        },
+                        "unit": {
+                          "const": "admitted_ask_attempt"
+                        },
+                        "checked_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "effective_now": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "clock_clamped": {
+                          "type": "boolean"
+                        },
+                        "engagement_id": {
+                          "type": "string",
+                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                          "maxLength": 160
+                        },
+                        "retry_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "count_unit": {
+                          "const": "admitted_planned_provider_start"
+                        },
+                        "pool_scope": {
+                          "const": "workspace_initial_starts"
+                        },
+                        "charged_units": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "limit",
+                        "window_seconds",
+                        "count_before",
+                        "count_after",
+                        "admitted",
+                        "enforced",
+                        "unit",
+                        "checked_at",
+                        "effective_now",
+                        "clock_clamped",
+                        "count_unit",
+                        "pool_scope",
+                        "charged_units"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "decision"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "stored_ticket"
+                    },
+                    "uncertain": {
+                      "const": false
+                    },
+                    "ticket": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "enum": [
+                            "enforced",
+                            "off"
+                          ]
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "count_before": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "count_after": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200016
+                        },
+                        "engagement_id": {
+                          "type": "string",
+                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                          "maxLength": 160
+                        },
+                        "admitted_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "kind": {
+                          "const": "ask"
+                        },
+                        "units": {
+                          "const": 1
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "limit",
+                        "window_seconds",
+                        "count_before",
+                        "count_after",
+                        "engagement_id",
+                        "admitted_at",
+                        "kind",
+                        "units"
+                      ]
+                    },
+                    "count_unit": {
+                      "const": "admitted_planned_provider_start"
+                    },
+                    "pool_scope": {
+                      "const": "workspace_initial_starts"
+                    },
+                    "charged_units": {
+                      "const": 1
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "ticket",
+                    "count_unit",
+                    "pool_scope",
+                    "charged_units"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "uncertain"
+                    },
+                    "uncertain": {
+                      "const": true
+                    },
+                    "policy": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "off": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "window_seconds",
+                        "off"
+                      ]
+                    },
+                    "count_unit": {
+                      "const": "admitted_planned_provider_start"
+                    },
+                    "pool_scope": {
+                      "const": "workspace_initial_starts"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "count_unit",
+                    "pool_scope"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "error": {
+                "properties": {
+                  "code": {
+                    "const": "worker_spawn_failed"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            },
+            "required": [
+              "error"
+            ]
+          },
+          "then": {
+            "required": [
+              "engagement_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "error": {
+                "properties": {
+                  "code": {
+                    "enum": [
+                      "usage_error",
+                      "input_read_failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            },
+            "required": [
+              "error"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "engagement_id"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "timeout"
+        },
+        "engagement_id": {
+          "type": "string",
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+        },
+        "timeout": {
+          "type": "string"
+        },
+        "still_running": {
+          "const": true
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "admission"
+                    },
+                    "uncertain": {
+                      "const": false
+                    },
+                    "decision": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "enum": [
+                            "enforced",
+                            "off"
+                          ]
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "count_before": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "count_after": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200016
+                        },
+                        "admitted": {
+                          "type": "boolean"
+                        },
+                        "enforced": {
+                          "type": "boolean"
+                        },
+                        "unit": {
+                          "const": "admitted_ask_attempt"
+                        },
+                        "checked_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "effective_now": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "clock_clamped": {
+                          "type": "boolean"
+                        },
+                        "engagement_id": {
+                          "type": "string",
+                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                          "maxLength": 160
+                        },
+                        "retry_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "count_unit": {
+                          "const": "admitted_planned_provider_start"
+                        },
+                        "pool_scope": {
+                          "const": "workspace_initial_starts"
+                        },
+                        "charged_units": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "limit",
+                        "window_seconds",
+                        "count_before",
+                        "count_after",
+                        "admitted",
+                        "enforced",
+                        "unit",
+                        "checked_at",
+                        "effective_now",
+                        "clock_clamped",
+                        "count_unit",
+                        "pool_scope",
+                        "charged_units"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "decision"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "stored_ticket"
+                    },
+                    "uncertain": {
+                      "const": false
+                    },
+                    "ticket": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "enum": [
+                            "enforced",
+                            "off"
+                          ]
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "count_before": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "count_after": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200016
+                        },
+                        "engagement_id": {
+                          "type": "string",
+                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                          "maxLength": 160
+                        },
+                        "admitted_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "maxLength": 20,
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                        },
+                        "kind": {
+                          "const": "ask"
+                        },
+                        "units": {
+                          "const": 1
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "limit",
+                        "window_seconds",
+                        "count_before",
+                        "count_after",
+                        "engagement_id",
+                        "admitted_at",
+                        "kind",
+                        "units"
+                      ]
+                    },
+                    "count_unit": {
+                      "const": "admitted_planned_provider_start"
+                    },
+                    "pool_scope": {
+                      "const": "workspace_initial_starts"
+                    },
+                    "charged_units": {
+                      "const": 1
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "ticket",
+                    "count_unit",
+                    "pool_scope",
+                    "charged_units"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "uncertain"
+                    },
+                    "uncertain": {
+                      "const": true
+                    },
+                    "policy": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "window_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 604800
+                        },
+                        "off": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "window_seconds",
+                        "off"
+                      ]
+                    },
+                    "count_unit": {
+                      "const": "admitted_planned_provider_start"
+                    },
+                    "pool_scope": {
+                      "const": "workspace_initial_starts"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "uncertain",
+                    "count_unit",
+                    "pool_scope"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "next_check_after_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "review_skipped": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "hint": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "engagement_id",
+        "timeout",
+        "still_running",
+        "next",
+        "budget",
+        "next_check_after_seconds",
+        "hint"
+      ]
+    },
+    {
+      "$ref": "#/$defs/panel"
+    }
+  ],
+  "$defs": {
+    "panel_voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voice",
+        "persona",
+        "engagement_id",
+        "seat",
+        "status",
+        "still_running",
+        "admission",
+        "result"
+      ],
+      "properties": {
+        "voice": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "persona": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "engagement_id": {
+          "anyOf": [
+            {"const": ""},
+            {"type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"}
+          ]
+        },
+        "seat": {
+          "type": "string"
+        },
+        "origin": {
+          "enum": ["provider", "external_file"]
+        },
+        "label": {
+          "type": "string"
+        },
+        "testimony": {
+          "const": true
+        },
+        "answer_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "external_text": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "still_running": {
+          "type": "boolean"
+        },
+        "attachments": {
+          "$ref": "https://peerrobots/schemas/envelope.v1.json#/properties/attachments"
+        },
+        "admission": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://peerrobots/schemas/peer-result.v1.json#/$defs/admission"
+            }
+          ]
+        },
+        "error": {
+          "$ref": "https://peerrobots/schemas/envelope.v1.json#/properties/error"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://peerrobots/schemas/peer-result.v1.json"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"origin": {"const": "external_file"}},
+            "required": ["origin"]
+          },
+          "then": {
+            "properties": {
+              "engagement_id": {"const": ""},
+              "admission": {"const": null},
+              "result": {"const": null},
+              "still_running": {"const": false}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"origin": {"const": "provider"}},
+            "required": ["origin"]
+          },
+          "then": {
+            "properties": {
+              "engagement_id": {"type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"}
+            }
+          }
+        }
+      ]
+    },
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "1.1.0 (voiceComposition): the panel object every multi-voice ask and peer result <parent> writes (docs/design/panel-voices.md section 5).",
+      "required": [
+        "parent_engagement_id",
+        "verb",
+        "state",
+        "voices",
+        "context",
+        "answer_format",
+        "total",
+        "warnings",
+        "hint"
+      ],
+      "properties": {
+        "parent_engagement_id": {
+          "type": "string",
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+        },
+        "verb": {
+          "const": "ask"
+        },
+        "state": {
+          "enum": [
+            "running",
+            "complete",
+            "unstarted"
+          ]
+        },
+        "voices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/panel_voice"
+          }
+        },
+        "context": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sha256",
+                "bytes"
+              ],
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        "answer_format": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sha256",
+                "bytes"
+              ],
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        "total": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "voices",
+            "answered",
+            "running",
+            "failed",
+            "tokens",
+            "charged_micros",
+            "charged_known_voices",
+            "list_equivalent_micros",
+            "list_known_voices",
+            "cost_basis"
+          ],
+          "properties": {
+            "voices": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "answered": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "running": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "input",
+                "output",
+                "thinking",
+                "cache_read",
+                "cache_write",
+                "complete"
+              ],
+              "properties": {
+                "input": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "output": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "thinking": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "cache_read": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "cache_write": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "complete": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "charged_micros": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "charged_known_voices": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "list_equivalent_micros": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "list_known_voices": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cost_basis": {
+              "type": "string"
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "review_skipped": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "hint": {
+          "type": "string"
+        },
+        "synthesis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seat", "status", "voices"],
+          "properties": {
+            "engagement_id": {"type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"},
+            "seat": {"type": "string"},
+            "observed_model": {"type": "string"},
+            "status": {"enum": ["success", "error", "refused", "truncated"]},
+            "error": {"type": "string"},
+            "voices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["seat", "origin", "answer_sha256", "same_family_as_synthesizer"],
+                "properties": {
+                  "engagement_id": {"type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"},
+                  "seat": {"type": "string"},
+                  "observed_model": {"type": "string"},
+                  "origin": {"enum": ["provider", "external_file"]},
+                  "answer_sha256": {"anyOf": [{"const": ""}, {"type": "string", "pattern": "^[0-9a-f]{64}$"}]},
+                  "same_family_as_synthesizer": {"type": ["boolean", "null"]}
+                }
+              }
+            },
+            "result": {"$ref": "https://peerrobots/schemas/peer-result.v1.json"}
+          }
+        }
+      }
+    }
+  },
+  "$comment": "schema-version: 1.1.0"
+}

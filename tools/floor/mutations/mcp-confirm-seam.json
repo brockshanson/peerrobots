@@ -1,0 +1,445 @@
+[
+  {
+    "label": "modern confirmation rejects an expired authenticated continuation before returning a decision",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if m.now().Unix() >= state.ExpiresAt {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationRejectsExpiredState"
+    ]
+  },
+  {
+    "label": "modern requestState is authenticated instead of being accepted as an opaque client assertion",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if _, err := s.confirm.open(call, prompt, continuation.RequestState); err != nil {",
+    "replace": "if _, err := s.confirm.open(call, prompt, continuation.RequestState); false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationRejectsTamperedState"
+    ]
+  },
+  {
+    "label": "modern confirmation nonce is consumed once so an accepted requestState cannot be replayed",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "\tif issued {\n\t\tdelete(m.issued, state.Nonce)\n\t}",
+    "replace": "\tif issued && false {\n\t\tdelete(m.issued, state.Nonce)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationRejectsReplay"
+    ]
+  },
+  {
+    "label": "modern confirmation requestState is bound to the tool that requested it",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if state.Session != m.session || state.Tool != call.Tool {",
+    "replace": "if state.Session != m.session || false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationRejectsStateForDifferentTool"
+    ]
+  },
+  {
+    "label": "modern confirmation binds the canonical tool arguments seen before elicitation",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if err != nil || digest != state.ArgumentsSHA256 {",
+    "replace": "if err != nil || (digest != state.ArgumentsSHA256 && false) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationBindsCanonicalArguments"
+    ]
+  },
+  {
+    "label": "modern confirmation binds the caller's opaque plan and object-id payload",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if binding != state.Binding {",
+    "replace": "if binding != state.Binding && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationCanonicalizesArgumentsAndBindsAction"
+    ]
+  },
+  {
+    "label": "an accepted form with an unchecked confirmation remains a refusal",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if !confirmed {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationAcceptRequiresCheckedBoolean/false_declines"
+    ]
+  },
+  {
+    "label": "an accepted form must carry the boolean confirmation field",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if !ok || json.Unmarshal(raw, &confirmed) != nil {",
+    "replace": "if false && (!ok || json.Unmarshal(raw, &confirmed) != nil) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationAcceptRequiresCheckedBoolean/missing_field_refuses"
+    ]
+  },
+  {
+    "label": "only an explicit accept decision authorizes effects",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "return d.Action == DecisionAccept",
+    "replace": "return d.Action != DecisionDecline",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDecisionAcceptedOnlyForExplicitAccept"
+    ]
+  },
+  {
+    "label": "a host decline remains a refusal rather than being collapsed into an accepted action",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "case DecisionDecline, DecisionCancel:",
+    "replace": "case DecisionCancel:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationAcceptDeclineCancel/decline"
+    ]
+  },
+  {
+    "label": "a host cancel remains distinguishable from a decline or acceptance",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "case DecisionDecline, DecisionCancel:",
+    "replace": "case DecisionDecline:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationAcceptDeclineCancel/cancel"
+    ]
+  },
+  {
+    "label": "legacy elicitation is never sent to a client that omitted the initialize capability",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "\ts.mu.Unlock()\n\tif !capable {",
+    "replace": "\ts.mu.Unlock()\n\tif false && !capable {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyConfirmationTimeoutAndNoCapability/no_capability"
+    ]
+  },
+  {
+    "label": "legacy elicitation has a bounded wait and reports a stable timeout refusal",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "case <-timer.C:\n\t\ts.cancelLegacyElicitation(id, pending, \"confirmation timed out\")\n\t\treturn Decision{}, confirmError(confirmCodeTimeout, \"host did not answer elicitation/create before the timeout\")",
+    "replace": "case <-timer.C:\n\t\ts.cancelLegacyElicitation(id, pending, \"confirmation timed out\")\n\t\treturn Decision{Action: DecisionCancel}, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyConfirmationTimeoutAndNoCapability/timeout"
+    ]
+  },
+  {
+    "label": "the harmless confirmation probe requires both experimental operator gates",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "return s.experimental() && strings.TrimSpace(s.cfg.Getenv(confirmProbeEnv)) == \"1\"",
+    "replace": "return s.experimental() || strings.TrimSpace(s.cfg.Getenv(confirmProbeEnv)) == \"1\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestConfirmProbeRequiresBothGates"
+    ]
+  },
+  {
+    "label": "an unlisted confirmation probe cannot be called by name",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if !s.confirmProbeListed() {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestConfirmProbeCallRequiresBothGates"
+    ]
+  },
+  {
+    "label": "modern confirmation emits an interim result instead of laundering a pending question as complete",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "ResultType:    resultTypeInputRequired,",
+    "replace": "ResultType:    resultTypeComplete,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationAcceptDeclineCancel"
+    ]
+  },
+  {
+    "label": "completed tool results retain the required content member even when empty",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "Content           []contentBlock         `json:\"content\"`",
+    "replace": "Content           []contentBlock         `json:\"content,omitempty\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCompletedAndInterimConfirmationResultsSerializeSeparately"
+    ]
+  },
+  {
+    "label": "interim results bypass completed-call attention accounting",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\treturn res, nil\n}\n\nfunc (s *Server) callTool",
+    "replace": "\treturn s.withAttention(ctx, call.Name, call.Arguments, &toolResult{}), nil\n}\n\nfunc (s *Server) callTool",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCompletedAndInterimConfirmationResultsSerializeSeparately"
+    ]
+  },
+  {
+    "label": "stdin EOF fails a pending legacy elicitation instead of waiting out its timeout",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\t\t\ts.failPendingAfterEOF()\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyPendingElicitationDoesNotHoldEOF"
+    ]
+  },
+  {
+    "label": "stdin EOF lets in-flight calls finish before the server context is cancelled",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tdefer stop()\n\tdefer s.inflight.wg.Wait()",
+    "replace": "\tdefer s.inflight.wg.Wait()\n\tdefer stop()",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_ask_attach_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPAskAttachThroughTheStdioWire"
+    ]
+  },
+  {
+    "label": "modern confirmation accepts exactly one input response",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if continuation.RequestState == \"\" || len(continuation.InputResponses) != 1 {",
+    "replace": "if continuation.RequestState == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationRequiresOneMatchingResponse/wrong_response_count"
+    ]
+  },
+  {
+    "label": "modern confirmation response must use the requested input id",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "result, ok := continuation.InputResponses[confirmInputID]\n\tif !ok {",
+    "replace": "result, ok := continuation.InputResponses[confirmInputID]\n\tif false && !ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationRequiresOneMatchingResponse/missing_matching_response"
+    ]
+  },
+  {
+    "label": "modern confirmation requires form elicitation capability by default",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "\t\tif !capable {\n\t\t\treturn Decision{}, confirmError(confirmCodeUnavailable, ErrElicitationUnavailable.Error())\n\t\t}\n\t\treturn s.confirmModern(call, prompt)",
+    "replace": "\t\tif false && !capable {\n\t\t\treturn Decision{}, confirmError(confirmCodeUnavailable, ErrElicitationUnavailable.Error())\n\t\t}\n\t\treturn s.confirmModern(call, prompt)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationRequiresFormElicitationCapability"
+    ]
+  },
+  {
+    "label": "the capability bypass is ineffective for every tool except the harmless probe",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if option.probeWithoutElicitationCapability && call.Tool == peerConfirmProbeTool.Name {",
+    "replace": "if option.probeWithoutElicitationCapability {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationCapabilityBypassIsProbeOnly"
+    ]
+  },
+  {
+    "label": "the harmless probe opts out of capability refusal explicitly",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "\t}, allowProbeWithoutElicitationCapability)\n\tif err != nil {",
+    "replace": "\t})\n\tif err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernConfirmationAcceptDeclineCancel"
+    ]
+  },
+  {
+    "label": "legacy elicitation/create carries the form request rather than a params-free roots-shaped request",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "s.writeRequest(id, \"elicitation/create\", confirmationRequest(prompt.Message, version != versionLegacy))",
+    "replace": "s.writeRequest(id, \"elicitation/create\", nil)\n\t_ = version",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyConfirmationAcceptDecline"
+    ]
+  },
+  {
+    "label": "legacy responses are routed by request id so two confirmations cannot clobber one pending slot",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\ts.pending[idKey(raw)] = pending\n\treturn raw, pending",
+    "replace": "\tfor key, other := range s.pending {\n\t\tif other.kind == pendingElicitation {\n\t\t\tdelete(s.pending, key)\n\t\t}\n\t}\n\ts.pending[idKey(raw)] = pending\n\treturn raw, pending",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyTwoConcurrentConfirmations"
+    ]
+  },
+  {
+    "label": "the generic pending map dispatches elicitation replies without consuming interleaved roots replies",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\tif pending.kind == pendingElicitation {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyRootsInterleaveWithConfirmation"
+    ]
+  },
+  {
+    "label": "legacy confirmation cancellation is reported distinctly and removes the pending request",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "return Decision{}, confirmError(confirmCodeCancelled, \"confirmation was cancelled\")",
+    "replace": "return Decision{}, confirmError(confirmCodeTimeout, \"confirmation was cancelled\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyConfirmationUnavailableSentinelAndContextCancel"
+    ]
+  },
+  {
+    "label": "legacy timeout and cancellation dismiss the host dialog and remove pending state",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if s.removePending(id, pending) {",
+    "replace": "if false && s.removePending(id, pending) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyConfirmationTimeoutAndNoCapability/timeout",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyConfirmationUnavailableSentinelAndContextCancel"
+    ]
+  },
+  {
+    "label": "legacy URL-only elicitation capability cannot authorize a form request",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "capable = formElicitationCapable(raw)",
+    "replace": "capable = len(raw) >= 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyElicitationCapabilityRequiresForm/url_only"
+    ]
+  },
+  {
+    "label": "legacy elicitation shape follows the negotiated protocol version",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "s.legacyVersion = negotiate(params)",
+    "replace": "s.legacyVersion = \"unsupported\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyElicitationRecordsNegotiatedVersion"
+    ]
+  },
+  {
+    "label": "the probe validates retry arguments before consuming confirmation state",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "if err := decodeStrict(raw, &args); err != nil {",
+    "replace": "if err := decodeStrict(raw, &args); err != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestConfirmProbeValidatesBeforeConsumingContinuation"
+    ]
+  },
+  {
+    "label": "the 2025-06-18 elicitation request omits the later explicit form-mode discriminator",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "confirmationRequest(prompt.Message, version != versionLegacy)",
+    "replace": "confirmationRequest(prompt.Message, version != versionLegacy || true)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/confirm_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyJuneConfirmationUsesItsFormShape"
+    ]
+  }
+]

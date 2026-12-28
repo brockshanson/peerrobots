@@ -1,0 +1,80 @@
+[
+  {
+    "label": "tests run in the owner's home",
+    "file": "tools/floor/signed-out.sh",
+    "find": "export HOME=\"$home\"\n",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-signed-out.test.js"
+    ],
+    "expect_fail": [
+      "floor signed-out runs the command gets an empty home and no sign-in variables"
+    ]
+  },
+  {
+    "label": "tests keep a sign-in variable",
+    "file": "tools/floor/signed-out.sh",
+    "find": "ANTHROPIC_*|",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-signed-out.test.js"
+    ],
+    "expect_fail": [
+      "floor signed-out runs the command gets an empty home and no sign-in variables"
+    ]
+  },
+  {
+    "label": "a test that starts a real vendor program passes",
+    "file": "tools/floor/signed-out.sh",
+    "find": "|| rc=1",
+    "replace": "|| rc=0",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-signed-out.test.js"
+    ],
+    "expect_fail": [
+      "floor signed-out runs a session of a real vendor program in .claude/projects/p/s.jsonl fails the run"
+    ]
+  },
+  {
+    "label": "Go loses its caches in an empty home",
+    "file": "tools/floor/signed-out.sh",
+    "find": "export \"$name=$(\"$go_bin\" env \"$name\")\"",
+    "replace": ":",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-signed-out.test.js"
+    ],
+    "expect_fail": [
+      "floor signed-out runs Go keeps the caches of the real home"
+    ]
+  },
+  {
+    "label": "a used home hides which run started a vendor program",
+    "file": "tools/floor/signed-out.sh",
+    "find": "is not empty\" >&2; exit 2;",
+    "replace": "is not empty\" >&2;",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-signed-out.test.js"
+    ],
+    "expect_fail": [
+      "floor signed-out runs the exit code of the command is kept, and a used folder is refused"
+    ]
+  },
+  {
+    "label": "the floor runs its Go tests with the owner's sign-ins",
+    "file": "tools/floor/floor.sh",
+    "find": "signed_out home-go \"$GO_BIN_RESOLVED\"",
+    "replace": "\"$GO_BIN_RESOLVED\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-signed-out.test.js"
+    ],
+    "expect_fail": [
+      "floor signed-out runs the floor runs every kind of test signed out"
+    ]
+  }
+]

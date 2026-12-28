@@ -1,0 +1,250 @@
+[
+  {
+    "label": "hire lifecycle mutations are listed without the operator's PEER_MCP_HIRE_LAND gate",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\treturn strings.TrimSpace(s.cfg.Getenv(hireLandEnv)) == \"1\"",
+    "replace": "\treturn true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLifecycleGatesHideAndRefuseBeforeCLI"
+    ]
+  },
+  {
+    "label": "a decoded lifecycle CLI error loses the structured cli_error envelope advertised by the tool schema",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tresult := &toolResult{Content: []contentBlock{{Type: \"text\", Text: string(text)}}, StructuredContent: structured}",
+    "replace": "\tresult := &toolResult{Content: []contentBlock{{Type: \"text\", Text: string(text)}}}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireReviewHappyPathAndErrorEnvelope"
+    ]
+  },
+  {
+    "label": "land applies an unauthenticated preview id instead of the id sealed in requestState",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\t\tresult, _ := s.callHireLifecycleCLI(ctx, peerHireLandTool.Name, []string{\"hire\", \"land\", a.PlanID, \"--apply\", originalID, \"--json\"}, true)",
+    "replace": "\t\tresult, _ := s.callHireLifecycleCLI(ctx, peerHireLandTool.Name, []string{\"hire\", \"land\", a.PlanID, \"--apply\", \"lnd_00000000000000000000000000000002\", \"--json\"}, true)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLandAcceptUsesSealedPreviewID"
+    ]
+  },
+  {
+    "label": "modern land skips the host's decline or cancel decision and proceeds to apply",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\t\tif !decision.Accepted() {\n\t\t\treturn lifecycleDeclined(peerHireLandTool.Name, \"not landed\", decision.Action)\n\t\t}",
+    "replace": "\t\tif false {\n\t\t\treturn lifecycleDeclined(peerHireLandTool.Name, \"not landed\", decision.Action)\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLandDeclineCancelAndUnavailableNeverApply"
+    ]
+  },
+  {
+    "label": "land continues after its CLI preview refused the transaction",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tif previewResult.IsError {\n\t\treturn nil, previewResult\n\t}",
+    "replace": "\tif false {\n\t\treturn nil, previewResult\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLandPreviewRefusalPassesThrough"
+    ]
+  },
+  {
+    "label": "lifecycle tools start CLI work before checking host elicitation capability",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\t\treturn modernFormElicitationCapable(call.Params)",
+    "replace": "\t\treturn true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLandDeclineCancelAndUnavailableNeverApply",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireAbandonCancelUnavailableAndBindingChange"
+    ]
+  },
+  {
+    "label": "read-only preview claims the entire legacy call uncancellable while confirmation waits",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tif uncancellable && !s.claimUncancellable(ctx) {",
+    "replace": "\tif !s.claimUncancellable(ctx) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLandLegacyCancellationStillCancelsConfirmation"
+    ]
+  },
+  {
+    "label": "legacy lifecycle calls inspect attacker-controlled modern requestState",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tif call.Era != eraModern {\n\t\treturn nil, false, nil\n\t}",
+    "replace": "\tif false {\n\t\treturn nil, false, nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestLegacyLifecycleIgnoresModernRequestState"
+    ]
+  },
+  {
+    "label": "a land receipt with an unconfirmed bead close is reported as success",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\t\tif bead[\"error\"] != nil || bead[\"status\"] == \"close_unconfirmed\" {",
+    "replace": "\t\tif bead[\"error\"] != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLifecycleReceiptsFlagPartialEffects"
+    ]
+  },
+  {
+    "label": "a land receipt whose kept worktree has no archive proof is reported as a failure",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "((status == \"kept\" || status == \"removed\") && proof != \"archived\")",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLifecycleReceiptsFlagPartialEffects"
+    ]
+  },
+  {
+    "label": "an abandon receipt with warnings or a preserved worktree is reported as success",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tcase \"hire_abandon\":",
+    "replace": "\tcase \"hire_abandon_without_partial_checks\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLifecycleReceiptsFlagPartialEffects"
+    ]
+  },
+  {
+    "label": "abandon accepts an empty harvest voice set for destructive confirmation",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tif !ok || len(voices) == 0 {",
+    "replace": "\tif !ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireAbandonRequiresAConcretePlanSnapshot"
+    ]
+  },
+  {
+    "label": "abandon accepts a voice id whose harvest resolves to another family",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\t\tif !ok || value != planID {",
+    "replace": "\t\tif !ok && value == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireAbandonRequiresAConcretePlanSnapshot"
+    ]
+  },
+  {
+    "label": "abandon confirmation binding omits the voice head oid",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tHeadOID        string `json:\"head_oid\"`",
+    "replace": "\tHeadOID        string `json:\"-\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAbandonBindingCoversRemovalSnapshot"
+    ]
+  },
+  {
+    "label": "abandon runs peer hire kill even when the host declines confirmation",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tif !decision.Accepted() {\n\t\treturn lifecycleDeclined(peerHireAbandonTool.Name, \"not abandoned\", decision.Action)\n\t}",
+    "replace": "\tif false {\n\t\treturn lifecycleDeclined(peerHireAbandonTool.Name, \"not abandoned\", decision.Action)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireAbandonAcceptAndDecline"
+    ]
+  },
+  {
+    "label": "land treats an unknown voice_source as the reassuring sole-voice default",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tdefault:\n\t\treturn \"\", fmt.Errorf(\"peer hire land returned unknown voice_source %q\", preview.VoiceSource)",
+    "replace": "\tdefault:\n\t\tchoice = \"sole voice, not an override\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireLandRefusesUnknownPreviewSemantics"
+    ]
+  },
+  {
+    "label": "review omits its default max-bytes limit from the CLI request",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\targv = append(argv, \"--max-bytes\", strconv.Itoa(maxBytes))",
+    "replace": "\tif a.MaxBytes != nil { argv = append(argv, \"--max-bytes\", strconv.Itoa(maxBytes)) }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_lifecycle_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireReviewPagingSendsABoundedDefault"
+    ]
+  },
+  {
+    "label": "L3 preview effects digest omits the diffstat shown to the confirmer",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\t\tDiffstat                                                       HarvestDiffstat",
+    "replace": "\t\tDiffstat                                                       HarvestDiffstat `json:\"-\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLandPreviewDigestBindsDiffstat"
+    ]
+  },
+  {
+    "label": "the destructive lifecycle listing grows beyond its dedicated tools-list budget",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tDescription:  \"After host confirmation, stop a hire without selecting a winner, archive and remove its voice worktrees, and leave its bead open.\"",
+    "replace": "\tDescription:  strings.Repeat(\"x\", 20000) + \"After host confirmation, stop a hire without selecting a winner, archive and remove its voice worktrees, and leave its bead open.\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/size_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolsListStaysWithinItsSizeBudget"
+    ]
+  }
+]

@@ -1,0 +1,1774 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/event.v2.json",
+  "title": "Peer Robots Event",
+  "description": "Unified event schema for cross-model peer review logging. Extends existing Claude hooks format.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "event_id",
+    "timestamp",
+    "session_id",
+    "run_id",
+    "event_type",
+    "sequence_number",
+    "project_dir",
+    "agent_id",
+    "role_id",
+    "persona_hash",
+    "harness_sha",
+    "harness_gate_green",
+    "data"
+  ],
+  "unevaluatedProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version (MAJOR.MINOR.PATCH) for compatibility checking",
+      "examples": [
+        "2.0.0",
+        "2.1.0",
+        "2.2.0",
+        "2.3.0",
+        "2.4.0",
+        "2.5.0",
+        "2.6.0",
+        "2.7.0",
+        "2.8.0",
+        "2.9.0",
+        "2.10.0",
+        "2.11.0",
+        "2.12.0",
+        "2.13.0"
+      ]
+    },
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "Opaque, immutable join key for an engagement. Required for engagement_* events; optional for retained v1 event families."
+    },
+    "delegation_id": {
+      "type": "string",
+      "pattern": "^dlg_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "schema_version >= 2.9.0: the dlg_ handle of the delegation this engagement belongs to — additive to engagement_id, one per ask or one per hire shared by its parent and every voice. Optional: absent on events from a Writer with no delegation id set, including every event emitted before 2.9.0."
+    },
+    "parent_engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "Optional, top-level, immutable. Carried on engagement_started only, exactly when the registry row it mints has a parent (greenfield c19 hierarchical delegation). Absence means no parent — never encoded as null, since the field is optional. See docs/design/parent-child-engagements.md §7.1."
+    },
+    "harness_sha": {
+      "type": "string",
+      "minLength": 1,
+      "description": "git rev-parse HEAD of the peerrobots repo at the moment this event was emitted, or the literal string \"unknown\" if git could not resolve it. Required because a result without its producing harness commit is unfalsifiable: Eval-1 ran a copy three months stale, missing six upstream fixes including the truncation fix, and nothing in the event stream could prove or disprove it after the fact."
+    },
+    "harness_gate_green": {
+      "type": "boolean",
+      "description": "True IFF .agents/harness-gate.json exists, parses, has green == true, AND its sha equals this event's harness_sha. A gate from another sha is a stale gate and must read as false — that mismatch is the exact Eval-1 failure mode this field exists to make visible."
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Unique identifier for this event"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp when event was emitted"
+    },
+    "session_id": {
+      "type": "string",
+      "description": "Claude Code session ID (from transcript_path)"
+    },
+    "run_id": {
+      "type": "string",
+      "description": "ID for a single panel review execution"
+    },
+    "writer_id": {
+      "type": "string",
+      "description": "Identity of the appending Writer instance. Unique per Writer; (writer_id, sequence_number) is the uniqueness key for this stream. Absent on pre-2.1.0 lines and on non-Go producers, which carry the equivalent in agent_id_stream."
+    },
+    "trace_id": {
+      "type": "string",
+      "description": "ID for causal chain within a run (optional for parallel traces)"
+    },
+    "event_type": {
+      "type": "string",
+      "description": "Type of event, used as discriminator for data schema"
+    },
+    "sequence_number": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic sequence within one writer (see writer_id), starting at 1. NOT globally ordered; sort on (timestamp, writer_id, sequence_number)."
+    },
+    "project_dir": {
+      "type": "string",
+      "description": "Absolute path to project directory"
+    },
+    "agent_id": {
+      "type": "string",
+      "description": "Identifier for the agent (claude, codex, gemini, orchestrator)"
+    },
+    "role_id": {
+      "type": "string",
+      "description": "Role this agent plays (proposer, critic, synthesizer, etc.)"
+    },
+    "persona_hash": {
+      "type": "string",
+      "pattern": "^p_[a-f0-9]{16}$",
+      "description": "Hash of persona + overlay content for reproducibility (16 hex chars). schema_version >= 1.3.0: this is the CONTENT hash of the composed persona (compose-persona.py compute_persona_hash) when the emitting caller supplied one — it changes when the persona file changes and is stable across a role rename. When no composed persona applies to the event (e.g. round_start, handoff_*, teammate_*, agent_thinking, or a panel_start with no single orchestrator persona), or on events from schema_version < 1.3.0, it is a label hash of \"agent_id:role_id\" instead — an opaque stable identifier, not a content fingerprint. Do not compare persona_hash across schema_version boundaries and expect content semantics."
+    },
+    "parent_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true,
+      "description": "Array of parent ids for DAG construction. Usually parent event_ids, supporting multi-parent for parallel tool calls. Since the redispatch feature (Lane C), a hire-lineage event may instead carry the prior parent's ENGAGEMENT id here, to give a reader tailing only events.jsonl (no registry access) the same lineage registry.Row.RedispatchOf already gives a registry reader. A consumer tells the two apart by shape, not by context: an event_id is an unprefixed UUID (36 chars, hyphenated hex, e.g. \"3fa1...-...\"), while an engagement_id always has the literal \"eng_\" prefix followed by a 26-character lowercase Crockford base32 ULID. No entry is ever ambiguous between the two formats."
+    },
+    "model": {
+      "type": "object",
+      "description": "Model information for cross-model analysis",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "anthropic",
+            "openai",
+            "google",
+            "other"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "name"
+      ]
+    },
+    "metrics": {
+      "type": "object",
+      "description": "Performance and analysis metrics",
+      "properties": {
+        "latency_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "thinking_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Reasoning/thinking tokens, when the provider's usage envelope splits them out"
+        },
+        "cache_read_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tokens served from cache, when the provider's usage envelope reports it"
+        },
+        "cache_write_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tokens written to cache, when the provider's usage envelope reports them"
+        },
+        "nano_aiu": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Copilot's reported AI-credit total in nano AIU"
+        },
+        "premium_requests": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Copilot's reported premium-request total"
+        },
+        "charged_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Money actually charged, in USD micros — 0 only on an observed subscription, never derived from list_equivalent_micros. Replaces cost_micros, which conflated this with a list-price figure."
+        },
+        "list_equivalent_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "What this usage would cost priced at list (provider-reported or peer's own rate table), independent of what was actually charged — never a charge."
+        },
+        "list_basis": {
+          "anyOf": [
+            {"const": "provider_reported"},
+            {"type": "string", "pattern": "^pricebook@.+$"}
+          ]
+        },
+        "novelty": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "convergence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "description": "Event-specific payload, structure depends on event_type. Closed-set misses retain untrusted original keys only in this evidence plane; cap markers preserve counts when keys are lost.",
+      "properties": {
+        "closed_set_misses": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "closed_set_invalid": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "closed_set_miss_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "closed_set_miss_keys_lost": {
+          "type": "boolean"
+        },
+        "effect_observation": {
+          "$ref": "#/$defs/effect_observation"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "panel_start"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/panel_start_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "workflow_launch_enriched"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "engagement_id"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/workflow_launch_enriched_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "agent_response"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/agent_response_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "agent_message_observed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/agent_message_observed_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "tool_use_pre"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/tool_use_pre_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "tool_use_post"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/tool_use_post_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "panel_complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/panel_complete_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "enum": [
+              "engagement_started",
+              "engagement_captured",
+              "engagement_failed",
+              "engagement_nudged",
+              "engagement_retired"
+            ]
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "engagement_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "engagement_started"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/engagement_started_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "engagement_captured"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/engagement_captured_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "engagement_failed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/engagement_failed_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "engagement_nudged"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/engagement_nudged_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "engagement_retired"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/engagement_retired_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "workflow_terminated"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/workflow_terminated_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "engagement_parent_finished"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/engagement_parent_finished_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "stall_warning"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/stall_warning_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "telemetry_silent"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/telemetry_silent_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "turn_usage_observed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/turn_usage_observed_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "lease_renewed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "engagement_id"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/lease_renewed_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "lease_state_changed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/lease_state_changed_data"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "effect_observation": {
+      "type": "object",
+      "required": [
+        "availability"
+      ],
+      "additionalProperties": false,
+      "description": "Bounded producer Git observation, never a health verdict. Initial dirty state and restarts establish a baseline. last_effect_at dates when changed residue was witnessed, not a write time. Tracked HEAD changes plus nonignored untracked regular text files; binary, submodule, unsupported-platform, unborn/deleted worktree and inconsistent/capped reads are unavailable. Readonly briefs suppress this field. HEAD changes reset continuity.",
+      "properties": {
+        "availability": {
+          "enum": [
+            "available",
+            "unavailable",
+            "suppressed"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_effect_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8388608
+        },
+        "deleted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8388608
+        }
+      }
+    },
+    "panel_start_data": {
+      "type": "object",
+      "required": [
+        "panel_id",
+        "agents",
+        "task"
+      ],
+      "properties": {
+        "panel_id": {
+          "type": "string"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "agent_id",
+              "role_id"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string"
+              },
+              "role_id": {
+                "type": "string"
+              },
+              "persona_hash": {
+                "type": "string"
+              },
+              "model": {
+                "$ref": "#/properties/model"
+              }
+            }
+          }
+        },
+        "task": {
+          "type": "string"
+        },
+        "config": {
+          "type": "object"
+        }
+      }
+    },
+    "agent_response_data": {
+      "description": "DEPRECATED at schema_version 2.6.0: superseded by agent_message_observed_data. RETAINED, not deleted — archived logs (this repo's own events.jsonl, plus the bash panel stack's 1.x lines) are full of agent_response lines with full provider prose in `content` and must keep validating. Nothing in the Go driver stack (codex, gemini) emits this branch any more; do not add to it.",
+      "type": "object",
+      "required": [
+        "content"
+      ],
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "content_type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "markdown",
+            "json"
+          ]
+        },
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "stop_reason": {
+          "type": "string"
+        },
+        "capture": {
+          "type": "object",
+          "description": "schema_version >= 1.4.0: lib/response-capture.sh's capture_report_full() output, threaded onto the event instead of living only on stderr in task-output.log. Optional — not every agent_response is produced through response-capture.sh (e.g. panel-research.sh's round-1 parallel fan-out uses emit_research_agent directly).",
+          "required": [
+            "raw_bytes",
+            "captured_bytes",
+            "sentinel_collisions",
+            "status"
+          ],
+          "properties": {
+            "raw_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Byte count of the wrapped response as fed to strip_response_header, before any sentinel stripping."
+            },
+            "captured_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Byte count of the extracted body after stripping the sentinel wrapper. 0 when status is unterminated."
+            },
+            "sentinel_collisions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Count of PEER_RESPONSE_START/END markers the MODEL itself emitted inside its body (in addition to the wrapper's own pair) — a delimiter the model echoed back, not a bet that paid off."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "unterminated",
+                "no_sentinel_passthrough"
+              ],
+              "description": "ok: sentinel pair found and body extracted. unterminated: a start sentinel with no matching end — the stream died mid-response, never silently truncate-and-keep-prefix. no_sentinel_passthrough: no sentinel at all, body passed through verbatim (a bare consult, or a wrapper that lost its head)."
+            },
+            "raw_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "sha256 of the raw wrapped response bytes (same normalization as raw_bytes), content-addressing the archived blob at raw_blob_path."
+            },
+            "raw_blob_path": {
+              "type": "string",
+              "description": "Path to the content-addressed raw blob under the run's artifact dir (blob_root/sha256/<raw_sha256>.raw). Every strip/parse happens downstream of this archive — the parsed content field above is a view; this blob is the record."
+            }
+          }
+        }
+      }
+    },
+    "agent_message_observed_data": {
+      "description": "Replaces agent_response_data. A review of the observation surface found agent_response's `content` field puts full provider prose into the durable control plane. This branch carries an OBSERVATION of the message — sequence, byte length, digest — never the text itself. unevaluatedProperties:false so prose cannot be quietly re-added, matching the telemetry_silent precedent. No `ts`/`timestamp` key: every event already carries a required top-level `timestamp`; a second clock in `data` could disagree with the first. The digest is corroboration, not a retrieval key — blobs are written at completion only, so a mid-run digest may dangle with nothing to match against; the message survives in the content-addressed blob, retrieved deliberately through `peer result`.",
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "sequence",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-based index of this message within the turn. Strictly increasing per mapper instance."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Byte length of the observed message text (not rune count)."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "sha256 digest of the observed message text. Corroboration against a retrievable blob when one exists, not a retrieval key itself."
+        },
+        "content_type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "markdown",
+            "json"
+          ]
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "tool_use_pre_data": {
+      "type": "object",
+      "required": [
+        "input",
+        "tool_info"
+      ],
+      "properties": {
+        "input": {
+          "type": "object",
+          "required": [
+            "tool_name",
+            "tool_input",
+            "tool_use_id"
+          ],
+          "properties": {
+            "tool_name": {
+              "type": "string"
+            },
+            "tool_input": {
+              "type": "object"
+            },
+            "tool_use_id": {
+              "type": "string"
+            }
+          }
+        },
+        "tool_info": {
+          "type": "object",
+          "required": [
+            "tool_name",
+            "stage"
+          ],
+          "properties": {
+            "tool_name": {
+              "type": "string"
+            },
+            "stage": {
+              "const": "pre"
+            }
+          }
+        }
+      }
+    },
+    "tool_use_post_data": {
+      "type": "object",
+      "required": [
+        "input",
+        "tool_info"
+      ],
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/tool_use_pre_data/properties/input"
+        },
+        "tool_info": {
+          "type": "object",
+          "required": [
+            "tool_name",
+            "stage"
+          ],
+          "properties": {
+            "tool_name": {
+              "type": "string"
+            },
+            "stage": {
+              "const": "post"
+            }
+          }
+        },
+        "output": {
+          "type": "object"
+        },
+        "error": {
+          "type": "object"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "output"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        }
+      ]
+    },
+    "panel_complete_data": {
+      "type": "object",
+      "required": [
+        "panel_id"
+      ],
+      "properties": {
+        "panel_id": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "votes": {
+          "type": "object"
+        },
+        "final_metrics": {
+          "type": "object",
+          "properties": {
+            "total_tokens": {
+              "type": "integer"
+            },
+            "total_charged_micros": {
+              "type": "integer",
+              "description": "Total money actually charged across the panel, in USD micros — 0 only where every contributing voice observed a subscription, never derived from the list-equivalent total. Replaces total_cost_micros."
+            },
+            "total_list_equivalent_micros": {
+              "type": "integer",
+              "description": "Total list-equivalent price across the panel, independent of what was charged — never a charge."
+            },
+            "novelty": {
+              "type": "number"
+            },
+            "convergence": {
+              "type": "number"
+            },
+            "agents_contributing": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "engagement_started_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "verb",
+        "seat",
+        "driver_tier",
+        "fence",
+        "brief_sha256"
+      ],
+      "properties": {
+        "verb": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "council",
+            "hire",
+            "harness"
+          ]
+        },
+        "seat": {
+          "type": "string"
+        },
+        "driver_tier": {
+          "type": "string",
+          "enum": [
+            "process",
+            "session"
+          ]
+        },
+        "fence": {
+          "$ref": "https://peerrobots/schemas/fence.v1.json"
+        },
+        "brief_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "stamped",
+            "dirty",
+            "release",
+            "version"
+          ],
+          "properties": {
+            "stamped": {
+              "type": "boolean"
+            },
+            "dirty": {
+              "type": "boolean"
+            },
+            "release": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "description": "Hire verb only: the producing binary's build state, recorded when the CLI owns that identity."
+        },
+        "ledger": {
+          "type": "string",
+          "enum": [
+            "shared-beads",
+            "skipped-dev-build",
+            "skipped-internal-no-bead"
+          ],
+          "description": "Hire verb only: whether this engagement used the shared ledger or deliberately skipped it."
+        },
+        "launch_path": {
+          "type": "string",
+          "enum": [
+            "agent_tool",
+            "workflow_internal",
+            "workflow_boundary"
+          ],
+          "description": "Harness verb only: which native launch path minted this engagement (sample-ref0109 / Wave 2 Lane P — agent_tool gets PreToolUse enforcement, workflow_internal does not)."
+        },
+        "subagent_type": {
+          "type": "string",
+          "description": "Harness verb only: the subagent_type named in the PreToolUse payload, resolving to .claude/agents/<subagent_type>.md."
+        },
+        "session_id": {
+          "type": "string",
+          "description": "Harness verb only: the Claude Code session that launched this engagement, echoed into data as well as the event's own top-level session_id for convenience when filtering harness rows specifically."
+        },
+        "tool_use_id": {
+          "type": "string",
+          "description": "Harness verb only: the PreToolUse tool_use_id this engagement was minted for."
+        },
+        "workflow_description": {
+          "type": "string",
+          "description": "Workflow_boundary only: Workflow tool_input.description; never used as the engagement name."
+        },
+        "agent_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Workflow_boundary only: lexically extracted literal agentType declarations, sorted for stable observability."
+        },
+        "agent_types_statically_complete": {
+          "type": "boolean",
+          "description": "Workflow_boundary only: false when an agentType is computed or omitted, or the lexical call/type counts disagree; false forces the honor ceiling."
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "engagement_captured_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "turn",
+        "status",
+        "envelope_ref"
+      ],
+      "properties": {
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "success",
+            "error",
+            "refused",
+            "timeout",
+            "truncated"
+          ]
+        },
+        "envelope_ref": {
+          "$ref": "#/$defs/envelope_ref"
+        },
+        "launch_path": {
+          "type": "string",
+          "enum": [
+            "agent_tool",
+            "workflow_internal",
+            "workflow_boundary"
+          ],
+          "description": "Harness verb only — see engagement_started_data."
+        },
+        "parse_coverage": {
+          "type": "object",
+          "description": "Streaming-parse coverage for this turn's captured response, kept on the engagement it describes rather than a separate event type so the invariant stays one join away from the run that produced it."
+        },
+        "message_blob_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Schema 2.4.0: present only when this turn's assigned-output-path artifact superseded the driver's own message-channel response as envelope.response (ask/hire's assigned-artifact contract, docs/design/owner-decisions-2026-08-31-observation-surface.md §7.2). The message-channel blob is never deleted — it stays addressable in the CAS by this hash — but envelope_ref above now points at the artifact instead, so this is the only durable pointer back to what the seat printed as corroboration. Absent when no artifact contract applied to this turn (e.g. the harness/tier-2 seat, which already enforces the contract at its own layer with no message-channel fallback to record)."
+        },
+        "artifact_contract": {
+          "type": "string",
+          "enum": [
+            "applied",
+            "not_applied"
+          ],
+          "description": "Schema 2.5.0, owner decision D7 (the per-seat rollout gate): whether THIS turn's assigned-artifact contract (message_blob_sha256 above, and envelope.response repointing) was actually applied, or explicitly withheld because the granted fence did not show fs as Enforced for this seat/spawn (e.g. claude today, or an unverified gemini spawn) — 'unbuilt upstream', not a hole. Present on every ask/hire engagement_captured; absent only from callers that do not implement the contract at all (nudge)."
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "engagement_failed_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "turn",
+        "status",
+        "error",
+        "envelope_ref"
+      ],
+      "properties": {
+        "turn": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Matches the referenced envelope turn. 0 records a preflight refusal or launch failure before any provider turn occurred."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "error",
+            "refused",
+            "timeout",
+            "truncated"
+          ]
+        },
+        "launch_path": {
+          "type": "string",
+          "enum": [
+            "agent_tool",
+            "workflow_internal",
+            "workflow_boundary"
+          ],
+          "description": "Harness verb only — see engagement_started_data."
+        },
+        "error": {
+          "type": "object",
+          "unevaluatedProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        },
+        "envelope_ref": {
+          "$ref": "#/$defs/envelope_ref"
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "engagement_parent_finished_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "outcome",
+        "winner_engagement_id",
+        "voice_states"
+      ],
+      "description": "Schema 2.7.0: a detached N-voice hire's PARENT row reaching a terminal state. PARENT-only — a voice's own terminal write always uses engagement_failed/engagement_captured instead, never this branch, because a parent structurally never has an envelope (fence_basis: no_invocation).",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "error"
+          ],
+          "description": "idle: a normal finishParentHire election decided a winner (worker-run or `peer hire finish`, including KILL's attempt-finish-first branch). error: no winner, because no voice succeeded, the judge failed, or `peer hire kill` stopped the hire."
+        },
+        "winner_engagement_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+          "description": "The gate's winner when outcome is idle; null when outcome is error."
+        },
+        "voice_states": {
+          "type": "object",
+          "description": "Map of voice engagement_id -> its final registry state string (idle/error/retired), read back from disk at the moment this event was emitted.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "engagement_nudged_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "turn",
+        "message_sha256"
+      ],
+      "properties": {
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "message_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "engagement_retired_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "reason",
+        "turns",
+        "usage_cumulative"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "usage_cumulative": {
+          "$ref": "https://peerrobots/schemas/envelope.v1.json#/$defs/usage"
+        },
+        "artifacts": {
+          "type": "array",
+          "description": "preservation artifacts this retirement left on disk — the reaper's git bundle and worktree tarball. Optional and omitted (never an empty array by convention) when the retirement preserved nothing. This is the ONLY durable record of those files: the registry row (engagement.v1.json) carries retire_reason/retired_at but no artifact list, so a post-hoc harvest composing engagement-receipt.v1.json artifacts can only see kind=bundle/tar through this field. kind is deliberately the receipt schema's artifact vocabulary, not a new one.",
+          "items": {
+            "$ref": "#/$defs/retired_artifact"
+          }
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "retired_artifact": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bundle",
+            "tar"
+          ],
+          "description": "A subset of engagement-receipt.v1.json's artifact kinds: retirement preserves worktree state, never a response blob or a log."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path on the host that wrote the archive. Host-variant, exactly like the receipt's blob_path — the sha256 is the identity that survives a host difference."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "workflow_launch_enriched_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "launch_path",
+        "tool_use_id",
+        "run_id",
+        "task_id",
+        "transcript_dir",
+        "workflow_name"
+      ],
+      "properties": {
+        "launch_path": {
+          "const": "workflow_boundary",
+          "description": "The outer Workflow boundary, never a Workflow-internal Agent call."
+        },
+        "tool_use_id": {
+          "type": "string",
+          "description": "The verified PreToolUse/PostToolUse join key."
+        },
+        "run_id": {
+          "type": "string",
+          "description": "Workflow runtime runId captured from deterministic launch metadata."
+        },
+        "task_id": {
+          "type": "string",
+          "description": "Workflow runtime taskId captured from deterministic launch metadata."
+        },
+        "transcript_dir": {
+          "type": "string",
+          "description": "Workflow runtime transcriptDir, reserved for the separately-probed completion detector."
+        },
+        "workflow_name": {
+          "type": "string",
+          "description": "Workflow runtime workflowName captured from deterministic launch metadata."
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "envelope_ref": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Non-null location of the durable envelope artifact."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "workflow_terminated_data": {
+      "type": "object",
+      "description": "harness/workflow.go emitted this event type via a raw EventType(\"workflow_terminated\") cast with no schema branch. This $def and its allOf branch close that gap; adopting the EventType const in workflow.go is a follow-up in Lane B/C's owned tree, not made here.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "stall_warning_data": {
+      "description": "DEPRECATED at schema_version 2.2.0: superseded by telemetry_silent_data. RETAINED, not deleted — archived logs are full of stall_warning lines and must keep validating. Nothing in this repo emits this branch any more; do not add to it.",
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "elapsed_seconds",
+        "stall_timeout",
+        "warning_count",
+        "cli_pid",
+        "kill_command"
+      ],
+      "properties": {
+        "elapsed_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stall_timeout": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "warning_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-based; warn-never-kill re-warns per interval (f203ec4)."
+        },
+        "cli_pid": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "cmd.Process.Pid — the provider CLI, never the shell."
+        },
+        "kill_command": {
+          "type": "string",
+          "description": "Ready-to-paste remediation string."
+        },
+        "message": {
+          "type": "string"
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "telemetry_silent_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "description": "replaces stall_warning_data. Two changes carry the whole point. (1) kill_command is GONE — not optional, absent: a required ready-to-paste `kill -TERM <pid>` made the event a verdict plus an instruction on top of an observation the emitter cannot support, and unevaluatedProperties:false now REJECTS any attempt to put it back. (2) One clock became two, because time-since-last-DECODED-event alone cannot distinguish a hung process from a healthy one whose output this decoder stopped recognising — one schema change or one malformed line produces the same silence.",
+      "required": [
+        "observation",
+        "signal_kind",
+        "seconds_since_decoded_event",
+        "decode_silence_threshold_seconds",
+        "warning_count",
+        "cli_pid",
+        "message"
+      ],
+      "properties": {
+        "observation": {
+          "type": "string",
+          "enum": [
+            "no_decoded_event_no_raw_output",
+            "no_decoded_event_raw_output_present"
+          ],
+          "description": "Which of the two cases this is, named rather than left to a reader subtracting two timestamps. Closed enum: a new case must be added here deliberately."
+        },
+        "signal_kind": {
+          "const": "observation",
+          "description": "Machine-checkable restatement of what this event is not. A const, not a free string, so a future payload cannot quietly promote itself to a verdict."
+        },
+        "seconds_since_decoded_event": {
+          "type": "number",
+          "minimum": 0
+        },
+        "seconds_since_raw_line": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Time since the last raw line observed on the provider's stdout, decodable or not. ABSENT when no line has been observed at all — omitted rather than zeroed, so 'never' is distinguishable from 'just now'. Named _line, not _byte: stdout is read with ReadBytes('\n'), so a provider midway through one very long line is indistinguishable here from one writing nothing (provstream/provstream.go, Tap.lastRaw)."
+        },
+        "decode_silence_threshold_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "warning_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-based; warn-never-kill re-warns per interval (f203ec4)."
+        },
+        "cli_pid": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "cmd.Process.Pid — the provider CLI, never the shell. A fact about which process was observed, not a target: the string telling a reader what to do with it is what this branch removed."
+        },
+        "message": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "description": "Prose restatement of signal_kind for a human or LLM reader that will not check the enum."
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "lease_renewed_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "lease_ttl_seconds",
+        "renewal_count",
+        "pid",
+        "lease_expires_at",
+        "clock_source"
+      ],
+      "properties": {
+        "lease_ttl_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The TTL this renewal asserted, not the default — a run with an overridden TTL must be readable from its own events."
+        },
+        "renewal_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Monotonic within one lease; 1 is the first renewal, so a lease that never renewed emits nothing rather than a zero."
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The renewing process (os.Getpid())."
+        },
+        "lease_expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Without this the event cannot be evaluated on its own: a consumer would have to re-derive expiry from the event timestamp plus the TTL."
+        },
+        "clock_source": {
+          "type": "string",
+          "enum": [
+            "local",
+            "server"
+          ],
+          "description": "Pinned in the schema so a future server-stamped lease is representable without a bump."
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "lease_state_changed_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": [
+        "state",
+        "previous_state",
+        "evaluated_at",
+        "pid",
+        "pid_alive"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "suspect",
+            "idle",
+            "abandoned"
+          ],
+          "description": "The charter's vocabulary, closed. Restricted to the three values a lease can be changed INTO."
+        },
+        "previous_state": {
+          "type": "string",
+          "enum": [
+            "invoking",
+            "suspect",
+            "idle",
+            "abandoned",
+            "unknown-liveness"
+          ],
+          "description": "A wider, deliberately different enum than state: includes invoking and unknown-liveness, both states a lease can leave but never be changed into."
+        },
+        "evaluated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the evaluation was made — NOT the event timestamp, when a reader evaluates a lease written earlier."
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The pid whose liveness was probed."
+        },
+        "pid_alive": {
+          "type": "boolean",
+          "description": "The evidence, recorded separately from the verdict. suspect and abandoned differ only by this bit."
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    },
+    "turn_usage_observed_data": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "description": "Schema 2.11.0: a codex usage reading. The usage counters themselves are NOT here — they ride the event's own top-level `metrics` field (tokens_in/tokens_out/thinking_tokens/cache_read_tokens), the same slot gemini's mapper already populates on tool_use_post/agent_message_observed. 2.12.0 adds source and quota: turn.completed fires once per invocation, at exit, so the mid-run readings (source rollout) are a DIFFERENT codex session-log testimony polled on a timer, not the stream itself. 2.13.0 adds Copilot's checkpoint and Claude's stream sources; both are cumulative snapshots, while Claude's result is the full turn_completed snapshot.",
+      "required": [
+        "turn"
+      ],
+      "properties": {
+        "turn": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "driver.Engagement.Turn — the engagement's own 1-based turn number, shared by every reading (stream or rollout) taken during that invocation, so status.go can group by turn and sum across turns rather than renumbering."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "rollout",
+            "stream",
+            "turn_completed",
+            "checkpoint"
+          ],
+          "description": "2.12.0: rollout = codex's own session-log token_count line, polled mid-run, labelled testimony like model_observed. turn_completed = the --json stream's end-of-turn usage, fired once per invocation. 2.13.0: stream = Claude's cumulative stream-json reading; its result remains the full turn_completed snapshot. checkpoint = Copilot's session-cumulative streamed credit checkpoint. Absent on an archived 2.11.0-only line; such a line is treated as turn_completed by status.go for backward compatibility."
+        },
+        "quota": {
+          "type": "object",
+          "unevaluatedProperties": false,
+          "description": "2.12.0: codex's own rate_limits.primary, carried alongside a rollout reading. Absent on a turn_completed reading, which carries no rate-limit information.",
+          "properties": {
+            "used_percent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "window_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "resets_at": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "closed_set_misses": {
+          "$ref": "#/properties/data/properties/closed_set_misses"
+        },
+        "closed_set_invalid": {
+          "$ref": "#/properties/data/properties/closed_set_invalid"
+        },
+        "closed_set_miss_counts": {
+          "$ref": "#/properties/data/properties/closed_set_miss_counts"
+        },
+        "closed_set_miss_keys_lost": {
+          "$ref": "#/properties/data/properties/closed_set_miss_keys_lost"
+        },
+        "effect_observation": {
+          "$ref": "#/properties/data/properties/effect_observation"
+        }
+      }
+    }
+  }
+}

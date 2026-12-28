@@ -1,0 +1,4 @@
+peer help: no topic "bogus-topic"
+topics: ack, ask, bridge, completion, doctor, envelopes, events, exit-codes, fences, harness, help, hire, install, ledger, lifecycle, mcp-serve, nudge, plugin, promote, reap, receipt, result, role, seat, seats, status, version, wait, watch
+usage: peer help [<verb> | <topic>] [--long]
+peer help help

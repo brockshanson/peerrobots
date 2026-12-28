@@ -1,0 +1,20 @@
+usage: peer status [<id>] [flags]
+
+  <id>                  show one engagement
+  --all                 include older and acknowledged engagements
+  --json                one JSON object, with full ids
+  --verbose             add ids, timestamps and cursors
+  --since <cursor>      count events since an earlier snapshot
+  --if-version <token>  return no rows when nothing has changed
+  --limit <n>           with --json: at most n rows
+  --cursor <token>      with --json: the next page
+  --reconcile-line      one line naming open engagements, or nothing
+  --session-hook        as --reconcile-line, always exits 0
+  --now <RFC3339>       clock override for tests
+  -h, --help            show this message
+
+Read-only. An engagement with no output after $PEER_FIRST_OUTPUT_DEADLINE
+(default 5m, 0 turns it off) is marked and keeps running.
+
+More: peer help status --long
+Exit codes: peer help exit-codes

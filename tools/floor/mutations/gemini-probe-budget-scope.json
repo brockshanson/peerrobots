@@ -1,0 +1,30 @@
+[
+  {
+    "label": "process-global budget would starve the second top-level probe",
+    "file": "internal/peer/driver/gemini/net_mediated_probe_test.go",
+    "find": "func newNetMediatedLegBudget() *netMediatedLegBudget {\n\treturn &netMediatedLegBudget{}\n}",
+    "replace": "var sharedNetMediatedBudget netMediatedLegBudget\n\nfunc newNetMediatedLegBudget() *netMediatedLegBudget {\n\treturn &sharedNetMediatedBudget\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNetMediatedBudgetsIndependent"
+    ]
+  },
+  {
+    "label": "ninth attempted invocation must be refused before the provider",
+    "file": "internal/peer/driver/gemini/net_mediated_probe_test.go",
+    "find": "if b.used >= netMediatedMaxLegs {",
+    "replace": "if b.used > netMediatedMaxLegs {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/net_mediated_probe_test.go",
+      "internal/peer/driver/gemini/net_mediated_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNetMediatedBudgetAttemptsAndSublegs"
+    ]
+  }
+]

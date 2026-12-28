@@ -1,0 +1,41 @@
+[
+  {
+    "label": "a turn answered by a model the session did not start on must read as a mismatch. Claude Opus 5.6 and Sonnet 5.6 move a flagged request to an earlier model and let the session continue, so dropping this branch records a clean success on a model nobody asked for \u2014 and because the request can be an alias, the substring rule accepts it.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tcase parsed.FallbackCategory != \"\" || SessionModelSwitched(parsed.SessionModel, parsed.Observed):",
+    "replace": "\tcase false: // MUTATION: a mid-session model switch is recorded as an ordinary success",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/claude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvoke_MidSessionFallback_IsAMismatchAndWarns"
+    ]
+  },
+  {
+    "label": "the switch check must compare the session's own init model with the model that answered. Returning false makes peer blind to a generation change inside one family (opus 5.6 answered by opus 5), which is the case ModelMatches cannot catch.",
+    "file": "internal/peer/driver/claude/model.go",
+    "find": "\treturn baseModelID(sessionModel) != baseModelID(answered)",
+    "replace": "\treturn false // MUTATION: the init record is never compared",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSessionModelSwitched_CatchesAGenerationChangeInsideOneFamily"
+    ]
+  },
+  {
+    "label": "a dated snapshot or a context-window marker must not read as a switch. Comparing the raw strings makes every ordinary turn a mismatch, which would bury the real ones.",
+    "file": "internal/peer/driver/claude/model.go",
+    "find": "\t\tif tail := s[i+1:]; len(tail) == 8 && strings.Trim(tail, \"0123456789\") == \"\" {",
+    "replace": "\t\tif false { // MUTATION: a dated snapshot is not reduced to its model",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSessionModelSwitched_IgnoresSnapshotAndContextMarkers"
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the Go overlay must prove that it replaced a source file before any mutant can count as compiling",
+    "file": "tools/floor/check_mutation_anchors.py",
+    "find": "            if control is None:\n",
+    "replace": "            if False:\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation-anchors.test.js"
+    ],
+    "expect_fail": [
+      "whole-table mutation anchors fails closed when Go ignores an overlay"
+    ]
+  }
+]

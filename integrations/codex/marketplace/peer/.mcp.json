@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "peer": {
+      "command": "peer",
+      "args": [
+        "mcp-serve"
+      ],
+      "startup_timeout_sec": 15,
+      "tool_timeout_sec": 900,
+      "env_vars": [
+        "PEER_MODEL",
+        "PEER_MODEL_CODEX",
+        "PEER_MODEL_GEMINI",
+        "PEER_MODEL_CLAUDE_CONSULT",
+        "PEERROBOTS_LOG_DIR",
+        "PATH",
+        "HOME"
+      ]
+    }
+  }
+}

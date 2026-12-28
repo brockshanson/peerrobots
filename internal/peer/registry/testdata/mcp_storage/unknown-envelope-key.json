@@ -1,0 +1,81 @@
+{
+  "engagement_schema_version": {
+    "encoding": "peer.mcp-admitted-row.v1",
+    "version": "1.0.0"
+  },
+  "row": {
+    "engagement_schema_version": "3.3.0",
+    "engagement_id": "eng_00000000000000000000000002",
+    "name": "hire-codex-000002",
+    "verb": "hire",
+    "seat": "codex",
+    "driver_tier": "process",
+    "tenure": "bounded",
+    "integration": "none",
+    "state": "minting",
+    "brief": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "path": "/fixture/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bytes": 12
+    },
+    "fence": {
+      "fs": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      },
+      "ledger": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      },
+      "net": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      },
+      "services": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      },
+      "secrets": {
+        "mode": "unknown",
+        "enforcement": "honor"
+      }
+    },
+    "fence_basis": "applied",
+    "bead_id": "fixture-bead-1",
+    "turns": 0,
+    "created_at": "2026-10-17T07:00:00Z",
+    "workdir": "/fixture/worktrees/eng_00000000000000000000000002"
+  },
+  "admission": {
+    "origin": "mcp_hire",
+    "row_role": "voice",
+    "voice_index": 0,
+    "grant": {
+      "grant_version": 1,
+      "plan_id": "eng_00000000000000000000000002",
+      "kind": "mcp_hire",
+      "admitted_at": "2026-10-17T07:00:00Z",
+      "mode": "enforced",
+      "limit": 24,
+      "window_seconds": 3600,
+      "count_before": 3,
+      "count_after": 4,
+      "count_unit": "admitted_planned_provider_start",
+      "pool_scope": "workspace_initial_starts",
+      "charged_units": 1,
+      "slots": [
+        {
+          "id": "eng_00000000000000000000000002",
+          "role": "voice_0"
+        }
+      ]
+    },
+    "execution": {
+      "repository_root": "/fixture/repository",
+      "base_ref": "HEAD",
+      "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "archive_root": "/fixture/archive"
+    }
+  },
+  "extra": true
+}

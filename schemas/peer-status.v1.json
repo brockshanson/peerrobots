@@ -1,0 +1,987 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-status.v1.json",
+  "$comment": "schema-version: 1.5.0",
+  "title": "Peer status output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rows",
+    "event_parse_errors",
+    "event_log_missing",
+    "event_fields_rejected",
+    "harvested_hidden",
+    "status_version",
+    "freshness",
+    "path_overlaps",
+    "path_overlaps_complete"
+  ],
+  "properties": {
+    "rows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/row"
+      }
+    },
+    "event_parse_errors": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event_log_missing": {
+      "type": "boolean"
+    },
+    "event_fields_rejected": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "harvested_hidden": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status_version": {
+      "$comment": "Snapshot fingerprint for change detection (v1:<hex>, or v2:<hex> once a row carries hire_admission), not this schema's semver; the schema version is the root $comment.",
+      "type": "string",
+      "pattern": "^v[12]:[0-9a-f]+$"
+    },
+    "unchanged": {
+      "const": true
+    },
+    "freshness": {
+      "$ref": "#/$defs/freshness"
+    },
+    "path_overlaps": {
+      "type": "array",
+      "description": "Paths observed in two or more active or captured hire worktrees in this response. This is a coordination warning, not an ownership claim.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "engagement_ids"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "engagement_ids": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/$defs/engagement_id"
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "path_overlaps_complete": {
+      "type": "boolean",
+      "description": "False when one or more active/captured hire rows could not yield a bounded changed-path observation, or when an unchanged response suppresses rows and therefore makes no overlap claim. In either case path_overlaps is not a complete negative comparison."
+    },
+    "total_rows": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Present only on a bounded (--limit) read: rows in the whole view before windowing."
+    },
+    "next_cursor": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Present only when a bounded read did not reach the end: pass to --cursor with the same view and --limit. Bound to status_version, so a cursor from before the registry changed is refused."
+    },
+    "hidden_count": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "idle",
+        "retired",
+        "acknowledged"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "idle": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retired": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "acknowledged": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "Present only when the default listing withheld rows: how many, by reason. acknowledged equals harvested_hidden. Pass --all (MCP: all=true) to list them."
+    },
+    "hint": {
+      "type": "string",
+      "minLength": 1,
+      "description": "One-line next step, present only with hidden_count or state_fresh, for hosts that show the model only this object."
+    },
+    "state_fresh": {
+      "const": true,
+      "description": "Present only on a listing of a state directory with no engagements at all; event_log_missing then means nothing has run yet, not a fault."
+    }
+  },
+  "$defs": {
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[A-Za-z0-9_-]+$",
+      "maxLength": 160
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan_id",
+        "role",
+        "member_index",
+        "charged_units",
+        "grant_version"
+      ],
+      "properties": {
+        "plan_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "role": {
+          "enum": [
+            "parent",
+            "child"
+          ]
+        },
+        "member_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 15
+        },
+        "charged_units": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "grant_version": {
+          "const": 2
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "parent"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "member_index": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "child"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "member_index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 15
+              }
+            }
+          }
+        }
+      ]
+    },
+    "lease": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "pid",
+        "host",
+        "renewed_at",
+        "lease_expires_at",
+        "renewal_count"
+      ],
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "host": {
+          "type": "string"
+        },
+        "renewed_at": {
+          "type": "string"
+        },
+        "lease_expires_at": {
+          "type": "string"
+        },
+        "renewal_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "provider_pid": {
+          "type": "integer"
+        },
+        "provider_started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provider_child_seen_at": {
+          "type": "string"
+        },
+        "first_output_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "outcome"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "completed_at": {
+          "type": "string"
+        },
+        "duration_seconds": {
+          "type": "integer"
+        },
+        "duration_milliseconds": {
+          "type": "integer"
+        },
+        "command_binary": {
+          "type": "string"
+        },
+        "argument_count": {
+          "type": "integer"
+        },
+        "target_path": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_type"
+      ],
+      "properties": {
+        "event_type": {
+          "type": "string"
+        },
+        "observation": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        }
+      }
+    },
+    "hire_voice_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "state",
+        "terminal",
+        "branch",
+        "lease_state",
+        "pid",
+        "has_output",
+        "failure_reason",
+        "age_seconds"
+      ],
+      "properties": {
+        "engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "state": {
+          "type": "string"
+        },
+        "terminal": {
+          "type": "boolean"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "lease_state": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "has_output": {
+          "type": "boolean"
+        },
+        "failure_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "age_seconds": {
+          "type": "integer"
+        }
+      }
+    },
+    "hire_parent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voices",
+        "voice_engagement_ids",
+        "gate_claimed_by",
+        "winner_engagement_id",
+        "stuck",
+        "voice_detail"
+      ],
+      "properties": {
+        "voices": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "voice_engagement_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/engagement_id"
+          }
+        },
+        "gate_claimed_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gate_claimed_at": {
+          "type": "string"
+        },
+        "winner_engagement_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gate_source": {
+          "type": "string"
+        },
+        "stuck": {
+          "type": "boolean"
+        },
+        "stuck_reason": {
+          "type": "string"
+        },
+        "voice_detail": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hire_voice_detail"
+          }
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "name",
+        "verb",
+        "seat",
+        "driver_tier",
+        "state",
+        "turns",
+        "lease_state",
+        "lease",
+        "disposition",
+        "decoded_event_count",
+        "changed_paths"
+      ],
+      "properties": {
+        "engagement_id": {
+          "$ref": "#/$defs/engagement_id"
+        },
+        "delegation_id": {
+          "type": "string",
+          "pattern": "^dlg_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+          "description": "3.5.0: the dlg_ handle for this engagement's delegation. Absent on a row minted before this field existed."
+        },
+        "name": {
+          "type": "string"
+        },
+        "verb": {
+          "type": "string"
+        },
+        "seat": {
+          "type": "string"
+        },
+        "driver_tier": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "retire_reason": {
+          "type": "string",
+          "description": "Pre-existing gap closed alongside the diff_empty fix: jsonSnapshot has carried this field since before this schema's $defs.row did."
+        },
+        "lease_state": {
+          "type": "string"
+        },
+        "lease": {
+          "$ref": "#/$defs/lease"
+        },
+        "admission": {
+          "$ref": "#/$defs/admission"
+        },
+        "hire_parent": {
+          "$ref": "#/$defs/hire_parent"
+        },
+        "disposition": {
+          "type": "string"
+        },
+        "harvested_at": {
+          "type": "string"
+        },
+        "elapsed_seconds": {
+          "type": "integer"
+        },
+        "decoded_event_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seconds_since_last_event": {
+          "type": "integer"
+        },
+        "last_event_type": {
+          "type": "string"
+        },
+        "last_event_at": {
+          "type": "string"
+        },
+        "changed_paths": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "description": "Paths changed against this hire's immutable base_commit, including nonignored untracked paths. null means the comparison was unavailable or not applicable (for example, a non-hire row or a hire without an immutable base); [] means it observed none.",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "active_tool": {
+          "$ref": "#/$defs/call"
+        },
+        "recent_calls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/call"
+          }
+        },
+        "repeated_identical_tool_targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "evidence"
+            ],
+            "properties": {
+              "evidence": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "new_since_cursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "assessment": {
+          "type": "string"
+        },
+        "recommendation": {
+          "type": "string"
+        },
+        "attention_reason": {
+          "enum": [
+            "no_seat_output"
+          ]
+        },
+        "attention_elapsed_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "provider_child_present": {
+          "enum": [
+            "present",
+            "absent",
+            "unknown"
+          ]
+        },
+        "hire_admission": {
+          "$ref": "#/$defs/hire_admission"
+        },
+        "running_usage": {
+          "$ref": "#/$defs/running_usage"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "attention_reason"
+            ]
+          },
+          "then": {
+            "required": [
+              "attention_elapsed_seconds"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "attention_elapsed_seconds"
+            ]
+          },
+          "then": {
+            "required": [
+              "attention_reason"
+            ]
+          }
+        }
+      ]
+    },
+    "running_usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tokens_in",
+        "tokens_out",
+        "thinking_tokens",
+        "cache_read_tokens"
+      ],
+      "description": "1.3.0: the seat's own running token and credit testimony. Per-turn snapshots are latest-wins then summed across turns; Copilot checkpoint credits are session-cumulative across resumed turns, so only the latest checkpoint is retained. Absent entirely (no row property) when no admitted event has carried usable Metrics yet. Compatibility owner question: tokens_in/tokens_out/thinking_tokens/cache_read_tokens remain required zero-valued JSON fields when a seat did not report them; decide whether a next schema version may make their absence explicit.",
+      "properties": {
+        "tokens_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "thinking_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_read_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_write_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nano_aiu": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "premium_requests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "enum": [
+            "rollout",
+            "stream",
+            "turn_completed",
+            "checkpoint"
+          ],
+          "description": "rollout = codex's own session-log token_count line, polled mid-run. stream = Claude's cumulative stream-json reading. turn_completed = the --json stream's full end-of-turn usage. checkpoint = Copilot's session-cumulative usage checkpoint; the greatest (turn, timestamp) checkpoint is retained rather than summed. Absent when every contributing reading came from a seat with no source concept (gemini's per-step Metrics)."
+        },
+        "as_of": {
+          "type": "string",
+          "description": "Timestamp of the most recent contributing reading, not of the sum."
+        },
+        "quota": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Codex's own rate_limits.primary, carried alongside a rollout-sourced reading.",
+          "properties": {
+            "used_percent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "window_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "resets_at": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_path"
+      ],
+      "description": "1.3.0: what actually happened for a terminal, successful hire voice row. Present only for verb hire, state idle, with a workdir.",
+      "properties": {
+        "diff_empty": {
+          "type": "boolean",
+          "description": "Whether capture_sha's tree is identical to the base it branched from. Absent when no capture commit could be resolved at all."
+        },
+        "capture_sha": {
+          "type": "string",
+          "description": "The hire lane branch's tip commit SHA after capture. Absent when capture failed or never ran."
+        },
+        "artifact_path": {
+          "type": "string",
+          "description": "The deterministic <workdir>/<engagement-id>.result path — always present for a hire voice with a workdir, written or not."
+        },
+        "usage": {
+          "$ref": "#/$defs/outcome_usage"
+        },
+        "model_observed": {
+          "type": "string",
+          "description": "What the transcript proves ran, when observed. Absent when never verified."
+        }
+      }
+    },
+    "outcome_usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "availability",
+        "billing"
+      ],
+      "description": "A flat, self-contained duplicate of envelope.v1.json#/$defs/usage's shape — not a $ref: the MCP bundler bundles a referenced schema file WHOLE (every top-level property and $def, not just the one referenced), and envelope.v1.json's unrelated continuation/fence/response/error shapes would roughly double this tool's output-schema size for one nested display field.",
+      "properties": {
+        "availability": {
+          "enum": [
+            "reported",
+            "unreported",
+            "capture_failed"
+          ]
+        },
+        "input": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "output": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "thinking": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cache_read": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cache_write": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "provider_billed": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/outcome_usage_provider_billed"
+            }
+          ]
+        },
+        "billing": {
+          "$ref": "#/$defs/outcome_usage_billing"
+        },
+        "charged_micros": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "list_equivalent_micros": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "list_basis": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "outcome_usage_billing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "evidence",
+        "observed"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "subscription",
+            "metered_api",
+            "credits",
+            "unknown"
+          ]
+        },
+        "evidence": {
+          "enum": [
+            "init_api_key_source",
+            "auth_status",
+            "env_allowlist",
+            "usage_report",
+            "none"
+          ]
+        },
+        "observed": {
+          "type": "string"
+        }
+      }
+    },
+    "outcome_usage_provider_billed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "nano_amount",
+        "status",
+        "premium_request_cost"
+      ],
+      "properties": {
+        "unit": {
+          "enum": [
+            "ai_credit",
+            "premium_request"
+          ]
+        },
+        "nano_amount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "premium_request_cost": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checked_at",
+        "next_check_after_seconds"
+      ],
+      "properties": {
+        "last_activity_at": {
+          "type": "string"
+        },
+        "last_effect_at": {
+          "type": "string"
+        },
+        "effect_availability": {
+          "type": "string"
+        },
+        "diff_added": {
+          "type": "integer"
+        },
+        "diff_deleted": {
+          "type": "integer"
+        },
+        "diff_basis": {
+          "type": "string"
+        },
+        "checked_at": {
+          "type": "string"
+        },
+        "lease_expires_at": {
+          "type": "string"
+        },
+        "latest_observation_at": {
+          "type": "string"
+        },
+        "next_check_after_seconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "hire_admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "plan_id",
+        "admitted_at",
+        "mode",
+        "enforced_at_admission",
+        "charged_units",
+        "count_unit",
+        "pool_scope",
+        "planned_voice_ids",
+        "judge_slot_reserved"
+      ],
+      "description": "The original planned-hire admission, projected from its immutable grant. A source record, never a permit or a current-capacity query.",
+      "properties": {
+        "source": {
+          "enum": [
+            "stored_original",
+            "retained_sidecar"
+          ]
+        },
+        "plan_id": {
+          "type": "string",
+          "pattern": "^eng_[A-Za-z0-9_-]+$",
+          "maxLength": 160
+        },
+        "admitted_at": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        },
+        "mode": {
+          "enum": [
+            "enforced",
+            "off"
+          ]
+        },
+        "enforced_at_admission": {
+          "type": "boolean"
+        },
+        "charged_units": {
+          "enum": [
+            1,
+            3,
+            4,
+            5
+          ]
+        },
+        "count_unit": {
+          "const": "admitted_planned_provider_start"
+        },
+        "pool_scope": {
+          "const": "workspace_initial_starts"
+        },
+        "planned_voice_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "pattern": "^eng_[A-Za-z0-9_-]+$",
+            "maxLength": 160
+          },
+          "uniqueItems": true
+        },
+        "judge_slot_reserved": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"mode": {"const": "enforced"}}}, "then": {"properties": {"enforced_at_admission": {"const": true}}}},
+        {"if": {"properties": {"mode": {"const": "off"}}}, "then": {"properties": {"enforced_at_admission": {"const": false}}}},
+        {"if": {"properties": {"planned_voice_ids": {"minItems": 1, "maxItems": 1}}}, "then": {"properties": {"charged_units": {"const": 1}, "judge_slot_reserved": {"const": false}}}},
+        {"if": {"properties": {"planned_voice_ids": {"minItems": 2, "maxItems": 2}}}, "then": {"properties": {"charged_units": {"const": 3}, "judge_slot_reserved": {"const": true}}}},
+        {"if": {"properties": {"planned_voice_ids": {"minItems": 3, "maxItems": 3}}}, "then": {"properties": {"charged_units": {"const": 4}, "judge_slot_reserved": {"const": true}}}},
+        {"if": {"properties": {"planned_voice_ids": {"minItems": 4, "maxItems": 4}}}, "then": {"properties": {"charged_units": {"const": 5}, "judge_slot_reserved": {"const": true}}}}
+      ]
+    }
+  }
+}

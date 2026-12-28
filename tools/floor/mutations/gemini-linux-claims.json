@@ -1,0 +1,120 @@
+[
+  {
+    "label": "Linux ceiling keeps the macOS mechanism words",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\t\tc = withLinuxText(c)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_linuxplatform_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxCeiling_MeasuredCellsClaimWithLinuxWords"
+    ]
+  },
+  {
+    "label": "Linux collapses at the platform gate again",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\tcase platform != shippedPlatform && platform != \"linux\":",
+    "replace": "\tcase platform != shippedPlatform:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_linuxplatform_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxCeiling_ReadsHonorUntilLinuxCellsAreMeasured",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxCeiling_MeasuredCellsClaimWithLinuxWords"
+    ]
+  },
+  {
+    "label": "a peer-setup AppArmor grant is ignored",
+    "file": "internal/peer/driver/gemini/linux_userns.go",
+    "find": "\tif granted {\n\t\treturn fenceVerdict{Verified: true}\n\t}",
+    "replace": "\tif granted && false {\n\t\treturn fenceVerdict{Verified: true}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestVerifyLinuxUserns_LoadedGrantForThisAgyVerifies"
+    ]
+  },
+  {
+    "label": "an unloaded AppArmor grant is trusted",
+    "file": "internal/peer/driver/gemini/linux_userns.go",
+    "find": "\tif b := linuxBwrapProber(); !b.Ran || !b.OK {",
+    "replace": "\tif b := linuxBwrapProber(); false && (!b.Ran || !b.OK) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestVerifyLinuxUserns_GrantThatDoesNotProveItselfDegrades"
+    ]
+  },
+  {
+    "label": "Gemini's ceiling gate selects its version pin from the host again rather than its platform argument",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\tdrift := CheckAgyVersionFor(agyVersion, platform)",
+    "replace": "\tdrift := CheckAgyVersion(agyVersion) // MUTATION: use the host pin",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDeriveCeilingHonorUsesArgumentPlatformPin"
+    ]
+  },
+  {
+    "label": "Linux version-gate disclosure falls back to the shared macOS measurement",
+    "file": "internal/peer/driver/gemini/ceiling_text.go",
+    "find": "\tif platform == \"linux\" {\n\t\tlinuxPin := agyPinFor(\"linux\")\n\t\treturn fmt.Sprintf(\"Linux was measured on Linux amd64 with agy %s (%s); peer claims nothing at any other version: install agy %s or treat the boundaries as unverified\",\n\t\t\tlinuxPin, agyMeasurementDateLinux, linuxPin)\n\t}",
+    "replace": "\tif false && platform == \"linux\" { // MUTATION: use shared disclosure\n\t\tlinuxPin := agyPinFor(\"linux\")\n\t\treturn fmt.Sprintf(\"Linux was measured on Linux amd64 with agy %s (%s); peer claims nothing at any other version: install agy %s or treat the boundaries as unverified\",\n\t\t\tlinuxPin, agyMeasurementDateLinux, linuxPin)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDeriveCeiling_LinuxVersionGateDisclosesLinuxMeasurement"
+    ]
+  },
+  {
+    "label": "Linux's version pin falls through to the shared macOS pin",
+    "file": "internal/peer/driver/gemini/ceiling_winplatform.go",
+    "find": "\tif pin, ok := agyPinByPlatform[platform]; ok {",
+    "replace": "\tif pin, ok := agyPinByPlatform[platform]; ok && platform != \"linux\" { // MUTATION: Linux falls through to the shared pin",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_winplatform_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyPinForReadsTheArgumentPlatformsOwnPin"
+    ]
+  },
+  {
+    "label": "Linux's --why JSON metadata reports the shared macOS measurement",
+    "file": "internal/peer/driver/gemini/versioncheck.go",
+    "find": "\tcase \"linux\":\n\t\treturn agyVersionMeasuredLinux, agyMeasurementDateLinux, \"linux/amd64\"",
+    "replace": "\tcase \"linux\":\n\t\treturn agyVersionMeasured, agyMeasurementDate, shippedPlatform + \"/arm64\" // MUTATION: report the shared measurement",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_evidence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhy_GeminiLinuxMeasurementMetadata"
+    ]
+  },
+  {
+    "label": "Doctor classifies agy drift against the inspected platform's pin rather than the host pin",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tdrift := checkAgyVersionFor(s.Version, deps.Platform)",
+    "replace": "\t\t\t\tdrift := gemini.CheckAgyVersion(s.Version) // MUTATION: use host pin",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiVersionDriftUsesConfiguredPlatformPin"
+    ]
+  }
+]

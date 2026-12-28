@@ -1,0 +1,61 @@
+[
+  {
+    "label": "a granted Profile must CARRY the ceiling's HonorReason, the same lesson (SubClaims) applied to this field. Dropping it is the silent failure mode of a zero-value string field — every seat keeps validating (the field is omitempty), every banner keeps printing, and --why's [<class>] token simply stops reaching the caller.",
+    "file": "internal/peer/fence/fence.go",
+    "find": "\t\t\tHonorReason: ceilSlat.HonorReason,",
+    "replace": "\t\t\tHonorReason: \"\", // MUTATION: the class never leaves the ceiling",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/honor_reason_test.go",
+      "internal/peer/driver/claude/honor_reason_test.go",
+      "internal/peer/driver/claude/honor_reason_tally_test.go",
+      "internal/peer/engage/ask_conformance_dump_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestGrant_CarriesHonorReasonFromCeiling",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeFence_HonorReasonsPairCleanly",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeCeiling_HonorReasonClasses"
+    ]
+  },
+  {
+    "label": "the honor⇒reason pairing rule is the one this whole field was added for — the JSON schema permits an honor cell with no reason (Q1, MINOR over MAJOR), so Go's CheckHonorReasons is the ONLY place that obliges it. Disabling this branch lets a driver ship a bare honor slat with nothing machine-readable behind it, exactly the vagueness the bead exists to close.",
+    "file": "internal/peer/fence/fence.go",
+    "find": "\tcase sp.Enforcement == Honor && sp.HonorReason == \"\" && !exempt:",
+    "replace": "\tcase sp.Enforcement == Honor && sp.HonorReason == \"\" && !exempt && false: // MUTATION: a bare honor slat is no longer a finding",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/honor_reason_test.go",
+      "internal/peer/driver/harness/agentdef_test.go",
+      "internal/peer/driver/harness/honor_reason_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestCheckHonorReasons_HonorWithNoReasonIsAFinding"
+    ]
+  },
+  {
+    "label": "codex's net-mediated subclaim is enforced by peer, not an honor-only `unbuilt` residue. Withdrawing Enforced/EnforcerPeer into Honor/Structural erases a verified mechanism claim; TestCodexCeiling_HonorReasonClasses must reject that regression. This entry proves CODEX only: Gemini's analogous coverage remains separately constrained by its opt-in fence suite.",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": "\t\t\tName:        fence.SubNetMediated,\n\t\t\tMode:        \"deny\",\n\t\t\tEnforcement: fence.Enforced,\n\t\t\tEnforcedBy:  fence.EnforcerPeer,",
+    "replace": "\t\t\tName:        fence.SubNetMediated,\n\t\t\tMode:        \"deny\",\n\t\t\tEnforcement: fence.Honor,\n\t\t\tHonorReason: fence.ReasonStructural, // MUTATION: verified capability omission withdrawn\n\t\t\tEnforcedBy:  fence.EnforcerNone,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/honor_reason_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexCeiling_HonorReasonClasses"
+    ]
+  },
+  {
+    "label": "the schema enum and the Go enum are ONE vocabulary with two renderings (JSON permits, Go obliges — the same trade made for enforced_by). Dropping a value from the JSON side while Go keeps emitting it is a silent schema/code drift: every honor cell classed `unmeasured` (the single most common class in today's tally) would start failing fence.v1.json validation the moment a caller round-trips a real profile through it, while the Go source that MINTS the value notices nothing at build time.",
+    "file": "schemas/fence.v1.json",
+    "find": "          \"enum\": [\"unset\", \"unbuilt\", \"unmeasured\", \"underived\", \"structural\"],",
+    "replace": "          \"enum\": [\"unset\", \"unbuilt\", \"underived\", \"structural\"],",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "honor_reason each of the five values validates on a slat"
+    ]
+  }
+]

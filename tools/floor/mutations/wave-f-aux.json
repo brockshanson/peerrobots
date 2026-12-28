@@ -1,0 +1,15 @@
+[
+  {
+    "label": "Wave F F4: adding a development-only auxiliary to the expanded install recipe must fail the release artifact gate.",
+    "file": "Makefile",
+    "find": "install: preflight\n",
+    "replace": "install: preflight\n\tgo build -o \"$(BINDIR)/peer-event-adapter\" ./cmd/peer-event-adapter\n",
+    "runner": "go",
+    "specs": [
+      "tools/release/preflight/aux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/release/preflight.TestReleaseInstallExcludesAuxBinaries"
+    ]
+  }
+]

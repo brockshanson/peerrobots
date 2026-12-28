@@ -1,0 +1,15 @@
+[
+  {
+    "label": "own-bead close must still be read from row.BeadID, never ignored. If row.BeadID were lost, every close would be held and only this test fails.",
+    "file": "internal/peer/bead/intent.go",
+    "find": "\t\t\tif ownBeadID == \"\" || in.ID != ownBeadID {",
+    "replace": "\t\t\tif true { // MUTATION: every close is held, even for the hire's own bead",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/intent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestApplyIntents_Close"
+    ]
+  }
+]

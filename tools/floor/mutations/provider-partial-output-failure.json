@@ -1,0 +1,107 @@
+[
+  {
+    "label": "provider failure with readable partial bytes must remain live exit4",
+    "file": "cmd/peer/ask_json.go",
+    "find": "if result.Failed {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskJSONCompletedMatchesExactResultReadback"
+    ]
+  },
+  {
+    "label": "completed ask must verify its blob before emitting response text",
+    "file": "cmd/peer/ask_json.go",
+    "find": "body, digestOK, readErr := readResponseBlob(env)",
+    "replace": "body, digestOK, readErr := readResponseBlob(env)\n digestOK = true\n readErr = nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskJSONCompletedMatchesExactResultReadback"
+    ]
+  },
+  {
+    "label": "a later envelope cannot substitute for the live ask turn",
+    "file": "cmd/peer/ask_json.go",
+    "find": "body, digestOK, readErr := readResponseBlob(env)",
+    "replace": "if later, _, _, err := loadEnvelopeTurn(resultEnvelopeRoot(os.Getenv), id, 0); err == nil { env = later }\n body, digestOK, readErr := readResponseBlob(env)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskJSONCompletedMatchesExactResultReadback"
+    ]
+  },
+  {
+    "label": "missing values cannot hide a later genuine JSON option",
+    "file": "cmd/peer/ask_json.go",
+    "find": "record(arg + \" requires a nonempty value not beginning with - (use equals form for a leading dash)\")",
+    "replace": "record(arg + \" requires a nonempty value not beginning with - (use equals form for a leading dash)\")\n return",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskJSONExecutionErrors"
+    ]
+  },
+  {
+    "label": "detached JSON permits custody but no fabricated turn",
+    "file": "cmd/peer/ask_json.go",
+    "find": "\tHint string `json:\"hint\"`\n}",
+    "replace": "\tHint string `json:\"hint\"`\n\tTurn int    `json:\"turn\"`\n}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskJSONTransactionAndDetached"
+    ]
+  },
+  {
+    "label": "shared serializer must retain provider-reported usage",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "Usage              envelope.Usage           `json:\"usage\"`",
+    "replace": "Usage              envelope.Usage           `json:\"usage_dropped\"`",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_json_test.go",
+      "cmd/peer/detach_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultJSONCarriesUsageAndText"
+    ]
+  },
+  {
+    "label": "result schema must reject unverified response text",
+    "file": "schemas/peer-result.v1.json",
+    "find": "\"digest_verified\": {\n            \"const\": false\n          }",
+    "replace": "\"digest_verified\": {\n            \"const\": \"never-a-boolean\"\n          }",
+    "runner": "jest",
+    "specs": [
+      "tests/integration/peer-ask-output-conformance.test.js"
+    ],
+    "expect_fail": [
+      "peer ask JSON public output union rejects contradictory digest and model claims and malformed union branches"
+    ]
+  },
+  {
+    "label": "result schema must require completed verification before response text",
+    "file": "schemas/peer-result.v1.json",
+    "find": "\"digest_verified\": {\n            \"const\": null\n          }",
+    "replace": "\"digest_verified\": {\n            \"const\": \"never-a-boolean\"\n          }",
+    "runner": "jest",
+    "specs": [
+      "tests/integration/peer-ask-output-conformance.test.js"
+    ],
+    "expect_fail": [
+      "peer ask JSON public output union rejects contradictory digest and model claims and malformed union branches"
+    ]
+  }
+]

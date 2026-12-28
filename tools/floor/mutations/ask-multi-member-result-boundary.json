@@ -1,0 +1,15 @@
+[
+  {
+    "label": "peer result must route to the ask-panel view only for the ask-parent's own row (ParentKind == \"ask\") -- a member (voice) row must always return its own single answer, never the panel, since no documented or implemented path resolves a member id up to its parent panel today.",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\tif row.ParentKind == \"ask\" {\n\t\treturn printAskChildren(stdout, stderr, parsed.jsonOut, id, registryRoot, envelopeRoot)\n\t}\n",
+    "replace": "\tif row.ParentKind == \"ask\" || row.ParentEngagementID != nil { // MUTATION: a member id now also resolves through printAskChildren\n\t\treturn printAskChildren(stdout, stderr, parsed.jsonOut, id, registryRoot, envelopeRoot)\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiResultByMemberIDReturnsItsOwnAnswerNotThePanel"
+    ]
+  }
+]

@@ -1,0 +1,366 @@
+[
+  {
+    "label": "L3 apply refuses a base that moved after the preview before journaling",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if tip != prior.BaseOID {",
+    "replace": "if false && tip != prior.BaseOID {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_Refusals"
+    ]
+  },
+  {
+    "label": "L3 preview refuses a base that is neither the recorded base nor on the voice's path",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if !fromBase || !toVoice {",
+    "replace": "if (!fromBase || !toVoice) && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_Refusals"
+    ]
+  },
+  {
+    "label": "L3 a retry proves the ref already landed before it reports base_moved",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if tip == voiceOID && landProved(ctx, plan) {",
+    "replace": "if false && tip == voiceOID && landProved(ctx, plan) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_CrashAtEveryStepConverges"
+    ]
+  },
+  {
+    "label": "L3 apply resumes from its journal instead of repeating the bead close",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "journal, err := readLandJournal(base+\".journal.jsonl\", lo.now)",
+    "replace": "journal, err := readLandJournal(base+\".journal.jsonl\"+fmt.Sprint(time.Now().UnixNano()), lo.now)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_CrashAtEveryStepConverges"
+    ]
+  },
+  {
+    "label": "L3 land refuses a voice that does not fast-forward the recorded base",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if !ff {",
+    "replace": "if false && !ff {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_Refusals"
+    ]
+  },
+  {
+    "label": "L3 land never runs a remote git operation",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "landGit(ctx, plan.repoRoot, \"merge\", \"--ff-only\", \"--no-edit\", preview.VoiceOID)",
+    "replace": "landGit(ctx, plan.repoRoot, \"fetch\", \"--quiet\", \".\", preview.VoiceOID)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_NeverTouchesRemotes"
+    ]
+  },
+  {
+    "label": "L3 fix 1: an apply holds an exclusive per-preview OS lock",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "ok, err := landTryLock(f)",
+    "replace": "ok, err := true, error(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_HeldLockRefusesSecondApply"
+    ]
+  },
+  {
+    "label": "L3 fix 2: a runner error is close_unconfirmed, not a retryable failure",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "closed.Message = \"the bead runner reported an error, so the close may or may not have committed; it is not retried: \" + err.Error()",
+    "replace": "return nil, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_RunnerErrorIsUnconfirmedAndNeverRetried"
+    ]
+  },
+  {
+    "label": "L3 fix 2: any durable close attempt is never retried",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if !journal.has(\"bead_close_attempted\") {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_CrashAtEveryStepConverges"
+    ]
+  },
+  {
+    "label": "L3 fix 3: a checkout gone after archive_completed keeps its recorded archive",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "entry.Detail, entry.Archive = \"absent_archived\", prior.Archive",
+    "replace": "entry.Detail = \"absent\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_ExternallyRemovedCheckoutKeepsItsArchive"
+    ]
+  },
+  {
+    "label": "L3 fix 4: merge rechecks the checkout immediately before moving",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := landVerifyCheckedOutBase(ctx, plan, preview); err != nil {\n\t\treturn err\n\t}\n\tif _, err := landGit(ctx, plan.repoRoot, \"merge\"",
+    "replace": "if _, err := landGit(ctx, plan.repoRoot, \"merge\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_MoveBoundaryRechecks"
+    ]
+  },
+  {
+    "label": "L3 fix 4: an untracked or ignored file in a path the fast-forward adds is target dirt",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if _, err := os.Lstat(filepath.Join(repoRoot, filepath.FromSlash(path))); !os.IsNotExist(err) {",
+    "replace": "if _, err := os.Lstat(filepath.Join(repoRoot, filepath.FromSlash(path))); false && !os.IsNotExist(err) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_PreviewRefusesUntrackedCollision"
+    ]
+  },
+  {
+    "label": "L3 fix 6: the state directory is synced after an atomic rename",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "return landSyncDir(filepath.Dir(path))",
+    "replace": "return nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_DirectoryIsSyncedAfterCreateAndRename"
+    ]
+  },
+  {
+    "label": "L3 fix 6: the state directory is synced when the journal is created",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if created {",
+    "replace": "if false && created {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_DirectoryIsSyncedAfterCreateAndRename"
+    ]
+  },
+  {
+    "label": "L3 fix 6: a torn final journal record is truncated, not fatal",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if end := bytes.LastIndexByte(data, '\\n') + 1; end != len(data) {",
+    "replace": "if end := bytes.LastIndexByte(data, '\\n') + 1; false && end != len(data) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_TornJournalTailIsRecovered"
+    ]
+  },
+  {
+    "label": "L3 fix 7: hire authority refusals keep their code in the land refusal envelope",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if errors.As(err, &authority) {",
+    "replace": "if false && errors.As(err, &authority) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_land_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunHireLand_AuthorityRefusalUsesTheRefusalEnvelope"
+    ]
+  },
+  {
+    "label": "L3 r3 fix 1: apply refuses a family claimed by another preview",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if owner != \"\" && owner != previewID {",
+    "replace": "if false && owner != \"\" && owner != previewID {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_SecondPreviewCannotCloseTheBeadAgain"
+    ]
+  },
+  {
+    "label": "L3 r3 fix 1: preview refuses a family that is landing or landed",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "} else if owner != \"\" {",
+    "replace": "} else if false && owner != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_SecondPreviewCannotCloseTheBeadAgain"
+    ]
+  },
+  {
+    "label": "L3 r3 fix 1: the apply lock is keyed by the hire family",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "release, err := landAcquire(dir, landFamilyKey(family.EngagementID))",
+    "replace": "release, err := landAcquire(dir, previewID)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_HeldLockRefusesSecondApply"
+    ]
+  },
+  {
+    "label": "L3 r3 fix 2: archive bytes are synced before archive_completed is journaled",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := landSyncFile(path); err != nil {",
+    "replace": "if err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_ArchiveIsSyncedBeforeItIsJournaled"
+    ]
+  },
+  {
+    "label": "L3 r3 fix 2: recovery verifies a recorded archive before accepting custody",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := landVerifyArchive(ctx, preview.RepositoryRoot, tree.Branch, prior); err != nil {\n\t\t\treturn entry, err",
+    "replace": "if err := error(nil); err != nil {\n\t\t\treturn entry, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_CorruptArchiveHaltsRecovery"
+    ]
+  },
+  {
+    "label": "L3 r3 fix 5: the published durability guarantee matches the platform",
+    "file": "internal/peer/engage/hire_land_lock_unix.go",
+    "find": "const HireLandPublishDurability = \"file_and_directory_fsync\"",
+    "replace": "const HireLandPublishDurability = \"file_fsync_only\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_PublishDurabilityIsPinnedPerPlatform"
+    ]
+  },
+  {
+    "label": "L3 r4: a base not checked out in the recorded root is refused, never moved by update-ref",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if mode == \"\" {",
+    "replace": "if false && mode == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_Refusals"
+    ]
+  },
+  {
+    "label": "L3 r5: only the voice's own response marker may be untracked",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if status != \"?? \"+marker {",
+    "replace": "if false && status != \"?? \"+marker {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_ResponseMarker"
+    ]
+  },
+  {
+    "label": "L3 r5: the marker must be the durably stored response",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := landMarkerStored(opts, plan.voice.EngagementID, artifactPath(path, plan.voice.EngagementID)); err != nil {",
+    "replace": "if err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_ResponseMarker"
+    ]
+  },
+  {
+    "label": "L3 r6: land never removes a worktree, so post-archive ignored files survive",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := lo.crash(\"archive_completed\"); err != nil {\n\t\treturn entry, err\n\t}\n\tif tree.Disposition == \"archive_and_remove\" {",
+    "replace": "if err := lo.crash(\"archive_completed\"); err != nil {\n\t\treturn entry, err\n\t}\n\t_ = worktree.Remove(ctx, preview.RepositoryRoot, tree.Path, worktree.RemoveOptions{Force: true})\n\tif tree.Disposition == \"archive_and_remove\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_IgnoredFileAfterArchiveSurvives"
+    ]
+  },
+  {
+    "label": "L3 r6: after the merge, the base itself must be the branch that moved",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if symErr == nil && tipErr == nil && sym == plan.baseRef && tip == preview.VoiceOID {",
+    "replace": "if symErr == nil && tipErr == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_BranchSwitchDuringMergeIsWrongBranchMoved"
+    ]
+  },
+  {
+    "label": "L3 r6: a recorded wrong-branch move refuses every later apply",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if e := journal.find(\"move_unverified\"); e != nil {",
+    "replace": "if e := journal.find(\"move_unverified\"); false && e != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_BranchSwitchDuringMergeIsWrongBranchMoved"
+    ]
+  }
+]

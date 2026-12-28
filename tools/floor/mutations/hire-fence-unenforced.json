@@ -1,0 +1,42 @@
+[
+  {
+    "label": "hire must go through the shared write-limit rule, not call Fence on its own.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tgranted, fenceErr := grantWriteLimited(launcher, opts.Seat, fenceReq, opts.Unfenced)\n",
+    "replace": "\tgranted, fenceErr := launcher.Fence(fenceReq) // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_fence_gate_test.go",
+      "internal/peer/engage/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireRefusesASeatWhoseFenceCollapsedOnVersionDrift"
+    ]
+  },
+  {
+    "label": "the refusal carries its own code, fence_unenforced.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\tcase errors.As(err, &unenforced):\n\t\treturn \"fence_unenforced\"\n",
+    "replace": "\tcase errors.As(err, &unenforced) && false: // MUTATION\n\t\treturn \"fence_unenforced\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_fence_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireRefusesASeatWhoseFenceCollapsedOnVersionDrift"
+    ]
+  },
+  {
+    "label": "peer receipt must mark a hire that ran with its write boundary unenforced.",
+    "file": "cmd/peer/receipt_cmd.go",
+    "find": "\t\tadd(\"not enforced\", limitNames(r.Fence))\n",
+    "replace": "\t\t_ = limitNames(r.Fence) // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_actor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReceiptMarksAnUnfencedHire"
+    ]
+  }
+]

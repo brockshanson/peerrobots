@@ -1,0 +1,320 @@
+[
+  {
+    "label": "roots never grant beyond the allowlist",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\t\t\tif within(r, a) {",
+    "replace": "\t\t\tif true { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestSelectWorkdirFollowsTheRuledOrder"
+    ]
+  },
+  {
+    "label": "a legacy Root cannot outrank explicit workdir",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\tif asked != \"\" {\n\t\tfor _, a := range allow {",
+    "replace": "\tif asked != \"\" && len(roots) == 0 { // MUTATION\n\t\tfor _, a := range allow {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestSelectWorkdirFollowsTheRuledOrder"
+    ]
+  },
+  {
+    "label": "modern explicit workdir is not gated as legacy-only",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\tif asked != \"\" {\n\t\tfor _, a := range allow {",
+    "replace": "\tif asked != \"\" && era == eraLegacy { // MUTATION\n\t\tfor _, a := range allow {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestSelectWorkdirFollowsTheRuledOrder",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestWorkdirOrderIsAppliedAtTheWire"
+    ]
+  },
+  {
+    "label": "modern requests do not consume legacy Roots",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\tif era == eraLegacy && len(roots) > 0 {",
+    "replace": "\tif len(roots) > 0 { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestSelectWorkdirFollowsTheRuledOrder",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestWorkdirOrderIsAppliedAtTheWire"
+    ]
+  },
+  {
+    "label": "modern notifications do not request Roots",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\tif era == eraLegacy {\n\t\t\ts.requestRoots()\n\t\t}",
+    "replace": "\t\ts.requestRoots() // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernRootsNotificationsAreIgnored"
+    ]
+  },
+  {
+    "label": "modern initialize does not record Roots capability",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\tif era == eraLegacy {\n\t\t\ts.noteLegacyRoots(req.Params)\n\t\t\ts.noteLegacyElicitation(req.Params)\n\t\t}",
+    "replace": "\t\ts.noteLegacyRoots(req.Params) // MUTATION\n\t\tif era == eraLegacy {\n\t\t\ts.noteLegacyElicitation(req.Params)\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestModernInitializeDoesNotRecordRootsCapability"
+    ]
+  },
+  {
+    "label": "the chosen folder reaches the re-entered CLI",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tctx = withCLIDir(ctx, dir)",
+    "replace": "\t_ = dir // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReadToolsRunTheCLIInTheChosenFolder"
+    ]
+  },
+  {
+    "label": "instructions name peer_doctor first",
+    "file": "internal/peer/mcpserver/instructions.go",
+    "find": "\"Start with peer_doctor:",
+    "replace": "\"Start with peer_status:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInstructionPrefixIsSelfSufficient"
+    ]
+  },
+  {
+    "label": "tools/list may not quietly grow",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\t\t\tif k == \"description\" || k == \"$comment\" || k == \"examples\" {",
+    "replace": "\t\t\t\tif false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/size_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolsListStaysWithinItsSizeBudget"
+    ]
+  },
+  {
+    "label": "detached ask keeps the request literal",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\targv = append(argv, \"--\", args.Request)",
+    "replace": "\targv = append(argv, args.Request) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachedAskUsesDurableCLIWorker"
+    ]
+  },
+  {
+    "label": "unknown runtime is refused",
+    "file": "internal/peer/mcpinstall/mcpinstall.go",
+    "find": "\tif _, ok := Runtimes[runtime]; !ok {",
+    "replace": "\tif false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpinstall/mcpinstall_test.go",
+      "cmd/peer/install_mcp_remedy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinstall.TestUnknownRuntimeIsRefused",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestInstallMCPUnknownRuntimeExitsUsage"
+    ]
+  },
+  {
+    "label": "mcp-serve folders must be absolute",
+    "file": "cmd/peer/mcp_workdir.go",
+    "find": "\t\tif dir == \"\" || !filepath.IsAbs(dir) {",
+    "replace": "\t\tif dir == \"\" { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestParseMCPServeArgs"
+    ]
+  },
+  {
+    "label": "launcher passes project folders as --allow-workdir",
+    "file": "integrations/claude-desktop/server/launch.mjs",
+    "find": "  return [\"mcp-serve\", ...dirs.flatMap((d) => [\"--allow-workdir\", d])];",
+    "replace": "  return [\"mcp-serve\"]; // MUTATION",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-extension.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop Extension launcher passes each project folder as --allow-workdir and runs in the first"
+    ]
+  },
+  {
+    "label": "launcher names a swapped peer_path / project folder",
+    "file": "integrations/claude-desktop/server/launch.mjs",
+    "find": "  if (found.error) return serveFallback(found.error + swapHint());",
+    "replace": "  if (found.error) return serveFallback(found.error); // MUTATION",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-extension.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop Extension launcher names a swap between peer_path and project folders"
+    ]
+  },
+  {
+    "label": "launcher expands ~/ in settings",
+    "file": "integrations/claude-desktop/server/launch.mjs",
+    "find": "  if (p.startsWith(\"~/\")",
+    "replace": "  if (false && p.startsWith(\"~/\")",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-extension.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop Extension launcher expands a leading ~/ in peer_path and project folders"
+    ]
+  },
+  {
+    "label": "launcher relays stdio instead of inheriting fds",
+    "file": "integrations/claude-desktop/server/launch.mjs",
+    "find": "    process.stdin.pipe(child.stdin);",
+    "replace": "    // MUTATION: no stdin relay",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/claude-desktop-extension.test.js"
+    ],
+    "expect_fail": [
+      "Claude Desktop Extension launcher relays stdio when process.stdin is not file descriptor 0 (Desktop utility process)"
+    ]
+  },
+  {
+    "label": "workdir expands ~/",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\t\tdir, err := canonicalDir(expandHome(requested))",
+    "replace": "\t\tdir, err := canonicalDir(requested) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestSelectWorkdirFollowsTheRuledOrder"
+    ]
+  },
+  {
+    "label": "attachments reach the ask",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\t\targv = append(argv, \"--attach\", expandHome(a))\n",
+    "replace": "\t\t_ = a // MUTATION: attachments never reach the CLI\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attach_test.go",
+      "cmd/peer/mcp_ask_attach_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskAttachCopiesProjectFilesIntoScratch",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPAskAttachThroughTheStdioWire"
+    ]
+  },
+  {
+    "label": "the first 512 instruction bytes name which tools spend quota",
+    "file": "internal/peer/mcpserver/instructions.go",
+    "find": "\t\t\"peer_ask and peer_steer call the chosen provider and spend its quota. peer_status, peer_result and peer_doctor spend none.\",",
+    "replace": "\t\t\"peer_ask and peer_steer call the chosen provider. peer_status, peer_result and peer_doctor spend none.\", // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInstructionPrefixIsSelfSufficient"
+    ]
+  },
+  {
+    "label": "peer_ask description directs long work to detach",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "call peer_ask with detach=true, then",
+    "replace": "call peer_ask with detach=false, then // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/description_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskAndDoctorDescriptionsRepeatQuotaAndDetachRules"
+    ]
+  },
+  {
+    "label": "peer_doctor description also directs long work to detach",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "call peer_ask with detach=true, then",
+    "replace": "call peer_ask with detach=false, then // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/description_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskAndDoctorDescriptionsRepeatQuotaAndDetachRules"
+    ]
+  },
+  {
+    "label": "R2 descriptions grow by no more than 1 KiB",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tDescription:  \"Ask Codex, Gemini, Claude, or Copilot for a bounded second opinion.",
+    "replace": "\tDescription:  strings.Repeat(\"x\", 2048) + \"Ask Codex, Gemini, Claude, or Copilot for a bounded second opinion.",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/size_budget_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestR2DescriptionsGrowByNoMoreThanOneKiB"
+    ]
+  },
+  {
+    "label": "the allowlist bounds attachments, not the repo",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\tif len(s.allow) > 0 {\n\t\tworkspace = \"\"",
+    "replace": "\tif false { // MUTATION\n\t\tworkspace = \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskAttachStaysInsideTheAllowedFolderNotItsRepo"
+    ]
+  },
+  {
+    "label": "a single configured folder must beat legacy Roots; requiring no roots first reverts half the ruled order",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\tif len(allow) == 1 {\n",
+    "replace": "\tif len(allow) == 1 && len(roots) == 0 { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestSelectWorkdirFollowsTheRuledOrder"
+    ]
+  }
+]

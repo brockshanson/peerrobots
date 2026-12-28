@@ -1,0 +1,54 @@
+[
+  {
+    "label": "public-voice: version help must point at a reference doc that ships in the public tree",
+    "file": "cmd/peer/help.go",
+    "find": "See docs/reference/build-and-release.md.",
+    "replace": "See docs/reference/not-shipped.md.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpPublicWordingAndShippedReference"
+    ]
+  },
+  {
+    "label": "public-voice: the referenced doc must still carry the release-gate section the help promises",
+    "file": "docs/reference/build-and-release.md",
+    "find": "## The release gate",
+    "replace": "## Install checks",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpPublicWordingAndShippedReference"
+    ]
+  },
+  {
+    "label": "the fence help stops saying that reads are open",
+    "file": "cmd/peer/help.go",
+    "find": "codex and copilot can read any file your account can read",
+    "replace": "Other seats are limited",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpPublicWordingAndShippedReference"
+    ]
+  },
+  {
+    "label": "the README stops warning that records are not redacted",
+    "file": "README.md",
+    "find": "**Nothing is redacted:**",
+    "replace": "**Records:**",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_consistency_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpPublicWordingAndShippedReference"
+    ]
+  }
+]

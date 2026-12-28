@@ -1,0 +1,1 @@
+{"argv": ["exec", "--json", "re:^cassette:signed-out"], "stdout_file": "signed-out.stdout.jsonl", "stderr_file": "signed-out.stderr.txt", "exit": 1}

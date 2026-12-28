@@ -1,0 +1,3 @@
+peer nudge: missing message: peer nudge <id> "<message>", - or --brief-file <path>
+usage: peer nudge <id> "<message>" [--json]
+peer help nudge

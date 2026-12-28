@@ -1,0 +1,28 @@
+[
+  {
+    "label": "attachmentPath: a missing --attach names the project folder, not the raw lstat error",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "\t\tabsolute, err := filepath.EvalSymlinks(absolute)\n\t\tif errors.Is(err, os.ErrNotExist) {\n\t\t\treturn nil, AttachmentNotFound{Index: i + 1, Path: path}\n\t\t}",
+    "replace": "\t\tabsolute, err := filepath.EvalSymlinks(absolute)\n\t\tif false && errors.Is(err, os.ErrNotExist) {\n\t\t\treturn nil, AttachmentNotFound{Index: i + 1, Path: path}\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_attach_missing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskAttachMissingUsesProjectFolderWording"
+    ]
+  },
+  {
+    "label": "a missing attachment still counts as a missing file, so callers that ask errors.Is get the right answer",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "func (AttachmentNotFound) Is(target error) bool { return target == os.ErrNotExist }",
+    "replace": "func (AttachmentNotFound) Is(target error) bool { return false }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttachmentNotFoundNamesTheFirstMissingAsWritten"
+    ]
+  }
+]

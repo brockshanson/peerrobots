@@ -1,0 +1,41 @@
+[
+  {
+    "label": "an accepted MCP hire land confirmation is treated as a decline, so the end-to-end base ref never moves",
+    "file": "internal/peer/mcpserver/confirm.go",
+    "find": "\t\treturn Decision{Action: DecisionAccept}, nil",
+    "replace": "\t\treturn Decision{Action: DecisionDecline}, nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_hire_closeout_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPHireCloseoutE2E/modern_land_review_and_replay"
+    ]
+  },
+  {
+    "label": "the recorded base may diverge from a hire voice between confirmation request and retry",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if tip != prior.BaseOID {",
+    "replace": "if false && tip != prior.BaseOID {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_hire_closeout_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPHireCloseoutE2E/modern_no_effect_controls/base_moved"
+    ]
+  },
+  {
+    "label": "the modern land retry ignores requestState authentication failure and continues with an untrusted binding",
+    "file": "internal/peer/mcpserver/hire_lifecycle.go",
+    "find": "\tstate, err := s.confirm.inspect(call, continuation.RequestState)\n\tif err != nil {\n\t\treturn nil, true, err\n\t}",
+    "replace": "\tstate, err := s.confirm.inspect(call, continuation.RequestState)\n\tif err != nil {\n\t\treturn nil, true, nil\n\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_hire_closeout_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPHireCloseoutE2E/modern_no_effect_controls/tampered_request_state"
+    ]
+  }
+]

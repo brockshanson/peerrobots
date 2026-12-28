@@ -1,0 +1,93 @@
+[
+  {
+    "label": "Wave F F2: MCP removed alias must name its replacement before minting.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "if args.Seat == \"claude-consult\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/mcpserver_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolsCallDeprecatedSeatAliasRejected"
+    ]
+  },
+  {
+    "label": "Wave F F2: CLI removed alias must name claude instead of generic unknown-seat text.",
+    "file": "internal/peer/askseat/askseat.go",
+    "find": "func ResolveLauncher(seat string, explicitModel string, explicitEffort string, getenv func(string) string, stderr io.Writer) (driver.Launcher, string, string, error) {\n\twarn := func(w string) { fmt.Fprintln(stderr, w) }\n\tif seat == \"claude-consult\" {\n\t\treturn nil, \"\", \"\", fmt.Errorf(\"seat %q was removed; use %q instead\", seat, \"claude\")",
+    "replace": "func ResolveLauncher(seat string, explicitModel string, explicitEffort string, getenv func(string) string, stderr io.Writer) (driver.Launcher, string, string, error) {\n\twarn := func(w string) { fmt.Fprintln(stderr, w) }\n\tif seat == \"claude-consult\" {\n\t\treturn nil, \"\", \"\", fmt.Errorf(\"seat %q is unavailable; replacement %q\", seat, \"claude\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askseat/askseat_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askseat.TestResolveLauncher_DeprecatedAliasRejected"
+    ]
+  },
+  {
+    "label": "Wave F F2: frozen tools/list retains read-only annotations.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "Annotations:  map[string]bool{\"readOnlyHint\": true, \"destructiveHint\": false, \"idempotentHint\": true, \"openWorldHint\": false},\n\tOutputSchema: cliOutputSchema(peerStatusOutputSchemaRef),",
+    "replace": "Annotations:  map[string]bool{\"readOnlyHint\": false, \"destructiveHint\": false, \"idempotentHint\": true, \"openWorldHint\": false},\n\tOutputSchema: cliOutputSchema(peerStatusOutputSchemaRef),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolsListGolden"
+    ]
+  },
+  {
+    "label": "Wave F F2: server identity uses the compiled version.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\"version\": buildinfo.NewReport().Version",
+    "replace": "\"version\": buildinfo.NewReport().Commit",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestServerInfoUsesBuildVersion"
+    ]
+  },
+  {
+    "label": "Wave F F2: detached asks route through the native durable worker.",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "if args.Detach {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachedAskUsesDurableCLIWorker"
+    ]
+  },
+  {
+    "label": "Wave F F2: CLI failures remain MCP tool errors.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "return errorResult(cliFailureText(toolName, args, structured, diag, err))",
+    "replace": "return &toolResult{Content: []contentBlock{{Type: \"text\", Text: cliFailureText(toolName, args, structured, diag, err)}}}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReadToolsReuseCLIAndPreserveErrors"
+    ]
+  },
+  {
+    "label": "Wave F F2: the real CLI boundary must be wired for detached lifecycle and readonly recovery.",
+    "file": "cmd/peer/main.go",
+    "find": "RunCLI:          runMCPCLI,",
+    "replace": "RunCLI:          nil,",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_wave_f_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPDetachedLifecycleAndReadSurface"
+    ]
+  }
+]

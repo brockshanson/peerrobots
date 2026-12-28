@@ -1,0 +1,35 @@
+{
+  "name": "peer",
+  "version": "1.0.0",
+  "description": "PeerRobots Peer engagement runtime as a Codex-native surface: consult a second model, delegate implementation with a durable receipt, and observe or steer an in-flight engagement — through the host-neutral bridge contract, never as a replacement for Codex's own native subagent delegation.",
+  "author": {
+    "name": "PeerRobots"
+  },
+  "homepage": "https://github.com/peerrobots/peerrobots",
+  "repository": "https://github.com/peerrobots/peerrobots",
+  "license": "UNLICENSED",
+  "keywords": [
+    "peer",
+    "engagement",
+    "delegate",
+    "consult",
+    "bridge"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Peer",
+    "shortDescription": "Consult, delegate, observe, and steer through the Peer engagement runtime",
+    "longDescription": "Peer is a host-neutral engagement runtime that turns a consult or a delegated task into a durable, receipted record — engagement id, fence declaration, observed model, token/cost usage, and (for delegate) a beads ledger entry — while staying out of the way of Codex's own native subagent delegation for same-session work that needs no external accountability. See docs/design/bridge-contract.md for the intent/effect contract this plugin implements.",
+    "developerName": "PeerRobots",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive"
+    ],
+    "websiteURL": "https://github.com/peerrobots/peerrobots",
+    "defaultPrompt": [
+      "Consult or delegate through Peer when this task needs a second model, a durable engagement receipt, or cross-session persistence"
+    ],
+    "brandColor": "#3E7CB1"
+  }
+}

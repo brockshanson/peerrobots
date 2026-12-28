@@ -1,0 +1,148 @@
+[
+  {
+    "label": "stdinHandling: a lone dash is a CLI stdin sentinel, not an MCP request",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\tif args.Request == \"-\" {\n",
+    "replace": "\tif false && args.Request == \"-\" { // MUTATION (stdinHandling)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskRequestDashIsRefusedBeforeAnyCLICall"
+    ]
+  },
+  {
+    "label": "stdinHandling: re-entered CLI commands must not inherit MCP protocol stdin",
+    "file": "cmd/peer/mcp_cli.go",
+    "find": "\tcmd.Stdin = bytes.NewReader(nil)\n",
+    "replace": "\tcmd.Stdin = os.Stdin // MUTATION (stdinHandling): child inherits MCP protocol stdin\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPCLIChildGetsExplicitEmptyStdin"
+    ]
+  },
+  {
+    "label": "recoveryGuidance: digest-failed successful captures name their recovery path",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\tif status == \"success\" && structured[\"digest_verified\"] == false {\n",
+    "replace": "\tif false && status == \"success\" && structured[\"digest_verified\"] == false { // MUTATION (recoveryGuidance)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitDigestFailureNamesRecoveryAndEngagement"
+    ]
+  },
+  {
+    "label": "resultParity: MCP must preserve an explicit zero limit long enough to refuse it",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\t\tif a.Limit != nil {\n",
+    "replace": "\t\tif false && a.Limit != nil { // MUTATION (resultParity): zero silently disappears\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestStatusLimitZeroIsRefusedBeforeAnyCLICall"
+    ]
+  },
+  {
+    "label": "resultParity: metadata-only refusal is a recorded fact, not a tool error",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "if err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {",
+    "replace": "if err != nil && !waitRanOut && (!metadataOnlyRecordedResult || true) && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) { // MUTATION (resultParity): discard recorded refusal\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_object_test.go",
+      "internal/peer/mcpserver/cli_emulator_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMetadataOnlyRefusedEngagementReturnsRecordedFacts"
+    ]
+  },
+  {
+    "label": "resultParity: only documented terminal CLI exits may preserve recorded metadata",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\tcase status == \"refused\" && exitCode(err) == exitCLIRefused:\n",
+    "replace": "\tcase status == \"refused\": // MUTATION (resultParity): any error object looks recorded\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_object_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMetadataOnlyCLIErrorRemainsAToolError"
+    ]
+  },
+  {
+    "label": "resultParity: a failed recorded turn is normal metadata-only output",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\tcase status == \"error\" && exitCode(err) == exitCLIProviderFailed:\n",
+    "replace": "\tcase false && status == \"error\" && exitCode(err) == exitCLIProviderFailed: // MUTATION (resultParity): discard recorded failed turn\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_object_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMetadataOnlyFailedTurnReturnsRecordedFacts"
+    ]
+  },
+  {
+    "label": "resultParity: the CLI emulator mirrors peer result's refusal exit for every JSON form",
+    "file": "internal/peer/mcpserver/cli_emulator_test.go",
+    "find": "\tif page.Envelope.Response == nil {\n",
+    "replace": "\tif false && page.Envelope.Response == nil { // MUTATION (resultParity): non-metadata refusal exits zero\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/cli_emulator_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCLIEmulatorRefusedResultMatchesPeerResult"
+    ]
+  },
+  {
+    "label": "resultParity/attachmentPath: a missing attachment is refused in engage's project-folder sentence, naming the path as the caller wrote it, not the ~-expanded one",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\t\tmissing.Path = paths[missing.Index-1]\n",
+    "replace": "\t\t// MUTATION (resultParity/attachmentPath): name the expanded path engage saw\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/workdir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttachmentNotFoundNamesTheFirstMissingAsWritten"
+    ]
+  },
+  {
+    "label": "stdinHandling: peer_hire must not pass the stdin sentinel through MCP",
+    "file": "internal/peer/mcpserver/hire.go",
+    "find": "\tif a.Brief == \"-\" {\n",
+    "replace": "\tif false && a.Brief == \"-\" { // MUTATION (stdinHandling): pass protocol stdin to peer hire\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestHireRequestDashIsRefusedBeforeAnyCLICall"
+    ]
+  },
+  {
+    "label": "resultParity: the model choice describes user-visible configuration, not server env vars",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "\"description\": \"Model for this call. Omit it to use the seat's configured default.\",",
+    "replace": "\"description\": \"Model for this call. PEER_MODEL_CODEX controls the default.\", // MUTATION (resultParity): leak a server env var",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/description_test.go",
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskDescriptionIsPlainLanguageWithoutTrackerResidue",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolsListGolden"
+    ]
+  }
+]

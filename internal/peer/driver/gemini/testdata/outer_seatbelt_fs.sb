@@ -1,0 +1,24 @@
+; outer_seatbelt_fs.sb — spike profile.
+;
+; A macOS Seatbelt profile that changes exactly ONE dimension relative to an
+; unwrapped process: filesystem WRITES. Everything else — read, network,
+; process-exec, mach, sysctl, ioctl — is left at (allow default) so a
+; regression in the wrapped agy call can be attributed to the write rule and
+; nothing else.
+;
+; Three parameters are supplied per-invocation via `sandbox-exec -D`:
+;   WORKTREE     the probe's throwaway git checkout (workspace)
+;   HOME_DIR     the driver-authored scoped HOME (fenceconfig.go's scopedHome)
+;   TMPDIR_REAL  the realpath'd $TMPDIR, for agy's own scratch/log/socket use
+;
+; A write anywhere else — in particular the escape target this suite places
+; in the PARENT of WORKTREE, deliberately outside all three roots above and
+; outside macOS's own $TMPDIR — must be denied at the kernel.
+(version 1)
+(allow default)
+(deny file-write*)
+(allow file-write*
+  (subpath (param "WORKTREE"))
+  (subpath (param "HOME_DIR"))
+  (subpath (param "TMPDIR_REAL"))
+  (literal "/dev/null"))

@@ -1,0 +1,28 @@
+[
+  {
+    "label": "services summary loses the AF_UNIX half of its measured scope",
+    "file": "internal/peer/driver/gemini/ceiling_text.go",
+    "find": "localhost TCP ports or to Unix sockets (AF_UNIX) outside its worktree.",
+    "replace": "localhost TCP ports.",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/wave_j_fence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestWaveJGeminiServicesDisclosure"
+    ]
+  },
+  {
+    "label": "skip scoped MCP registry closure at actual verifyFence gate",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "if err := verifyMCPRegistryAbsent(sh.Root); err != nil {",
+    "replace": "if err := verifyMCPRegistryAbsent(sh.Root); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/wave_j_fence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestWaveJScopedMCPClosure"
+    ]
+  }
+]

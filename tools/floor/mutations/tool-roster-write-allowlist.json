@@ -1,0 +1,15 @@
+[
+  {
+    "label": "rosterHasNoWriteTool must be an ALLOWLIST. Narrowing it to a denylist of one named writer keeps the shipped roster passing while a widened roster carrying Edit, Bash, Monitor or an unclassified tool would still report write-incapable, the stale-true NoFSWriteTool() the bead exists to prevent.",
+    "file": "internal/peer/driver/claude/roster.go",
+    "find": "\t\tif !noWriteTools[t] {\n\t\t\treturn false\n\t\t}",
+    "replace": "\t\tif t == \"Write\" { // MUTATION: denylist of one writer instead of the allowlist\n\t\t\treturn false\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/roster_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestRosterHasNoWriteTool"
+    ]
+  }
+]

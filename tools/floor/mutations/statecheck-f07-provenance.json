@@ -1,0 +1,18 @@
+[
+  {
+    "label": "F-07 tolerance is scoped to a row loaded by registry.Load, not any concurrent JSON syntax error.",
+    "file": "internal/peer/statecheck/statecheck_test.go",
+    "find": "\tif observation == nil || observation.rowID == \"\" || observation.operation != \"registry.Load\" {\n",
+    "replace": "\tif observation == nil || observation.rowID == \"\" { // MUTATION: ignore the failing operation provenance\n",
+    "runner": "go",
+    "tags": [
+      "stress"
+    ],
+    "specs": [
+      "internal/peer/statecheck/statecheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/statecheck.TestMatchKnownF07RequiresRowAndRegistryLoadProvenance"
+    ]
+  }
+]

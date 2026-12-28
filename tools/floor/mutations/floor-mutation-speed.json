@@ -1,0 +1,444 @@
+[
+  {
+    "label": "a reusable mutation slot must replace its Git administration before handoff; reset cannot remove poisoned config, hooks, or refs",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        try:\n            refreshed = _freshen_slot(holder, checkout)\n        except BaseException:\n            _retire_slot(holder)\n            raise\n        if refreshed:\n            return holder, checkout\n",
+    "replace": "        if reused and os.path.isdir(checkout):  # MUTATION: preserve prior Git administration\n            return holder, checkout\n        try:\n            refreshed = _freshen_slot(holder, checkout)\n        except BaseException:\n            _retire_slot(holder)\n            raise\n        if refreshed:\n            return holder, checkout\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms slots replace Git admin state before a stable path is reused"
+    ]
+  },
+  {
+    "label": "a selective Go mutant must be compared with a baseline using the identical -run pattern",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "            expect_fail=list(selection) if selection else None,\n",
+    "replace": "            expect_fail=None,  # MUTATION: baseline runs the whole package while mutant is selective\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms selective Go baselines and mutants use the identical -run pattern"
+    ]
+  },
+  {
+    "label": "the verdict cache key must include current mutated-file contents alongside declared hermetic inputs",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    components = {'v': 4, 'entry': entry, 'mutated_file': mutated_file, 'inputs': inputs, 'declared': declared,\n                  'toolchain': _toolchain(), 'env': env_flags}\n",
+    "replace": "    components = {'v': 4, 'entry': entry, 'inputs': inputs, 'declared': declared,\n                  'toolchain': _toolchain(), 'env': env_flags}  # MUTATION: omit the guarded file identity\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms cache keys fingerprint the current mutated-file contents"
+    ]
+  },
+  {
+    "label": "last-green must require a positive mutation proof; an absent proof is not evidence",
+    "file": "tools/floor/last_green.py",
+    "find": "        if not isinstance(proof, dict) or proof.get('ok') is not True:\n",
+    "replace": "        if proof is not None and (not isinstance(proof, dict) or proof.get('ok') is not True):  # MUTATION: accept absent proof\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms last-green chooses the newest clean ancestor and refuses blocked mode"
+    ]
+  },
+  {
+    "label": "whole-package Go baseline groups must union their packages unless serial mode opts out",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    if len(taken) < 2 or os.environ.get('FLOOR_MUTATION_SERIAL_BASELINES') == '1':\n        return {}\n",
+    "replace": "    if True:  # MUTATION: never take the union baseline\n        return {}\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms whole-package Go baselines union packages unless serialized"
+    ]
+  },
+  {
+    "label": "slot refresh must happen after releasing the pool lock so a reused slot cannot block a new reservation",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        try:\n            refreshed = _freshen_slot(holder, checkout)\n        except BaseException:\n            _retire_slot(holder)\n            raise\n",
+    "replace": "        if reused:\n            with _slot_lock:  # MUTATION: refresh while pool is locked\n                try:\n                    refreshed = _freshen_slot(holder, checkout)\n                except BaseException:\n                    _retire_slot(holder)\n                    raise\n        else:\n            try:\n                refreshed = _freshen_slot(holder, checkout)\n            except BaseException:\n                _retire_slot(holder)\n                raise\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms slot refresh leaves the pool available to other workers"
+    ]
+  },
+  {
+    "label": "a refresh exception must retire both the holder and persistent slot lock before it propagates",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        except BaseException:\n            _retire_slot(holder)\n            raise\n",
+    "replace": "        except BaseException:\n            pass  # MUTATION: leak the failed reservation\n            raise\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a refresh exception retires its reserved slot"
+    ]
+  },
+  {
+    "label": "a reusable slot that cannot verify clean must be retired before another slot is reserved",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        _retire_slot(holder)\n        if not reused:\n",
+    "replace": "        pass  # MUTATION: retain an unclean slot\n        if not reused:\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a slot that fails clean verification is retired before retry"
+    ]
+  },
+  {
+    "label": "Go selective mode must derive an escaped test and subtest -run expression from expect_fail",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    return '/'.join('^(' + '|'.join(_go_re_escape(p) for p in parts) + ')$' for parts in levels)\n",
+    "replace": "    return None  # MUTATION: discard the selective pattern\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms Go -run patterns quote expected tests and subtests literally"
+    ]
+  },
+  {
+    "label": "full-package mode must suppress the selective Go -run argument and baseline selection",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    if expect_fail and os.environ.get('FLOOR_MUTATION_FULL_PACKAGE') != '1':\n",
+    "replace": "    if expect_fail:  # MUTATION: ignore whole-package mode\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms whole-package mode suppresses selective Go execution"
+    ]
+  },
+  {
+    "label": "the cache key must exclude per-run scratch and cache paths while retaining declared semantic environment",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    environment_names = (set(environment) | set(sanitized_runner_env())) - scratch_environment\n",
+    "replace": "    environment_names = set(environment) | set(sanitized_runner_env())  # MUTATION: key run scratch paths\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms cache retains clean kills and invalidates every declared key input"
+    ]
+  },
+  {
+    "label": "each uncached mutant must publish elapsed milliseconds in its finish progress record",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        progress('mutant', 'finish', entry=idx, status='ok' if entry_result.get('ok') else 'failed',\n                 elapsed_ms=int((time.monotonic() - started) * 1000))\n",
+    "replace": "        progress('mutant', 'finish', entry=idx, status='ok' if entry_result.get('ok') else 'failed')  # MUTATION: omit timing\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms each uncached mutant reports elapsed time"
+    ]
+  },
+  {
+    "label": "a runner timeout must kill its entire process group, not only its direct parent",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        popen_options['process_group'] = 0\n",
+    "replace": "        pass  # MUTATION: child processes escape a timeout\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a timed-out runner kills its whole process group"
+    ]
+  },
+  {
+    "label": "nested floor invocations from a Jest mutant must reuse the enclosing Go cache",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    if env.get('GOCACHE'):\n        env['FLOOR_GOCACHE'] = env['GOCACHE']\n",
+    "replace": "    if False:  # MUTATION: nested floor discards the warm outer Go cache\n        env['FLOOR_GOCACHE'] = env['GOCACHE']\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms nested floor tests reuse the outer Go cache"
+    ]
+  },
+  {
+    "label": "a runner exception must retire rather than return a potentially contaminated slot",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "            slot_healthy = slot_healthy and critical is None and checkout is not None\n",
+    "replace": "            slot_healthy = critical is None and checkout is not None  # MUTATION: reuse after runner error\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a runner exception retires its slot before reuse"
+    ]
+  },
+  {
+    "label": "the uncached Go-mutant runner must receive expect_fail so it cannot widen from a selective baseline to a whole package",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "                    expect_fail=list(context['baseline_key'][3]) if context['baseline_key'][3] else None,\n",
+    "replace": "                    expect_fail=None,  # MUTATION: mutant ignores selected failing tests\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms uncached Go mutants pass expect_fail to their selective runner"
+    ]
+  },
+  {
+    "label": "a union baseline with no events for a package must fail it closed",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "            per_package[rel] = (['<no test events for ' + import_path + '>'], [], True, True)\n",
+    "replace": "            per_package[rel] = ([], [], False, False)  # MUTATION: missing package evidence is green\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms union baselines fail closed when their evidence is incomplete"
+    ]
+  },
+  {
+    "label": "a union build failure must fail every compatible group rather than letting another package pass",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        failing, refused, build_failed, package_failure = [], [], any_build_failed, False\n",
+    "replace": "        failing, refused, build_failed, package_failure = [], [], False, False  # MUTATION: discard another package's build failure\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms union baselines fail closed when their evidence is incomplete"
+    ]
+  },
+  {
+    "label": "last-green accepts only full commit ids, never a short sha that Git happens to resolve",
+    "file": "tools/floor/last_green.py",
+    "find": "        if not isinstance(sha, str) or not FULL_SHA.fullmatch(sha) or sha == head:\n",
+    "replace": "        if not isinstance(sha, str) or sha == head:  # MUTATION: accept a short sha\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms last-green independently rejects every nonreceipt fixture"
+    ]
+  },
+  {
+    "label": "last-green must not treat a cached mutation proof as release evidence",
+    "file": "tools/floor/last_green.py",
+    "find": "        if type(proof.get('cache_hits')) is not int or proof['cache_hits'] != 0:\n            continue\n",
+    "replace": "        if False:  # MUTATION: accept cached proof\n            continue\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms last-green independently rejects every nonreceipt fixture"
+    ]
+  },
+  {
+    "label": "tag-tier mutation proof must reject a verdict cache before a release receipt can be made",
+    "file": "tools/floor/floor.sh",
+    "find": "if [ -n \"${FLOOR_MUTATION_CACHE:-}\" ] && [ \"$REQUIRE_MUTATION_PROOF\" -eq 1 ] && [ \"$BASE_REF\" != \"last-green\" ]; then\n",
+    "replace": "if false; then  # MUTATION: permit cache in the explicit-base tier\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-counts.test.js"
+    ],
+    "expect_fail": [
+      "floor --verify-stamp (§V9) cache is pre-push-only: explicit-base mutation proof and stamp verification both refuse it"
+    ]
+  },
+  {
+    "label": "every mutation-proof stamp must state that zero cache entries were replayed when the engine refused before running",
+    "file": "tools/floor/floor.sh",
+    "find": "    d.setdefault('cache_hits', 0)\n",
+    "replace": "    pass  # MUTATION: omit cache provenance from an early proof receipt\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation.test.js"
+    ],
+    "expect_fail": [
+      "§V4 — --require-mutation-proof fails when there is nothing to prove V4/D8 — no new test files fails by default, and passes with --allow-no-new-tests (visible in the stamp)"
+    ]
+  },
+  {
+    "label": "stamp verification must reject a receipt whose mutation proof contains a cache replay",
+    "file": "tools/floor/floor.sh",
+    "find": "if proof is not None and (not isinstance(proof, dict) or type(proof.get('cache_hits')) is not int or proof['cache_hits'] != 0):\n    bad.append('mutation_proof.cache_hits=' + repr(proof.get('cache_hits')))\n",
+    "replace": "if False:  # MUTATION: accept a cached proof receipt\n    pass\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-counts.test.js"
+    ],
+    "expect_fail": [
+      "floor --verify-stamp (§V9) a stamp whose mutation proof replayed a cache entry is not a clean receipt"
+    ]
+  },
+  {
+    "label": "a normal runner exit must kill its process group before its slot can be reused",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "                    if still_live:\n                        try:\n                            _kill_runner_process_group(process)\n                        except PermissionError:\n                            with _live_runner_lock:\n                                if not _runner_interrupted[0]:\n                                    raise\n                else:\n                    _kill_runner_process_group(process)\n",
+    "replace": "                    if still_live:\n                        pass  # MUTATION: leave a normal runner child alive\n                else:\n                    _kill_runner_process_group(process)\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a normally exiting runner cannot leave a child in its slot"
+    ]
+  },
+  {
+    "label": "an engine interrupt must kill every registered runner process group",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    _kill_live_runner_groups()\n    raise SystemExit(128 + signum)\n",
+    "replace": "    pass  # MUTATION: interrupt leaves worker runners alive\n    raise SystemExit(128 + signum)\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms an engine interrupt kills registered runner process groups"
+    ]
+  },
+  {
+    "label": "one permission error while interrupting a runner group must not skip later live groups",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        except (PermissionError, ProcessLookupError):\n            pass\n",
+    "replace": "        except ProcessLookupError:  # MUTATION: permission error aborts the remaining group kills\n            pass\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms an interrupt keeps killing groups after one permission error"
+    ]
+  },
+  {
+    "label": "a main-thread runner must block signals until its process group is registered",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        previous_mask = _block_runner_signals()\n        try:\n            process = subprocess.Popen(\n",
+    "replace": "        previous_mask = None  # MUTATION: a signal can arrive before group registration\n        try:\n            process = subprocess.Popen(\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a main-thread runner registers before a pending interrupt can run"
+    ]
+  },
+  {
+    "label": "POSIX runner process-group isolation must reject Python versions before 3.11",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    return os.name != 'posix' or sys.version_info >= (3, 11)\n",
+    "replace": "    return True  # MUTATION: let an unsupported Python reach Popen\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms runner process-group isolation requires a supported Python"
+    ]
+  },
+  {
+    "label": "a non-timeout runner exception must kill and reap its process group before re-raising",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        except BaseException:\n            _kill_runner_process_group(process)\n",
+    "replace": "        except Exception:  # MUTATION: let BaseException skip kill-and-reap\n            _kill_runner_process_group(process)\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a runner communicate exception kills its process group"
+    ]
+  },
+  {
+    "label": "an interrupted runner must exit the engine rather than turn its SIGKILL into a cached killed verdict",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        if interrupted_while_waiting:\n            raise SystemExit(128 + signal.SIGTERM)\n",
+    "replace": "        if False:  # MUTATION: interrupted runner returns SIGKILL as a test failure\n            raise SystemExit(128 + signal.SIGTERM)\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms an engine interrupt kills registered runner process groups"
+    ]
+  },
+  {
+    "label": "the runner interrupt lock must be reentrant because a signal can arrive while the main thread owns it",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "_live_runner_lock = threading.RLock()\n",
+    "replace": "_live_runner_lock = threading.Lock()  # MUTATION: signal handler self-deadlocks\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms the runner interrupt lock is reentrant for its signal handler"
+    ]
+  },
+  {
+    "label": "a runner needs its own killable group without creating a new session that breaks nested floor jobs",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        popen_options['process_group'] = 0\n",
+    "replace": "        pass  # MUTATION: runner inherits the engine process group\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a runner owns a group without detaching its nested session"
+    ]
+  },
+  {
+    "label": "last-green must reject a missing or boolean cache-hit count rather than defaulting it to zero",
+    "file": "tools/floor/last_green.py",
+    "find": "        if type(proof.get('cache_hits')) is not int or proof['cache_hits'] != 0:\n            continue\n",
+    "replace": "        if proof.get('cache_hits', 0) != 0:  # MUTATION: missing cache provenance means clean\n            continue\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms last-green independently rejects every nonreceipt fixture"
+    ]
+  },
+  {
+    "label": "runner output capture must not wait for an orphan child that inherited the parent's pipe",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "            stdout=stdout_file,\n",
+    "replace": "            stdout=subprocess.PIPE,  # MUTATION: child retains the runner pipe\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a child holding inherited streams cannot make a completed runner time out"
+    ]
+  }
+]

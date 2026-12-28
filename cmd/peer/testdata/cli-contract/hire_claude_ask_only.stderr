@@ -1,0 +1,3 @@
+peer hire: claude is ask-only: use peer ask claude, or hire one of codex, gemini, copilot
+usage: peer hire <seat> "<brief>" [flags]
+peer help hire

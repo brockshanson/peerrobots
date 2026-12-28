@@ -1,0 +1,15 @@
+[
+  {
+    "label": "floor's default Go cache belongs to its disposable workdir, never the caller's cache",
+    "file": "tools/floor/floor.sh",
+    "find": "  GOCACHE=\"$WORKDIR/gc\"\n",
+    "replace": "  GOCACHE=\"${GOCACHE:-$WORKDIR/gc}\"\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-gocache.test.js"
+    ],
+    "expect_fail": [
+      "floor Go build cache a default run gives every Go phase the owned cache and removes it"
+    ]
+  }
+]

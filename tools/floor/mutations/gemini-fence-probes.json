@@ -1,0 +1,28 @@
+[
+  {
+    "label": "a denied target's path must still be included in the frame-derived description, not just the action name.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\treturn m[1] + \"(\" + m[2] + \")\"",
+    "replace": "\treturn m[1] // MUTATION: denied target path dropped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/denied_target_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestParseStreamEnvelope_DeniedTargetFromStepFrame"
+    ]
+  },
+  {
+    "label": "a blocked Linux user-namespace probe must degrade to honor, not hard-refuse the seat outright (owner ruling: --unfenced must still run).",
+    "file": "internal/peer/driver/gemini/linux_userns.go",
+    "find": "\treturn fenceVerdict{Reason: fmt.Sprintf(\"this host blocks unprivileged user namespaces (unshare --user --map-root-user: %q), \"+",
+    "replace": "\treturn fenceVerdict{HardRefuse: true, Reason: fmt.Sprintf(\"this host blocks unprivileged user namespaces (unshare --user --map-root-user: %q), \"+ // MUTATION: userns block now hard-refuses instead of degrading",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linux_userns_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestVerifyLinuxUserns_BlockedHostDegradesNotRefuses"
+    ]
+  }
+]

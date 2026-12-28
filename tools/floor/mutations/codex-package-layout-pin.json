@@ -1,0 +1,64 @@
+[
+  {
+    "label": "Codex tests must resolve their fixture before host PATH: falling through to LookPath first turns a host npm wrapper into test input and makes provider tests depend on the machine that runs them.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\t\tif resolved := ResolveExecutable(fixture.SeatExecutable(command)); resolved != \"\" {\n\t\t\treturn resolved\n\t\t}\n",
+    "replace": "\t\tif resolved := ResolveExecutable(fixture.SeatExecutable(command)); resolved != \"\" {\n\t\t\treturn ResolveExecutable(command) // MUTATION: host PATH wins over the fixture\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/codex_test.go",
+      "internal/peer/driver/codex/setup_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexFixtureResolverPrecedesHostPathScript"
+    ]
+  },
+  {
+    "label": "A Codex binary selected from npm or a cask must retain its codex-resources and codex-path siblings. Pinning only bin/codex makes the runner execute an apparently verified file with a different sandbox/runtime layout.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\tif resolved.LayoutRoot == \"\" {\n",
+    "replace": "\tif true { // MUTATION: discard the Codex sibling layout\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/codex_test.go",
+      "internal/peer/driver/codex/setup_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexPackageLayoutsStageNativeRuntimeWithoutNode"
+    ]
+  },
+  {
+    "label": "Bypassing the npm wrapper must recreate its package-root and manager markers, while native casks receive none. Dropping those values changes the native program's managed-install contract.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\treturn append(out, packageRoot+\"=\"+p.managedPackageRoot, managedBy+\"=1\")\n",
+    "replace": "\t_ = managedBy // MUTATION: omit the npm wrapper environment\n\treturn out\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/codex_test.go",
+      "internal/peer/driver/codex/setup_path_test.go",
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexPackageLayoutsStageNativeRuntimeWithoutNode",
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestPinnedCodexSpawnEnvRecreatesTheWrapperManagerMarker"
+    ]
+  },
+  {
+    "label": "Codex platform packages use the wrapper's literal triples; Darwin and Windows do not have a Linux-style unknown component.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\t\t\"darwin/arm64\":  {\"@openai/codex-darwin-arm64\", \"aarch64-apple-darwin\"},\n",
+    "replace": "\t\t\"darwin/arm64\":  {\"@openai/codex-darwin-arm64\", \"aarch64-unknown-apple-darwin\"}, // MUTATION: Linux-style triple on Darwin\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/spawn_pin_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestCodexNPMPlatformsUseLiteralWrapperTriples"]
+  },
+  {
+    "label": "Windows npm Codex shims must resolve only the installed package's native layout; falling back to the old codex.js-only route leaves stock npm installs unusable before a seat starts.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\tif !ok {\n\t\tpackageRoot, ok = codexWindowsNPMShimPackageRoot(resolved, goos)\n\t}\n",
+    "replace": "\tif false { // MUTATION: refuse Windows npm shims before their native layout is selected\n\t\tpackageRoot, ok = codexWindowsNPMShimPackageRoot(resolved, goos)\n\t}\n",
+    "runner": "go",
+    "specs": ["internal/peer/driver/spawn_pin_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver.TestResolveAndPinCodexWindowsNPMShimsUseTheNativeLayout"]
+  }
+]

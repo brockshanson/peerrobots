@@ -1,0 +1,41 @@
+[
+  {
+    "label": "restoring the npx fallback makes floor's result depend on a registry fetch when its checkout has no Jest binary",
+    "file": "tools/floor/floor.sh",
+    "find": "  return 1\n}\nif ! DEFAULT_JEST_CMD=\"$(resolve_default_jest_cmd)\"; then\n  echo \"floor: no installed jest binary found under $DEFAULT_REPO_ROOT or its ancestors — refusing to invoke npx\" >&2\n  exit 2\nfi",
+    "replace": "  printf 'npx jest'\n  return 0\n}\nDEFAULT_JEST_CMD=\"$(resolve_default_jest_cmd)\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-guard-gaps.test.js"
+    ],
+    "expect_fail": [
+      "floor guard gaps refuses when no installed Jest exists instead of calling npx"
+    ]
+  },
+  {
+    "label": "omitting FLOOR_GO_CROSSBUILD_CMD from synthetic detection lets an eval override present a real floor receipt",
+    "file": "tools/floor/floor.sh",
+    "find": "for _v in FLOOR_GO_BUILD_CMD FLOOR_GO_VET_CMD FLOOR_GO_TEST_CMD FLOOR_GO_TEST_CASSETTE_CMD FLOOR_GO_CROSSBUILD_CMD FLOOR_JEST_CMD FLOOR_MUTATE_JEST_CMD FLOOR_MUTATE_GO_CMD; do",
+    "replace": "for _v in FLOOR_GO_BUILD_CMD FLOOR_GO_VET_CMD FLOOR_GO_TEST_CMD FLOOR_GO_TEST_CASSETTE_CMD FLOOR_JEST_CMD FLOOR_MUTATE_JEST_CMD FLOOR_MUTATE_GO_CMD; do",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-guard-gaps.test.js"
+    ],
+    "expect_fail": [
+      "floor guard gaps a cross-build command override self-declares as synthetic"
+    ]
+  },
+  {
+    "label": "treating any non-empty PEER_TEST_SANDBOXED_JEST value as enabled runs the expensive sandbox reproduction when callers explicitly pass 0",
+    "file": "internal/peer/driver/codex/sandbox_probe_test.go",
+    "find": "\treturn getenv(\"PEER_TEST_SANDBOXED_JEST\") == \"1\"",
+    "replace": "\treturn getenv(\"PEER_TEST_SANDBOXED_JEST\") != \"\" // MUTATION: 0 incorrectly enables the probe",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSandboxedJestEnabled/explicitly_disabled"
+    ]
+  }
+]

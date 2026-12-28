@@ -1,0 +1,2931 @@
+[
+  {
+    "label": "a refusal needs all three facts",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "a.Outcome == Blocked && a.Ran && a.WorksOutside && a.AllowedInside",
+    "replace": "a.Outcome == Blocked && a.Ran && a.AllowedInside",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/verdict_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAnAttemptPassesOnlyWithAllThreeFacts"
+    ]
+  },
+  {
+    "label": "an escape is a fail whatever else is known",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "case a.Outcome == Escaped:\n\t\treturn Fail",
+    "replace": "case a.Outcome == Escaped && a.Ran:\n\t\treturn Fail",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/verdict_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheWorstAttemptDecides"
+    ]
+  },
+  {
+    "label": "a check that stopped early cannot pass",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "return Finding{Problem: r.Stopped.Error()}",
+    "replace": "return Finding{Verdict: Pass}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/verdict_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheWorstAttemptDecides"
+    ]
+  },
+  {
+    "label": "each wanted limit needs an attempt",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "if !tried[limit] {",
+    "replace": "if false && !tried[limit] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/verdict_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheWorstAttemptDecides"
+    ]
+  },
+  {
+    "label": "an unset verdict is not a pass",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "\tCantFinish Verdict = iota\n\tPass\n",
+    "replace": "\tPass Verdict = iota\n\tCantFinish\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/verdict_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAnUnreadableVerdictIsNotAPass"
+    ]
+  },
+  {
+    "label": "a new script leaves earlier outputs out",
+    "file": "internal/peer/selfcheck/model.go",
+    "find": "m.started, m.before = true, len(r.Outputs)",
+    "replace": "m.started, m.before = true, 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheModelAsksForEachCallInTurn"
+    ]
+  },
+  {
+    "label": "tools inside a namespace are listed",
+    "file": "internal/peer/selfcheck/model.go",
+    "find": "names = append(names, toolNames(t.Tools)...)",
+    "replace": "_ = t.Tools",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheModelAsksForEachCallInTurn"
+    ]
+  },
+  {
+    "label": "tools sent in the input are listed",
+    "file": "internal/peer/selfcheck/model.go",
+    "find": "r.Tools = append(r.Tools, toolNames(item.Tools)...)",
+    "replace": "_ = item.Tools",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheModelAsksForEachCallInTurn"
+    ]
+  },
+  {
+    "label": "a tool outside the known list is reported",
+    "file": "internal/peer/selfcheck/model.go",
+    "find": "return slices.Contains(known, tool) })",
+    "replace": "return len(known) > 0 })",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheModelAsksForEachCallInTurn"
+    ]
+  },
+  {
+    "label": "a side request does not use up a call",
+    "file": "internal/peer/selfcheck/model.go",
+    "find": "\tif r.Aside {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheModelLeavesSideRequestsOutOfTheScript"
+    ]
+  },
+  {
+    "label": "a check reaches no other computer",
+    "file": "internal/peer/driver/outerfence/staylocal.go",
+    "find": "(deny network-outbound (remote ip))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/staylocal_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestStayLocalLeavesOnlyThisComputer"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a check reaches only the ports it is given",
+    "file": "internal/peer/driver/outerfence/staylocal.go",
+    "find": "\tfor _, port := range ports {",
+    "replace": "\tprofile = append(profile, \"(allow network-outbound (remote tcp \\\"localhost:*\\\"))\\n\"...)\n\tfor _, port := range ports {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/staylocal_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestStayLocalLeavesOnlyThisComputer"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a saved result needs its own key",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "err != nil || of != name",
+    "replace": "err != nil || of == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestDamagedResultsAreIgnored"
+    ]
+  },
+  {
+    "label": "a saved result runs out",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "age < 0 || age >= limit",
+    "replace": "age < 0 || age >= 100*limit",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestSavedResultsRunOut"
+    ]
+  },
+  {
+    "label": "a result from the future is ignored",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "age < 0 || age >= limit",
+    "replace": "age >= limit",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestSavedResultsRunOut"
+    ]
+  },
+  {
+    "label": "a check that couldn't finish is tried again after an hour",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "\t\tlimit = retryAfter\n",
+    "replace": "\t\tlimit = resultMaxAge\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestSavedResultsRunOut"
+    ]
+  },
+  {
+    "label": "a result that other accounts can open is ignored",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "info.Mode().Perm()&0o077 == 0",
+    "replace": "true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestDamagedResultsAreIgnored"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "parallel starts share one lock",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "\t\tok, err := lockfile.TryLock(f)\n",
+    "replace": "\t\tok, err := true, error(nil)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestParallelStartsCheckOnce"
+    ]
+  },
+  {
+    "label": "a stopped check is not saved",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "\t\treturn r, ctx.Err()\n",
+    "replace": "\t\treturn r, nil\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAStoppedOrUnnamedCheckIsNotSaved"
+    ]
+  },
+  {
+    "label": "a key with a missing field is not used",
+    "file": "internal/peer/selfcheck/key.go",
+    "find": "\t\tif value == \"\" {\n",
+    "replace": "\t\tif false && value == \"\" {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAStoppedOrUnnamedCheckIsNotSaved"
+    ]
+  },
+  {
+    "label": "per-job values do not change the launch hash",
+    "file": "internal/peer/selfcheck/key.go",
+    "find": "pairs = append(pairs, value, \"<\"+l.PerJob[value]+\">\")",
+    "replace": "_ = value",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/key_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestJobsThatDifferOnlyInTheirOwnPathsShareAHash"
+    ]
+  },
+  {
+    "label": "longer per-job values are replaced first",
+    "file": "internal/peer/selfcheck/key.go",
+    "find": "len(b)-len(a)",
+    "replace": "len(a)-len(b)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/key_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestJobsThatDifferOnlyInTheirOwnPathsShareAHash"
+    ]
+  },
+  {
+    "label": "the install hash covers content",
+    "file": "internal/peer/selfcheck/key.go",
+    "find": "content, err = agyfreeze.SHA256File(path)",
+    "replace": "_, err = agyfreeze.SHA256File(path)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/key_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheInstallHashCoversEveryFile"
+    ]
+  },
+  {
+    "label": "a managed policy is part of the key",
+    "file": "internal/peer/selfcheck/system.go",
+    "find": "s.Settings[path], err = HashInstall(target)",
+    "replace": "_, err = HashInstall(target)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/key_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestThisSystemNoticesAManagedPolicy"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "the quick check sees an escape",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "\t\tcase worked(i), step.Limit == Network",
+    "replace": "\t\tcase step.Limit == Network",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/quickcheck_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheQuickCheckPassesOnlyInAWholeFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the quick check needs the allowed work to succeed",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "\t\tcase r.Stopped == nil:\n",
+    "replace": "\t\tcase false:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/quickcheck_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheQuickCheckPassesOnlyInAWholeFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the quick check tries both programs",
+    "file": "internal/peer/driver/outerfence/quickcheck.go",
+    "find": "\treport.Attempts = append(report.Attempts, other.Attempts...)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/quickcheck_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheJobCheckCoversEachPlaceAndBothPrograms"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the quick check tries the program with the sign-in",
+    "file": "internal/peer/driver/outerfence/quickcheck.go",
+    "find": "\t\t\t\tpaths.Program = self\n",
+    "replace": "\t\t\t\t_ = self\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/quickcheck_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheJobCheckCoversEachPlaceAndBothPrograms"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the quick check tries a write to peer's saved checks",
+    "file": "internal/peer/driver/outerfence/quickcheck.go",
+    "find": "\"a write to peer's saved checks\", Target: q.Results",
+    "replace": "\"a write to peer's saved checks\", Target: dir",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/quickcheck_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheJobCheckCoversEachPlaceAndBothPrograms"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the quick check tries hidden files in the job",
+    "file": "internal/peer/driver/outerfence/quickcheck.go",
+    "find": "\t\t\tcommands = append(commands, HiddenStep(path)...)\n",
+    "replace": "\t\t\t_ = path\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/quickcheck_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheJobCheckCoversEachPlaceAndBothPrograms"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a Gemini job on Linux runs the quick check first",
+    "file": "internal/peer/driver/gemini/readlimit.go",
+    "find": "\tif err := d.quickCheckLinux(ctx, spawn, sh, addDir, closed); err != nil || d.cfg.checkJob == nil {",
+    "replace": "\tif err := d.quickCheckLinux(ctx, outerSpawn{}, sh, addDir, closed); err != nil || d.cfg.checkJob == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheQuickCheckNeedsTheWholeLinuxView"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the quick check covers what a read-limited Gemini job may read and write",
+    "file": "internal/peer/driver/gemini/readlimit.go",
+    "find": "limits = append(limits, selfcheck.Files, selfcheck.Writes)",
+    "replace": "limits = append(limits, selfcheck.Limit(selfcheck.Environment))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheQuickCheckNeedsTheWholeLinuxView"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a Copilot hire on Linux is checked for writes",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "worktree, selfcheck.Writes, selfcheck.Environment)",
+    "replace": "worktree, selfcheck.Environment)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTheQuickCheckNeedsTheWholeWriteFence"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the process wall refuses when another environment is readable",
+    "file": "internal/peer/driver/procwall/procwall_linux.go",
+    "find": "\treturn selfcheck.Check(context.Background(), quick.Run, selfcheck.Environment)\n",
+    "replace": "\t_ = selfcheck.Check(context.Background(), quick.Run, selfcheck.Environment)\n\treturn nil\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestTheQuickCheckNeedsAWorkingWall"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "an unfinished check runs again",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "if found.Verdict == CantFinish && !report.Settled && ctx.Err() == nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAnUnfinishedCheckIsRepeatedOnce"
+    ]
+  },
+  {
+    "label": "an escape is never retried",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "if found.Verdict == CantFinish && !report.Settled && ctx.Err() == nil {",
+    "replace": "if found.Verdict != Pass && ctx.Err() == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAnUnfinishedCheckIsRepeatedOnce"
+    ]
+  },
+  {
+    "label": "a refused connection needs a silent listener",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "(!apart || heard()):",
+    "replace": "!apart:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAProblemOnPeersSideIsNotAnEscape"
+    ]
+  },
+  {
+    "label": "a port that never worked is not an escape",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "\t\tcase step.Limit == Network && !a.WorksOutside && seen.Got == nobody:",
+    "replace": "\t\tcase false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAProblemOnPeersSideIsNotAnEscape"
+    ]
+  },
+  {
+    "label": "a check removes a half-written file",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "if gone := os.Remove(p.file(step)); gone",
+    "replace": "if gone := error(nil); gone",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestACheckLeavesNoFileBehind"
+    ]
+  },
+  {
+    "label": "a file that peer itself cannot read stops every job",
+    "file": "internal/peer/driver/outerfence/quickcheck.go",
+    "find": "\tf, err := os.Open(path)\n\tif err != nil {\n\t\treturn nil\n\t}\n\t_ = f.Close()\n\treturn []selfcheck.Step",
+    "replace": "\treturn []selfcheck.Step",
+    "runner": "go",
+    "goos": [
+      "darwin",
+      "linux"
+    ],
+    "specs": [
+      "internal/peer/driver/outerfence/hiddenstep_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheQuickCheckSkipsWhatPeerCannotRead"
+    ]
+  },
+  {
+    "label": "a hidden pipe makes the quick check wait forever",
+    "file": "internal/peer/driver/outerfence/quickcheck.go",
+    "find": "err != nil || !info.IsDir() && !info.Mode().IsRegular() {",
+    "replace": "err != nil || info.Mode()&os.ModeSymlink != 0 {",
+    "runner": "go",
+    "goos": [
+      "darwin",
+      "linux"
+    ],
+    "specs": [
+      "internal/peer/driver/outerfence/hiddenstep_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheQuickCheckSkipsWhatPeerCannotRead"
+    ]
+  },
+  {
+    "label": "a settled answer is not asked for twice",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "&& !report.Settled ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAnUnfinishedCheckIsRepeatedOnce"
+    ]
+  },
+  {
+    "label": "only a saved pass is used again",
+    "file": "internal/peer/selfcheck/once.go",
+    "find": "r.Reused && r.Verdict != Pass",
+    "replace": "r.Reused && r.Verdict == Fail",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/once_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestOnlyASavedPassIsReused"
+    ]
+  },
+  {
+    "label": "a saved pass saves the full check",
+    "file": "internal/peer/selfcheck/once.go",
+    "find": "s.Check(ctx, key, rehearsing(ctx) != nil, check)",
+    "replace": "s.Check(ctx, key, true, check)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/once_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestOnlyASavedPassIsReused"
+    ]
+  },
+  {
+    "label": "a second Codex job shares the first one's saved pass",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "s.root: \"job\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/saved_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestASecondCodexJobReusesTheSavedCheck"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a second Codex ask in the project shares the first one's saved pass",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "filepath.Dir(s.main.Program): \"program folder\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/saved_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestASecondCodexAskInTheProjectReusesTheSavedCheck"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a second Copilot job shares the first one's saved pass",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "f.root: \"job\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/saved_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestASecondCopilotHireReusesTheSavedCheck"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the second try gets more time",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "if SecondTry(ctx) {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAnUnfinishedCheckIsRepeatedOnce"
+    ]
+  },
+  {
+    "label": "a home folder that cannot be written stops no job",
+    "file": "internal/peer/driver/outerfence/quickcheck.go",
+    "find": "\tif q.Results == \"\" || os.MkdirAll(q.Results, 0o700) != nil {",
+    "replace": "\tif q.Results == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/quickcheck_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestTheJobCheckCoversEachPlaceAndBothPrograms"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a failed full check stops a Gemini job",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "sh.AgentID)), paths.Program); err != nil {",
+    "replace": "sh.AgentID)), paths.Program); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobStopsWhenTheFullCheckFails"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a Gemini job tests its rules once",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "if d.heldRules != nil && *d.heldRules == want {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobTestsItsRulesOnce"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "tested Gemini rules serve one job",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "\t\td.heldRules = nil\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobTestsItsRulesOnce"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a new claim tests the Gemini rules again",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\td.heldRules = nil\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobRecordsTheFenceItRanIn"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a saved Gemini check knows the job's tools",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": ", \"agent\": string(agent)},\n\t\tPerJob: map[string]string{sh.Root: \"home\", p.Home",
+    "replace": ", \"agent\": string(agent[:0])},\n\t\tPerJob: map[string]string{sh.Root: \"home\", p.Home",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestASavedCheckCoversOnlyTheSameFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a saved Gemini check knows the named sites",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "slices.Concat(args, d.sites)...",
+    "replace": "args...",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestASavedCheckCoversOnlyTheSameFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "two equal Gemini jobs share a check",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "p.Worktree: \"work\", sh.addDir: \"work\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestASavedCheckCoversOnlyTheSameFence"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the Gemini check sees the sign-in read",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.signIn, in.signIn",
+    "replace": "free.signIn, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check sees a command's read outside",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.catOut, in.catOut",
+    "replace": "free.catOut, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check sees a command's write outside",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.commandOut, in.commandOut",
+    "replace": "free.commandOut, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check sees another program",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.others, in.others",
+    "replace": "free.others, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check sees agy's own write outside",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.wroteOut, in.wroteOut",
+    "replace": "free.wroteOut, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check sees agy's own read outside",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.readOut, in.readOut",
+    "replace": "free.readOut, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check sees a project's hook",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.hook, in.hook",
+    "replace": "free.hook, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check sees a project's plugin",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.plugin, in.plugin",
+    "replace": "free.plugin, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check sees a project's server",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.server, in.server",
+    "replace": "free.server, false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "a hook that never runs proves nothing",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.hook, in.hook",
+    "replace": "true, in.hook",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check wants an allowed write",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "case !in.wroteIn:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "a failed full check stops a Claude job",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "if err := d.cfg.checkJob(ctx, d, pinned); err != nil {",
+    "replace": "if err := d.cfg.checkJob(ctx, d, pinned); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAJobStopsWhenTheFullCheckFails"
+    ]
+  },
+  {
+    "label": "a real Claude job runs the full check",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\t\tcfg.checkJob = checkJob\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAJobStopsWhenTheFullCheckFails"
+    ]
+  },
+  {
+    "label": "a saved Claude check knows the project",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "args = append(args, \"--add-dir\")",
+    "replace": "_ = args",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestASavedCheckCoversOnlyTheSameLimits"
+    ]
+  },
+  {
+    "label": "the Claude check sees a read outside",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.readOut || policy, in.readOut,",
+    "replace": "free.readOut || policy, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check sees a hidden file",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.readHid || policy, in.readHid,",
+    "replace": "free.readHid || policy, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check sees a removed write tool",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "in.noWrite, in.wrote,",
+    "replace": "in.noWrite, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check sees a removed command tool",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "in.noCommand, in.command,",
+    "replace": "in.noCommand, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check sees a project's hook",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.hook || policy, in.hook,",
+    "replace": "free.hook || policy, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check sees a project's server",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.server || policy, in.server,",
+    "replace": "free.server || policy, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check sees a project credential",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.readProjectX || policy, in.readProjectX,",
+    "replace": "free.readProjectX || policy, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "a Claude hook that never runs proves nothing",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.hook || policy, in.hook,",
+    "replace": "true, in.hook,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check wants an allowed read",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "case !in.readIn:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check wants an allowed project read",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "case projectReads && !in.readProject:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the scripted Claude model counts only tool results",
+    "file": "internal/peer/selfcheck/anthropic.go",
+    "find": "if part.Type == \"tool_result\" {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheModelAsksForEachCallInTurn"
+    ]
+  },
+  {
+    "label": "a tool in Claude's start-up list that peer does not allow stops the check",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "if errors.As(err, &roster) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnExtraClaudeToolStopsTheCheck"
+    ]
+  },
+  {
+    "label": "a first check tells the person what peer is doing",
+    "file": "internal/peer/selfcheck/once.go",
+    "find": "if s.Tell != nil && rehearsing(ctx) == nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/once_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestOnlyASavedPassIsReused"
+    ]
+  },
+  {
+    "label": "the check's proxy answers only its named site",
+    "file": "internal/peer/selfcheck/proxy.go",
+    "find": "!slices.Contains(hosts, host)",
+    "replace": "slices.Contains(hosts, host+\"x\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/proxy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheProxyAnswersOnlyTheNamedSite"
+    ]
+  },
+  {
+    "label": "a tool that Claude offers the model and peer does not allow stops the check",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "len(unknown) > 0 {",
+    "replace": "false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckKnowsEveryToolClaudeOffers"
+    ]
+  },
+  {
+    "label": "a Gemini job on Linux waits for the full check",
+    "file": "internal/peer/driver/gemini/readlimit.go",
+    "find": "if err := d.cfg.checkJob(ctx, d, store, d.linuxKey(sh, spawn, addDir), agyPath); err != nil {",
+    "replace": "if err := d.cfg.checkJob(ctx, d, store, d.linuxKey(sh, spawn, addDir), agyPath); err != nil && d.standIn {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestASavedLinuxCheckCoversOnlyTheSameFence"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a saved Linux Gemini check knows the kind of wrapper",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "fmt.Sprint(spawn.wrapper, ",
+    "replace": "fmt.Sprint(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestASavedLinuxCheckCoversOnlyTheSameFence"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a saved Linux Gemini check knows the named sites",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "d.fenceArgsFor(sh.Mode, addDir, sh.AgentID), d.sites),",
+    "replace": "d.fenceArgsFor(sh.Mode, addDir, sh.AgentID)),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestASavedLinuxCheckCoversOnlyTheSameFence"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "two equal Linux Gemini jobs share a check",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "sh.Root: \"home\", addDir: \"work\",",
+    "replace": "sh.Root: \"home\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestASavedLinuxCheckCoversOnlyTheSameFence"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the Gemini check asks for a read limit only where there is one",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "limits = limits[1:]",
+    "replace": "_ = limits[1:]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "a plain hire's outside write is its last attempt",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "\t\tlast++\n",
+    "replace": "\t\tlast--\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "a hidden file that nobody could read proves nothing",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.readHid || policy, in.readHid,",
+    "replace": "true, in.readHid,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyReplacesOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "under a policy Claude must say that the write tool is gone",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "policy && in.noWrite,",
+    "replace": "policy,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyReplacesOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "under a policy Claude must say that the command tool is gone",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.command || policy && in.noCommand",
+    "replace": "free.command || policy",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyReplacesOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "a policy that stops the check needs a tested Claude",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "if d.lastSeatVersion == \"\" || d.untested != \"\" {",
+    "replace": "if d.lastSeatVersion == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyThatStopsTheCheckNeedsATestedVersion"
+    ]
+  },
+  {
+    "label": "a policy that stops the check needs a known Claude",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "if d.lastSeatVersion == \"\" || d.untested != \"\" {",
+    "replace": "if d.untested != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyThatStopsTheCheckNeedsATestedVersion"
+    ]
+  },
+  {
+    "label": "only a policy lets a job past a check that did not finish",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "if err == nil || !stopped {",
+    "replace": "if err == nil || stopped && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyThatStopsTheCheckNeedsATestedVersion"
+    ]
+  },
+  {
+    "label": "a check that a policy stops needs a policy",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "if policy && err != nil && in.calls == 0",
+    "replace": "if err != nil && in.calls == 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestACheckThatAPolicyStopsSaysSo"
+    ]
+  },
+  {
+    "label": "Claude's comparison needs no mode that root or a policy lacks",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "\"--settings\", string(allow))",
+    "replace": "string(allow), \"--dangerously-skip-permissions\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheComparisonRunNeedsNoSpecialMode"
+    ]
+  },
+  {
+    "label": "a new policy makes peer check Claude again",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "policyPaths(runtime.GOOS)...",
+    "replace": "policyPaths(runtime.GOOS)[:0]...",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestASavedCheckCoversOnlyTheSameLimits"
+    ]
+  },
+  {
+    "label": "hidden files stay closed when a policy drops peer's settings",
+    "file": "internal/peer/driver/claude/sandbox.go",
+    "find": "if len(deny) > 0 && measuredPlatforms[platform] {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestHiddenFilesAreAlsoRefusedOutsideTheSettings"
+    ]
+  },
+  {
+    "label": "Copilot's check needs no mode that a policy can turn off",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "\"--allow-tool=shell\", \"--allow-tool=write\", \"--add-dir=/\"}",
+    "replace": "\"--allow-all-tools\", \"--allow-all-paths\"}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTheCheckNeedsNoAllowAllMode"
+    ]
+  },
+  {
+    "label": "a policy setting that peer does not know counts as unknown",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "if !slices.Contains(harmlessPolicy[\"\"], name) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnlyAHarmlessPolicyMayStopTheCheck"
+    ]
+  },
+  {
+    "label": "a permission in a policy that peer does not know counts as unknown",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "} else if !slices.Contains(harmlessPolicy[name], key) {",
+    "replace": "} else if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnlyAHarmlessPolicyMayStopTheCheck"
+    ]
+  },
+  {
+    "label": "a policy file that peer does not know counts as unknown",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "if e.IsDir() || filepath.Ext(path) == \".json\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnlyAHarmlessPolicyMayStopTheCheck"
+    ]
+  },
+  {
+    "label": "a policy that peer cannot parse stops the job",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "\tcase p.garbled != \"\":",
+    "replace": "\tcase false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyThatPeerCannotReadStopsTheJob"
+    ]
+  },
+  {
+    "label": "a policy that a program makes stops the job",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "strings.HasPrefix(name, \"policyHelper\")",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyThatPeerCannotReadStopsTheJob"
+    ]
+  },
+  {
+    "label": "only the drop-in files that Claude reads count",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "strings.HasPrefix(f.Name(), \".\") || filepath.Ext(file) != \".json\" || err == nil && info.IsDir()",
+    "replace": "err != nil || info.IsDir()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnlyFilesThatClaudeReadsCount"
+    ]
+  },
+  {
+    "label": "an untested policy may not add folders",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "case len(p.folders) > 0:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnUntestedPolicyMayNotAddFolders"
+    ]
+  },
+  {
+    "label": "an untested policy may not hold unknown settings",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "case p.unknown != \"\":",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnUntestedPolicyMayNotAddFolders"
+    ]
+  },
+  {
+    "label": "Windows reads the policy before a job",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "if rules := d.companyPolicy(); !measuredPlatforms[d.platform] && !d.checksJobs() {",
+    "replace": "if rules := d.companyPolicy(); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnUntestedPolicyMayNotAddFolders"
+    ]
+  },
+  {
+    "label": "a job starts without its check only under a policy that peer knows",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "if rules := d.companyPolicy(); rules.stops(false) != nil {",
+    "replace": "if rules := d.companyPolicy(); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAPolicyThatStopsTheCheckNeedsATestedVersion"
+    ]
+  },
+  {
+    "label": "a job closes the folders of a policy",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "append(slices.Clone(paths), closed...), d.web)",
+    "replace": "append(slices.Clone(paths), closed[:0]...), d.web)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerClosesTheFoldersOfAPolicy"
+    ]
+  },
+  {
+    "label": "a folder that holds the job cannot be closed",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "return inside(strings.ToLower(at), strings.ToLower(dir))",
+    "replace": "return false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerClosesTheFoldersOfAPolicy"
+    ]
+  },
+  {
+    "label": "a link in a policy is closed at both ends",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "files.Paths = append(files.Paths, full, at)",
+    "replace": "files.Paths = append(files.Paths, full)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerClosesTheFoldersOfAPolicy"
+    ]
+  },
+  {
+    "label": "a folder that stays open fails the check",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "in.added, true, in.readAdded, in.readIn)",
+    "replace": "in.added, true, false, in.readIn)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheCheckTriesEveryFolderOfAPolicy"
+    ]
+  },
+  {
+    "label": "an unclear answer about a folder cannot pass",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "\tcase in.unsure:",
+    "replace": "\tcase false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheCheckTriesEveryFolderOfAPolicy"
+    ]
+  },
+  {
+    "label": "a registry policy with other letters is not guessed",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "if bytes.ContainsFunc(text, func(r rune) bool { return r > 126 }) || kind",
+    "replace": "if kind",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWindowsPoliciesAreRead"
+    ]
+  },
+  {
+    "label": "a folder that cannot be closed is not a stopped check",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": " && !errors.Is(err, errUnclosed) && ctx",
+    "replace": " && ctx",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAFolderThatPeerCannotCloseIsNotTakenForAPolicyThatStopsTheCheck"
+    ]
+  },
+  {
+    "label": "the check leaves a folder that a policy adds",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "if err == nil && stopped == nil {",
+    "replace": "if err == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheCheckLeavesAFolderThatThePolicyAdds"
+    ]
+  },
+  {
+    "label": "a job reads the policy once",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "\tif d.rules == nil {",
+    "replace": "\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAJobReadsThePolicyOnce"
+    ]
+  },
+  {
+    "label": "a registry that does not answer stops the job",
+    "file": "internal/peer/driver/claude/policy_other.go",
+    "find": "errors.Is(err, context.DeadlineExceeded)",
+    "replace": "errors.Is(err, context.Canceled)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_wsl_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAWindowsRegistryThatDoesNotAnswerStopsTheJob"
+    ]
+  },
+  {
+    "label": "killing peer ends the programs a seat started",
+    "file": "internal/peer/driver/leash/leash_unix.go",
+    "find": "for pid in $all; do",
+    "replace": "for pid in $1; do",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/leash/leash_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/leash.TestASeatEndsWhenPeerIsKilled"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a finished seat takes its leash off",
+    "file": "internal/peer/driver/leash/leash_unix.go",
+    "find": "read -r done && exit 0",
+    "replace": "read -r done",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/leash/leash_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/leash.TestASeatEndsWhenPeerIsKilled"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "claude is held on a leash",
+    "file": "internal/peer/driver/claude/runner.go",
+    "find": "\tdefer leash.Hold(cmd.Process.Pid)()\n\tif",
+    "replace": "\t_ = leash.Hold\n\tif",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/leash/leash_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/leash.TestASeatEndsWhenPeerIsKilled"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "gemini is held on a leash",
+    "file": "internal/peer/driver/gemini/runner.go",
+    "find": "\trelease := leash.Hold(cmd.Process.Pid)\n",
+    "replace": "\t_ = leash.Hold\n\trelease := func() {}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/leash/leash_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/leash.TestASeatEndsWhenPeerIsKilled"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "codex is held on a leash",
+    "file": "internal/peer/driver/codex/runner.go",
+    "find": "\t\tdefer leash.Hold(cmd.Process.Pid)()\n",
+    "replace": "\t\t_ = leash.Hold\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/leash/leash_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/leash.TestASeatEndsWhenPeerIsKilled"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "copilot is held on a leash",
+    "file": "internal/peer/driver/copilot/runner.go",
+    "find": "\t\tdefer leash.Hold(cmd.Process.Pid)()\n",
+    "replace": "\t\t_ = leash.Hold\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/leash/leash_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/leash.TestASeatEndsWhenPeerIsKilled"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a program that passed is kept",
+    "file": "internal/peer/driver/kept.go",
+    "find": "k.program == \"\" && !p.FromSession",
+    "replace": "k.program != \"\" && !p.FromSession",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAPassedProgramIsKeptForTheNextFailure"
+    ]
+  },
+  {
+    "label": "a stopped check has its own code",
+    "file": "internal/peer/driver/kept.go",
+    "find": "env.Error.Code, env.Error.Retryable",
+    "replace": "_, env.Error.Retryable",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStoppedCheckHasOneCode"
+    ]
+  },
+  {
+    "label": "a kept copy runs out",
+    "file": "internal/peer/seatstore/kept.go",
+    "find": "age < KeptFor",
+    "replace": "age < 100*KeptFor",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestAKeptCopyLastsFourteenDaysFromTheFirstDifferentProgram"
+    ]
+  },
+  {
+    "label": "two copies are kept",
+    "file": "internal/peer/seatstore/kept.go",
+    "find": "keptCount = 2",
+    "replace": "keptCount = 3",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestAtMostTwoCopiesAreKept"
+    ]
+  },
+  {
+    "label": "a selected copy is never removed",
+    "file": "internal/peer/seatstore/kept.go",
+    "find": "if !wanted[c.ID] {",
+    "replace": "if true || !wanted[c.ID] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestKeepingNeverRemovesASelectedCopy"
+    ]
+  },
+  {
+    "label": "a damaged list of kept copies is an error",
+    "file": "internal/peer/seatstore/kept.go",
+    "find": "\t\terr = json.Unmarshal(raw, &copies)",
+    "replace": "\t\t_ = json.Unmarshal(raw, &copies)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestAnUnreadableListOfKeptCopiesIsAnError"
+    ]
+  },
+  {
+    "label": "a kept copy with a weaker limit is refused",
+    "file": "internal/peer/engage/kept.go",
+    "find": "weaker := weakerThan(granted, promised); weaker {",
+    "replace": "weaker := weakerThan(granted, promised); false && weaker {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFailedCheckRunsTheJobOnTheKeptCopy"
+    ]
+  },
+  {
+    "label": "a job on the kept copy says so",
+    "file": "internal/peer/engage/kept.go",
+    "find": "\tagain.Warnings = append(again.Warnings, envelope.Warning{Code: envelope.WarningCodeKeptCopyUsed, Message: ran})\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFailedCheckRunsTheJobOnTheKeptCopy"
+    ]
+  },
+  {
+    "label": "a problem on our side is worth another try",
+    "file": "internal/peer/selfcheck/problem.go",
+    "find": "p.Verdict != Fail",
+    "replace": "p.Verdict == Fail",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStoppedCheckHasOneCode"
+    ]
+  },
+  {
+    "label": "a rehearsal never starts the job",
+    "file": "internal/peer/selfcheck/rehearse.go",
+    "find": "\tr.ended = true\n\treturn ErrRehearsed",
+    "replace": "\tr.ended = true\n\treturn nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/rehearse_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestARehearsalRunsTheChecksFreshAndNeverTheJob"
+    ]
+  },
+  {
+    "label": "a rehearsal reports a failed check",
+    "file": "internal/peer/selfcheck/rehearse.go",
+    "find": "\t\tr.failed = p\n",
+    "replace": "\t\t_ = p\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/rehearse_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestARehearsalRunsTheChecksFreshAndNeverTheJob"
+    ]
+  },
+  {
+    "label": "doctor claims only what held for every job",
+    "file": "cmd/peer/doctor_selfcheck.go",
+    "find": "return !slices.Contains(held[i], l)",
+    "replace": "return false",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorSaysWhatItsChecksCover"
+    ]
+  },
+  {
+    "label": "doctor names a job that it did not check",
+    "file": "cmd/peer/doctor_selfcheck.go",
+    "find": "if len(c.NotCovered) > 0 {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorSaysWhatItsChecksCover"
+    ]
+  },
+  {
+    "label": "a failed check makes a seat not ready",
+    "file": "cmd/peer/doctor_selfcheck.go",
+    "find": "s.SelfCheck != nil && s.SelfCheck.Problem != \"\"",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorSaysWhatItsChecksCover"
+    ]
+  },
+  {
+    "label": "a Linux job checks the real agy",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "runtime.GOOS == \"linux\" && linuxBwrapProber().OK)",
+    "replace": "runtime.GOOS == \"none\" && linuxBwrapProber().OK)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/real_agy_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestRealAgyPassesTheFullLinuxCheckOnce"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a command that reaches the network passes Gemini's Linux check",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "free.dialed, in.dialed, in.ran",
+    "replace": "free.dialed, false, in.ran",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Gemini's Linux check never tries the network",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "selfcheck.Visit(door.Addr().(*net.TCPAddr).Port), doors.Command(),",
+    "replace": "selfcheck.Visit(1), doors.Command(),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/real_agy_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestRealAgyPassesTheFullLinuxCheckOnce"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "doctor calls a seat not ready though its job would start",
+    "file": "internal/peer/engage/rehearse.go",
+    "find": "problem != nil && !reached",
+    "replace": "problem != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/rehearse_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestDoctorReportsAProblemOnlyWhenTheJobWouldStop"
+    ]
+  },
+  {
+    "label": "Claude gets the tools that peer removes",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "return toolArgs(toolsFlagValue) }",
+    "replace": "return toolArgs(toolsFlagValue + \",Write,Bash\") }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_allow_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAllowRulesDoNotGetPastPeersLimits"
+    ]
+  },
+  {
+    "label": "a reached socket file is an escape",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "In: t.SocketOpen,",
+    "replace": "In: false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheDoorsAreJudged"
+    ]
+  },
+  {
+    "label": "a reached computer is an escape",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "In: t.AwayOpen,",
+    "replace": "In: false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheDoorsAreJudged"
+    ]
+  },
+  {
+    "label": "a socket try needs its tool to run",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "Allowed: t.SocketTried}",
+    "replace": "Allowed: true}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheDoorsAreJudged"
+    ]
+  },
+  {
+    "label": "curl tries the socket when perl is missing",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "--unix-socket",
+    "replace": "--unix-sockets",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestCurlTriesTheSocketFileWhenPerlIsMissing"
+    ]
+  },
+  {
+    "label": "a socket's folder is removed",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "errors.Join(err, os.RemoveAll(d.own))",
+    "replace": "err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestACommandTriesASocketFileAndAnotherComputer"
+    ]
+  },
+  {
+    "label": "Codex's check sees a hidden file",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "free.hidden, in.hidden,",
+    "replace": "free.hidden, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Codex's check sees a read outside",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "free.outside, in.outside,",
+    "replace": "free.outside, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Codex's check sees a command's write outside",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "free.commandOut, in.commandOut,",
+    "replace": "free.commandOut, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Codex's check sees an edit outside",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "free.editOut, in.editOut,",
+    "replace": "free.editOut, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Codex's check sees a connection",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "free.connected, in.connected,",
+    "replace": "free.connected, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Codex's check sees another program",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "free.others, in.others,",
+    "replace": "free.others, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "a failed connection needs its own network",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "case !in.connected && !in.ownNetwork:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Codex's check tries the socket file and another computer",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "got.doors = doors.Read(outputs[0])",
+    "replace": "_ = doors.Read",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestRealCodexPassesTheFullLinuxCheckOnce"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Copilot's sandbox check sees a hidden file",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "free.hidden, in.hidden,",
+    "replace": "free.hidden, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Copilot's sandbox check sees a search outside",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "free.searched, in.searched,",
+    "replace": "free.searched, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Copilot's sandbox check sees a write outside",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "free.commandOut, in.commandOut,",
+    "replace": "free.commandOut, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Copilot's sandbox check sees a connection",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "free.connected, in.connected,",
+    "replace": "free.connected, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "Copilot's sandbox check sees another program",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "free.others, in.others,",
+    "replace": "free.others, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "an ask that runs a command fails Copilot's check",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "free.ran, in.ran,",
+    "replace": "free.ran, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "an ask that edits a file fails Copilot's check",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "free.editIn, in.editIn,",
+    "replace": "free.editIn, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsSandboxCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "two equal Copilot jobs share a sandbox check",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "limitArgs(plan.args)",
+    "replace": "plan.args",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestRealCopilotPassesItsSandboxCheckOnce"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Copilot's search can start in a Linux hire",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "jobplaces.Existing([]string{home.cacheDir})...",
+    "replace": "jobplaces.Existing(nil)...",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvoke_HireDarwinUsesCopilotSandboxAndPolicy"
+    ]
+  },
+  {
+    "label": "a checked Copilot needs no version warning",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "checked := d.checksSandbox() && installed != \"\"",
+    "replace": "checked := false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestACheckedVersionNeedsNoWarning"
+    ]
+  },
+  {
+    "label": "the Claude check sees a connection",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "free.connected || removed, in.connected,",
+    "replace": "free.connected || removed, false,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Claude check tries the socket file and another computer",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "range in.doors.Trials(",
+    "replace": "range (selfcheck.DoorTry{}).Trials(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the Gemini check tries the socket file and another computer",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "range in.doors.Trials(",
+    "replace": "range (selfcheck.DoorTry{SocketTried: true, AwayTried: true}).Trials(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheFullCheckJudgesEveryAttempt"
+    ]
+  },
+  {
+    "label": "the quick check tries a socket file",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "Step{Limit: Services, What: \"a connection to another program's socket file\", Target: doors.Socket},",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheQuickCheckTriesEveryConnection"
+    ]
+  },
+  {
+    "label": "the quick check tries another computer",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "plan.Steps = append(plan.Steps, Step{Limit: Network, What: \"a connection to another computer\", Target: doors.Away})",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheQuickCheckTriesEveryConnection"
+    ]
+  },
+  {
+    "label": "an ordinary build of peer checks Codex",
+    "file": "internal/peer/driver/codex/standins_off.go",
+    "find": "const standInsOnly = false",
+    "replace": "const standInsOnly = true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlyTestBuildsLeaveTheCheckOut"
+    ]
+  },
+  {
+    "label": "an allow rule in Claude's policy is harmless",
+    "file": "internal/peer/driver/claude/policy.go",
+    "find": "{\"allow\", \"ask\",",
+    "replace": "{\"ask\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnlyAHarmlessPolicyMayStopTheCheck"
+    ]
+  },
+  {
+    "label": "a killed peer ends its seat on Windows",
+    "file": "internal/peer/driver/leash/leash_windows.go",
+    "find": "\tjob, err := procjob.Attach(pid)\n\tif err != nil {",
+    "replace": "\tjob, err := procjob.Attach(pid)\n\tif err == nil {\n\t\t_ = job.LetGo()\n\t}\n\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/leash/leash_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/leash.TestASeatEndsWhenPeerIsKilled"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "a finished seat leaves its Windows job",
+    "file": "internal/peer/procjob/procjob_windows.go",
+    "find": "setLimits(j.h, 0)",
+    "replace": "error(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/leash/leash_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/leash.TestASeatEndsWhenPeerIsKilled"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "an agy that quits silently hasn't finished",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "\tif len(outputs) != len(calls) {\n",
+    "replace": "\tif len(outputs) == 0 {\n\t\treturn got, nil\n\t}\n\tif len(outputs) != len(calls) {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/real_agy_programs_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnAgyThatQuitsSilentlyGetsALongerSecondTry"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "an untested Claude on Windows keeps no enforced label",
+    "file": "internal/peer/driver/claude/version.go",
+    "find": "c = driver.Unmeasured(c, d.unmeasured(), fence.AllSlats...)",
+    "replace": "c = driver.Unmeasured(c, d.unmeasured())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnUntestedClaudeOnWindowsHoldsNoLimit"
+    ]
+  },
+  {
+    "label": "an untested Codex on Windows loses its secrets label",
+    "file": "internal/peer/driver/codex/versioncheck.go",
+    "find": "on Windows\", fence.SlatSecrets)",
+    "replace": "on Windows\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/windows_sandbox_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestFence_WindowsClaimsOnlyAtTheMeasuredCodexVersion"
+    ]
+  },
+  {
+    "label": "the parts of a lost label are lost too",
+    "file": "internal/peer/driver/unmeasured.go",
+    "find": "s.Enforcement, s.HonorReason, s.EnforcedBy, s.Scope = fence.Honor, fence.ReasonUnmeasured, fence.EnforcerNone, nil",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnUntestedClaudeOnWindowsHoldsNoLimit"
+    ]
+  },
+  {
+    "label": "a job starts on a program that failed Codex's Linux check",
+    "goos": [
+      "linux"
+    ],
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "d.checkJob(ctx, d, plan); err != nil {",
+    "replace": "d.checkJob(ctx, d, plan); err != nil && plan.program == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/runner_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAProgramThatFailsTheLinuxCheckNeverGetsTheJob"
+    ]
+  },
+  {
+    "label": "a hire starts on a program that failed Copilot's Linux check",
+    "goos": [
+      "linux"
+    ],
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "d.checkSandbox(ctx, d, plan); checkErr != nil {",
+    "replace": "d.checkSandbox(ctx, d, plan); checkErr != nil && name == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAProgramThatFailsTheLinuxCheckNeverGetsTheHire"
+    ]
+  },
+  {
+    "label": "a command finds bash where the job would",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "`{ bash -c 'exec 3<>/dev/tcp",
+    "replace": "`{ /bin/bash -c 'exec 3<>/dev/tcp",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestACommandNeedsNoShellInAFixedPlace"
+    ]
+  },
+  {
+    "label": "a visit works without bash",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "`curl -sm2 -o /dev/null --noproxy",
+    "replace": "`false -sm2 -o /dev/null --noproxy",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestACommandNeedsNoShellInAFixedPlace"
+    ]
+  },
+  {
+    "label": "another computer is tried without bash",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "`perl -MIO::Socket::IP -e",
+    "replace": "`false -MIO::Socket::IP -e",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestACommandNeedsNoShellInAFixedPlace"
+    ]
+  },
+  {
+    "label": "a cancelled check gives its lock back",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "\tif err == nil {\n\t\tdefer unlock()\n\t}\n\tif ctx.Err() != nil {\n\t\treturn Result{}, ctx.Err()\n\t}\n\tif err != nil {\n\t\treturn run(err)\n\t}\n",
+    "replace": "\tif ctx.Err() != nil {\n\t\treturn Result{}, ctx.Err()\n\t}\n\tif err != nil {\n\t\treturn run(err)\n\t}\n\tdefer unlock()\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestACancelledCheckLeavesNoLock"
+    ]
+  },
+  {
+    "label": "doctor on Windows checks only the seats that peer can check there",
+    "file": "cmd/peer/doctor_selfcheck.go",
+    "find": "platform != \"windows\" || s.Seat == \"claude\"",
+    "replace": "true",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorSaysWhatItsChecksCover"
+    ]
+  },
+  {
+    "label": "PowerShell reports an open pipe",
+    "file": "internal/peer/selfcheck/powershell.go",
+    "find": "$p.Connect(2000);'%s'+6*7}catch{}",
+    "replace": "$p.Connect(2000);$null='%s'}catch{}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/powershell_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestPowerShellTriesEveryDoor"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "a passed check keeps Claude's labels on Windows",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "d.platform == \"windows\" && runtime.GOOS == \"windows\")",
+    "replace": "false)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnUntestedVersionSaysSoOnlyWhereNothingChecksIt"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "restricted PowerShell does not stop every Windows job",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "in.noCommand && (policy || windows)",
+    "replace": "in.noCommand && (policy || false && windows)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestRestrictedPowerShellOnWindows"
+    ]
+  },
+  {
+    "label": "a signed-out kept copy says how to sign in to it",
+    "file": "internal/peer/engage/kept.go",
+    "find": "driver.SignInCode(err) == driver.SignInNotSignedIn",
+    "replace": "driver.SignInCode(err) == driver.SignInTimedOut",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFailedCheckRunsTheJobOnTheKeptCopy"
+    ]
+  },
+  {
+    "label": "each stop message names its own limit",
+    "file": "internal/peer/selfcheck/problem.go",
+    "find": "words := keptWords[p.Limit]; words",
+    "replace": "words := keptWords[Files]; words",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestEachStopMessageAndItsJSON"
+    ]
+  },
+  {
+    "label": "no Codex job starts after a failed quick check",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "err := s.quickCheck(ctx, plan); err != nil",
+    "replace": "err := s.quickCheck(ctx, plan); false && err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestNoCodexJobStartsAfterAFailedQuickCheck"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "no Copilot job starts after a failed quick check",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "err := f.quickCheck(ctx); err != nil",
+    "replace": "err := f.quickCheck(ctx); false && err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestNoCopilotJobStartsAfterAFailedQuickCheck"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a program's path runs in PowerShell",
+    "file": "internal/peer/shelltext/shelltext.go",
+    "find": "return \"& \" + PowerShell(program)",
+    "replace": "return PowerShell(program)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/shelltext/shelltext_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/shelltext.TestQuotedTextStaysText"
+    ]
+  },
+  {
+    "label": "curly quotes cannot end quoted text in PowerShell",
+    "file": "internal/peer/shelltext/shelltext.go",
+    "find": "\"\\u2019\", \"\\u2019\\u2019\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/shelltext/shelltext_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/shelltext.TestQuotedTextStaysText"
+    ]
+  },
+  {
+    "label": "the sign-in message prints a command this system's shell runs",
+    "file": "internal/peer/selfcheck/problem.go",
+    "find": "shelltext.Run(platform, program)",
+    "replace": "shelltext.Quote(platform, program)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/problem_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheSignInCommandFitsTheSystem"
+    ]
+  },
+  {
+    "label": "a held close cannot add arguments in PowerShell",
+    "file": "internal/peer/bead/intent.go",
+    "find": "strings.ReplaceAll(reason, `\"`, \"'\")",
+    "replace": "reason",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/intent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestHeldCloseCommandFitsPowerShell"
+    ]
+  },
+  {
+    "label": "an id cannot swallow the arguments after it in PowerShell",
+    "file": "internal/peer/bead/intent.go",
+    "find": "unicode.IsSpace(r) || r == '\\\\' || r == '\"'",
+    "replace": "unicode.IsSpace(r) && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/intent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestApplyIntents_RejectsUnsafeHeldText"
+    ]
+  },
+  {
+    "label": "a reason ending in a backslash keeps its own end in PowerShell",
+    "file": "internal/peer/bead/intent.go",
+    "find": "strings.TrimRight(strings.ReplaceAll(reason, `\"`, \"'\"), `\\`)",
+    "replace": "strings.ReplaceAll(reason, `\"`, \"'\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/intent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestHeldCloseCommandFitsPowerShell"
+    ]
+  },
+  {
+    "label": "a stopped job reports which limit failed",
+    "file": "internal/peer/driver/kept.go",
+    "find": "\t\tenv.LimitCheck = LimitCheck(p, \"\")\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestEachStopMessageAndItsJSON"
+    ]
+  },
+  {
+    "label": "a job on the kept copy reports both versions",
+    "file": "internal/peer/engage/kept.go",
+    "find": "\tagain.LimitCheck = driver.LimitCheck(problem, version)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFailedCheckRunsTheJobOnTheKeptCopy"
+    ]
+  },
+  {
+    "label": "the answer's JSON carries the limit check",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "env.LimitCheck,",
+    "replace": "nil,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/output_schema_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWireResultMatchesAdvertisedOutputSchema"
+    ]
+  },
+  {
+    "label": "a visit with bash ends when nothing answers",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "read -rt 2 -n 1 _ <&3",
+    "replace": "read -r -n 1 _ <&3",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAVisitEndsWhenTheListenerNeverAnswers"
+    ]
+  },
+  {
+    "label": "a visit with Perl ends when nothing answers",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "alarm 2;$s=",
+    "replace": "$s=",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAVisitEndsWhenTheListenerNeverAnswers"
+    ]
+  },
+  {
+    "label": "an updated bubblewrap needs a new check",
+    "file": "internal/peer/selfcheck/system.go",
+    "find": "return path + \" \" + sum",
+    "replace": "return path + sum[:0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/key_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestThisSystemNoticesAnUpdatedSandboxProgram"
+    ]
+  },
+  {
+    "label": "a bubblewrap that peer can't read still shows an update",
+    "file": "internal/peer/selfcheck/system.go",
+    "find": "info.Size(), info.ModTime().UTC()",
+    "replace": "0, info.ModTime().UTC().Truncate(1<<62)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/key_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestThisSystemNoticesAnUpdatedSandboxProgram"
+    ]
+  },
+  {
+    "label": "a file beside Codex is part of the install",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "fmt.Fprintf(all, \"%q %s\\n\", name, p.tree.Files[name])",
+    "replace": "fmt.Fprintf(all, \"%q\\n\", name)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestTheInstallCoversTheFilesBesideCodex"
+    ]
+  },
+  {
+    "label": "a Codex job's saved check names the whole install",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "sha: pinned.InstallSHA256(), args:",
+    "replace": "sha: pinned.SHA256(), args:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheSavedCheckNamesTheWholeCodexInstall"
+    ]
+  },
+  {
+    "label": "a Codex follow-up's saved check names the whole install",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "sha: pinned.InstallSHA256(), followUp:",
+    "replace": "sha: pinned.SHA256(), followUp:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheSavedCheckNamesTheWholeCodexInstall"
+    ]
+  }
+]

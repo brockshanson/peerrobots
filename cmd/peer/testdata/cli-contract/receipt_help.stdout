@@ -1,0 +1,10 @@
+usage: peer receipt <id> [--json]
+
+  --json      one JSON object
+  -h, --help  show this message
+
+Print what was recorded about a run: model, usage, source and attachments. The
+answer is not opened.
+
+More: peer help receipt --long
+Exit codes: peer help exit-codes

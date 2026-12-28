@@ -1,0 +1,3 @@
+peer ledger: unknown ledger query "bogus" (want seats or bead)
+usage: peer ledger seats [--since 24h] [--json]
+peer help ledger

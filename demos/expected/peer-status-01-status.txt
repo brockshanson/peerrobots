@@ -1,0 +1,10 @@
+engagement_id  disposition  seat   verb  state     lease             tool  last_event         last_event_at         inspect
+000err         needs-you    codex  ask   error     error             —     engagement_failed  2026-08-21T09:41:07Z  peer status eng_01k7m4h1000000000000000err
+000run         stale        codex  ask   invoking  unknown-liveness  —     lease_renewed      2026-08-21T09:41:07Z  peer status eng_01k7m4h2000000000000000run
+status_version: v1:d88b8ea7aee750ad
+checked_at:     <WALL>
+latest_observation: 2026-08-21T09:41:07Z
+diff_shape: unavailable
+next_check_after: 15s
+state_root: <ROOT>/peer-status/.peerrobots
+1 old failure; peer ack --all clears it

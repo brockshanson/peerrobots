@@ -1,0 +1,15 @@
+[
+  {
+    "label": "Stable's whole safety argument is the SameFile check \u2014 without it, an opt link that happens to exist but points at a DIFFERENT version (the normal state mid-upgrade, between the new keg landing and `brew link` repointing opt) gets returned as if it were the caller's path, silently handing back the wrong binary",
+    "file": "internal/peer/brewpath/brewpath.go",
+    "find": "\tif err != nil || !os.SameFile(want, got) {\n\t\treturn p\n\t}\n\treturn opt",
+    "replace": "\tif err != nil || got == nil || want == nil { // MUTATION: returns the opt path even when it points at a different version\n\t\treturn p\n\t}\n\treturn opt",
+    "runner": "go",
+    "specs": [
+      "internal/peer/brewpath/brewpath_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/brewpath.TestStable"
+    ]
+  }
+]

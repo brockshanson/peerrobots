@@ -1,0 +1,45 @@
+[
+  {
+    "label": "trimming caller content destroys hostile bytes and detached immutable capture",
+    "file": "cmd/peer/brief_input.go",
+    "find": "return string(data), exitOK",
+    "replace": "return strings.TrimSpace(string(data)), exitOK",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/brief_input_test.go",
+      "cmd/peer/detach_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskBriefSources",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireBriefSources",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskDetachBriefFileFrozen",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireBriefDetachedFileFrozen"
+    ]
+  },
+  {
+    "label": "skipping text validation mints state for invalid encoding/NUL input",
+    "file": "cmd/peer/brief_input.go",
+    "find": "if len(data) == 0 || !utf8.Valid(data) || strings.ContainsRune(string(data), 0) {",
+    "replace": "if len(data) < 0 || (!utf8.Valid(data) && len(data) < 0) || (strings.ContainsRune(string(data), 0) && len(data) < 0) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/brief_input_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestBriefInputFailuresCreateNothing"
+    ]
+  },
+  {
+    "label": "duplicate file flags must refuse without state",
+    "file": "cmd/peer/brief_input.go",
+    "find": "if path != \"\" {\n\t\t\treturn \"\", nil, fmt.Errorf(\"--brief-file may be given only once\")",
+    "replace": "if false {\n\t\t\treturn \"\", nil, fmt.Errorf(\"--brief-file may be given only once\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/brief_input_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestBriefInputFailuresCreateNothing"
+    ]
+  }
+]

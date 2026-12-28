@@ -1,0 +1,15 @@
+[
+  {
+    "label": "L7 must not hand the nested no-git floor the Jest worker's complete environment. Restoring process.env re-admits the caller's PEER_TEST_REQUIRE_FENCE_PROBES/native-provider route, so the skip-count comparison ceases to be an offline oracle.",
+    "file": "tests/unit/floor-nogit.test.js",
+    "find": "      env: {\n        HOME: home,",
+    "replace": "      env: {\n        ...process.env, // MUTATION: nested floor inherits caller-native routes\n        HOME: home,",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-nogit.test.js"
+    ],
+    "expect_fail": [
+      "floor + jest end-to-end — detector verdict propagation L7 — a no-.git export under a VALID ancestor repo, and the same export under NO ancestor, produce the SAME skip counts and both exit 0"
+    ]
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "name": "peer",
+  "version": "1.0.0",
+  "description": "Namespaced entry points into the Peer engagement runtime (consult, delegate, observe) plus MCP integration, calling the peer binary on PATH. Host-neutral payload; see docs/design/bridge-contract.md and docs/design/agy-bridge-surface-spike.md for the emitter that turns this into a per-host plugin.",
+  "author": {
+    "name": "PeerRobots"
+  }
+}

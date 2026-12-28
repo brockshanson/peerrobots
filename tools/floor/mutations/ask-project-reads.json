@@ -1,0 +1,721 @@
+[
+  {
+    "label": "an ask with no stated limit reads everything",
+    "file": "internal/peer/engage/project.go",
+    "find": "\t\tr.limit = role.ReadProject\n",
+    "replace": "\t\tr.limit = \"\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead"
+    ]
+  },
+  {
+    "label": "read: anything in policy.yaml does not widen an ask",
+    "file": "internal/peer/engage/project.go",
+    "find": " || r.policy[\"read\"] == \"anything\"",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead"
+    ]
+  },
+  {
+    "label": "a default limit that the seat cannot hold is claimed anyway",
+    "file": "internal/peer/engage/project.go",
+    "find": "granted[fence.SlatFS].Enforcement == fence.Enforced",
+    "replace": "granted != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead"
+    ]
+  },
+  {
+    "label": "an ask in the home folder opens the project level anyway",
+    "file": "internal/peer/engage/project.go",
+    "find": "\t\tr.limit = role.ReadWorktree\n\t\tr.notes",
+    "replace": "\t\tr.notes",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead"
+    ]
+  },
+  {
+    "label": "a hire takes the project level",
+    "file": "internal/peer/engage/role.go",
+    "find": "r.states(\"read\", role.ReadProject) && verb == \"hire\"",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireKeepsItsReadsAsTheyWere"
+    ]
+  },
+  {
+    "label": "a policy narrowed after the ask is ignored",
+    "file": "internal/peer/engage/role.go",
+    "find": "\tcase limit == role.ReadWorktree:\n",
+    "replace": "\tcase false:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestLaterTurnsKeepTheProject"
+    ]
+  },
+  {
+    "label": "the seat keeps looking above its folder for skills",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": ", \"-c\", \"project_root_markers=[]\"}",
+    "replace": "}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/project_offline_test.go",
+      "internal/peer/driver/codex/offline_lab_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAnAskReadsTheProjectButNotItsCredentials"
+    ]
+  },
+  {
+    "label": "credentials in the project stay open in the codex profile",
+    "file": "internal/peer/driver/codex/readlimit.go",
+    "find": "closed = append(slices.Clone(closed), job.project.Hide...)",
+    "replace": "closed = slices.Clone(closed)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/project_offline_test.go",
+      "internal/peer/driver/codex/offline_lab_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAnAskReadsTheProjectButNotItsCredentials"
+    ]
+  },
+  {
+    "label": "credentials in the project stay open in peer's own fence",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "\t\t\tpaths.Hidden = append(paths.Hidden, plan.job.project.Hide...)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/project_offline_test.go",
+      "internal/peer/driver/codex/offline_lab_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAnAskReadsTheProjectButNotItsCredentials"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a hidden folder around the ask closes the ask's own folder",
+    "file": "internal/peer/driver/outerfence/jobfence.go",
+    "find": "(require-all (subpath \\\"%s\\\") (require-not (subpath (param \\\"WORKTREE\\\"))))",
+    "replace": "(subpath \\\"%s\\\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/project_offline_test.go",
+      "internal/peer/driver/codex/offline_lab_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAnAskReadsTheProjectButNotItsCredentials"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the home folder counts as a project",
+    "file": "internal/peer/project/project.go",
+    "find": "\tif holds(dir, home) {\n\t\treturn nil, nil\n\t}\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestFindOpensTheWholeCheckoutAndNeverTheHomeFolder"
+    ]
+  },
+  {
+    "label": "a .env file stays open",
+    "file": "internal/peer/project/project.go",
+    "find": "return envFile(lower) || ",
+    "replace": "return ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesCredentialsInTheProject"
+    ]
+  },
+  {
+    "label": "a credential reached through a link stays open",
+    "file": "internal/peer/project/project.go",
+    "find": "out.hide = append(out.hide, real)",
+    "replace": "_ = real",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesTheFileACredentialLinkNames"
+    ]
+  },
+  {
+    "label": "Git settings with a password stay open",
+    "file": "internal/peer/project/project.go",
+    "find": "return \"its Git settings hold a password or token\"",
+    "replace": "continue",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesGitThatHoldsACredential"
+    ]
+  },
+  {
+    "label": "a commit that holds a .env file stays open",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\tif why := committedEnv(repo); why != \"\" {\n",
+    "replace": "\t\tif why := committedEnv(repo); false {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesGitThatHoldsACredential"
+    ]
+  },
+  {
+    "label": "a name that a seat would misread leaves the file open",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\tfor misread(path) {",
+    "replace": "\t\tfor false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesTheFolderAboveANameThatASeatWouldMisread"
+    ]
+  },
+  {
+    "label": "a role's read: anything is narrowed without a word",
+    "file": "internal/peer/engage/project.go",
+    "find": "only policy.yaml can widen what an ask reads; ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead"
+    ]
+  },
+  {
+    "label": "claude closes the folder of the ask itself",
+    "file": "internal/peer/driver/claude/project.go",
+    "find": "for r := ' '; r <= 127; r++ {\n\t\tif r == 127 || strings.ContainsRune(`/[]\\^`+strings.ToLower(string(c))+strings.ToUpper(string(c)), r) {",
+    "replace": "for r := ' '; r <= 127; r++ {\n\t\tif r == 127 || strings.ContainsRune(`/[]\\^`+string(c), r) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAHiddenFolderAroundTheAskLeavesOnlyTheAskOpen"
+    ]
+  },
+  {
+    "label": "claude leaves another ask's longer-named folder open",
+    "file": "internal/peer/driver/claude/project.go",
+    "find": "out = append(out, path+\"/\"+name+\"?*\")",
+    "replace": "_ = name",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAHiddenFolderAroundTheAskLeavesOnlyTheAskOpen"
+    ]
+  },
+  {
+    "label": "credentials in the project stay open to claude",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "paths = append(slices.Clone(paths), closed...)",
+    "replace": "_ = closed",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAProjectAskNamesTheProjectAndItsClosedFiles"
+    ]
+  },
+  {
+    "label": "claude starts without knowing the project",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "return nil, errors.New(\"claude: this ask reads the project, and peer was not told which\")",
+    "replace": "return d.toolArgs(), nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/project_test.go",
+      "internal/peer/driver/claude/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAProjectAskNamesTheProjectAndItsClosedFiles"
+    ]
+  },
+  {
+    "label": "copilot opens the whole checkout around an ask's folder",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\"addCurrentWorkingDirectory\": write,",
+    "replace": "\"addCurrentWorkingDirectory\": true,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestOnlyAHireLetsCopilotAddTheFolderItStartsIn"
+    ]
+  },
+  {
+    "label": "a limited copilot ask gets the user's temporary folder",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "env = withEnv(env, \"TMPDIR\", home.tmpDir())",
+    "replace": "env = withEnv(env)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALimitedAskGetsATemporaryFolderOfItsOwn"
+    ]
+  },
+  {
+    "label": "the temporary folder of a limited copilot ask is never made",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "err = os.MkdirAll(home.tmpDir(), 0o700)",
+    "replace": "err = nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALimitedAskGetsATemporaryFolderOfItsOwn"
+    ]
+  },
+  {
+    "label": "a windows copilot ask gets the user's temporary folder",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "env = append(env, \"TEMP=\"+home.tmpDir(), \"TMP=\"+home.tmpDir())",
+    "replace": "env = append(env, \"TEMP=C:\\\\user\\\\temp\", \"TMP=C:\\\\user\\\\temp\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAWindowsAskIsNotGivenTheUsersTemporaryFolder"
+    ]
+  },
+  {
+    "label": "copilot closes the folder of the ask itself",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "beside, err := besides(path, own)",
+    "replace": "beside, err := []string{path}, error(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go",
+      "internal/peer/driver/copilot/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAnAskThatReadsTheProjectClosesWhatIsAroundItsOwnFolder"
+    ]
+  },
+  {
+    "label": "credentials in the project stay open to copilot",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "append(slices.Clone(deny), closed...)",
+    "replace": "append(slices.Clone(deny), closed[:0]...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go",
+      "internal/peer/driver/copilot/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAnAskThatReadsTheProjectClosesWhatIsAroundItsOwnFolder"
+    ]
+  },
+  {
+    "label": "copilot starts without knowing the project",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "\tif view == nil {\n",
+    "replace": "\tif view == nil {\n\t\tview = &project.View{}\n\t}\n\tif view == nil {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go",
+      "internal/peer/driver/copilot/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAnAskThatReadsTheProjectClosesWhatIsAroundItsOwnFolder"
+    ]
+  },
+  {
+    "label": "a copilot hire claims the project level",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "return !d.cfg.WorkspaceWrite && d.cfg.Platform != \"windows\" && d.CanLimitReads()",
+    "replace": "return d.cfg.Platform != \"windows\" && d.CanLimitReads()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go",
+      "internal/peer/driver/copilot/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAnAskThatReadsTheProjectClosesWhatIsAroundItsOwnFolder"
+    ]
+  },
+  {
+    "label": "copilot claims the project level on windows",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "return !d.cfg.WorkspaceWrite && d.cfg.Platform != \"windows\" && d.CanLimitReads()",
+    "replace": "return !d.cfg.WorkspaceWrite && d.CanLimitReads()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go",
+      "internal/peer/driver/copilot/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAnAskThatReadsTheProjectClosesWhatIsAroundItsOwnFolder"
+    ]
+  },
+  {
+    "label": "copilot is not told where the project is",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif d.projectReads && e.Project != nil {\n",
+    "replace": "\tif false && e.Project != nil {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go",
+      "internal/peer/driver/copilot/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotIsToldWhereTheProjectIs"
+    ]
+  },
+  {
+    "label": "copilot's search on linux has no shell on its path",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "path += string(os.PathListSeparator) + home.toolDir",
+    "replace": "_ = home.toolDir",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go",
+      "internal/peer/driver/copilot/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSearchOnLinuxFindsAShellAndNothingElse"
+    ]
+  },
+  {
+    "label": "copilot's sandbox keeps search from its shell",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "readonly = append(readonly, home.toolDir)",
+    "replace": "_ = readonly",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go",
+      "internal/peer/driver/copilot/project_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSearchOnLinuxFindsAShellAndNothingElse"
+    ]
+  },
+  {
+    "label": "another name of a hidden file stays open",
+    "file": "internal/peer/project/links.go",
+    "find": "\t\t\tout = append(out, f.path)\n",
+    "replace": "\t\t\t_ = f.path\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesEveryOtherNameOfAHiddenFile"
+    ]
+  },
+  {
+    "label": "a link to a credential in the home folder stays open",
+    "file": "internal/peer/project/links.go",
+    "find": "slices.ContainsFunc(found.linked, func(f linkedFile) bool { return !hidden[f.id] && seen[f.id] < f.links })",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesEveryOtherNameOfAHiddenFile"
+    ]
+  },
+  {
+    "label": "a link in node_modules or .git stays open",
+    "file": "internal/peer/project/links.go",
+    "find": "\tif len(wanted) == 0 {\n",
+    "replace": "\tif true {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesEveryOtherNameOfAHiddenFile"
+    ]
+  },
+  {
+    "label": "every file with two names is closed",
+    "file": "internal/peer/project/links.go",
+    "find": "\t\tif hidden[f.id] {\n",
+    "replace": "\t\tif f.links > 1 {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesEveryOtherNameOfAHiddenFile"
+    ]
+  },
+  {
+    "label": "a file that peer cannot identify stays open",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\t\tcase err != nil:\n\t\t\t\tout.hide = append(out.hide, path)\n",
+    "replace": "\t\t\tcase err != nil:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookClosesEveryOtherNameOfAHiddenFile"
+    ]
+  },
+  {
+    "label": "gemini starts a project ask without knowing the project",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "\tcase e.Project == nil:\n\t\treturn opened{}, errors.New(",
+    "replace": "\tcase e.Project == nil:\n\t\treturn opened{}, nil\n\t\treturn opened{}, errors.New(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/project_test.go",
+      "internal/peer/driver/gemini/real_agy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAGeminiAskDoesNotStartWithoutItsProject"
+    ]
+  },
+  {
+    "label": "gemini claims the project level for a hire",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "return d.cfg.Ask && tmpdirPlatform",
+    "replace": "return tmpdirPlatform",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/project_test.go",
+      "internal/peer/driver/gemini/real_agy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAGeminiAskDoesNotStartWithoutItsProject"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "gemini claims the project level on windows",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": " && tmpdirPlatform != \"windows\"",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/project_test.go",
+      "internal/peer/driver/gemini/real_agy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAGeminiAskDoesNotStartWithoutItsProject"
+    ]
+  },
+  {
+    "label": "credentials in the project stay open to gemini",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "\t\t\to.closed = append(o.closed, p)\n",
+    "replace": "\t\t\t_ = p\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/project_test.go",
+      "internal/peer/driver/gemini/real_agy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCommandsInAGeminiAskReadTheProjectAndNothingElse"
+    ]
+  },
+  {
+    "label": "gemini on macOS cannot open the project",
+    "file": "internal/peer/driver/gemini/jobfence.go",
+    "find": "\t\tpaths.Readable = append(paths.Readable, open.project)\n",
+    "replace": "\t\t_ = open.project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/project_test.go",
+      "internal/peer/driver/gemini/real_agy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCommandsInAGeminiAskReadTheProjectAndNothingElse"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the linux view opens the project's credentials",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "\t\t\tview.Masked = append(view.Masked, p)\n",
+    "replace": "\t\t\t_ = p\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/project_test.go",
+      "internal/peer/driver/gemini/real_agy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCommandsInAGeminiAskReadTheProjectAndNothingElse"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the linux view opens credentials where commands see the project",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "\t\t\tview.MovedHidden = append(",
+    "replace": "\t\t\t_ = append(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/project_test.go",
+      "internal/peer/driver/gemini/real_agy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCommandsInAGeminiAskReadTheProjectAndNothingElse"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "gemini is not told where commands see the project",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "\tif root := movedRoot(); runtime.GOOS == \"linux\" &&",
+    "replace": "\tif root := movedRoot(); runtime.GOOS == \"\" &&",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/project_test.go",
+      "internal/peer/driver/gemini/real_agy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCommandsInAGeminiAskReadTheProjectAndNothingElse"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "peer's own folder below the project's top stays open",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\t\tcase name == \".peerrobots\" || slices.Contains(",
+    "replace": "\t\t\tcase slices.Contains(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookLooksInsideFoldersThatAreEasyToSkip"
+    ]
+  },
+  {
+    "label": "the settings of a repository inside the project stay open",
+    "file": "internal/peer/project/project.go",
+    "find": "append(found.hide, found.repos...)",
+    "replace": "found.hide",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookLooksInsideFoldersThatAreEasyToSkip"
+    ]
+  },
+  {
+    "label": "a credential in node_modules stays open",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\t\tcase name == \"node_modules\" && packages(dir, path) == \"\":\n",
+    "replace": "\t\t\tcase name == \"node_modules\":\n\t\t\t\treturn fs.SkipDir\n\t\t\tcase false:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookLooksInsideFoldersThatAreEasyToSkip"
+    ]
+  },
+  {
+    "label": "a node_modules folder full of credentials is not closed whole",
+    "file": "internal/peer/project/project.go",
+    "find": "if count > maxInPackages {",
+    "replace": "if count > maxInPackages && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookLooksInsideFoldersThatAreEasyToSkip"
+    ]
+  },
+  {
+    "label": "the history of a submodule is not checked",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\t\trepos = append(repos, filepath.Dir(path))\n",
+    "replace": "\t\t\t_ = repos\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestLookChecksTheHistoryOfASubmodule"
+    ]
+  },
+  {
+    "label": "a follow-up's sign-in check is told which project the turn reads",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tif err := driver.CheckSignIn(ctx, launcher, e); err != nil {",
+    "replace": "\tblind := *e\n\tblind.Project = nil\n\tif err := driver.CheckSignIn(ctx, launcher, &blind); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go",
+      "internal/peer/engage/copilot_followup_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestLaterTurnsKeepTheProject"
+    ]
+  }
+]

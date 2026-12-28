@@ -1,0 +1,54 @@
+[
+  {
+    "label": "doctor must retain an older binary registered by Desktop or MCP rather than treating every comparable peer as current",
+    "file": "internal/peer/doctor/peer_warning.go",
+    "find": "if comparison >= 0 {",
+    "replace": "if comparison >= -1 { // MUTATION: discard every comparable registered peer",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectWarnsForOlderDesktopAndMCPPeerBinaries"
+    ]
+  },
+  {
+    "label": "doctor must not warn for an equal registered peer release",
+    "file": "internal/peer/doctor/peer_warning.go",
+    "find": "if comparison >= 0 {",
+    "replace": "if comparison > 0 { // MUTATION: treat an equal registered peer as older",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectRegisteredPeerComparisonBoundariesAndUnverifiedPaths"
+    ]
+  },
+  {
+    "label": "doctor must order a final release after its release candidates",
+    "file": "internal/peer/doctor/peer_warning.go",
+    "find": "if a.final {\n\t\treturn 1, true\n\t}",
+    "replace": "if a.final {\n\t\treturn -1, true // MUTATION: reverse final-vs-rc ordering\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectRegisteredPeerComparisonBoundariesAndUnverifiedPaths"
+    ]
+  },
+  {
+    "label": "doctor's human surface must say that a registered peer is older than this one",
+    "file": "cmd/peer/doctor_human.go",
+    "find": "runs peer %s, older than this one (%s): %s",
+    "replace": "runs peer %s; this one is %s: %s",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorOlderRegisteredPeerWarningRendersOnJSONAndHumanSurfaces"
+    ]
+  }
+]

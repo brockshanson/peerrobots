@@ -1,0 +1,221 @@
+[
+  {
+    "file": "valid-single.json",
+    "layer": "valid",
+    "expected_error": null,
+    "bytes": 2098,
+    "sha256": "e7d8abcd293a41ef344b37c3fa1ac53076480342e39542df6dea41bd99aea5c3"
+  },
+  {
+    "file": "valid-parent-two.json",
+    "layer": "valid",
+    "expected_error": null,
+    "bytes": 2370,
+    "sha256": "42ef156d8effee148285441bd4cab15a03103d0f71d350748d06dfa45d050820"
+  },
+  {
+    "file": "valid-voice-two-0.json",
+    "layer": "valid",
+    "expected_error": null,
+    "bytes": 2356,
+    "sha256": "8ae411b5426a787bc2f129051f934503d15dab0deb93564e0b6ee074652bc46e"
+  },
+  {
+    "file": "valid-voice-two-1.json",
+    "layer": "valid",
+    "expected_error": null,
+    "bytes": 2356,
+    "sha256": "475afb796f38a6f501c5703599d40696966e72735101998525330f9f4f7b12d9"
+  },
+  {
+    "file": "valid-parent-four-off.json",
+    "layer": "valid",
+    "expected_error": null,
+    "bytes": 2643,
+    "sha256": "62c9c6e698e655a94f74855652140711010400d734c10c8fbd43e0289537a058"
+  },
+  {
+    "file": "valid-cli-plain.json",
+    "layer": "legacy",
+    "expected_error": null,
+    "bytes": 1050,
+    "sha256": "13416128656d9552a5539d15280ad4dd64715198c9c0e92459f3d86f612d1b6d",
+    "note": "Predicted exact source MarshalIndent(Row)+newline; field order and sorted fence map pinned. H0C must verify using immutable old writer, not treat this planning prediction as execution."
+  },
+  {
+    "file": "unknown-envelope-key.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2115,
+    "sha256": "10bd7203dd437691d773c590a81eeb06cc47ecb082236f4a08fdfd180dbadebe"
+  },
+  {
+    "file": "unknown-encoding.json",
+    "layer": "dispatch",
+    "expected_error": "storage_unsupported",
+    "bytes": 2098,
+    "sha256": "aecadb29a6460ad0f57aad76824e0d3da7fd3914b9695f9f1da6ec03b4005faa"
+  },
+  {
+    "file": "unknown-version.json",
+    "layer": "dispatch",
+    "expected_error": "storage_unsupported",
+    "bytes": 2098,
+    "sha256": "d4f48f365fb390ad4b77f42f11e418005dd1e9f8fa0cd231985a486868a39a67"
+  },
+  {
+    "file": "mixed-plain-envelope.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2151,
+    "sha256": "becfc8d60c11f3d6a926a58711b9873f860f54a16a309f0b36e783ecfc21abc1"
+  },
+  {
+    "file": "missing-admission.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 1252,
+    "sha256": "bd0a38a872b5c7e410c00fb6b908fad2e257d0dd638706363bc66fcb375778f4"
+  },
+  {
+    "file": "invalid-role.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2098,
+    "sha256": "6d89132a2fb74f7a77eac0b785e20f82bff0f20ee645774f051d8d2057ccbc1e"
+  },
+  {
+    "file": "voice-null-index.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2101,
+    "sha256": "86c0e99c0e31ab9f7aaa10b94ec7cb0658d556b795f7249ecacc58ee7f04e3fd"
+  },
+  {
+    "file": "unknown-inner-field.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2128,
+    "sha256": "db4f0be5f000217c0a3d3ae4d18e0e35f01dcd7093f3fbec96963ff12b9c504f"
+  },
+  {
+    "file": "bad-grant-count.json",
+    "layer": "semantic",
+    "expected_error": "storage_invalid",
+    "bytes": 2099,
+    "sha256": "ef4540932834ea28e1c634add67b2144d9af660249085c69546c514ac264452c"
+  },
+  {
+    "file": "duplicate-slot.json",
+    "layer": "semantic",
+    "expected_error": "storage_invalid",
+    "bytes": 2197,
+    "sha256": "7903d39489e3bd6c6646b0017c5ebf481ac6d0dfb6d01197aaad50142af448a5"
+  },
+  {
+    "file": "wrong-member.json",
+    "layer": "semantic",
+    "expected_error": "storage_invalid",
+    "bytes": 2098,
+    "sha256": "6079598f7403ddfbb0bc948ec54fb78bc1d2b0ff542dfde322b0ab6a6558c918"
+  },
+  {
+    "file": "false-parent.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2102,
+    "sha256": "f596b41114a9c1c2d259a5ae039c1d5d79e563ebb04fff3407906574bface5fd"
+  },
+  {
+    "file": "row-before-grant.json",
+    "layer": "semantic",
+    "expected_error": "storage_invalid",
+    "bytes": 2098,
+    "sha256": "195c540a7f36230fa3922f66d4341481172c46703e62f8f8836b19770687a1ac"
+  },
+  {
+    "file": "bad-calendar-date.json",
+    "layer": "semantic",
+    "expected_error": "storage_invalid",
+    "bytes": 2098,
+    "sha256": "80150064f50194edd9ab565b5b1d914ddf13859798bb27e4593bd908f488e778"
+  },
+  {
+    "file": "unknown-origin.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2093,
+    "sha256": "b17483f0101471119dfb113b3cda0264c353502456e46cee854a32aa5cf56335"
+  },
+  {
+    "file": "execution-control.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2107,
+    "sha256": "1a08ae9bd5e7585b2c4cf004f143aba1c38eca8834b36ac0eb4b090681c1294f"
+  },
+  {
+    "file": "duplicate-escaped-key.json",
+    "layer": "raw",
+    "expected_error": "storage_invalid",
+    "bytes": 1558,
+    "sha256": "20e490e23a40962a496eaecf3ca9875c4303bf71d4c7a809c18944951e6e1a70"
+  },
+  {
+    "file": "trailing-value.json",
+    "layer": "raw",
+    "expected_error": "storage_invalid",
+    "bytes": 1535,
+    "sha256": "b43fd7fdb28fbddcc0a11ac9a3d84d4b43c4d318a412307baf4745f3e748c5ba"
+  },
+  {
+    "file": "invalid-utf8.json",
+    "layer": "raw",
+    "expected_error": "storage_invalid",
+    "bytes": 1528,
+    "sha256": "2fc1423b1e76b8d8475d8e075e5ec370f32ac7fd381b1bcf76032c337591ccee"
+  },
+  {
+    "file": "unpaired-surrogate.json",
+    "layer": "raw",
+    "expected_error": "storage_invalid",
+    "bytes": 1525,
+    "sha256": "4b5e3ecc022f0afcb4bc54430986a5d664d1228fcf45adb4d1af08631baf777f"
+  },
+  {
+    "file": "null-root.json",
+    "layer": "raw",
+    "expected_error": "storage_invalid",
+    "bytes": 5,
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+  },
+  {
+    "file": "exponent-integer.json",
+    "layer": "raw",
+    "expected_error": "storage_invalid",
+    "bytes": 1535,
+    "sha256": "f75c42bc55e8cc18b85bdaa4d8a0f9cd75d7e17326650343674a1d1cc037a16e"
+  },
+  {
+    "file": "oversize-record.json",
+    "layer": "raw",
+    "expected_error": "storage_too_large",
+    "bytes": 1050245,
+    "sha256": "72a7934fa12f8e774ee79a1d8f471eb4113ee13cd1a2a94d98285288647a67d9",
+    "note": "Root compatibility correction: size bound applies recognized MCP envelope only; plain legacy sized writes remain readable. Original H0P raw fixture retained in custody."
+  },
+  {
+    "file": "too-deep.json",
+    "layer": "raw",
+    "expected_error": "storage_invalid",
+    "bytes": 131,
+    "sha256": "2574b71c86249bc36bf15157b4883f41da049924b6ddd4477f68af56d73d76b2"
+  },
+  {
+    "file": "case-folded-grant-key.json",
+    "layer": "schema",
+    "expected_error": "storage_invalid",
+    "bytes": 2098,
+    "sha256": "21f9bb43f0c0e65cee502b9e9a7dcbfab3977b0f2534abdcc8c0c6c907329554"
+  }
+]

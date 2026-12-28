@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-reap.v1.json",
+  "$comment": "schema-version: 1.1.0",
+  "title": "peer reap output",
+  "description": "One verdict per hire worktree directory, with its size on disk, plus totals. A real run also reports standalone invoking rows it terminalized only after expired-lease/dead-process evidence. A dry run lists would_remove verdicts and changes nothing; a real run archives before it removes, never removes a dirty tree, and removes unmerged branches only under --force.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/reap"
+    },
+    {
+      "$ref": "#/$defs/cli_error"
+    }
+  ],
+  "$defs": {
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tar_path",
+        "tar_sha256"
+      ],
+      "properties": {
+        "bundle_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bundle_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "tar_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tar_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "contained_in": {
+          "type": "string",
+          "pattern": "^refs/heads/.+"
+        },
+        "contained_in_oid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "bundle_path",
+            "bundle_sha256"
+          ]
+        },
+        {
+          "required": [
+            "contained_in",
+            "contained_in_oid"
+          ]
+        }
+      ],
+      "description": "A tar of the checkout, plus either a thin bundle of the commits no non-hire local branch holds (it verifies and restores only into this repository) or, when such a branch already contains the tip, that branch and its OID instead of a bundle."
+    },
+    "sweep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "visited"
+      ],
+      "properties": {
+        "visited": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "sweep_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sweep",
+        "engagement_id",
+        "detail"
+      ],
+      "properties": {
+        "sweep": {
+          "enum": [
+            "parent",
+            "ask_plan",
+            "stranded"
+          ]
+        },
+        "engagement_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "path",
+        "size_bytes",
+        "branch",
+        "verdict",
+        "reason_code",
+        "reason",
+        "archive"
+      ],
+      "properties": {
+        "engagement_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "removed",
+            "would_remove",
+            "kept",
+            "skipped"
+          ]
+        },
+        "reason_code": {
+          "enum": [
+            "merged",
+            "no_commits",
+            "landed_content",
+            "forced_unmerged",
+            "unmerged",
+            "dirty",
+            "live",
+            "unreadable",
+            "resumable",
+            "error"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "archive": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/archive"
+            }
+          ]
+        }
+      }
+    },
+    "reap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "dry_run",
+        "force",
+        "entries",
+        "totals",
+        "parent_sweep",
+        "ask_plan_sweep",
+        "errors"
+      ],
+      "properties": {
+        "kind": {
+          "const": "reap"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "force": {
+          "type": "boolean"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        },
+        "totals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "removed",
+            "would_remove",
+            "kept",
+            "skipped",
+            "reclaimed_bytes",
+            "reclaimable_bytes"
+          ],
+          "properties": {
+            "removed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "would_remove": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kept": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "skipped": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reclaimed_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reclaimable_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "parent_sweep": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sweep"
+            }
+          ]
+        },
+        "ask_plan_sweep": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sweep"
+            }
+          ]
+        },
+        "stranded_sweep": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "visited",
+                "terminalized"
+              ],
+              "properties": {
+                "visited": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "terminalized": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "engagement_id",
+                      "reason"
+                    ],
+                    "properties": {
+                      "engagement_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sweep_error"
+          }
+        }
+      }
+    },
+    "cli_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "budget",
+        "error"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cli_error"
+        },
+        "engagement_id": {
+          "type": "string"
+        },
+        "budget": {
+          "type": "null"
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "enum": [
+                "usage_error",
+                "transaction_failed"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

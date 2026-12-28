@@ -1,0 +1,252 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "const": "admission"
+        },
+        "uncertain": {
+          "const": false
+        },
+        "decision": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "enum": [
+                "enforced",
+                "off"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "window_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 604800
+            },
+            "count_before": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200000
+            },
+            "count_after": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200016
+            },
+            "admitted": {
+              "type": "boolean"
+            },
+            "enforced": {
+              "type": "boolean"
+            },
+            "unit": {
+              "const": "admitted_ask_attempt"
+            },
+            "checked_at": {
+              "type": "string",
+              "format": "date-time",
+              "maxLength": 20,
+              "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+            },
+            "effective_now": {
+              "type": "string",
+              "format": "date-time",
+              "maxLength": 20,
+              "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+            },
+            "clock_clamped": {
+              "type": "boolean"
+            },
+            "engagement_id": {
+              "type": "string",
+              "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+              "maxLength": 160
+            },
+            "retry_at": {
+              "type": "string",
+              "format": "date-time",
+              "maxLength": 20,
+              "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+            },
+            "count_unit": {
+              "const": "admitted_planned_provider_start"
+            },
+            "pool_scope": {
+              "const": "workspace_initial_starts"
+            },
+            "charged_units": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "mode",
+            "limit",
+            "window_seconds",
+            "count_before",
+            "count_after",
+            "admitted",
+            "enforced",
+            "unit",
+            "checked_at",
+            "effective_now",
+            "clock_clamped",
+            "count_unit",
+            "pool_scope",
+            "charged_units"
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "uncertain",
+        "decision"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "const": "stored_ticket"
+        },
+        "uncertain": {
+          "const": false
+        },
+        "ticket": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "enum": [
+                "enforced",
+                "off"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "window_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 604800
+            },
+            "count_before": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200000
+            },
+            "count_after": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200016
+            },
+            "engagement_id": {
+              "type": "string",
+              "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+              "maxLength": 160
+            },
+            "admitted_at": {
+              "type": "string",
+              "format": "date-time",
+              "maxLength": 20,
+              "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+            },
+            "kind": {
+              "const": "ask"
+            },
+            "units": {
+              "const": 1
+            }
+          },
+          "required": [
+            "mode",
+            "limit",
+            "window_seconds",
+            "count_before",
+            "count_after",
+            "engagement_id",
+            "admitted_at",
+            "kind",
+            "units"
+          ]
+        },
+        "count_unit": {
+          "const": "admitted_planned_provider_start"
+        },
+        "pool_scope": {
+          "const": "workspace_initial_starts"
+        },
+        "charged_units": {
+          "const": 1
+        }
+      },
+      "required": [
+        "source",
+        "uncertain",
+        "ticket",
+        "count_unit",
+        "pool_scope",
+        "charged_units"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "const": "uncertain"
+        },
+        "uncertain": {
+          "const": true
+        },
+        "policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "window_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 604800
+            },
+            "off": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "limit",
+            "window_seconds",
+            "off"
+          ]
+        },
+        "count_unit": {
+          "const": "admitted_planned_provider_start"
+        },
+        "pool_scope": {
+          "const": "workspace_initial_starts"
+        }
+      },
+      "required": [
+        "source",
+        "uncertain",
+        "count_unit",
+        "pool_scope"
+      ]
+    }
+  ]
+}

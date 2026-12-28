@@ -1,0 +1,275 @@
+[
+  {
+    "label": "Gemini must stage an immutable, SHA-attested agy copy before spawn; returning the mutable source lets agy replace itself during a run.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\tstaged, err := bindAgyPath(pin.Path, source.Source)\n",
+    "replace": "\tstaged, err := source, error(nil) // MUTATION: spawn the mutable source\n",
+    "runner": "go",
+    "goos": [
+      "darwin"
+    ],
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go",
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_PreventsSelfUpdateBeforeSpawn"
+    ]
+  },
+  {
+    "label": "portable freeze must remove write permission from the staging directory as well as the copy; file mode alone permits agy's rename-over self-update.",
+    "file": "internal/agyfreeze/freeze_other.go",
+    "find": "\tif err := os.Chmod(filepath.Dir(path), 0o555); err != nil {\n\t\treturn fmt.Errorf(\"chmod frozen program directory %s to 0555: %w\", filepath.Dir(path), err)\n\t}\n",
+    "replace": "\tif false { // MUTATION: leave the portable staging directory writable\n\t\treturn fmt.Errorf(\"portable staging directory left writable\")\n\t}\n",
+    "runner": "go",
+    "goos": [
+      "linux"
+    ],
+    "specs": [
+      "internal/agyfreeze/freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/agyfreeze.TestFreeze_PortableCopyIsReadOnlyInReadOnlyDirectory"
+    ]
+  },
+  {
+    "label": "the driver must refuse before an agy spawn when its frozen copy no longer has the attested SHA-256.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tif err := frozen.verify(); err != nil {\n\t\treturn d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n\t\t\tenvelope.StatusError, \"driver_contract_violation\", err.Error()), nil\n\t}\n",
+    "replace": "\tif false { // MUTATION: skip Invoke's pre-spawn frozen-copy verification\n\t\treturn d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n\t\t\tenvelope.StatusError, \"driver_contract_violation\", err.Error()), nil\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_TamperedCopyRefusesBeforeRunner/invoke"
+    ]
+  },
+  {
+    "label": "the resume path must refuse before an agy spawn when its frozen copy no longer has the attested SHA-256.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tif err := frozen.verify(); err != nil {\n\t\tfail := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n\t\t\tenvelope.StatusError, \"driver_contract_violation\", err.Error())\n\t\tfail.Continuation = resumeContinuation\n\t\treturn fail, nil\n\t}\n",
+    "replace": "\tif false { // MUTATION: skip Resume's pre-spawn frozen-copy verification\n\t\tfail := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),\n\t\t\tenvelope.StatusError, \"driver_contract_violation\", err.Error())\n\t\tfail.Continuation = resumeContinuation\n\t\treturn fail, nil\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_TamperedCopyRefusesBeforeRunner/resume"
+    ]
+  },
+  {
+    "label": "Invoke must retain a completed agy result and downgrade every fence cell to honor, rather than erase, a post-run frozen-copy SHA mismatch.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tresult, resultErr := d.finishInvoke(e, model, startedAt, endedAt, stdout, runErr, &stderrBuf, logData, streamInitModel, nil, printTimeout)\n\td.archiveFailureLog(result, logData, stderrBuf.Bytes())\n\tif err := frozen.verify(); err != nil {\n\t\treturn d.downgradeFrozenAgyHashResult(e, result, err), resultErr\n\t}\n",
+    "replace": "\tresult, resultErr := d.finishInvoke(e, model, startedAt, endedAt, stdout, runErr, &stderrBuf, logData, streamInitModel, nil, printTimeout)\n\td.archiveFailureLog(result, logData, stderrBuf.Bytes())\n\tif err := frozen.verify(); false { // MUTATION: ignore Invoke's post-run frozen-copy verification\n\t\treturn d.downgradeFrozenAgyHashResult(e, result, err), resultErr\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_PostRunHashMismatchDowngradesFenceToHonor/invoke"
+    ]
+  },
+  {
+    "label": "Resume must retain a completed agy result and downgrade every fence cell to honor, rather than erase, a post-run frozen-copy SHA mismatch.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tresult, resultErr := d.finishInvoke(e, model, startedAt, endedAt, stdout, runErr, &stderrBuf, logData, streamInitModel, &resumeContinuation, printTimeout)\n\td.archiveFailureLog(result, logData, stderrBuf.Bytes())\n\tif err := frozen.verify(); err != nil {\n\t\treturn d.downgradeFrozenAgyHashResult(e, result, err), resultErr\n\t}\n",
+    "replace": "\tresult, resultErr := d.finishInvoke(e, model, startedAt, endedAt, stdout, runErr, &stderrBuf, logData, streamInitModel, &resumeContinuation, printTimeout)\n\td.archiveFailureLog(result, logData, stderrBuf.Bytes())\n\tif err := frozen.verify(); false { // MUTATION: ignore Resume's post-run frozen-copy verification\n\t\treturn d.downgradeFrozenAgyHashResult(e, result, err), resultErr\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_PostRunHashMismatchDowngradesFenceToHonor/resume"
+    ]
+  },
+  {
+    "label": "doctor's rehearsal must carry the frozen copy SHA into FenceCheck rather than merely reporting a successful fence.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\treturn FenceCheck{Verified: v.Verified, Reason: v.Reason, FrozenSHA256: frozen.pin.SHA}\n",
+    "replace": "\treturn FenceCheck{Verified: v.Verified, Reason: v.Reason, FrozenSHA256: \"\"} // MUTATION: omit rehearsed frozen SHA\n",
+    "runner": "go",
+    "goos": [
+      "darwin"
+    ],
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_RehearseFenceReportsSHA"
+    ]
+  },
+  {
+    "label": "a new Gemini driver must sweep dead peer-agy-frozen staging directories before starting another engagement.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tsweepStaleFrozenAgyCopies(os.TempDir())\n",
+    "replace": "\t// MUTATION: leave stale frozen agy copies behind\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_SweepsDeadFrozenCopies"
+    ]
+  },
+  {
+    "label": "JSON help seats must pass the live environment into its Gemini resolver, so PEER_AGY_BIN wins over PATH in both its fence and version evidence.",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "func buildSeatsWhyDoc() seatsWhyDoc {\n\treturn buildSeatsWhyDocWith(os.Getenv)\n}\n",
+    "replace": "func buildSeatsWhyDoc() seatsWhyDoc {\n\treturn buildSeatsWhyDocWith(func(string) string { return \"\" }) // MUTATION: ignore PEER_AGY_BIN\n}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyUsesAgyOverride"
+    ]
+  },
+  {
+    "label": "human help seats must resolve Gemini with the live environment, not an empty environment that hides PEER_AGY_BIN.",
+    "file": "cmd/peer/help.go",
+    "find": "\tgetenv := os.Getenv\n\tfor _, seat := range askseat.AskSeats {\n",
+    "replace": "\tgetenv := func(string) string { return \"\" } // MUTATION: ignore PEER_AGY_BIN\n\tfor _, seat := range askseat.AskSeats {\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyUsesAgyOverride"
+    ]
+  },
+  {
+    "label": "doctor must display the SHA-256 that its frozen Gemini rehearsal copy verified, on both JSON and human surfaces.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tif geminiFence.FrozenSHA256 != \"\" {\n",
+    "replace": "\t\t\t\tif false && geminiFence.FrozenSHA256 != \"\" { // MUTATION: hide verified frozen hash\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorGeminiReportsFrozenHash"
+    ]
+  },
+  {
+    "label": "a post-run agy SHA mismatch must retain an honor fence on the completed result; dropping it erases the downgrade.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\tenv.Fence = downgraded\n",
+    "replace": "\t\tenv.Fence = nil // MUTATION: drop the post-run honor fence\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_PostRunHashMismatchDowngradesFenceToHonor"
+    ]
+  },
+  {
+    "label": "a post-run agy SHA mismatch must lower an enforced preflight cell to honor.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\t\t\tEnforcement: fence.Honor,\n",
+    "replace": "\t\t\t\tEnforcement: fence.Enforced, // MUTATION: retain the pre-run enforcement claim\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_PostRunHashMismatchDowngradesFenceToHonor"
+    ]
+  },
+  {
+    "label": "a post-run agy SHA mismatch must replace the old cell rather than retain stale enforced human text or sub-claims.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\t\t\tDetail:      fence.Detail(msg),\n\t\t\t}\n",
+    "replace": "\t\t\t\tDetail:      fence.Detail(msg),\n\t\t\t\tSummary:     \"Enforced: stale pre-run claim.\", // MUTATION: retain stale human text\n\t\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_PostRunHashMismatchDowngradesFenceToHonor"
+    ]
+  },
+  {
+    "label": "Ask must preserve a driver's populated post-run fence instead of restoring its preflight grant.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\tif env.Fence == nil {\n\t\tenv.Fence = row.Fence\n\t}\n",
+    "replace": "\tif true { // MUTATION: overwrite the driver's post-run fence with the preflight grant\n\t\tenv.Fence = row.Fence\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_PreservesDriverFenceDowngradeInStoredResult"
+    ]
+  },
+  {
+    "label": "the result page must name every limit that was not enforced.",
+    "file": "cmd/peer/layout.go",
+    "find": "\tif unenforced := resultjson.HonorSummary(env.Fence); unenforced != nil {\n",
+    "replace": "\tif unenforced := resultjson.HonorSummary(env.Fence); false { // MUTATION: suppress the human disclosure\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResult_FenceDowngradeAppearsInJSONAndHumanOutput"
+    ]
+  },
+  {
+    "label": "a post-run agy SHA mismatch without a complete grant must still attach an all-honor profile so callers cannot restore a preflight enforcement claim.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\tenv.Fence = fence.DegenerateProfile()\n",
+    "replace": "\t\tenv.Fence = nil // MUTATION: let the caller refill the missing fence\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyFreeze_PostRunHashMismatchWithoutGrantDoesNotInventModes"
+    ]
+  },
+  {
+    "label": "tree freezing must never chmod the shared temporary-directory parent; the tree root itself is the outermost mutable path.",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "\tfor _, target := range targets {\n\t\tif !target.isDir {\n\t\t\tcontinue\n\t\t}\n\t\tif err := freezeTreePath(target.path, true); err != nil {\n",
+    "replace": "\tif err := os.Chmod(filepath.Dir(root), 0o555); err != nil { // MUTATION: freeze the shared TMPDIR parent\n\t\treturn err\n\t}\n\tfor _, target := range targets {\n\t\tif !target.isDir {\n\t\t\tcontinue\n\t\t}\n\t\tif err := freezeTreePath(target.path, true); err != nil {\n",
+    "runner": "go",
+    "goos": [
+      "linux"
+    ],
+    "specs": [
+      "internal/agyfreeze/freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/agyfreeze.TestStageTreeAndFreezeLeavesTempDirModeUnchanged"
+    ]
+  },
+  {
+    "label": "a tree pin attests every sibling, not just the selected Codex binary.",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "\tif !sameTreeHashes(p.Files, actual) {\n",
+    "replace": "\tif false && !sameTreeHashes(p.Files, actual) { // MUTATION: accept changed or added layout siblings\n",
+    "runner": "go",
+    "specs": [
+      "internal/agyfreeze/freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/agyfreeze.TestTreePinVerifyDetectsChangedAndAddedSibling"
+    ]
+  },
+  {
+    "label": "the portable and Darwin tree plans contain only staged-root paths, never the staging directory parent.",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "\treturn append(files, dirs...), nil\n",
+    "replace": "\treturn append(append(files, dirs...), treeFreezeTarget{path: filepath.Dir(root), isDir: true}), nil // MUTATION: include the shared staging parent\n",
+    "runner": "go",
+    "specs": [
+      "internal/agyfreeze/freeze_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/agyfreeze.TestTreeFreezePathsStayInsideStagingRoot"
+    ]
+  }
+]

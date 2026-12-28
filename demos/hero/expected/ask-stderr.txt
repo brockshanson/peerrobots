@@ -1,0 +1,10 @@
+peer: codex success, turn 1, delegation dlg_217sdg0dhfssw481kpvdqhpd12
+peer: engagement eng_01makk295e91jv0xx14zpct6ma
+peer: model requested=gpt-5.6-terra observed=gpt-5.6-terra verification=observed
+peer: observed: from codex's own session log, not an independent check
+peer: effort requested=xhigh
+peer: not enforced: secrets
+peer: ask admission enforced: 1 of 24 this hour (PEER_ASK_LIMIT)
+peer ask: reply: peer nudge dlg_217sdg0dhfssw481kpvdqhpd12 -- '<message>'
+peer ask: read again: peer result dlg_217sdg0dhfssw481kpvdqhpd12
+peer ask: when done: peer ack dlg_217sdg0dhfssw481kpvdqhpd12

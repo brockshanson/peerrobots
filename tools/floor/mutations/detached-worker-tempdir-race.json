@@ -1,0 +1,93 @@
+[
+  {
+    "label": "TestAskWaitTimeoutObjectsAreRealForConformance must run the lease-release wait before it ends. Deterministic: the worker's exit is held until that wait releases it, and the test's cleanup fails on any registry row without a worker-done receipt.",
+    "file": "cmd/peer/ask_wait_conformance_dump_test.go",
+    "find": "\th.releaseProvider(t)\n\twaitForDetachedTerminalState(t, h.registryRoot, id, registry.StateIdle, h.workerDoneDir)\n",
+    "replace": "\th.releaseProvider(t)\n\twaitForDetachedState(t, h.registryRoot, id, registry.StateIdle) // MUTATION: lose the lease-release wait\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_wait_conformance_dump_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskWaitTimeoutObjectsAreRealForConformance"
+    ]
+  },
+  {
+    "label": "TestAskTimeout_EnvBudgetBehavesLikeTheFlag must run the lease-release wait before it ends. Deterministic: the worker's exit is held until that wait releases it, and the test's cleanup fails on any registry row without a worker-done receipt.",
+    "file": "cmd/peer/ask_timeout_default_test.go",
+    "find": "\th.releaseProvider(t)\n\twaitForDetachedTerminalState(t, h.registryRoot, id, registry.StateIdle, h.workerDoneDir)\n",
+    "replace": "\th.releaseProvider(t)\n\twaitForDetachedState(t, h.registryRoot, id, registry.StateIdle) // MUTATION: lose the lease-release wait\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_default_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskTimeout_EnvBudgetBehavesLikeTheFlag"
+    ]
+  },
+  {
+    "label": "TestAskTimeout_EnvBudgetIgnoredByDetach must run the lease-release wait before it ends. Deterministic: the worker's exit is held until that wait releases it, and the test's cleanup fails on any registry row without a worker-done receipt.",
+    "file": "cmd/peer/ask_timeout_default_test.go",
+    "find": "\t\th.releaseProvider(t)\n\t\twaitForDetachedTerminalState(t, h.registryRoot, id, registry.StateIdle, h.workerDoneDir)\n\t}\n}",
+    "replace": "\t\th.releaseProvider(t)\n\t\twaitForDetachedState(t, h.registryRoot, id, registry.StateIdle) // MUTATION: lose the lease-release wait\n\t}\n}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_default_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskTimeout_EnvBudgetIgnoredByDetach"
+    ]
+  },
+  {
+    "label": "TestAskMultiProcessTimeoutAttachmentsSurviveAndNoRecharge must run the lease-release wait for each child before it ends. Deterministic: each worker's exit is held until its wait releases it, and the test's cleanup fails on any registry row without a worker-done receipt.",
+    "file": "cmd/peer/ask_multi_process_test.go",
+    "find": "\t// Let both detached workers exit before t.TempDir's cleanup: the answers\n\t// are readable before each worker finishes writing, and under floor load\n\t// RemoveAll raced those writes (\"directory not empty\").\n\tfor _, c := range children {\n\t\twaitForDetachedTerminalState(t, h.registryRoot, c.EngagementID, registry.StateIdle, h.workerDoneDir)\n\t}\n}",
+    "replace": "\tfor _, c := range children {\n\t\twaitForDetachedState(t, h.registryRoot, c.EngagementID, registry.StateIdle) // MUTATION: lose the lease-release wait\n\t}\n}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_multi_process_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskMultiProcessTimeoutAttachmentsSurviveAndNoRecharge"
+    ]
+  },
+  {
+    "label": "TestResultJSONRestoresFirstAskAdmissionCustody must run the lease-release wait before it ends. Deterministic: the worker's exit is held until that wait releases it, and the test's cleanup fails on any registry row without a worker-done receipt.",
+    "file": "cmd/peer/ask_timeout_test.go",
+    "find": "\th.releaseProvider(t)\n\twaitForDetachedTerminalState(t, h.registryRoot, timedOut.EngagementID, registry.StateIdle, h.workerDoneDir)\n",
+    "replace": "\th.releaseProvider(t)\n\twaitForDetachedState(t, h.registryRoot, timedOut.EngagementID, registry.StateIdle) // MUTATION: lose the lease-release wait\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultJSONRestoresFirstAskAdmissionCustody"
+    ]
+  },
+  {
+    "label": "TestResultWait_RealBinaryReturnsAnswerOrTimeoutReceipt/timeout_receipt must run the lease-release wait before it ends. Deterministic: the worker's exit is held until that wait releases it, and the test's cleanup fails on any registry row without a worker-done receipt.",
+    "file": "cmd/peer/ask_timeout_test.go",
+    "find": "\t\tif !strings.Contains(stderr, \" is still running after 1s\") {\n\t\t\tt.Fatalf(\"result wait named the wrong command: %q\", stderr)\n\t\t}\n\n\t\th.releaseProvider(t)\n\t\twaitForDetachedTerminalState(t, h.registryRoot, started.EngagementID, registry.StateIdle, h.workerDoneDir)\n\t})",
+    "replace": "\t\tif !strings.Contains(stderr, \" is still running after 1s\") {\n\t\t\tt.Fatalf(\"result wait named the wrong command: %q\", stderr)\n\t\t}\n\n\t\th.releaseProvider(t)\n\t\twaitForDetachedState(t, h.registryRoot, started.EngagementID, registry.StateIdle) // MUTATION: lose the lease-release wait\n\t})",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultWait_RealBinaryReturnsAnswerOrTimeoutReceipt/timeout_receipt"
+    ]
+  },
+  {
+    "label": "TestResultWait_RealBinaryReturnsAnswerOrTimeoutReceipt/answer_before_deadline must run the lease-release wait before it ends. Deterministic: the worker's exit is held until that wait releases it, and the test's cleanup fails on any registry row without a worker-done receipt.",
+    "file": "cmd/peer/ask_timeout_test.go",
+    "find": "\t\tif answer.EngagementID != started.EngagementID || answer.ResponseText != \"detached response\" {\n\t\t\tt.Fatalf(\"result wait answer = %+v\", answer)\n\t\t}\n\t\twaitForDetachedTerminalState(t, h.registryRoot, started.EngagementID, registry.StateIdle, h.workerDoneDir)\n\t})\n}",
+    "replace": "\t\tif answer.EngagementID != started.EngagementID || answer.ResponseText != \"detached response\" {\n\t\t\tt.Fatalf(\"result wait answer = %+v\", answer)\n\t\t}\n\t\twaitForDetachedState(t, h.registryRoot, started.EngagementID, registry.StateIdle) // MUTATION: lose the lease-release wait\n\t})\n}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultWait_RealBinaryReturnsAnswerOrTimeoutReceipt/answer_before_deadline"
+    ]
+  }
+]

@@ -1,0 +1,3 @@
+peer status: takes one engagement id at most
+usage: peer status [<id>] [flags]
+peer help status

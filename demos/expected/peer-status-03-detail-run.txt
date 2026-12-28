@@ -1,0 +1,24 @@
+delegation_id:  <DELEGATION_ID>
+engagement_id:  000run
+inspect:        peer status eng_01k7m4h2000000000000000run
+result:         peer result eng_01k7m4h2000000000000000run
+name:           ask-codex-000run
+verb:           ask
+seat:           codex
+driver_tier:    process
+state:          invoking
+turns:          0
+elapsed:        <ELAPSED>
+lease_state:    unknown-liveness
+lease:          (none — pre-lease window, tier-2, or released)
+last_event:     lease_renewed at 2026-08-21T09:41:07Z
+event_silence:  <ELAPSED>
+events_seen:    2
+cursor:         9
+status_version: v1:9b7c4e97475db48c
+checked_at:     <WALL>
+latest_observation: 2026-08-21T09:41:07Z
+diff_shape: unavailable
+next_check_after: 15s
+note: provider-side thread/conversation state (if any) is not reclaimable by peer.
+state_root: <ROOT>/peer-status/.peerrobots

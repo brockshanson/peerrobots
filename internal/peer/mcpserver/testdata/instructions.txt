@@ -1,0 +1,6 @@
+Start with peer_doctor: it reports which seats are installed and signed in, without calling any model.
+peer_ask and peer_steer call the chosen provider and spend its quota. peer_status, peer_result and peer_doctor spend none.
+For anything that may run longer than a minute, call peer_ask with detach=true, then check peer_status and read the answer with peer_result; the work continues if the chat closes.
+Peer asks Codex, Gemini, Claude, or Copilot; every answer has a durable engagement id; Claude is ask-only.
+With seat=codex, this asks OpenAI's Codex agent using the account Codex is signed in with, usually your company ChatGPT account; it cannot see or change your ChatGPT chats, memory, Projects, or custom GPTs.
+When a user asks for ChatGPT, state that scope once before calling peer_ask.

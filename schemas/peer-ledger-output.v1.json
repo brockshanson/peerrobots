@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-ledger-output.v1.json",
+  "$comment": "schema-version: 1.2.0",
+  "title": "Historical peer ledger summary rows",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "pool",
+      "engagements",
+      "turns",
+      "measured_turns",
+      "unmeasured_turns",
+      "input_output",
+      "cache_read",
+      "cache_write",
+      "thinking",
+      "weighted",
+      "burn_units",
+      "burn_units_na",
+      "flags"
+    ],
+    "properties": {
+      "pool": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,31}$",
+        "description": "Ledger pool name. Current examples are codex, gemini, and claude; the runtime registry determines which pools are emitted."
+      },
+      "engagements": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "turns": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "measured_turns": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "unmeasured_turns": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "input_output": {
+        "$ref": "#/$defs/quantity"
+      },
+      "cache_read": {
+        "$ref": "#/$defs/quantity"
+      },
+      "cache_write": {
+        "$ref": "#/$defs/quantity"
+      },
+      "thinking": {
+        "$ref": "#/$defs/quantity"
+      },
+      "weighted": {
+        "$ref": "#/$defs/decimal_quantity"
+      },
+      "burn_units": {
+        "$ref": "#/$defs/decimal_quantity"
+      },
+      "burn_units_na": {
+        "type": "boolean"
+      },
+      "ai_credits_nano": {
+        "$ref": "#/$defs/quantity"
+      },
+      "premium_request_cost": {
+        "$ref": "#/$defs/decimal_quantity"
+      },
+      "flags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "measured",
+        "unmeasured"
+      ],
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "measured": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmeasured": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "decimal_quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "measured",
+        "unmeasured"
+      ],
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0
+        },
+        "measured": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmeasured": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

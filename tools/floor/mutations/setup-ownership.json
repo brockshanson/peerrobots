@@ -1,0 +1,223 @@
+[
+  {
+    "label": "a receipt lists a relative folder, which names another one from elsewhere",
+    "file": "internal/peer/setup/apply.go",
+    "find": "\treturn filepath.Abs(filepath.Join(configDir, pluginsSubdir, BridgePluginName))\n",
+    "replace": "\treturn filepath.Join(configDir, pluginsSubdir, BridgePluginName), nil\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallKeepsAnotherFolderWithTheSameRelativeName"
+    ]
+  },
+  {
+    "label": "uninstall removes a folder at a path the receipt never listed",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tcase claim == claimNone:\n",
+    "replace": "\tcase false:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallKeepsAFolderTheReceiptDoesNotList"
+    ]
+  },
+  {
+    "label": "uninstall removes a folder made after an earlier uninstall",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tcase claim == claimGone && !current.Missing:\n",
+    "replace": "\tcase false:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallKeepsAFolderMadeAfterRemoval"
+    ]
+  },
+  {
+    "label": "uninstall trusts the checksum of a run that refused to remove the folder",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "r.Verb == \"apply\" && recorded.SHA256",
+    "replace": "recorded.SHA256",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallTrustsOnlyAChecksumApplyRecorded"
+    ]
+  },
+  {
+    "label": "uninstall treats a host setup skipped as one it installed",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tcase claim == claimNone && !receiptClaimsBridge(r, host):\n",
+    "replace": "\tcase false && !receiptClaimsBridge(r, host):\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallLeavesAHostSetupSkipped"
+    ]
+  },
+  {
+    "label": "a rollback claims the folder it put back",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "t.Missing || e.Outcome == OutcomeRolledBack",
+    "replace": "t.Missing",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallKeepsAFolderRollbackPutBack"
+    ]
+  },
+  {
+    "label": "a refused uninstall reports success",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tif refused && opts.Apply {",
+    "replace": "\tif false && refused {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallRefusesADriftedTree"
+    ]
+  },
+  {
+    "label": "a refused uninstall replaces the receipt that proves what setup wrote",
+    "file": "cmd/peer-setup/uninstall_cmd.go",
+    "find": "(uerr != nil || !f.apply) && samePath(writePath, readPath)",
+    "replace": "false && samePath(writePath, readPath)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/uninstall_receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestRefusedUninstallKeepsTheReceiptAndTheFiles"
+    ]
+  },
+  {
+    "label": "verify replaces the receipt uninstall needs",
+    "file": "cmd/peer-setup/main.go",
+    "find": "err == nil && prior.Verb == \"apply\"",
+    "replace": "err == nil && prior.Verb == \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/uninstall_receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestVerifyKeepsASetupReceipt"
+    ]
+  },
+  {
+    "label": "setup replaces a changed bridge and keeps no copy of the changes",
+    "file": "internal/peer/setup/ownership.go",
+    "find": "if occupied && !bridgeIsPeers(",
+    "replace": "if false && occupied && !bridgeIsPeers(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplySavesChangesMadeInsideABridge"
+    ]
+  },
+  {
+    "label": "setup installs over what is already in the folder, so the receipt calls it all peer's",
+    "file": "internal/peer/setup/ownership.go",
+    "find": "\tif err := os.RemoveAll(dir); err != nil {\n\t\treturn \"\", fmt.Errorf(\"cannot clear",
+    "replace": "\tif err := error(nil); err != nil {\n\t\treturn \"\", fmt.Errorf(\"cannot clear",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplySavesChangesMadeInsideABridge"
+    ]
+  },
+  {
+    "label": "a repeat setup records a checksum over files it did not write",
+    "file": "internal/peer/setup/ownership.go",
+    "find": "\t\tt.SHA256 = \"\"\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplyDoesNotAdoptFilesAddedToAnInstalledBridge"
+    ]
+  },
+  {
+    "label": "setup saves a copy of its own older bridge on every upgrade",
+    "file": "internal/peer/setup/ownership.go",
+    "find": "claim == claimInstalled && t.SHA256 == current.SHA256",
+    "replace": "claim == claimInstalled && t.SHA256 == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplySavesNothingWhenTheBridgeIsPeers"
+    ]
+  },
+  {
+    "label": "install.sh replaces an unrelated program called peer",
+    "file": "tools/release/install.sh",
+    "find": "is_peer \"$dest/$name\" || fail",
+    "replace": "true || fail",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh refuses to replace a program or backup that is not peer, however often it runs"
+    ]
+  },
+  {
+    "label": "install.sh overwrites the only copy of a backup that is not peer",
+    "file": "tools/release/install.sh",
+    "find": "is_peer \"$dest/$name.prev\" || fail",
+    "replace": "true || fail",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.sh refuses to replace a program or backup that is not peer, however often it runs"
+    ]
+  },
+  {
+    "label": "install.ps1 removes a backup before it knows the file is peer",
+    "file": "tools/release/install.ps1",
+    "find": "if (-not (Test-PeerProgram -Path $path))",
+    "replace": "if ($false)",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/wave-g-release.test.js"
+    ],
+    "expect_fail": [
+      "install.ps1 checks every existing file is peer before it removes a backup"
+    ]
+  },
+  {
+    "label": "setup replaces a folder that was never a peer plugin",
+    "file": "internal/peer/setup/ownership.go",
+    "find": "if findCapabilityDoc(dir) == \"\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ownership_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestApplyRefusesAFolderThatIsNotABridge"
+    ]
+  }
+]

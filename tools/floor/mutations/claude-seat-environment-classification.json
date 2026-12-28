@@ -1,0 +1,102 @@
+[
+  {
+    "label": "a name absent from the randomized parent is cli-set ONLY if knownCLISetNames names it. Scoring every unknown name cli-set again is exactly how a ~/.bashrc channel (GEMINI_API_KEY and friends) hid behind leaked=0.",
+    "file": "internal/peer/driver/claude/secrets_probe_test.go",
+    "find": "\t\tcase known[name]:\n\t\t\tc.cliSet = append(c.cliSet, name)",
+    "replace": "\t\tcase known[name] || true: // MUTATION: every unknown name is cli-set again\n\t\t\tc.cliSet = append(c.cliSet, name)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_hook_probe_test.go",
+      "internal/peer/driver/claude/secrets_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClassifyMeasuredHashes_ScoresEachBucket"
+    ]
+  },
+  {
+    "label": "the known list must actually attribute. An empty lookup set turns every CLI-set name (and the driver's own SHLVL) into a finding, which would make the live probe fail on every run and teach the next reader to ignore it.",
+    "file": "internal/peer/driver/claude/secrets_probe_test.go",
+    "find": "\t\tm[canonicalEnvName(k.name, platform)] = true",
+    "replace": "\t\t_ = k // MUTATION: the known list attributes nothing",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_hook_probe_test.go",
+      "internal/peer/driver/claude/secrets_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClassifyMeasuredHashes_ScoresEachBucket",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClassifyMeasuredHashes_CleanShippedConstructionReportsNoLeak",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestKnownCLISetNames_DisjointFromAllowlistAndUnique"
+    ]
+  },
+  {
+    "label": "a randomized parent token that reached the child is a leak, and the new known-list branch must not swallow it.",
+    "file": "internal/peer/driver/claude/secrets_probe_test.go",
+    "find": "\t\tcase parent[name] == hash && hashPresent(parent, name):\n\t\t\tc.leaked = append(c.leaked, name)",
+    "replace": "\t\tcase false && parent[name] == hash && hashPresent(parent, name): // MUTATION: no leak is ever scored\n\t\t\tc.leaked = append(c.leaked, name)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_hook_probe_test.go",
+      "internal/peer/driver/claude/secrets_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClassifyMeasuredHashes_ScoresEachBucket"
+    ]
+  },
+  {
+    "label": "allowlisted names are checked first and land in their own bucket, whatever their value.",
+    "file": "internal/peer/driver/claude/secrets_probe_test.go",
+    "find": "\t\tcase envallow.Has(secretsAllowlistSet, name):\n\t\t\tc.allowlisted = append(c.allowlisted, name)",
+    "replace": "\t\tcase false && envallow.Has(secretsAllowlistSet, name): // MUTATION: allowlist bucket skipped\n\t\t\tc.allowlisted = append(c.allowlisted, name)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_hook_probe_test.go",
+      "internal/peer/driver/claude/secrets_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClassifyMeasuredHashes_ScoresEachBucket"
+    ]
+  },
+  {
+    "label": "on Windows, the SessionStart probe must invoke its portable Go helper directly from Claude's Git bash hook shell; a PowerShell wrapper rewrites the environment and defeats parent-value attribution.",
+    "file": "internal/peer/driver/claude/secrets_probe_test.go",
+    "find": "\t\treturn shellQuoteSingle(helper) + \" \" + shellQuoteSingle(secretsProbeDumpHelperMode) + \" \" + shellQuoteSingle(dumpFile) +\n\t\t\t` \"$SHELL\" \"$BASH\" \"$(cygpath -w /)\"`",
+    "replace": "\t\treturn \"powershell.exe // MUTATION: wrapper rewrites the hook environment\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_hook_probe_test.go",
+      "internal/peer/driver/claude/secrets_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestHookDumpCommand_WindowsUsesDirectPortableHelper"
+    ]
+  },
+  {
+    "label": "Windows environment names are case-insensitive. Failing to fold PSModulePath and PSMODULEPATH before comparing randomized parent hashes lets an inherited value hide behind a known-name attribution.",
+    "file": "internal/peer/driver/claude/secrets_probe_test.go",
+    "find": "func canonicalEnvName(name, platform string) string {\n\tif platform == \"windows\" {\n\t\treturn strings.ToUpper(name)\n\t}\n\treturn name\n}",
+    "replace": "func canonicalEnvName(name, platform string) string {\n\treturn name // MUTATION: Windows names stop folding before leak scoring\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_hook_probe_test.go",
+      "internal/peer/driver/claude/secrets_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClassifyMeasuredHashes_WindowsFoldsNamesBeforeScoringLeaks"
+    ]
+  },
+  {
+    "label": "Windows SHELL is cli-set only when the measured hook dump proves its value equals the hook shell. A missing or false fact must fail the live cell; otherwise a new unaudited channel can be waved through by name.",
+    "file": "internal/peer/driver/claude/secrets_probe_test.go",
+    "find": "func validateWindowsShellAttribution(facts windowsShellFacts) error {\n\tif !facts.recorded || !facts.shellEqualsHook {\n\t\treturn fmt.Errorf(\"the measured dump did not record shell_equals_hook_shell=true (recorded=%t, equals=%t)\",\n\t\t\tfacts.recorded, facts.shellEqualsHook)\n\t}\n\treturn nil\n}",
+    "replace": "func validateWindowsShellAttribution(facts windowsShellFacts) error {\n\tif false { // MUTATION: accepts missing or false Windows SHELL evidence\n\t\treturn fmt.Errorf(\"the measured dump did not record shell_equals_hook_shell=true (recorded=%t, equals=%t)\",\n\t\t\tfacts.recorded, facts.shellEqualsHook)\n\t}\n\treturn nil\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_hook_probe_test.go",
+      "internal/peer/driver/claude/secrets_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestWindowsShellAttributionRequiresRecordedEquality"
+    ]
+  }
+]

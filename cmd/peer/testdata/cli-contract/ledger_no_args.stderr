@@ -1,0 +1,2 @@
+usage: peer ledger seats [--since 24h] [--json]
+peer help ledger

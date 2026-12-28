@@ -1,0 +1,7 @@
+usage: peer-setup version [--json]
+       peer-setup --version [--json]
+
+Print this tool's build stamp.
+
+  --json              compact machine-readable build report (also used
+                      by make install to check the staged binary)

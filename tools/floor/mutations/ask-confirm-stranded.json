@@ -1,0 +1,72 @@
+[
+  {
+    "label": "F-01: the confirmed stranded escape must record error, not pretend an unsignalled provider run was cancelled.",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "\t\tcurrent.State = registry.StateError\n",
+    "replace": "\t\tcurrent.State = registry.StateRetired // MUTATION: claim cancellation without a signal\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_kill_test.go",
+      "cmd/peer/ask_kill_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConfirmStrandedAsk_LeaseLessRowBecomesErrorWithoutReplacingReceipt",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConfirmStrandedAsk_RecoversStagedAndAssignedArtifactOnLaterTurn",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskKillCLI_ConfirmStrandedWireAndHumanOutput",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskKillCLI_ConfirmStrandedRecoversStagedAndAssignedArtifactAtConfiguredBlobRoot"
+    ]
+  },
+  {
+    "label": "F-01: ask kill forwards the configured blob root when recovering assigned output.",
+    "file": "cmd/peer/ask_kill_cmd.go",
+    "find": "\t\tRegistryRoot: registryRootFromEnv(getenv),\n\t\tBlobRoot:     blobRootFromEnv(getenv),\n\t\tEnvelopeRoot: envelopeRootFromEnv(getenv),\n",
+    "replace": "\t\tRegistryRoot: registryRootFromEnv(getenv),\n\t\tEnvelopeRoot: envelopeRootFromEnv(getenv),\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_kill_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskKillCLI_ConfirmStrandedRecoversStagedAndAssignedArtifactAtConfiguredBlobRoot"
+    ]
+  },
+  {
+    "label": "F-01: an earlier canonical receipt does not suppress recovery of a later assigned artifact.",
+    "file": "internal/peer/envelope/recover.go",
+    "find": "\tfor _, turn := range turns {\n\t\tif turn == recovery.Turn {\n\t\t\treturn false, nil\n\t\t}\n\t}\n",
+    "replace": "\tif len(turns) > 0 { // MUTATION: any older turn hides the target artifact\n\t\treturn false, nil\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConfirmStrandedAsk_RecoversStagedAndAssignedArtifactOnLaterTurn"
+    ]
+  },
+  {
+    "label": "F-01: confirmed stranding records the in-flight turn, not the number already completed.",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "emitAskStranding(events, engagementID, updated.Seat, updated.Turns+1)",
+    "replace": "emitAskStranding(events, engagementID, updated.Seat, updated.Turns) /* MUTATION: emit the completed-turn count */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConfirmStrandedAsk_LeaseLessRowBecomesErrorWithoutReplacingReceipt"
+    ]
+  },
+  {
+    "label": "F-01: confirmed stranding must re-check both the turn and lease under the registry lock.",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "\t\tif current.Turns != snapTurns {\n\t\t\treturn fmt.Errorf(\"turn count changed from %d to %d\", snapTurns, current.Turns)\n\t\t}\n\t\tcurrentLease, err := supervisor.LoadLease(opts.RegistryRoot, engagementID)\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"reload lease under registry lock: %w\", err)\n\t\t}\n\t\tif currentLease != nil && leaseSignalAuthority(currentLease, time.Now()) == nil {\n\t\t\treturn fmt.Errorf(\"engagement has a live local lease; run peer ask kill without --confirm-stranded to signal it\")\n\t\t}\n",
+    "replace": "\t\tif current.Turns != snapTurns && false { // MUTATION: accept a newer turn\n\t\t\treturn fmt.Errorf(\"turn count changed from %d to %d\", snapTurns, current.Turns)\n\t\t}\n\t\tcurrentLease, err := supervisor.LoadLease(opts.RegistryRoot, engagementID)\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"reload lease under registry lock: %w\", err)\n\t\t}\n\t\tif currentLease != nil && false { // MUTATION: accept a reclaimed live lease\n\t\t\treturn fmt.Errorf(\"engagement has a live local lease; run peer ask kill without --confirm-stranded to signal it\")\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_kill_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConfirmStrandedAsk_DoesNotTerminalizeReclaimedLeaseBetweenChecks",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConfirmStrandedAsk_DoesNotTerminalizeNudgedTurnBetweenChecks"
+    ]
+  }
+]

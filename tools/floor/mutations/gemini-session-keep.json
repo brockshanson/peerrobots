@@ -1,0 +1,41 @@
+[
+  {
+    "label": "a gemini turn must save its conversation before the scoped HOME is deleted, or peer nudge finds nothing to resume",
+    "file": "internal/peer/driver/gemini/session.go",
+    "find": "\tid := *env.Continuation.ID\n",
+    "replace": "\tid := *env.Continuation.ID; return // MUTATION: the conversation dies with the scoped HOME\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/resume_home_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSecondTurnFindsTheFirst"
+    ]
+  },
+  {
+    "label": "a link planted in the seat's conversation folder must not be copied into peer's state",
+    "file": "internal/peer/driver/gemini/session.go",
+    "find": "\tif !before.Mode().IsRegular() || before.Size() > maxConversationBytes {\n",
+    "replace": "\tif before.Size() > maxConversationBytes { // MUTATION: links are followed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/session_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestKeepConversationTakesOnlyTheConversation"
+    ]
+  },
+  {
+    "label": "a conversation folder that is itself a link must be refused",
+    "file": "internal/peer/driver/gemini/session.go",
+    "find": "\t} else if !fi.IsDir() {\n",
+    "replace": "\t} else if false && !fi.IsDir() { // MUTATION: a linked folder is followed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/session_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestKeepConversationTakesOnlyTheConversation"
+    ]
+  }
+]

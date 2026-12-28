@@ -1,0 +1,44 @@
+[
+  {
+    "label": "an allowed Workflow pre-tool hook blocks after minting its boundary, so the harness refuses a workflow that policy admitted.",
+    "file": "cmd/peer/main.go",
+    "find": "\tfmt.Fprintf(stderr, \"peer: harness workflow %s started\\n\", result.EngagementID)\n\treturn exitOK\n",
+    "replace": "\treturn exitHookBlock // MUTATION: allowed workflow blocks after minting\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/harness_hook_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunHarnessWorkflowHooks"
+    ]
+  },
+  {
+    "label": "Linux socket discovery drops every resolved Unix socket, leaving bubblewrap without the mask that keeps a discovered host socket out of agy's sandbox.",
+    "file": "internal/peer/driver/outerfence/sockets_linux_masks.go",
+    "find": "\t\tif !slices.Contains(out, real) {",
+    "replace": "\t\tif !slices.Contains(out, real) && false { // MUTATION: discovered socket omitted",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLinuxSocketMasksFindsOnlyDistinctUnixSockets"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "repository-root resolution loses its cwd fallback outside Git, so read-side state lookup silently moves from the caller's directory to dot.",
+    "file": "internal/peer/reporoot/reporoot.go",
+    "find": "\tif wdErr == nil {\n\t\treturn dir\n\t}\n",
+    "replace": "\tif false { // MUTATION: cwd fallback removed\n\t\treturn dir\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reporoot/reporoot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reporoot.TestResolve_RealGit_OutsideAnyRepo"
+    ]
+  }
+]

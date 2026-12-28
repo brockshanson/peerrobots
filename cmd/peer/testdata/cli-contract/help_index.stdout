@@ -1,0 +1,35 @@
+ASK       ask         ask a seat a question
+          nudge       reply in the same session
+          result      print a saved answer
+          ack         mark finished work as seen
+
+HIRE      hire        run a seat in its own worktree
+          reap        remove finished worktrees
+          promote     make a saved session resumable
+
+WATCH     status      list engagements
+          wait        block until one finishes
+          watch       stream state changes
+          events      print the raw event log
+          receipt     print the record without the answer
+          ledger      usage by seat or bead
+
+SETUP     doctor      check installed CLIs and sign-in
+          seat        keep a fixed copy of a seat's CLI
+          role        name a persona and the limits it runs under
+          install     print MCP setup for a host
+          completion  print a shell completion script
+          version     print version and components
+
+INTERNAL  mcp-serve   serve MCP over stdio
+          bridge      print the bridge contract version
+          plugin      build a host plugin
+          harness     host hook entry points
+
+TOPICS    seats       models and limits per seat
+          fences      what a seat can reach
+          envelopes   where records are stored
+          lifecycle   engagement states
+          exit-codes  what each exit code means
+
+peer help <verb>

@@ -1,0 +1,392 @@
+[
+  {
+    "label": "WSL recognition is a disjunction of host facts: removing the binfmt leg must make its isolated positive control fail.",
+    "file": "internal/peer/wsl/wsl.go",
+    "find": "\t\tDetected: in.WSLInteropPresent ||",
+    "replace": "\t\tDetected: false || // MUTATION: ignore WSLInterop binfmt",
+    "runner": "go",
+    "specs": [
+      "internal/peer/wsl/wsl_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/wsl.TestDetectWSLTruthTable"
+    ]
+  },
+  {
+    "label": "WSL child environments must lose all three interop variables while ordinary Linux remains byte-for-byte unchanged.",
+    "file": "internal/peer/wsl/wsl.go",
+    "find": "\tif !detected {",
+    "replace": "\tif true { // MUTATION: never strip WSL interop variables",
+    "runner": "go",
+    "specs": [
+      "internal/peer/wsl/wsl_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/wsl.TestStripInteropEnvOnlyChangesWSLChildren"
+    ]
+  },
+  {
+    "label": "The common pin-time resolver must reject a Windows mount, .exe, or MZ header only on WSL after symlink resolution.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\tif !wslInfo.Detected || (!windowsSideWSLPath(resolved) && !windowsPEBinary(resolved)) {",
+    "replace": "\tif true { // MUTATION: accept a Windows-side WSL seat binary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go",
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestRefuseWindowsSideSeatBinaryOnlyOnWSL",
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestResolvedSeatBinaryRefusesWindowsTargetAfterSymlinksOnWSL",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBindAgyPathRefusesWindowsSideOnWSL"
+    ]
+  },
+  {
+    "label": "WSL bwrap argv construction must add the final /run/WSL interop socket mask only after inherited-root and writable binds; the opt-in live probe is listed with its builder coverage but remains gated.",
+    "file": "internal/peer/driver/outerfence/linux.go",
+    "find": "\tif !hasRunMask {",
+    "replace": "\tif true { // MUTATION: omit WSL interop masks",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/outerfence_test.go",
+      "internal/peer/driver/outerfence/wsl_interop_probe_test.go",
+      "internal/peer/driver/gemini/fenceconfig_test.go",
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestLinuxBwrapArgvWSLInteropGuardsOnlyAppearOnWSL",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildLinuxSpawn",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestBuildHireSpawnAtWSLMasksInteropOnlyOnWSL"
+    ]
+  },
+  {
+    "label": "Current WSL recognition must ignore forwarded WSL facts when the executable itself is not Linux.",
+    "file": "internal/peer/wsl/wsl.go",
+    "find": "\tif goos != \"linux\" {",
+    "replace": "\tif false { // MUTATION: classify forwarded WSL facts off Linux",
+    "runner": "go",
+    "specs": [
+      "internal/peer/wsl/wsl_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/wsl.TestCurrentIgnoresForwardedWSLSignalsOffLinux"
+    ]
+  },
+  {
+    "label": "An extensionless Windows PE must be rejected on WSL by its MZ header, not only by its pathname.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": " && !windowsPEBinary(resolved)",
+    "replace": " && true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestRefuseWindowsPEHeaderOnWSLEvenWithoutExeSuffix"
+    ]
+  },
+  {
+    "label": "The shared seat resolver must enforce the WSL Windows-side refusal after resolving symlinks.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\tif err := RefuseWindowsSideSeatBinary(seat, resolved, wslInfo); err != nil {",
+    "replace": "\tif err := (error)(nil); err != nil { // MUTATION: skip shared WSL seat refusal",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestResolvedSeatBinaryRefusesWindowsTargetAfterSymlinksOnWSL"
+    ]
+  },
+  {
+    "label": "Codex's npm-native resolution must repeat the WSL Windows-side refusal after it selects the native binary.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\tif err := RefuseWindowsSideSeatBinary(\"codex\", native.Path, wslInfo); err != nil {",
+    "replace": "\tif err := (error)(nil); err != nil { // MUTATION: skip Codex native WSL refusal",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestResolveCodexNPMNativeRefusesWindowsBinaryAfterLauncher"
+    ]
+  },
+  {
+    "label": "Gemini must propagate a Windows-side refusal from PEER_AGY_BIN rather than replace it with a generic override error.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\t\tb, err := bindAgyPath(v, agySourceEnv)\n\t\tif err != nil {\n\t\t\tvar refusal *driver.SeatBinaryError\n\t\t\tif errors.As(err, &refusal) {",
+    "replace": "\t\tb, err := bindAgyPath(v, agySourceEnv)\n\t\tif err != nil {\n\t\t\tvar refusal *driver.SeatBinaryError\n\t\t\tif _ = refusal; false { // MUTATION: erase PEER_AGY_BIN Windows-side refusal",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestResolveAgyWithPropagatesWindowsSideRefusalFromEverySource"
+    ]
+  },
+  {
+    "label": "Gemini must propagate a Windows-side refusal from the setup-recorded agy path rather than fall through to PATH.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\t\t} else {\n\t\t\tvar refusal *driver.SeatBinaryError\n\t\t\tif errors.As(err, &refusal) {",
+    "replace": "\t\t} else {\n\t\t\tvar refusal *driver.SeatBinaryError\n\t\t\tif _ = refusal; false { // MUTATION: erase saved-path Windows-side refusal",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestResolveAgyWithPropagatesWindowsSideRefusalFromEverySource"
+    ]
+  },
+  {
+    "label": "Gemini must propagate a Windows-side refusal from PATH rather than report agy as absent.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\tb, err := bindAgyPath(p, agySourcePath)\n\tif err != nil {\n\t\tvar refusal *driver.SeatBinaryError\n\t\tif errors.As(err, &refusal) {",
+    "replace": "\tb, err := bindAgyPath(p, agySourcePath)\n\tif err != nil {\n\t\tvar refusal *driver.SeatBinaryError\n\t\tif _ = refusal; false { // MUTATION: erase PATH Windows-side refusal",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestResolveAgyWithPropagatesWindowsSideRefusalFromEverySource"
+    ]
+  },
+  {
+    "label": "Gemini must force an otherwise bare WSL ask through bwrap.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif len(masks) == 0 && len(readOnly) == 0 && !guard.Reachable && err != nil {",
+    "replace": "\tif len(masks) == 0 && len(readOnly) == 0 && false { // MUTATION: let reachable interop bypass bwrap",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildLinuxSpawn"
+    ]
+  },
+  {
+    "label": "Gemini must not infer reachable Windows interop from a Microsoft-kernel signal alone.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tguard := outerfence.WSLInteropGuardFor(wslInfo)",
+    "replace": "\tguard := outerfence.WSLInteropGuard{Reachable: wslInfo.Detected, HasRunMask: wslInfo.Detected} // MUTATION: treat all WSL detections as reachable interop",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildLinuxSpawn"
+    ]
+  },
+  {
+    "label": "Gemini must refuse a WSL spawn without bwrap even for a read-only ask.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tif mode == fenceWorkspaceWrite || guard.Reachable {",
+    "replace": "\t\tif mode == fenceWorkspaceWrite || false { // MUTATION: permit unfenced WSL ask",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildLinuxSpawn"
+    ]
+  },
+  {
+    "label": "Gemini's verifier must hard-refuse a WSL bwrap argv that lacks the /run/WSL mask.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif spawn.bwrapWSL && !containsSeq(spawn.Args, \"--tmpfs\", \"/run/WSL\") {",
+    "replace": "\tif false { // MUTATION: accept a WSL wrapper without its socket mask",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestBuildLinuxSpawn"
+    ]
+  },
+  {
+    "label": "Gemini's final driver environment must scrub WSL interop variables when the injected host fact says WSL.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\treturn wsl.StripInteropEnv(env, linuxWSLInfo().Detected)",
+    "replace": "\treturn wsl.StripInteropEnv(env, false) // MUTATION: leak WSL interop variables",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go",
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFinalizeFenceEnvScrubsWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Codex's final driver environment must scrub WSL interop variables when the injected host fact says WSL.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\treturn wsl.StripInteropEnv(env, codexWSLInfo().Detected)",
+    "replace": "\treturn wsl.StripInteropEnv(env, false) // MUTATION: leak WSL interop variables",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSpawnEnvScrubsWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Claude's seat spawn environment must scrub WSL interop variables at its final driver boundary.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "func scrubSpawnWSLInteropEnv(env []string) []string {\n\treturn wsl.StripInteropEnv(env, claudeWSLInfo().Detected)\n}",
+    "replace": "func scrubSpawnWSLInteropEnv(env []string) []string {\n\treturn wsl.StripInteropEnv(env, false) // MUTATION: leak WSL interop variables\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnAndJudgeEnvScrubWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Claude's judge environment must independently scrub WSL interop variables at its final driver boundary.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "func scrubJudgeWSLInteropEnv(env []string) []string {\n\treturn wsl.StripInteropEnv(env, claudeWSLInfo().Detected)\n}",
+    "replace": "func scrubJudgeWSLInteropEnv(env []string) []string {\n\treturn wsl.StripInteropEnv(env, false) // MUTATION: leak judge WSL interop variables\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnAndJudgeEnvScrubWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Copilot's final driver environment must scrub WSL interop variables when the injected host fact says WSL.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\treturn wsl.StripInteropEnv(env, copilotWSLInfo().Detected)",
+    "replace": "\treturn wsl.StripInteropEnv(env, false) // MUTATION: leak WSL interop variables",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSpawnEnvScrubsWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Gemini must call its final WSL environment scrubber at the driver boundary.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\treturn scrubWSLInteropEnvFn(env)",
+    "replace": "\treturn env // MUTATION: skip final Gemini WSL scrub boundary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFinalizeFenceEnvScrubsWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Codex must call its final WSL environment scrubber at the driver boundary.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\treturn scrubWSLInteropEnvFn(env)",
+    "replace": "\treturn env // MUTATION: skip final Codex WSL scrub boundary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSpawnEnvScrubsWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Claude must call the final WSL scrubber for seat subprocesses.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "\tenv := scrubSpawnWSLInteropEnvFn(signin.BrowserNoopEnv(buildSecretsEnv(envallow.WithUser(d.environ())), d.platform))",
+    "replace": "\tenv := signin.BrowserNoopEnv(buildSecretsEnv(envallow.WithUser(d.environ())), d.platform) // MUTATION: skip Claude spawn WSL scrub boundary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnAndJudgeEnvScrubWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Claude must call the final WSL scrubber for judge subprocesses.",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "\tenv := scrubJudgeWSLInteropEnvFn(signin.BrowserNoopEnv(buildSecretsEnv(envallow.WithUser(base)), runtime.GOOS))",
+    "replace": "\tenv := signin.BrowserNoopEnv(buildSecretsEnv(envallow.WithUser(base)), runtime.GOOS) // MUTATION: skip Claude judge WSL scrub boundary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/secrets_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnAndJudgeEnvScrubWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Copilot must call its final WSL scrubber before the runner receives an environment.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tenv = scrubWSLInteropEnvFn(signin.BrowserNoopEnv(env, d.cfg.Platform))",
+    "replace": "\tenv = signin.BrowserNoopEnv(env, d.cfg.Platform) // MUTATION: skip Copilot WSL scrub boundary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestSpawnEnvScrubsWSLInteropAtTheDriverBoundary"
+    ]
+  },
+  {
+    "label": "Doctor must name a Linux WSL guest and disclose both peer's interop boundary and the vendor-owned Codex caveat.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tif platform == \"linux\" && wslInfo.Detected {",
+    "replace": "\tif false && platform == \"linux\" && wslInfo.Detected { // MUTATION: hide WSL platform detail",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go",
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectWSLReportsInteropBoundaryAndCodexCaveat"
+    ]
+  },
+  {
+    "label": "Doctor must refuse a resolved Windows-side WSL seat before it runs version or login probes.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tif refusal := driver.RefuseWindowsSideSeatBinary(seat, resolved, wslInfo); refusal != nil {",
+    "replace": "\t\t\t\tif refusal := driver.RefuseWindowsSideSeatBinary(seat, resolved, wslInfo); false && refusal != nil { // MUTATION: doctor probes Windows-side seat",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go",
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectRefusesWindowsSideSeatBeforeDoctorProbes"
+    ]
+  },
+  {
+    "label": "Doctor must expose a separate WSL caveat for every seat or mode without a peer-authored bubblewrap fence.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "func wslSeatCaveat(seat string) string {\n\tswitch seat {",
+    "replace": "func wslSeatCaveat(seat string) string {\n\tswitch \"gemini\" { // MUTATION: suppress per-seat WSL caveats",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go",
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestWSLSeatCaveatsNameUnwrappedModes"
+    ]
+  },
+  {
+    "label": "Doctor's WSL platform note must disclose the actual /run/WSL boundary rather than hide it.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tif platform != \"linux\" || !wslInfo.Detected {",
+    "replace": "\tif true { // MUTATION: hide the WSL boundary note",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go",
+      "cmd/peer/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectWSLReportsInteropBoundaryAndCodexCaveat"
+    ]
+  }
+]

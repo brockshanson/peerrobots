@@ -1,0 +1,58 @@
+[
+  {
+    "label": "the single-level nest probe result must actually gate the spawn — if checkNestRefusal stops reading the probe's rc at all (mutated here to short-circuit true, so the function always claims Verified regardless of what the prober reported), a host where peer itself is already inside a Seatbelt would spawn agy anyway and the nested sandbox_apply refusal would reach the caller as a SUCCESS-envelope shell-tool failure — exactly the live, unhandled case this bead exists to close. NOTE: this entry cannot go green under mutate_engine's harness — every test file in internal/peer/driver/gemini has a permanently red baseline there. The mutant IS killed when the package is run outside the harness (see this bead's own build report for the manual red/green transcript).",
+    "file": "internal/peer/driver/outerfence/nest_probe.go",
+    "find": "\treturn result.Single.Ran && result.Single.RC == NestSandboxApplyRefusedRC\n",
+    "replace": "\treturn false // MUTATION: probe result ignored — never refuses\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/nest_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCheckNestRefusal_MutationTable",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvoke_NestRefusal_HardRefusesBeforeSpawn",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestClaimVerdict_NestRefusal_DegradesFenceToHonor"
+    ]
+  },
+  {
+    "label": "the sandbox_apply refusal-signature classifier's HARD half (stderr / agy's own Error field — never model-authored text) must actually fire — if the Contains check guarding those two channels is disabled (mutated here to always false; the SOFT Response-only check below it is untouched), the kernel's own nested sandbox_apply refusal text arriving via stderr or agy's Error field would pass straight through as an unremarkable status instead of being reclassified to driver_contract_violation, and the offending payload would never be preserved on the envelope. Same baseline-red caveat as the sibling entry above — this package's tests cannot go green under mutate_engine's harness; the mutant IS killed outside it. Review fix round: the two Invoke-level HARD tests below replace the pre-fix TestInvoke_SandboxApplyRefusalSignature_ClassifiedAsContractViolation (renamed away once Response-only detection stopped being HARD by design — fix 1's anti-spoofing change).",
+    "file": "internal/peer/driver/gemini/refusal_signature.go",
+    "find": "\t\tif strings.Contains(s, sandboxApplyRefusalSignature) {",
+    "replace": "\t\tif strings.Contains(s, sandboxApplyRefusalSignature) && false { // MUTATION: classifier signature ignored — the refusal is never detected",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/nest_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDetectSandboxApplyRefusal",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvoke_SandboxApplySignature_Stderr_Reclassifies",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvoke_SandboxApplySignature_AgyError_Reclassifies"
+    ]
+  },
+  {
+    "label": "a probe that could not run at all (sandbox-exec missing, an exec error, this platform) is an ENVIRONMENT ABSENCE, never a nest refusal — the spec's own words: \"do not map 'any error' to rc 71.\" This mutation collapses that distinction, mapping every unrunnable probe into a HardRefuse exactly as though the kernel had refused sandbox_apply, which would wrongly HardRefuse every engagement on a host where sandbox-exec is simply absent (or non-darwin, if this branch were ever reached there) instead of proceeding unfenced-but-disclosed the way every other environment-absence case in this driver already does. Same baseline-red caveat as the sibling entries above.",
+    "file": "internal/peer/driver/outerfence/nest_probe.go",
+    "find": "\treturn result.Single.Ran && result.Single.RC == NestSandboxApplyRefusedRC\n",
+    "replace": "\treturn !result.Single.Ran || result.Single.RC == NestSandboxApplyRefusedRC // MUTATION: any probe error mapped to refused\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/nest_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCheckNestRefusal_MutationTable"
+    ]
+  },
+  {
+    "label": "finalizeFence's nest check must run — and its HardRefuse must win — REGARDLESS of an earlier, unrelated soft failure (Verified: false, HardRefuse: false). Gating the nest check behind `if verdict.Verified` (mutated back here) meant an already-degraded verdict (e.g. a settings drift verifyFence itself caught) silently skipped the nest probe entirely, so a genuinely nested-Seatbelt host would still spawn agy — doomed to fail via nested sandbox_apply — because the HardRefuse gate in gemini.go's Invoke/Resume never saw a refusal. Same baseline-red caveat as the sibling entries above; the mutant IS killed outside the harness (manually verified: `go test -run TestFinalizeFence_NestRefusalWinsOverEarlierSoftFailure` fails with HardRefuse=false against this exact mutation).",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif nestVerdict := d.verifyNestSafety(); nestVerdict.HardRefuse {\n\t\tverdict = nestVerdict\n\t}",
+    "replace": "\tif verdict.Verified { // MUTATION: re-introduces the fixed bug — an earlier soft failure hides the nest HardRefuse\n\t\tif nestVerdict := d.verifyNestSafety(); nestVerdict.HardRefuse {\n\t\t\tverdict = nestVerdict\n\t\t}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/nest_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestFinalizeFence_NestRefusalWinsOverEarlierSoftFailure"
+    ]
+  }
+]

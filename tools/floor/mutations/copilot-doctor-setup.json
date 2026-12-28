@@ -1,0 +1,93 @@
+[
+  {
+    "label": "Linux Doctor must not inspect Copilot's credential configuration. It reports sign-in as unknown until the provider starts, leaving credential ownership with the vendor.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tif deps.Platform == \"linux\" {\n\t\t\t\t\ts.Status = \"unknown\"\n",
+    "replace": "\t\t\t\tif false { // MUTATION: Linux proceeds to credential evidence\n\t\t\t\t\ts.Status = \"unknown\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotLinuxDoesNotInspectCredentialConfig"
+    ]
+  },
+  {
+    "label": "malformed Copilot login config must not be accepted as local evidence. Ignoring the parse error lets staged offline garbage count as a signed-in/out signal.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\tif json.Unmarshal([]byte(strings.Join(lines, \"\\n\")), &config) != nil {\n\t\treturn false, false, \"\", false\n\t}",
+    "replace": "\t_ = json.Unmarshal([]byte(strings.Join(lines, \"\\n\")), &config) // MUTATION: malformed Copilot config is accepted as local evidence",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotStatesUseOnlyItsOwnOfflineEvidence"
+    ]
+  },
+  {
+    "label": "PEER_COPILOT_BIN is a custody override, not a hint. Letting an invalid override fall through to PATH executes a different host binary than the caller selected.",
+    "file": "internal/peer/driver/copilot/setupstatus.go",
+    "find": "\t\tif path := getenv(\"PEER_COPILOT_BIN\"); path != \"\" {\n\t\t\tif !filepath.IsAbs(path) {\n\t\t\t\treturn \"\", fmt.Errorf(\"PEER_COPILOT_BIN must name an absolute executable\")\n\t\t\t}",
+    "replace": "\t\tif path := getenv(\"PEER_COPILOT_BIN\"); false { // MUTATION: invalid overrides fall through to PATH\n\t\t\tif !filepath.IsAbs(path) {\n\t\t\t\treturn \"\", fmt.Errorf(\"PEER_COPILOT_BIN must name an absolute executable\")\n\t\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/setupstatus_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestDetectCopilotForSetupRejectsInvalidOverrideWithoutPATHFallback"
+    ]
+  },
+  {
+    "label": "the measured Copilot version is its first native output line only. Treating the update notice as version data collapses a known installed pin into absence.",
+    "file": "internal/peer/driver/copilot/versioncheck.go",
+    "find": "\tline, _, _ := strings.Cut(raw, \"\\n\")",
+    "replace": "\tline := raw // MUTATION: update notice is trusted as part of the version line",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/versioncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCheckCopilotVersionParsesOnlyMeasuredVersionLine"
+    ]
+  },
+  {
+    "label": "plain peer-setup detection must only locate Copilot. Running its version probe without --probe grants an unrequested host-CLI side effect.",
+    "file": "internal/peer/setup/detect.go",
+    "find": "\tif s.ID == \"copilot\" {\n\t\tif env.Probe {\n\t\t\th.CommandPath, h.Version, note = env.CopilotInspect(env.Getenv, env.LookPath)",
+    "replace": "\tif s.ID == \"copilot\" {\n\t\tif true { // MUTATION: ordinary detection executes Copilot's host CLI\n\t\t\th.CommandPath, h.Version, note = env.CopilotInspect(env.Getenv, env.LookPath)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/copilot_detect_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestDetectCopilotUsesLookupUntilProbeIsExplicit"
+    ]
+  },
+  {
+    "label": "Copilot pin drift must refuse a release unless the Copilot-specific explicit override is supplied and audited. Accepting drift by default makes the measured ceiling look current without a decision record.",
+    "file": "tools/release/preflight/main.go",
+    "find": "\tif !allowDrift {\n\t\tfmt.Fprintf(os.Stderr,\n\t\t\t\"preflight: REFUSED — %s. Re-measure the copilot cells and bump copilotVersionMeasured \"+",
+    "replace": "\tif false { // MUTATION: Copilot drift is accepted without its explicit override\n\t\tfmt.Fprintf(os.Stderr,\n\t\t\t\"preflight: REFUSED — %s. Re-measure the copilot cells and bump copilotVersionMeasured \"+",
+    "runner": "go",
+    "specs": [
+      "tools/release/preflight/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/release/preflight.TestRun_CopilotDriftRefusesThenOverrideSucceeds"
+    ]
+  },
+  {
+    "label": "Copilot's zero-quota status verb reporting signed in, matched against a signed-in local config, is the offline sign-in evidence Peer accepts. Removing the successful branch makes a signed-in local seat appear unavailable.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "\t\t\t\tcase statusErr == nil && (strings.Contains(lower, \"signed in\") || strings.Contains(lower, \"logged in\")) && configSignedIn:\n\t\t\t\t\ts.Status = \"ready\"\n",
+    "replace": "\t\t\t\tcase false: // MUTATION: status-verb signed-in evidence never becomes ready\n\t\t\t\t\ts.Status = \"ready\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotStatesUseOnlyItsOwnOfflineEvidence"
+    ]
+  }
+]

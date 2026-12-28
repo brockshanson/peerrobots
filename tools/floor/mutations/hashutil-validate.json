@@ -1,0 +1,15 @@
+[
+  {
+    "label": "ValidSHA256Hex must check the hex PATTERN, not just the length. A digest-shaped value with uppercase or non-hex characters is the same length as a real digest, and length alone would admit it into every wire schema that reuses this check.",
+    "file": "internal/peer/hashutil/hashutil.go",
+    "find": "func ValidSHA256Hex(digest string) bool {\n\treturn len(digest) == SHA256HexLength && sha256HexRe.MatchString(digest)\n}",
+    "replace": "func ValidSHA256Hex(digest string) bool {\n\treturn len(digest) == SHA256HexLength // MUTATION: pattern never checked\n}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hashutil/hashutil_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hashutil.TestValidSHA256Hex"
+    ]
+  }
+]

@@ -1,0 +1,46 @@
+[
+  {
+    "label": "scanner stream failure must expose incomplete observations",
+    "file": "internal/peer/status/query.go",
+    "find": "stats.parseErrors++\n\t\treturn result, stats, nil",
+    "replace": "return result, stats, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/scanner_error_test.go",
+      "cmd/peer/scanner_status_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestQueryScannerFailureRetainsPrefix",
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestQueryScannerReadFailureVisible",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusScannerErrorJSON"
+    ]
+  },
+  {
+    "label": "table must disclose an incomplete stream",
+    "file": "internal/peer/status/format.go",
+    "find": "(parse_errors: %d; events may be incomplete)\\n\", report.EventParseErrors)\n\t}\n\twriteHarvestedNote",
+    "replace": "(parse_errors: %d; unreadable lines skipped)\\n\", report.EventParseErrors)\n\t}\n\twriteHarvestedNote",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/scanner_error_test.go",
+      "cmd/peer/scanner_status_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestQueryScannerFailureRetainsPrefix"
+    ]
+  },
+  {
+    "label": "detail must disclose an incomplete stream",
+    "file": "internal/peer/status/format.go",
+    "find": "(parse_errors: %d; events may be incomplete)\\n\", report.EventParseErrors)\n\t}\n\twriteUnadmittedNote",
+    "replace": "(parse_errors: %d; unreadable lines skipped)\\n\", report.EventParseErrors)\n\t}\n\twriteUnadmittedNote",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/scanner_error_test.go",
+      "cmd/peer/scanner_status_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestQueryScannerFailureRetainsPrefix"
+    ]
+  }
+]

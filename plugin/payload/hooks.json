@@ -1,0 +1,20 @@
+{
+  "description": "Plugin/runtime hooks shipped with the Claude bridge. One session-start hook, and no others. Note that the event key below is the PAYLOAD's canonical name and is translated into each host's own hook vocabulary at emit time, so this prose must not restate it verbatim. THE HOOK NEVER BLOCKS A SESSION: session-reconcile.sh prints at most one line on STDOUT naming the engagements still open in this registry, and prints nothing at all when there are none, when peer is absent, or when the runtime predates the flag. On Windows the plugin is emitted with the windowsExec form instead: Claude Code spawns `peer status --session-hook` directly, with no shell, and that subcommand applies the same silence rules, except that a missing peer surfaces as a Claude Code hook error instead of nothing (exec form has no shell to test for it). The windowsExec key never reaches a host. No global hook here is enabled implicitly beyond the explicit act of installing this plugin.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{PLUGIN_ROOT}}/scripts/session-reconcile.sh",
+            "windowsExec": {
+              "command": "peer",
+              "args": ["status", "--session-hook"]
+            },
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

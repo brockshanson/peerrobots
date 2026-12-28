@@ -1,0 +1,15 @@
+[
+  {
+    "label": "GOCACHE and GOTMPDIR must never cross from the parent environment; accepting either lets an ask seat inherit a caller-selected cache path outside any worktree",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\t\tif workspaceForcedEnv[envallow.Key(name)] {\n\t\t\tcontinue\n\t\t}\n",
+    "replace": "\t\tif false { // MUTATION: parent Go cache values cross the boundary\n\t\t\tcontinue\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fenceconfig_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestScopedHomeEnv_DropsGoCachesWithoutWorktreeTmpDir"
+    ]
+  }
+]

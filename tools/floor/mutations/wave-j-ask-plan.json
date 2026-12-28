@@ -1,0 +1,197 @@
+[
+  {
+    "label": "J4 shared budget: only validated parent costs zero",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "delete(times, rowID)",
+    "replace": "_ = rowID // charge parent too",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanAtomicZeroParentAndReplay"
+    ]
+  },
+  {
+    "label": "J4 shared budget: manifest mismatch cannot replay",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "g.RequestSHA256 != plan.RequestSHA256",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanRefusalAndManifestConflicts"
+    ]
+  },
+  {
+    "label": "J4 shared budget: reordered children cannot replay",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "!reflect.DeepEqual(g.Slots, plan.Slots)",
+    "replace": "!reflect.DeepEqual(g.Slots, g.Slots)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanRefusalAndManifestConflicts"
+    ]
+  },
+  {
+    "label": "J4 shared budget: atomic full child capacity required",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "units = len(proposed.Slots)",
+    "replace": "units = 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanRefusalAndManifestConflicts"
+    ]
+  },
+  {
+    "label": "J4 shared budget: retained orphan identity survives window",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "if g.Kind == KindAskPlan || at.After(high.Add(-time.Duration(MaxWindowSeconds)*time.Second)) {",
+    "replace": "if at.After(high.Add(-time.Duration(MaxWindowSeconds)*time.Second)) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanOrphanRetentionAndUncertainCommit"
+    ]
+  },
+  {
+    "label": "J4 shared budget: uncertain replacement grants no dispatch",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "if err = s.persist(ctx, r, canonical, st, b.bounds); err != nil {\n\t\treturn Decision{}, err",
+    "replace": "if err = s.persist(ctx, r, canonical, st, b.bounds); err != nil {\n\t\treturn d, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanOrphanRetentionAndUncertainCommit"
+    ]
+  },
+  {
+    "label": "J4 shared budget: parent invocation marker validates",
+    "file": "internal/peer/registry/storage.go",
+    "find": "row.FenceBasis != \"no_invocation\"",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanCorruptParentAndMigration"
+    ]
+  },
+  {
+    "label": "J4 shared budget: old state cannot launder new plan",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "if st.Version < 3 {",
+    "replace": "if false && st.Version < 3 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanCorruptParentAndMigration"
+    ]
+  },
+  {
+    "label": "J4 shared budget: retention exhaustion preserves records",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "if plan != nil && plan.Kind == KindAskPlan {\n\t\t\t\treturn Decision{}, fail(\"budget_store_full\")",
+    "replace": "if plan != nil && plan.Kind == KindAskPlan {\n\t\t\t\treturn Decision{}, fail(\"budget_exceeded\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanBoundedIdentityStoreAndImmutableRows"
+    ]
+  },
+  {
+    "label": "J4 shared budget: execution manifest cannot change on supported writes",
+    "file": "internal/peer/registry/storage.go",
+    "find": "(before.AskPlanGrant == nil || sameAskExecution(before, after))",
+    "replace": "(before.AskPlanGrant == nil || true || sameAskExecution(before, after))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanBoundedIdentityStoreAndImmutableRows"
+    ]
+  },
+  {
+    "label": "J4 shared budget: aged ask row still needs retained tombstone",
+    "file": "internal/peer/askbudget/plan.go",
+    "find": "(g.Kind == KindAskPlan || at.After(maxLower))",
+    "replace": "at.After(maxLower)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanBoundedIdentityStoreAndImmutableRows"
+    ]
+  },
+  {
+    "label": "J4 shared budget: concurrent exact replay remains custody",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "if g.PlanID == plan.ID {",
+    "replace": "if false && g.PlanID == plan.ID {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanMixedProcessesAndConcurrentReplay"
+    ]
+  },
+  {
+    "label": "J4 shared budget: bound rows reject unknown and case-folded fields",
+    "file": "internal/peer/registry/storage.go",
+    "find": "if askBound && exactAskRowKeys(data, reflect.TypeOf(Row{})) != nil {",
+    "replace": "if false && askBound && exactAskRowKeys(data, reflect.TypeOf(Row{})) != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/ask_plan_codec_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAskPlanCodecExactKeysAndLegacyCompatibility"
+    ]
+  },
+  {
+    "label": "J4 shared budget: strict new codec preserves permissive legacy reads",
+    "file": "internal/peer/registry/storage.go",
+    "find": "if askBound && exactAskRowKeys(data, reflect.TypeOf(Row{})) != nil {",
+    "replace": "if !askBound || exactAskRowKeys(data, reflect.TypeOf(Row{})) != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/ask_plan_codec_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAskPlanCodecExactKeysAndLegacyCompatibility"
+    ]
+  },
+  {
+    "label": "ask-plan digests reject wrong length, uppercase and non-hex bytes",
+    "file": "internal/peer/hashutil/hashutil.go",
+    "find": "return len(digest) == SHA256HexLength && sha256HexRe.MatchString(digest)",
+    "replace": "return len(digest) == SHA256HexLength",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/ask_plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAskPlanRejectsMalformedRequestDigests"
+    ]
+  }
+]

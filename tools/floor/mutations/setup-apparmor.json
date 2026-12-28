@@ -1,0 +1,175 @@
+[
+  {
+    "label": "AppArmorRemove must refuse to delete a profile file it did not write itself.",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": "\tif !bytes.Contains(got, []byte(\"Installed by peer-setup apparmor\")) {",
+    "replace": "\tif false && bytes.Contains(got, []byte(\"Installed by peer-setup apparmor\")) { // MUTATION: never refuses to remove a foreign profile",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/apparmor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestAppArmorRemove_LeavesForeignFileAlone"
+    ]
+  },
+  {
+    "label": "peer-setup ubuntu must run sudo only after a clear yes.",
+    "file": "cmd/peer-setup/ubuntu_cmd.go",
+    "find": "a != \"y\" && a != \"yes\"",
+    "replace": "a == \"n\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/ubuntu_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestUbuntuRunsNothingWithoutAClearYes"
+    ]
+  },
+  {
+    "label": "peer-setup ubuntu must change nothing without a terminal.",
+    "file": "cmd/peer-setup/ubuntu_cmd.go",
+    "find": "if !ubuntuCanAsk() {",
+    "replace": "if false && !ubuntuCanAsk() {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/ubuntu_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestUbuntuRunsNothingWithoutAClearYes"
+    ]
+  },
+  {
+    "label": "peer-setup ubuntu --dry-run must change nothing.",
+    "file": "cmd/peer-setup/ubuntu_cmd.go",
+    "find": "\tif dryRun {",
+    "replace": "\tif false && dryRun {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/ubuntu_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestUbuntuRunsNothingWithoutAClearYes"
+    ]
+  },
+  {
+    "label": "A setup run must keep the root-owned agy that peer-setup ubuntu recorded.",
+    "file": "internal/peer/seatpaths/paths.go",
+    "find": " || p == AgyRootCopy",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSavingTheAgyCopyKeepsOtherSeats"
+    ]
+  },
+  {
+    "label": "peer-setup ubuntu must stop when the copied agy is not the one it checked.",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "s.SHA256 == \"\" || fileSHA256",
+    "replace": "s.SHA256 != \"\" || fileSHA256",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuCopiesOnlyTheAgyItChecked"
+    ]
+  },
+  {
+    "label": "peer-setup ubuntu must refuse a path that hides text in a terminal.",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "strings.ContainsFunc(from, unicode.IsControl)",
+    "replace": "false && strings.ContainsFunc(from, unicode.IsControl)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuQuotesAndRefusesOddPaths"
+    ]
+  },
+  {
+    "label": "An agy that only root can replace must run in place, or Ubuntu's permission does not cover it.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\tif onlyRootCanReplace(source.Path) {",
+    "replace": "\tif false && onlyRootCanReplace(source.Path) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agyroot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyThatOnlyRootCanReplaceRunsInPlace"
+    ]
+  },
+  {
+    "label": "Ending a run must not delete an agy that peer ran in place.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\tif f.pin.Path == \"\" || f.inPlace {",
+    "replace": "\tif f.pin.Path == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agyroot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyThatOnlyRootCanReplaceRunsInPlace"
+    ]
+  },
+  {
+    "label": "peer must run agy in place only when it checked every folder above it.",
+    "file": "internal/peer/driver/gemini/agyroot_linux.go",
+    "find": "!filepath.IsAbs(path) || path != filepath.Clean(path)",
+    "replace": "false",
+    "runner": "go",
+    "goos": [
+      "linux"
+    ],
+    "specs": [
+      "internal/peer/driver/gemini/agyroot_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestOnlyRootCanReplace"
+    ]
+  },
+  {
+    "label": "peer-setup ubuntu must run only system programs as root.",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "\"sudo\", \"tee\", appArmorProfileFile",
+    "replace": "\"sudo\", peerSetup, \"apparmor\", \"--apply\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuPlansOnlyWhatIsMissing",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuRunsOnlySystemProgramsAsRootAndShowsTheText"
+    ]
+  },
+  {
+    "label": "peer-setup ubuntu must check the permission it wrote.",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "err != nil || string(got) != s.Input",
+    "replace": "err != nil || false && string(got) != s.Input",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuRunsOnlySystemProgramsAsRootAndShowsTheText"
+    ]
+  },
+  {
+    "label": "peer-setup ubuntu must not allow an agy that others can change.",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "e.refuseDestination(\"agy\", agyRootCopy); err != nil",
+    "replace": "e.refuseDestination(\"agy\", agyRootCopy); false && err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuGrantsNothingToAnAgyOthersCanChange"
+    ]
+  }
+]

@@ -1,0 +1,54 @@
+[
+  {
+    "label": "a probe killed from outside answered nothing, and doctor must read it that way. Without this classification a SIGKILLed probe reaches doctor as a plain error, and doctor claims the seat's version is unavailable when nothing was ever asked — the measured cause of the doctor test flake.",
+    "file": "internal/peer/doctor/probe.go",
+    "find": "\tif signal := killingSignal(cmd.ProcessState); signal != \"\" {",
+    "replace": "\tif signal := \"\"; signal != \"\" { // MUTATION: a killed probe reads as an answer",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestProbeKilledBeforeAnsweringReadsAsNoAnswer"
+    ]
+  },
+  {
+    "label": "a probe that ended on its own must keep its own error: mapping every exit to no-answer would hide a seat that really did fail, which is the opposite dishonesty.",
+    "file": "internal/peer/doctor/probe.go",
+    "find": "\tstatus, ok := state.Sys().(syscall.WaitStatus)\n\tif !ok || !status.Signaled() {",
+    "replace": "\tstatus, ok := state.Sys().(syscall.WaitStatus)\n\tif !ok { // MUTATION: an ordinary exit reads as a kill\n\t\t_ = status",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestProbeCaptureBoundAndPositiveControl"
+    ]
+  },
+  {
+    "label": "a fixture must be published, not rewritten in place: rewriting the bytes of an image macOS has already mapped gets the next process from that path SIGKILLed, which is what made the doctor suite flake under load.",
+    "file": "internal/testutil/fakecli/fakecli.go",
+    "find": "\tout, err := os.CreateTemp(filepath.Dir(target), \".\"+filepath.Base(target)+\"-*\")",
+    "replace": "\tout, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o700) // MUTATION: rewrite the image in place",
+    "runner": "go",
+    "specs": [
+      "internal/testutil/fakecli/fakecli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/testutil/fakecli.TestInstallPublishesANewImageInsteadOfRewritingTheOldOne"
+    ]
+  },
+  {
+    "label": "building the fake CLI leaves no temporary folder behind",
+    "file": "internal/testutil/fakecli/fakecli.go",
+    "find": "\tdefer os.RemoveAll(dir)\n",
+    "replace": "\t// MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/testutil/fakecli/fakecli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/testutil/fakecli.TestBuildingTheFixtureLeavesNoFolderBehind"
+    ]
+  }
+]

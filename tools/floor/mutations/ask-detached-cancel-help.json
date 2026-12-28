@@ -1,0 +1,41 @@
+[
+  {
+    "label": "Long ask help keeps the supported detached cancellation command",
+    "file": "cmd/peer/help.go",
+    "find": "Run \"peer ask kill <id>\" on the worker's host",
+    "replace": "Run \"peer hire kill <id>\" on the worker's host",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/recovery_guidance_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDetachedAskStopGuidanceIsTruthful"
+    ]
+  },
+  {
+    "label": "the Codex skill drops a seat that peer ask supports",
+    "file": "integrations/codex/marketplace/peer/skills/peer/SKILL.md",
+    "find": "`peer ask` supports `codex`, `gemini`, `claude`, `copilot`.",
+    "replace": "`peer ask` supports `codex`, `gemini`, `claude`.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/recovery_guidance_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHostTextNamesOnlyRealVerbsAndTheWholeRoster"
+    ]
+  },
+  {
+    "label": "the Codex skill names a subcommand peer does not have",
+    "file": "integrations/codex/marketplace/peer/skills/peer/SKILL.md",
+    "find": "`peer hire harvest` takes",
+    "replace": "`peer hire collect` takes",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/recovery_guidance_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHostTextNamesOnlyRealVerbsAndTheWholeRoster"
+    ]
+  }
+]

@@ -1,0 +1,3 @@
+peer install: unknown target "bogus"; use mcp
+usage: peer install mcp [--runtime <name>] --dry-run
+peer help install

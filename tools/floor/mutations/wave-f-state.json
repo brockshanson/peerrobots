@@ -1,0 +1,69 @@
+[
+  {
+    "label": "F1: the single override wins repository discovery and keeps relative overrides absolute",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "if root := getenv(\"PEERROBOTS_DIR\"); root != \"\" {",
+    "replace": "if root := getenv(\"PEERROBOTS_DIR\"); false \u0026\u0026 root != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/root_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestResolver_Precedence/override"
+    ]
+  },
+  {
+    "label": "F1: CLI blob defaults share repository root rather than leaving an empty or cwd-relative seam",
+    "file": "cmd/peer/main.go",
+    "find": "return stateroot.Legacy(getenv, \"PEER_BLOB_ROOT\", \"blobs\", nil)",
+    "replace": "return \"\" // MUTATION: unset blob root",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/rootfromenv_default_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestBlobRootFromEnv_Default"
+    ]
+  },
+  {
+    "label": "F1: hire worker runs from the repository, while supervisor stores remain explicit",
+    "file": "cmd/peer/main.go",
+    "find": "cmd.Dir = opts.RepoRoot",
+    "replace": "cmd.Dir = *row.Workdir // MUTATION: the worker starts where the job can choose its repository",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/stateroot_contract_test.go",
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnifiedState_HireWorkerDirectoryAndCustody",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_N1"
+    ]
+  },
+  {
+    "label": "F1: fenced intents ignore supervisor override and stay collectable inside the sandbox",
+    "file": "internal/peer/bead/intent.go",
+    "find": "Getenv: func(string) string { return \"\" }",
+    "replace": "Getenv: os.Getenv",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/stateroot_intent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestIntentPathStaysInsideFencedWorkdir"
+    ]
+  },
+  {
+    "label": "F1 final audit: the legacy event-directory alias warns once while silent hooks and internal workers remain silent",
+    "file": "cmd/peer/main.go",
+    "find": "\"PEER_ARCHIVE_ROOT\", \"PEER_WORKFLOW_PENDING_ROOT\", \"PEERROBOTS_LOG_DIR\"} {\n\t\tif os.Getenv(key) != \"\" {\n\t\t\tfmt.Fprintf(stderr,",
+    "replace": "\"PEER_ARCHIVE_ROOT\", \"PEER_WORKFLOW_PENDING_ROOT\"} {\n\t\tif os.Getenv(key) != \"\" {\n\t\t\tfmt.Fprintf(stderr,",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/stateroot_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnifiedState_LegacyWarningsRespectHooks"
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "Wave I streaming help: resolved driver capability is omitted from the actual seat screen",
+    "file": "cmd/peer/help.go",
+    "find": "fmt.Fprintln(w, \"  progress  live\")",
+    "replace": "fmt.Fprintln(w, \"  progress  at the end\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_i_streaming_help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveIHelpStreamingActualSeats"
+    ]
+  }
+]

@@ -1,0 +1,104 @@
+{
+  "codex": {
+        "gpt-5.6-sol": {
+          "multiplier": 5,
+          "cache_read_weight": 0.1,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": true,
+          "output_includes_thinking": true,
+          "aliases": []
+        },
+        "gpt-5.6-terra": {
+          "multiplier": 2.5,
+          "cache_read_weight": 0.1,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": true,
+          "output_includes_thinking": true,
+          "aliases": []
+        },
+        "gpt-5.6-luna": {
+          "multiplier": 1,
+          "cache_read_weight": 0.1,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": true,
+          "output_includes_thinking": true,
+          "aliases": []
+        }
+  },
+  "gemini": {
+        "gemini-3.5-flash-medium": {
+          "multiplier": null,
+          "cache_read_weight": null,
+          "cache_write_weight": null,
+          "input_includes_cache": "unknown",
+          "output_includes_thinking": true,
+          "aliases": ["Gemini 3.5 Flash (Medium)"]
+        },
+        "gemini-4-hydrogen-medium": {
+          "multiplier": null,
+          "cache_read_weight": null,
+          "cache_write_weight": null,
+          "input_includes_cache": "unknown",
+          "output_includes_thinking": true,
+          "aliases": ["Gemini 4 Hydrogen (Medium)"]
+        },
+        "gemini-3.8-flash-medium": {
+          "multiplier": null,
+          "cache_read_weight": null,
+          "cache_write_weight": null,
+          "input_includes_cache": "unknown",
+          "output_includes_thinking": true,
+          "aliases": ["Gemini 3.8 Flash (Medium)"]
+        },
+        "gemini-3.7-flash-medium": {
+          "multiplier": null,
+          "cache_read_weight": null,
+          "cache_write_weight": null,
+          "input_includes_cache": "unknown",
+          "output_includes_thinking": true,
+          "aliases": ["Gemini 3.7 Flash (Medium)"]
+        },
+        "gemini-3.6-flash-low": {
+          "multiplier": null,
+          "cache_read_weight": null,
+          "cache_write_weight": null,
+          "input_includes_cache": "unknown",
+          "output_includes_thinking": true,
+          "aliases": ["Gemini 3.6 Flash (Low)"]
+        }
+  },
+  "claude": {
+        "claude-opus-5-6": {
+          "multiplier": null,
+          "cache_read_weight": 0.05,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": false,
+          "output_includes_thinking": true,
+          "aliases": []
+        },
+        "claude-sonnet-5-6": {
+          "multiplier": null,
+          "cache_read_weight": 0.05,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": false,
+          "output_includes_thinking": true,
+          "aliases": []
+        },
+        "claude-sonnet-5-5": {
+          "multiplier": null,
+          "cache_read_weight": 0.05,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": false,
+          "output_includes_thinking": true,
+          "aliases": []
+        },
+        "claude-opus-5": {
+          "multiplier": null,
+          "cache_read_weight": 0.1,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": false,
+          "output_includes_thinking": true,
+          "aliases": []
+        }
+  }
+}

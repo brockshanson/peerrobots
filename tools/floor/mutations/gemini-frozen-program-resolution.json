@@ -1,0 +1,68 @@
+[
+  {
+    "label": "the unwrapped spawn must run the bound agy, not re-resolve the bare name on PATH at exec time. Reverting it reopens the check-then-use gap: the ceiling is derived from one binary and another one runs. Same baseline-red caveat as claude-single-level-nesting.json: this package's tests cannot go green under mutate_engine's harness, so the mutant is checked outside it (go test -run on the expect_fail names).",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif len(masks) == 0 && len(readOnly) == 0 && !guard.Reachable && err != nil {\n\t\treturn outerSpawn{Path: agyPath, Args: agyArgs}, nil\n\t}",
+    "replace": "\tif len(masks) == 0 && len(readOnly) == 0 && !guard.Reachable && err != nil {\n\t\treturn outerSpawn{Path: \"agy\", Args: agyArgs}, nil // MUTATION: bare agy again\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyResolve_ProbeAndSpawnSameBinary"
+    ]
+  },
+  {
+    "label": "the version cache must be keyed by the binary's identity. Collapsing the key to one process-wide slot is the old sync.Once: a long-lived process keeps the first version string after agy is replaced, so an enforced claim stands over a binary nobody measured. Same caveat.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\tkey := agyVersionKey{Path: b.Path, Identity: b.Identity}",
+    "replace": "\tkey := agyVersionKey{} // MUTATION: one process-wide slot, as sync.Once was",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go",
+      "internal/peer/driver/gemini/agylookup_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyCache_IdentityChangeReprobes"
+    ]
+  },
+  {
+    "label": "an unusable PEER_AGY_BIN must refuse, never fall back to agy on PATH. An operator who set the variable meant that binary. Same caveat.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\tif v := getenv(agyBinEnv); v != \"\" {",
+    "replace": "\tif v := getenv(agyBinEnv); v != \"\" && filepath.IsAbs(v) && func() bool { _, err := bindAgyPath(v, agySourceEnv); return err == nil }() { // MUTATION: invalid falls back to PATH",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/agybin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyResolve_EnvInvalidIsHonorNotFallback"
+    ]
+  },
+  {
+    "label": "floor's agy-pin-drift must check the agy PEER_AGY_BIN names. Reverting to bare agy checks whatever PATH holds, a different binary from the one the seat runs.",
+    "file": "tools/floor/floor.sh",
+    "find": "    AGY_PIN_BIN=\"${PEER_AGY_BIN:-agy}\"",
+    "replace": "    AGY_PIN_BIN=agy # MUTATION: PEER_AGY_BIN ignored",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-agy-pin-drift.test.js"
+    ],
+    "expect_fail": [
+      "agy-pin-drift ok — PEER_AGY_BIN names the pinned agy, and the PATH agy (which drifts) is not consulted"
+    ]
+  },
+  {
+    "label": "an unusable PEER_AGY_BIN must red as unmeasured, never fall back to a matching agy on PATH.",
+    "file": "tools/floor/floor.sh",
+    "find": "  elif [ -n \"${PEER_AGY_BIN:-}\" ] && { case \"$PEER_AGY_BIN\" in /*) false ;; *) true ;; esac || [ ! -x \"$PEER_AGY_BIN\" ]; }; then",
+    "replace": "  elif [ -n \"${PEER_AGY_BIN:-}\" ] && { case \"$PEER_AGY_BIN\" in /*) false ;; *) true ;; esac || [ ! -x \"$PEER_AGY_BIN\" ]; } && unset PEER_AGY_BIN && false; then # MUTATION: bad PEER_AGY_BIN falls back to PATH",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-agy-pin-drift.test.js"
+    ],
+    "expect_fail": [
+      "agy-pin-drift unmeasured (RED) — an unusable PEER_AGY_BIN never falls back to a matching agy on PATH"
+    ]
+  }
+]

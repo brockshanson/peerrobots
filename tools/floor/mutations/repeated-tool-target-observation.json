@@ -1,0 +1,106 @@
+[
+  {
+    "label": "raising the repeated exact tool-target threshold would hide the third identical attempt, turning the bounded observation back into silence",
+    "file": "internal/peer/status/query.go",
+    "find": "\trepeatedToolTargetMinimum = 3\n",
+    "replace": "\trepeatedToolTargetMinimum = 4 // MUTATION: third identical target is silently ignored\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/loop_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolTarget_RepeatedIdenticalToolTargetIsEvidenceNotAVerdict"
+    ]
+  },
+  {
+    "label": "removing the repeated-tool-target trim turns its five-call window into engagement history",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif len(d.toolTargets) > repeatedToolTargetWindow {\n\t\td.toolTargets = d.toolTargets[len(d.toolTargets)-repeatedToolTargetWindow:]\n\t}\n",
+    "replace": "\t// MUTATION: no trim; old calls can keep the observation alive\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/loop_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolTarget_RepeatedIdenticalToolTargetSlidesOutOfTheWindow"
+    ]
+  },
+  {
+    "label": "dropping the tool name from the target tuple falsely merges different tools on one path",
+    "file": "internal/peer/status/query.go",
+    "find": "\ttarget := toolTarget{name: name}\n",
+    "replace": "\ttarget := toolTarget{} // MUTATION: tool name no longer distinguishes tuples\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/loop_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolTarget_RepeatedIdenticalToolTargetIncludesToolName"
+    ]
+  },
+  {
+    "label": "admitting empty tool_use_id records invents independent observations for unpairable calls",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\t} else if !alreadyPending && key != \"\" {\n\t\t\td.observeToolTarget(name, data.Input.ToolInput)\n\t\t}\n",
+    "replace": "\t\t} else if !alreadyPending { // MUTATION: empty ids become observations\n\t\t\td.observeToolTarget(name, data.Input.ToolInput)\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/loop_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolTarget_RepeatedIdenticalToolTargetIgnoresEmptyPreIDs"
+    ]
+  },
+  {
+    "label": "counting duplicate tool_use_pre IDs turns one logical call into multiple observations",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\t} else if !alreadyPending && key != \"\" {\n\t\t\td.observeToolTarget(name, data.Input.ToolInput)\n\t\t}\n",
+    "replace": "\t\t} else if key != \"\" { // MUTATION: duplicate pres become observations\n\t\t\td.observeToolTarget(name, data.Input.ToolInput)\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/loop_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolTarget_RepeatedIdenticalToolTargetIgnoresDuplicatePreIDs"
+    ]
+  },
+  {
+    "label": "ignoring Gemini TargetFile makes its mapper-emitted tool target pathless",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif input.Parameters.TargetFile != \"\" {\n\t\treturn input.Parameters.TargetFile, true\n\t}\n",
+    "replace": "\t// MUTATION: Gemini TargetFile fallback ignored\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/loop_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolTarget_RepeatedIdenticalGeminiToolTarget"
+    ]
+  },
+  {
+    "label": "ignoring retained-tail post-only calls makes recurrence depend on a pre event that may have rotated away",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\t\tif ok && key != \"\" {\n\t\t\t\td.observeToolTarget(name, data.Input.ToolInput)\n\t\t\t}\n",
+    "replace": "\t\t\t// MUTATION: unpaired post does not enter detector\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/loop_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestToolTarget_RepeatedIdenticalToolTargetUsesUnpairedPosts"
+    ]
+  },
+  {
+    "label": "the gemini mapper dropping tool params leaves tool_use_pre with no target, so the status fixture shape no longer matches",
+    "file": "internal/peer/driver/gemini/telemetry.go",
+    "find": "\t\ttoolInput[key] = value\n",
+    "replace": "\t\t_, _ = key, value // MUTATION: params dropped\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/telemetry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTelemetryMapper_AgyToolCaptureMatchesStatusFixture"
+    ]
+  }
+]

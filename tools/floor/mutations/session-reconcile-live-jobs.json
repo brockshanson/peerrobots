@@ -1,0 +1,93 @@
+[
+  {
+    "label": "the reconciliation line names only what the shared reducer calls non-terminal \u2014 including terminal rows turns a pointer at live work back into the backlog noise an earlier fix just removed from `peer watch`",
+    "file": "internal/peer/status/reconcile.go",
+    "find": "\topen := make([]Snapshot, 0, len(report.Snapshots))\n\tfor _, snap := range report.Snapshots {\n\t\tif !snap.Disposition.Terminal() {\n\t\t\topen = append(open, snap)\n\t\t}\n\t}\n",
+    "replace": "\topen := make([]Snapshot, 0, len(report.Snapshots))\n\tfor _, snap := range report.Snapshots {\n\t\topen = append(open, snap) // MUTATION: terminal rows reach the line again\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/reconcile_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestReconcileLineNamesWhatIsStillOpen"
+    ]
+  },
+  {
+    "label": "silence when nothing is open is the contract, not an omission \u2014 a session-start hook that reports 'nothing open' every session trains its reader to skip the one session where it is not empty",
+    "file": "internal/peer/status/reconcile.go",
+    "find": "\tif len(open) == 0 {\n\t\treturn \"\", false\n\t}\n",
+    "replace": "\tif len(open) == 0 {\n\t\treturn \"peer: nothing open here. Run `peer status` for the digest.\", true // MUTATION: speaks every session\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/reconcile_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestReconcileLineIsSilentWhenNothingIsOpen"
+    ]
+  },
+  {
+    "label": "--reconcile-line refuses --all/--json/<engagement-id> rather than accepting and ignoring them; an ignored --all would put terminal history into a line whose whole premise is that it names only open work",
+    "file": "cmd/peer/status_cmd.go",
+    "find": "\tif parsed.reconcileLine {\n\t\tswitch {\n\t\tcase jsonOut:",
+    "replace": "\tif parsed.reconcileLine && false { // MUTATION: the refusals become silent no-ops\n\t\tswitch {\n\t\tcase jsonOut:",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/status_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReconcileLineRefusesTheFlagsItCannotHonour"
+    ]
+  },
+  {
+    "label": "the CLI honours FormatReconcileLine's ok=false as SILENCE \u2014 dropping the guard prints an empty line into every session's context",
+    "file": "cmd/peer/status_cmd.go",
+    "find": "\t\tif line, ok := status.FormatReconcileLine(report); ok {\n\t\t\tfmt.Fprintln(stdout, line)\n\t\t}",
+    "replace": "\t\tline, _ := status.FormatReconcileLine(report) // MUTATION: ok ignored\n\t\tfmt.Fprintln(stdout, line)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/status_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestReconcileLineIsOneLineOrNothing"
+    ]
+  },
+  {
+    "label": "a payload script no hook entry names is embedded, emitted, and never run \u2014 the same silent-no-op shape one layer out, which nothing detected before this guard. (Since check-skew.sh was retired, hooks.json ships only the session-reconcile.sh entry; this mutation repoints that one entry at check-skew.sh, which is both a script the payload no longer ships and a hook that leaves session-reconcile.sh unwired \u2014 the wiring test's two directions, tripped at once instead of by a duplicate.)",
+    "file": "plugin/payload/hooks.json",
+    "find": "          {\n            \"type\": \"command\",\n            \"command\": \"{{PLUGIN_ROOT}}/scripts/session-reconcile.sh\",\n            \"windowsExec\": {\n              \"command\": \"peer\",\n              \"args\": [\"status\", \"--session-hook\"]\n            },\n            \"timeout\": 5\n          }",
+    "replace": "          {\n            \"type\": \"command\",\n            \"command\": \"{{PLUGIN_ROOT}}/scripts/check-skew.sh\",\n            \"windowsExec\": {\n              \"command\": \"peer\",\n              \"args\": [\"status\", \"--session-hook\"]\n            },\n            \"timeout\": 5\n          }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pluginpkg/hook_wiring_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestEveryPayloadScriptIsWiredToAHook"
+    ]
+  },
+  {
+    "label": "the payload file set is pinned from both ends \u2014 narrowing the embed so scripts/ stops shipping must fail, or a hook could be wired to a script the released binary does not carry",
+    "file": "assets.go",
+    "find": "//go:embed all:plugin/payload\nvar payloadEmbed embed.FS\n",
+    "replace": "//go:embed all:plugin/payload/commands\n//go:embed all:plugin/payload/rules\n//go:embed plugin/payload/hooks.json plugin/payload/manifest.json plugin/payload/mcp-servers.json\nvar payloadEmbed embed.FS\n",
+    "runner": "go",
+    "specs": [
+      "assets_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots.TestEmbeddedPayloadIsExactlyTheCheckedInFiles"
+    ]
+  },
+  {
+    "label": "the reconciliation line names LIVE work before the errored backlog \u2014 flat ordering is how the one unaccounted-for run ends up hidden behind '+N more', the same defect on a second surface",
+    "file": "internal/peer/status/reconcile.go",
+    "find": "\tnamed := live\n\tif len(named) == 0 {\n\t\tnamed = untriaged\n\t}\n",
+    "replace": "\tnamed := append(append([]Snapshot{}, untriaged...), live...) // MUTATION: backlog buries live work again\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/reconcile_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestReconcileLineLeadsWithLiveWorkNotTheErrorBacklog"
+    ]
+  }
+]

@@ -1,0 +1,119 @@
+[
+  {
+    "label": "an untested gemini version must start with a warning, not be refused",
+    "file": "internal/peer/engage/hire.go",
+    "find": " && !runsUntested(launcher) {",
+    "replace": " { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_fence_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestUntestedVersionStartsAskAndHireWithoutAFlag"
+    ]
+  },
+  {
+    "label": "only an untested version may start: a failed sandbox check must still refuse",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "if !d.checked() && collapseGate(version, verdict, runtime.GOOS) == GateVersion {\n",
+    "replace": "if !d.checked() && collapseGate(version, verdict, runtime.GOOS) != GateNone { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestUntestedVersionWarningOnlyWhenTheVersionIsTheOnlyProblem"
+    ]
+  },
+  {
+    "label": "a missing or unreadable version is not an untested one",
+    "file": "internal/peer/driver/gemini/versioncheck.go",
+    "find": "; !ok || order == 0 {\n",
+    "replace": "; ok && order == 0 { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestUntestedVersionWarningOnlyWhenTheVersionIsTheOnlyProblem"
+    ]
+  },
+  {
+    "label": "the stored result must carry the warning",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tif env != nil && d.untested != \"\" {\n",
+    "replace": "\tif false { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestEveryTurnOnAnUntestedVersionCarriesTheWarning"
+    ]
+  },
+  {
+    "label": "peer's own warning must not be labelled provider text, or MCP drops it",
+    "file": "internal/peer/resultread/locator.go",
+    "find": "\t\tif w.Code == envelope.WarningCodeSeatVersionUntested {\n",
+    "replace": "\t\tif false { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestUntestedVersionWarningReachesMCPText"
+    ]
+  },
+  {
+    "label": "the answer page must show the warning",
+    "file": "cmd/peer/layout.go",
+    "find": "\t\tif w.Code == envelope.WarningCodeSeatVersionUntested || ",
+    "replace": "\t\tif ",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAnswerPageShowsTheUntestedVersionWarning"
+    ]
+  },
+  {
+    "label": "nudge must apply the write-limit rule its ask or hire started under",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tgranted, err := grantWriteLimited(launcher, row.Seat, req, false)\n",
+    "replace": "\tgranted, err := grantWriteLimited(launcher, row.Seat, req, true) // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_fence_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeAppliesTheRuleItsEngagementStartedUnder"
+    ]
+  },
+  {
+    "label": "a nudge may only reuse the gap --unfenced accepted",
+    "file": "internal/peer/engage/nudge.go",
+    "find": " && reflect.DeepEqual(was.Detail, unenforced.Detail) {",
+    "replace": " { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_fence_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeAppliesTheRuleItsEngagementStartedUnder"
+    ]
+  },
+  {
+    "label": "a hire's nudge must use the hire seat table",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\t\t\topts.ResolveLauncher = askseat.ResolveHireLauncher\n",
+    "replace": "\t\t\t_ = 0 // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_fence_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeUsesTheSeatTableOfItsVerb"
+    ]
+  }
+]

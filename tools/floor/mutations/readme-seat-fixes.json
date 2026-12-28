@@ -1,0 +1,580 @@
+[
+  {
+    "label": "macOS kills a copy of an app bundle's inner executable, so the pin must keep the whole bundle.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "if goos != \"darwin\" || filepath.Base(macOSDir) != \"MacOS\"",
+    "replace": "if true || filepath.Base(macOSDir) != \"MacOS\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestPinNativeSeatExecutable_PinsTheWholeMacOSAppBundle"
+    ]
+  },
+  {
+    "label": "an app-shaped directory with no signature must keep the single-file pin instead of copying an arbitrary tree.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "err != nil || !info.Mode().IsRegular() {\n\t\treturn \"\", \"\", false",
+    "replace": "false && info == nil && err == nil {\n\t\treturn \"\", \"\", false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestPinNativeSeatExecutable_UnsignedBundleKeepsTheSingleFilePin"
+    ]
+  },
+  {
+    "label": "a resumed Copilot turn must start from the vendor's config, never from one the seat rewrote.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif err := os.Rename(staged, target); err != nil {",
+    "replace": "\tif err := os.Remove(staged); err != nil { // MUTATION: keep the seat-written config",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestResume_RestoresTheVendorConfigCopilotReplaced"
+    ]
+  },
+  {
+    "label": "a Copilot home with no login config was not prepared by peer and must be refused.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif err != nil || (info.Mode()&os.ModeSymlink == 0 && !info.Mode().IsRegular()) {\n\t\treturn fmt.Errorf(\"copilot: scoped session home has no vendor login config\")",
+    "replace": "\tif false && info == nil && err == nil { // MUTATION: accept a home with no config\n\t\treturn fmt.Errorf(\"copilot: scoped session home has no vendor login config\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestResume_RestoresTheVendorConfigCopilotReplaced"
+    ]
+  },
+  {
+    "label": "the probe cap must admit Copilot's measured --help, or doctor reports a working seat as unknown.",
+    "file": "internal/peer/doctor/probe.go",
+    "find": "const CaptureBytes = 65536",
+    "replace": "const CaptureBytes = 16384",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestProbeAdmitsCopilotsMeasuredHelp"
+    ]
+  },
+  {
+    "label": "doctor must look for Copilot's keychain item from the login home: Copilot's config folder has no keychain, so a signed-in seat reads as signed out.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "append(slices.Clone(scopedEnv), \"HOME=\"+home)",
+    "replace": "slices.Clone(scopedEnv)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectCopilotWithoutStatusVerbRequiresScopedDarwinKeychainItem"
+    ]
+  },
+  {
+    "label": "a plain hire must record the branch it started from, or land has no branch to advance.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\topts.baseBranch = worktree.LocalBranch(ctx, opts.RepoRoot, opts.BaseRef)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_PlainHireLandsOnTheBranchItStartedFrom"
+    ]
+  },
+  {
+    "label": "land must refuse a hire that recorded no base branch instead of picking one.",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\tif !strings.HasPrefix(family.BaseBranch, \"refs/heads/\") {",
+    "replace": "\tif family.BaseBranch == \"\" {\n\t\tfamily.BaseBranch = \"HEAD\"\n\t}\n\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_RowWithoutABaseBranchIsRefused"
+    ]
+  },
+  {
+    "label": "a hire from a tag or commit must not be landed on whatever branch is checked out.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "worktree.LocalBranch(ctx, opts.RepoRoot, opts.BaseRef)",
+    "replace": "worktree.LocalBranch(ctx, opts.RepoRoot, \"HEAD\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_PlainHireNeverMovesAnotherBranch"
+    ]
+  },
+  {
+    "label": "attachments must be named by full path; Gemini resolved a relative one against the project.",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "filepath.Join(scratch, \"attached\", m.Name), m.Size",
+    "replace": "\"attached/\"+m.Name, m.Size",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAttachmentsMintResumeUsesDurableCopies"
+    ]
+  },
+  {
+    "label": "a hire in a repository with no Beads database must say so, not \"exit status 1\".",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "\tif errors.As(err, &ledger) {",
+    "replace": "\tif errors.As(err, &ledger) && false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireLedgerFailureSaysWhatToDo"
+    ]
+  },
+  {
+    "label": "Copilot unpacks itself into each new home before answering, so a two-second check refuses working installs.",
+    "file": "internal/peer/driver/signin.go",
+    "find": "const SignInCheckTimeout = 30 * time.Second",
+    "replace": "const SignInCheckTimeout = 2 * time.Second",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPreflightSignIn_AllowsCopilotToUnpackIntoANewHome"
+    ]
+  },
+  {
+    "label": "a home kept in memory must get the vendor login config back too, not only one reopened from disk.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "return home, d.restoreVendorConfig(home.root)",
+    "replace": "return home, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestInvokeAndResume_RetainTheScopedHome"
+    ]
+  },
+  {
+    "label": "the Fence-time hash covers one file, so an app bundle whose signature does not verify must be refused.",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "if err = verifyAppSignature(filepath.Join(tree.Root, filepath.Base(bundle))); err != nil {",
+    "replace": "if err = error(nil); err != nil {",
+    "goos": [
+      "darwin"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestPinNativeSeatExecutable_PinsTheWholeMacOSAppBundle"
+    ]
+  },
+  {
+    "label": "a CLI that is not installed must not be reported as a sign-in problem.",
+    "file": "internal/peer/driver/signin.go",
+    "find": "case errors.Is(cause, exec.ErrNotFound),",
+    "replace": "case errors.Is(nil, exec.ErrNotFound),",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/signin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSignInCheckFailureNamesMissingAndUnfinishedChecks"
+    ]
+  },
+  {
+    "label": "a sign-in check that ran out of time must say so.",
+    "file": "internal/peer/driver/signin.go",
+    "find": "case errors.Is(checkCtx.Err(), context.DeadlineExceeded):",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/signin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSignInCheckFailureNamesMissingAndUnfinishedChecks"
+    ]
+  },
+  {
+    "label": "a keychain lookup that timed out must not tell the user to log in.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\t\t\tif probeCtx.Err() != nil {\n\t\t\t\t\treturn unfinished(probeCtx.Err(), \"copilot's keychain item",
+    "replace": "\t\t\t\tif false {\n\t\t\t\t\treturn unfinished(probeCtx.Err(), \"copilot's keychain item",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPreflightSignIn_TimedOutKeychainLookupIsNotSignedOut"
+    ]
+  },
+  {
+    "label": "peer reap in a project with no engagements yet has nothing to do.",
+    "file": "internal/peer/reaper/parent.go",
+    "find": "\t\t\treturn &ParentSweepResult{}, nil",
+    "replace": "\t\t\treturn nil, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepParentedHires_NoRegistryYetIsNothingToDo"
+    ]
+  },
+  {
+    "label": "a panel must show the recorded reason for a voice refused before it started.",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\t\tif refused := refusalEnvelope(root, id); refused != nil {",
+    "replace": "\t\tif refused := refusalEnvelope(root, id); false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanelShowsWhyAVoiceWasRefusedBeforeItStarted"
+    ]
+  },
+  {
+    "label": "a Gemini label naming a different version is still a mismatch.",
+    "file": "internal/peer/driver/gemini/model.go",
+    "find": "(!versionSegment.MatchString(l) && l == versionSegment.ReplaceAllString(s, \"$2\"))",
+    "replace": "(versionSegment.ReplaceAllString(l, \"$2\") == versionSegment.ReplaceAllString(s, \"$2\"))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestLabelNamesModel_OnlyAMissingVersionIsForgiven"
+    ]
+  },
+  {
+    "label": "a versionless Gemini label counts only when the stream names the requested model.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\tNormalizeModel(streamInitModel) == NormalizeModel(model) && labelNamesModel",
+    "replace": "\t\tlabelNamesModel",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvoke_VersionlessLabelNeedsTheStreamToNameTheModel"
+    ]
+  },
+  {
+    "label": "a Linux Copilot hire needs a writable git admin directory or every shell command is refused.",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "\t\tif admin != nil {",
+    "replace": "\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestBuildHireSpawn_LinuxGivesTheSeatACopyOfTheGitAdminDir"
+    ]
+  },
+  {
+    "label": "the seat gets a copy of the git admin directory, never the real one.",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "\treturn []string{\"--bind\", dst, admin}, nil",
+    "replace": "\treturn []string{\"--bind\", admin, admin}, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestBuildHireSpawn_LinuxGivesTheSeatACopyOfTheGitAdminDir"
+    ]
+  },
+  {
+    "label": "a missing Copilot CLI is named before its write limit is judged.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif _, err := d.resolveBinary(); errors.Is(err, exec.ErrNotFound) {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCheckInstalled_OnlyAMissingCLI"
+    ]
+  },
+  {
+    "label": "a missing agy is named before its write limit is judged.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "err == nil && !bin.resolved() {\n\t\treturn driver.SeatMissing",
+    "replace": "err != nil && !bin.resolved() {\n\t\treturn driver.SeatMissing",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCheckInstalled_OnlyAMissingAgy"
+    ]
+  },
+  {
+    "label": "peer result --json gives the reason a voice was refused before it started.",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\t\t\t\treturn resultJSON(stdout, stderr, id, row, refused,",
+    "replace": "\t\t\t\trefused.Error = nil\n\t\t\t\treturn resultJSON(stdout, stderr, id, row, refused,",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanelShowsWhyAVoiceWasRefusedBeforeItStarted"
+    ]
+  },
+  {
+    "label": "an ask or hire with no CLI installed is refused as unavailable, not as unfenced.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif missing := driver.CheckInstalled(launcher); missing != nil {\n\t\treturn granted, missing",
+    "replace": "\tif missing := driver.CheckInstalled(launcher); false {\n\t\treturn granted, missing",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestMissingCLIIsRefusedBeforeItsWriteLimit"
+    ]
+  },
+  {
+    "label": "a follow-up with no CLI installed says so, not that the fence is misconfigured.",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tcase errors.As(err, &missing):",
+    "replace": "\tcase errors.As(err, &missing) && false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestMissingCLIIsRefusedBeforeItsWriteLimit"
+    ]
+  },
+  {
+    "label": "a Copilot hire on macOS must not write the worktree's git admin directory.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "admin != \"\" && d.cfg.Platform == \"darwin\" {",
+    "replace": "false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestHireSandboxPolicy_MacOSKeepsTheGitAdminDirReadOnly"
+    ]
+  },
+  {
+    "label": "the owner marker must sit beside a copied app, because macOS rejects an app with an unsealed file at its root.",
+    "file": "internal/agyfreeze/freeze_tree.go",
+    "find": "filepath.Join(root, ownerPIDFile), []byte(fmt.Sprintf",
+    "replace": "filepath.Join(root, subdir, ownerPIDFile), []byte(fmt.Sprintf",
+    "goos": [
+      "darwin"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestPinNativeSeatExecutable_PinsTheWholeMacOSAppBundle"
+    ]
+  },
+  {
+    "label": "every turn must drop the 320 MB copy Copilot unpacks into its home.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tdefer d.dropUnpackedCLI(home)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTurnDropsTheCLICopilotUnpackedIntoItsHome"
+    ]
+  },
+  {
+    "label": "a refused follow-up must drop the copy its sign-in check unpacked.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tif refused != nil {\n\t\t\td.dropUnpackedCLI(home)",
+    "replace": "\t\tif false {\n\t\t\td.dropUnpackedCLI(home)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTurnDropsTheCLICopilotUnpackedIntoItsHome"
+    ]
+  },
+  {
+    "label": "a link a hire plants in its home must not move the delete outside that home.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "root.RemoveAll(dir)",
+    "replace": "os.RemoveAll(filepath.Join(home.root, dir))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestDroppingTheUnpackedCLINeverFollowsALinkOutOfTheHome"
+    ]
+  },
+  {
+    "label": "Linux asks must read enforced on the pinned version.",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif !d.cfg.WorkspaceWrite && measured && proven {\n",
+    "replace": "\tif !d.cfg.WorkspaceWrite && measured && d.cfg.Platform != \"linux\" && proven {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestFence_EachPlatformsAskIsEnforcedOnItsOwnEvidence"
+    ]
+  },
+  {
+    "label": "the hire advisory must name every command the shell rules allow.",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "touch, chmod and printf, plus",
+    "replace": "touch and chmod, plus",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestHireAdvisoryNamesEveryCommandTheShellRulesAllow"
+    ]
+  },
+  {
+    "label": "a landed hire must leave the needs-you list.",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\tlandMarkSeen(opts.RegistryRoot, family, voices, lo.now())\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_HappyPaths"
+    ]
+  },
+  {
+    "label": "peer's own refusal must not read as provider text.",
+    "file": "internal/peer/resultread/locator.go",
+    "find": "env.Status == envelope.StatusRefused && env.Error.Code != refusal.CodeProviderRefused",
+    "replace": "refusal.CodeProviderRefused == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/refusal_label_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestWarningsNameWhoRefused"
+    ]
+  },
+  {
+    "label": "a metadata-only receipt must drop peer's refusal text as it drops provider text.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": " && !strings.HasPrefix(warning, resultread.PeerRefusalPrefix)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultjson/resultjson_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultjson.TestSafeMetadataProjectsOnlySafeResponseAndDiagnostics"
+    ]
+  },
+  {
+    "label": "the Codex skill must tell the host to attach the files a question names.",
+    "file": "integrations/codex/marketplace/peer/skills/peer/SKILL.md",
+    "find": "pass each with its own `--attach`",
+    "replace": "name each one",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/recovery_guidance_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHostTextNamesOnlyRealVerbsAndTheWholeRoster"
+    ]
+  },
+  {
+    "label": "Claude Code's /peer:ask must say how to ask a panel.",
+    "file": "plugin/payload/commands/ask.md",
+    "find": "Several seats joined by commas with no spaces",
+    "replace": "Several seats",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/recovery_guidance_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHostTextNamesOnlyRealVerbsAndTheWholeRoster"
+    ]
+  },
+  {
+    "label": "The Codex skill must say how to ask several seats.",
+    "file": "integrations/codex/marketplace/peer/skills/peer/SKILL.md",
+    "find": "join the seats with commas and no\nspaces",
+    "replace": "ask each in turn",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/recovery_guidance_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHostTextNamesOnlyRealVerbsAndTheWholeRoster"
+    ]
+  },
+  {
+    "label": "/peer:ask must offer a rerun outside the sandbox, not perform one.",
+    "file": "plugin/payload/commands/ask.md",
+    "find": "offer to run the same command once outside the\nBash sandbox",
+    "replace": "run the same command again outside the\nBash sandbox",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/recovery_guidance_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHostTextNamesOnlyRealVerbsAndTheWholeRoster"
+    ]
+  },
+  {
+    "label": "a seat must be told to read the attached copy, not the original path.",
+    "file": "internal/peer/engage/attachments.go",
+    "find": " If the request names one of them by another path, read the copy here instead:",
+    "replace": ":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAttachmentsMintResumeUsesDurableCopies"
+    ]
+  },
+  {
+    "label": "Claude's Linux text must name the Linux measurement.",
+    "file": "internal/peer/driver/claude/ceiling_text.go",
+    "find": "if platform == \"linux\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeHowOnLinuxNamesBothMeasurements"
+    ]
+  }
+]

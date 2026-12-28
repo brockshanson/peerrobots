@@ -1,0 +1,293 @@
+[
+  {
+    "label": "a limit nothing enforces refuses the role",
+    "file": "internal/peer/role/check.go",
+    "find": "case !known || !bound.Held:",
+    "replace": "case !known: // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestCheckRefusesEachLimitThatIsPassedOrNotHeld"
+    ]
+  },
+  {
+    "label": "a seat that can go past a limit refuses the role",
+    "file": "internal/peer/role/check.go",
+    "find": "case rank(name, bound.Word) < 0 || over(name, bound.Word, limit):",
+    "replace": "case rank(name, bound.Word) < 0: // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestCheckRefusesEachLimitThatIsPassedOrNotHeld"
+    ]
+  },
+  {
+    "label": "a role cannot allow more than the policy",
+    "file": "internal/peer/role/check.go",
+    "find": "if policy[name] != \"\" && over(name, r.Limits[name], policy[name]) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestCheckOrderPolicyThenReachThenNeeds"
+    ]
+  },
+  {
+    "label": "a role whose needs are unmet is refused",
+    "file": "internal/peer/role/check.go",
+    "find": "if !reach.meets(need) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestCheckOrderPolicyThenReachThenNeeds"
+    ]
+  },
+  {
+    "label": "a role file states every limit",
+    "file": "internal/peer/role/role.go",
+    "find": "\tif len(missing) > 0 {",
+    "replace": "\tif false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestParseRefusesAnythingItDoesNotKnow"
+    ]
+  },
+  {
+    "label": "a refused role leaves no record of an ask",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t\tif opts.rules, err = checkAskLaunch(opts, launcher); err != nil {",
+    "replace": "\t\tif false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskRoleRefusalLeavesNothing"
+    ]
+  },
+  {
+    "label": "the policy covers an ask that names no role",
+    "file": "internal/peer/engage/role.go",
+    "find": "func (r launchRules) empty() bool { return r.role == nil && r.policy == nil }",
+    "replace": "func (r launchRules) empty() bool { return r.role == nil } // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPolicyCoversAskWithNoRole"
+    ]
+  },
+  {
+    "label": "a changed role record is refused on a nudge",
+    "file": "internal/peer/engage/role.go",
+    "find": "if r.Name != row.Role.Name || r.SHA256 != row.Role.SHA256 {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeRefusesARecordedRoleThatWasChanged"
+    ]
+  },
+  {
+    "label": "a nudge meets today's policy",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if err := rules.check(row.Verb, launcher, row.FenceRequest, turnFence); err != nil {",
+    "replace": "if err := error(nil); err != nil { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeUsesTheRecordedRoleAndTodaysPolicy"
+    ]
+  },
+  {
+    "label": "a refused role starts nothing from the command line",
+    "file": "internal/peer/engage/role.go",
+    "find": "r.reach(verb, launcher, request, granted)); refusal != nil {",
+    "replace": "r.reach(verb, launcher, request, granted)); refusal != nil && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRoleRefusalsLeaveNoState"
+    ]
+  },
+  {
+    "label": "Codex reports that a read-only launch writes nothing",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "LaunchReach{WritesWorkdir: d.cfg.WorkspaceWrite,",
+    "replace": "LaunchReach{WritesWorkdir: true, /* MUTATION */",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/reach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestLaunchReachMatchesTheSandboxFlag"
+    ]
+  },
+  {
+    "label": "a built-in role states a limit that a policy can refuse",
+    "file": "internal/peer/role/builtin/critic.md",
+    "find": "  write: scratch",
+    "replace": "  read: anything\n  write: scratch",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go",
+      "cmd/peer/role_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestBuiltInRolesLeaveReadAndSecretsToThePolicy",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestBuiltInRolesRunUnderEveryPolicyWeRecommend"
+    ]
+  },
+  {
+    "label": "a background ask skips the second check of its limits",
+    "file": "internal/peer/engage/ask.go",
+    "find": "if granted, err := recheckLaunch(budgetEnv(opts), row, launcher, \"\"); err != nil {",
+    "replace": "if granted, err := recheckLaunch(budgetEnv(opts), row, launcher, \"\"); false && err != nil { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABackgroundWorkerChecksTheLimitsAgain"
+    ]
+  },
+  {
+    "label": "a background hire skips the second check of its limits",
+    "file": "internal/peer/engage/hire.go",
+    "find": "if _, refused := recheckLaunch(opts.Getenv, row, launcher, opts.RepoRoot); refused != nil {",
+    "replace": "if _, refused := recheckLaunch(opts.Getenv, row, launcher, opts.RepoRoot); refused != nil && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABackgroundWorkerChecksTheLimitsAgain"
+    ]
+  },
+  {
+    "label": "a background worker forgets the role its job was accepted with",
+    "file": "internal/peer/engage/role.go",
+    "find": "rules, err := loadLaunchRules(getenv, recorded)",
+    "replace": "recorded = nil // MUTATION\n\trules, err := loadLaunchRules(getenv, recorded)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABackgroundWorkerChecksTheLimitsAgain"
+    ]
+  },
+  {
+    "label": "a program a Linux job leaves running outlives it",
+    "file": "internal/peer/driver/outerfence/linuxview.go",
+    "find": "\"--unshare-pid\", \"--die-with-parent\")",
+    "replace": "\"--die-with-parent\") // MUTATION",
+    "runner": "go",
+    "goos": "linux",
+    "specs": [
+      "internal/peer/driver/gemini/linuxview_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAProgramAJobLeavesRunningEndsWithTheLinuxView"
+    ]
+  },
+  {
+    "label": "a worker's record shows a read limit added since its start",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tcurrent.ReadLimit, current.SecretsLimit = row.ReadLimit, row.SecretsLimit\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABackgroundWorkerFollowsAPolicyTightenedSinceItsStart"
+    ]
+  },
+  {
+    "label": "a background hire that was refused says why",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tv, err = refuseHireVoice(ctx, opts, events, prep, refusalCode(refused), refused)\n",
+    "replace": "\t\treturn nil, refused // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go",
+      "cmd/peer/role_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABackgroundWorkerFollowsAPolicyTightenedSinceItsStart",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAHireRefusedInTheBackgroundShowsWhy"
+    ]
+  },
+  {
+    "label": "a role that can send files out may leave its read limit out",
+    "file": "internal/peer/role/role.go",
+    "find": "len(out) > 0 && (r.SearchesWeb()",
+    "replace": "false && (r.SearchesWeb()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestParseRefusesAnythingItDoesNotKnow"
+    ]
+  },
+  {
+    "label": "a refused search does not say what to change",
+    "file": "internal/peer/role/check.go",
+    "find": "\t\t\t\tif name == \"web\" {",
+    "replace": "\t\t\t\tif false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestBuiltInRolesRunUnderEveryPolicyWeRecommend"
+    ]
+  },
+  {
+    "label": "role check hides a limit the role leaves out",
+    "file": "cmd/peer/role_cmd.go",
+    "find": "\t\trows = append(rows, labelled{label: \"left out\", text: left})\n",
+    "replace": "\t\t_ = left // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestALimitLeftOutIsShownWithItsSource"
+    ]
+  },
+  {
+    "label": "role show hides a limit the role leaves out",
+    "file": "cmd/peer/role_cmd.go",
+    "find": "} else if left := leftOutText(r.LeftOut(policy)); left != \"\" {",
+    "replace": "} else if left := leftOutText(r.LeftOut(policy)); left == \"MUTATION\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestALimitLeftOutIsShownWithItsSource"
+    ]
+  }
+]

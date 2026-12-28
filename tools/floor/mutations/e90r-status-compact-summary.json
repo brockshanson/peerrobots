@@ -1,0 +1,28 @@
+[
+  {
+    "label": "status summary must retain the supported next action instead of replacing it with an invented blank",
+    "file": "internal/peer/status/format.go",
+    "find": "\tfields = append(fields, \"next_action=\"+dash(s.Recommendation))\n",
+    "replace": "\tfields = append(fields, \"next_action=—\") // MUTATION: discard the supported action\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/e90r_summary_line_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestE90RSummaryLineAndSingleLeaseExpiry"
+    ]
+  },
+  {
+    "label": "peer status must forward --verbose to the detail formatter",
+    "file": "cmd/peer/status_cmd.go",
+    "find": "\t\tfmt.Fprint(stdout, status.FormatDetail(report, true))\n",
+    "replace": "\t\tfmt.Fprint(stdout, status.FormatDetail(report, false)) // MUTATION: ignore --verbose\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/status_verbose_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestStatusVerboseRestoresDetailPlumbing"
+    ]
+  }
+]

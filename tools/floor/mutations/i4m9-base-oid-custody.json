@@ -1,0 +1,109 @@
+[
+  {
+    "label": "prepareHireVoice must reject a symbolic base before it creates a worktree or row",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif !fullCommitOID.MatchString(opts.BaseRef) {\n\t\treturn nil, nil, fmt.Errorf(\"engage: hire: base ref must be a full immutable commit OID\")\n\t}\n\tengagementID, err := hireVoiceID(opts)\n",
+    "replace": "\tif false && !fullCommitOID.MatchString(opts.BaseRef) { // MUTATION: accept a symbolic base\n\t\treturn nil, nil, fmt.Errorf(\"engage: hire: base ref must be a full immutable commit OID\")\n\t}\n\tengagementID, err := hireVoiceID(opts)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_detach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPrepareHireVoiceRejectsSymbolicBaseRefBeforeWorktree"
+    ]
+  },
+  {
+    "label": "ResumeHire must reject a symbolic persisted base_commit before it can invoke the provider",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tif !fullCommitOID.MatchString(row.BaseCommit) {\n\t\t\treturn nil, fmt.Errorf(\"engage: resumable hire row %s has invalid base_commit\", engagementID)\n\t\t}\n\t\topts.BaseRef = row.BaseCommit\n",
+    "replace": "\t\tif false && !fullCommitOID.MatchString(row.BaseCommit) { // MUTATION: accept an invalid recorded base\n\t\t\treturn nil, fmt.Errorf(\"engage: resumable hire row %s has invalid base_commit\", engagementID)\n\t\t}\n\t\topts.BaseRef = row.BaseCommit\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_detach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResumeHire_RejectsSymbolicRecordedBaseCommit"
+    ]
+  },
+  {
+    "label": "legacy MCP rows without a row base_commit must preserve the recovered execution base",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t} else if !fullCommitOID.MatchString(opts.BaseRef) {\n\t\t// Only rows minted before base_commit custody lack a mint-time SHA.\n",
+    "replace": "\t} else { // MUTATION: discard a recovered immutable execution base\n\t\t// Only rows minted before base_commit custody lack a mint-time SHA.\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResumeHire_MCPRecoveryRetainsExecutionBaseWhenLegacyRowLacksBaseCommit"
+    ]
+  },
+  {
+    "label": "a planned voice row must retain the immutable execution base in row base_commit",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tBaseCommit:      opts.BaseRef,\n\t\tBaseBranch:      opts.baseBranch,\n\t\tBeadID:          &beadIDCopy,\n",
+    "replace": "\t\tBaseCommit:      \"\", // MUTATION: lose row base custody\n\t\tBaseBranch:      opts.baseBranch,\n\t\tBeadID:          &beadIDCopy,\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPlannedHireParentRefusalRecordsTheEventWithoutClaimingFenceRefusal"
+    ]
+  },
+  {
+    "label": "an MCP row base_commit, when present, must agree with its immutable admission execution base",
+    "file": "internal/peer/registry/storage.go",
+    "find": "\tif row.BaseCommit != \"\" && row.BaseCommit != a.Execution.BaseCommit {\n\t\treturn ErrStorageInvalid\n\t}\n",
+    "replace": "\tif false && row.BaseCommit != \"\" && row.BaseCommit != a.Execution.BaseCommit { // MUTATION: accept divergent custody\n\t\treturn ErrStorageInvalid\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/admission_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestM6AdmissionFamilyFullBinding"
+    ]
+  },
+  {
+    "label": "a legacy non-MCP resume must resolve the lane, not RepoRoot, HEAD as its immutable base",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tbase, err := worktree.ResolveRef(ctx, workdir, \"HEAD\")\n",
+    "replace": "\t\tbase, err := worktree.ResolveRef(ctx, opts.RepoRoot, \"HEAD\") // MUTATION: resolve RepoRoot after it advanced past the lane base\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_detach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestResumeHire_LegacyRowWithoutBaseCommitStillResumes"
+    ]
+  },
+  {
+    "label": "invokeHireVoice must reject a symbolic base before any invoke sink can start",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif !fullCommitOID.MatchString(opts.BaseRef) {\n\t\treturn nil, fmt.Errorf(\"engage: hire: invoke voice requires a full immutable base commit OID\")\n\t}\n\trow := prep.row\n",
+    "replace": "\tif false && !fullCommitOID.MatchString(opts.BaseRef) { // MUTATION: symbolic bases reach the invoke sink\n\t\treturn nil, fmt.Errorf(\"engage: hire: invoke voice requires a full immutable base commit OID\")\n\t}\n\trow := prep.row\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_detach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestInvokeHireVoice_RejectsSymbolicBaseRefBeforeProvider"
+    ]
+  },
+  {
+    "label": "harvest must use a non-MCP family's recorded base_commit rather than RepoRoot's later HEAD",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\tif family.BaseCommit != \"\" {\n\t\t// Mint records the immutable base for every hire family. Harvest must\n\t\t// keep that comparison epoch even when RepoRoot has advanced since the\n\t\t// worktree was made.\n\t\tbase, err := gitCommitOID(ctx, repoRoot, family.BaseCommit)\n\t\treturn harvestBaseResult{Ref: ref, OID: base, Source: \"recorded\", RepoRoot: repoRoot, Err: err}\n\t}\n",
+    "replace": "\tif false && family.BaseCommit != \"\" { // MUTATION: discard non-MCP base custody during harvest\n\t\t// Mint records the immutable base for every hire family. Harvest must\n\t\t// keep that comparison epoch even when RepoRoot has advanced since the\n\t\t// worktree was made.\n\t\tbase, err := gitCommitOID(ctx, repoRoot, family.BaseCommit)\n\t\treturn harvestBaseResult{Ref: ref, OID: base, Source: \"recorded\", RepoRoot: repoRoot, Err: err}\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/i4m9_real_capture_path_test.go",
+      "cmd/peer/hire_harvest_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHire_DefaultBaseRefRetainsCapturedDiffShape",
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestRedispatchParentHireRetainsOriginalBaseCommitAndDiffShape",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunHireHarvest_JSONOutputUsesSnakeCaseKeys"
+    ]
+  }
+]

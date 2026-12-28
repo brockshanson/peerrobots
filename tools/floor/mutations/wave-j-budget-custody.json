@@ -1,0 +1,15 @@
+[
+  {
+    "label": "H1 unknown MCP envelope cannot be silently skipped",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "\t\t\tif err != nil {\n\t\t\t\treturn nil, nil, safeError(err)\n\t\t\t}\n\t\t\toriginal, hasOriginal := registry.MCPAdmissionOf(row)",
+    "replace": "\t\t\tif err != nil { continue }\n\t\t\toriginal, hasOriginal := registry.MCPAdmissionOf(row)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/plan_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestPlanStoreAtomicDenialUncertaintyAndUnknownRows"
+    ]
+  }
+]

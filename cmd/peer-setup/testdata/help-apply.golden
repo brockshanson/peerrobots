@@ -1,0 +1,19 @@
+usage: peer-setup apply --plan <path> [--receipt <path>] [--allow-drift]
+                        [--payload <dir>] [--codex-tree <dir>] [--json]
+
+Execute exactly a frozen plan artifact. Changes this machine and writes
+a receipt, including when an attempted apply fails or refuses.
+
+  --plan <path>       the frozen plan to execute (required); refused if it is
+                      a link, or another user owns it or can change it
+  --receipt <path>    receipt destination
+                      (default: ~/.peerrobots/setup-receipt.json)
+  --allow-drift       allow detection to differ from the frozen plan
+  --payload <dir>     host-neutral plugin payload; overrides
+                      $PEER_PLUGIN_PAYLOAD, an enclosing checkout's
+                      plugin/payload, then the embedded copy
+  --codex-tree <dir>  Codex marketplace tree; overrides $PEER_CODEX_TREE,
+                      integrations/codex, then the embedded copy
+  --json              machine-readable receipt
+
+A flag or environment override naming a missing directory is an error.

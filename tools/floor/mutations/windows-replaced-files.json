@@ -1,0 +1,108 @@
+[
+  {
+    "label": "on Windows a job record cannot be read while peer replaces it",
+    "file": "internal/peer/registry/registry.go",
+    "find": "data, err := fsutil.ReadFile(rowPath(root, engagementID))",
+    "replace": "data, err := os.ReadFile(rowPath(root, engagementID)) // MUTATION: a plain read",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/registry/load_replaced_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestLoadReadsARowThatIsBeingReplaced"
+    ]
+  },
+  {
+    "label": "on Windows peer's file reader opens files without sharing them with a replacement",
+    "file": "internal/peer/fsutil/read.go",
+    "find": "import \"io\"\n\nfunc ReadFile(path string) ([]byte, error) {\n\tf, err := OpenShared(path)",
+    "replace": "import (\n\t\"io\"\n\t\"os\"\n)\n\nfunc ReadFile(path string) ([]byte, error) {\n\tf, err := os.Open(path) // MUTATION: a plain open",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/fsutil/read_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fsutil.TestReadFileOpensAFileThatIsBeingReplaced"
+    ]
+  },
+  {
+    "label": "on Windows a short name in a deep folder is taken for a short path",
+    "file": "internal/peer/fsutil/longpath_windows.go",
+    "find": "if err != nil || len(abs) < 248 {",
+    "replace": "if err != nil || len(path) < 248 { // MUTATION: the relative length",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/fsutil/read_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fsutil.TestReadFileTakesAShortNameInADeepFolder"
+    ]
+  },
+  {
+    "label": "on Windows the ask budget cannot be replaced while another ask reads it",
+    "file": "internal/peer/askbudget/lock_windows.go",
+    "find": "e != nil && try < replaceTries",
+    "replace": "e != nil && try < 0 /* MUTATION: no second way when a reader holds the file */",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/askbudget/replace_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestTheBudgetIsReplacedWhileAnotherAskReadsIt"
+    ]
+  },
+  {
+    "label": "on Windows an ask still tries to take a place in the budget after its deadline",
+    "file": "internal/peer/askbudget/lock_windows.go",
+    "find": "\t\tif late := check(ctx); late != nil {",
+    "replace": "\t\tif late := check(ctx); late != nil && try < 0 { // MUTATION: the deadline is ignored",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/askbudget/replace_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestABudgetThatAnotherProgramHoldsIsNotReplacedPastTheDeadline"
+    ]
+  },
+  {
+    "label": "a budget lookup gives up when another ask replaces the file under it",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "const snapshotReads = 5",
+    "replace": "const snapshotReads = 1 // MUTATION: one read",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestALookupReadsAgainWhenTheFileChangesUnderIt"
+    ]
+  },
+  {
+    "label": "a budget lookup takes a damaged file for an empty one",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "\t\tif reads == snapshotReads || ctx.Err() != nil {\n\t\t\treturn nil, err",
+    "replace": "\t\tif reads == snapshotReads || ctx.Err() != nil { // MUTATION: a damaged file counts as empty\n\t\t\treturn nil, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestALookupReadsAgainWhenTheFileChangesUnderIt"
+    ]
+  }
+]

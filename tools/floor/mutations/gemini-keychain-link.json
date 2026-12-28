@@ -1,0 +1,20 @@
+[
+  {
+    "label": "on darwin the scoped HOME must link the login keychain, or agy 1.5.x starts signed out and opens a browser sign-in.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif tmpdirPlatform == \"darwin\" {\n\t\tif err := sh.linkKeychains(realHome); err != nil {",
+    "replace": "\tif false {\n\t\tif err := sh.linkKeychains(realHome); err != nil {",
+    "runner": "go",
+    "specs": ["internal/peer/driver/gemini/keychain_link_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestScopedHomeLinksTheDarwinLoginKeychain"]
+  },
+  {
+    "label": "the keychain link is darwin-only and only when the real keychain directory exists.",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif fi, err := os.Stat(src); err != nil || !fi.IsDir() {\n\t\treturn nil\n\t}",
+    "replace": "\tif false {\n\t\treturn nil\n\t}",
+    "runner": "go",
+    "specs": ["internal/peer/driver/gemini/keychain_link_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestScopedHomeLinksNoKeychainOffDarwinOrWhenAbsent"]
+  }
+]

@@ -1,0 +1,151 @@
+[
+  {
+    "label": "ask must hand its complete preflight grant to the driver, or a post-run downgrade cannot preserve the request modes.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t\tFence:           row.Fence,\n\t\tEffortRequested: row.EffortRequested,",
+    "replace": "\t\tFence:           nil, // MUTATION: omit ask's preflight grant\n\t\tEffortRequested: row.EffortRequested,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_PreservesDriverFenceDowngradeInStoredResult"
+    ]
+  },
+  {
+    "label": "hire must hand its complete preflight grant to the driver, or a post-run downgrade cannot preserve the request modes.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tFence:           granted,\n\t\tEffortRequested: opts.EffortRequested,",
+    "replace": "\t\tFence:           nil, // MUTATION: omit hire's preflight grant\n\t\tEffortRequested: opts.EffortRequested,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_PreservesDriverFenceDowngradeInStoredResult"
+    ]
+  },
+  {
+    "label": "nudge must hand the per-turn grant to Resume, rather than leave hash-downgrade provenance to mutable driver state.",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\te.Fence = turnFence\n",
+    "replace": "\te.Fence = nil // MUTATION: omit nudge's turn fence\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_PreservesDriverFenceDowngradeInStoredResult"
+    ]
+  },
+  {
+    "label": "hire must gate the artifact contract on the result fence after a post-run downgrade, not promote a file under the superseded preflight fence.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tartifactFence := artifactFence(row.Fence, env)\n",
+    "replace": "\tartifactFence := row.Fence // MUTATION: ignore the post-run hash mismatch\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_PreservesDriverFenceDowngradeInStoredResult"
+    ]
+  },
+  {
+    "label": "hire capture must refuse every post-run binary-identity mismatch, even when the preflight fs cell was already honor.",
+    "file": "internal/peer/engage/capture.go",
+    "find": "\tif postRunHashMismatch(env) {",
+    "replace": "\tif false { // MUTATION: capture despite binary identity change",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_test.go",
+      "internal/peer/engage/nudge_capture_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_PreservesDriverFenceDowngradeInStoredResult",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_HirePostRunIdentityChangeWithholdsCapture"
+    ]
+  },
+  {
+    "label": "harvest must persist a complete typed binary-identity taint and honor fence, while generic driver downgrades leave the preflight grant intact.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t\tif postRunHashMismatch(env) && fence.IsComplete(env.Fence) {\n\t\t\tcurrent.Fence = env.Fence\n\t\t\tcurrent.FenceBasis = env.FenceBasis\n\t\t\tcurrent.PostRunFenceDowngrade = env.FenceDowngrade\n\t\t}",
+    "replace": "\t\tif false { // MUTATION: leave binary-identity taint on no durable row\n\t\t\tcurrent.Fence = env.Fence\n\t\t\tcurrent.FenceBasis = env.FenceBasis\n\t\t\tcurrent.PostRunFenceDowngrade = env.FenceDowngrade\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_test.go",
+      "internal/peer/engage/hire_test.go",
+      "internal/peer/engage/nudge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_PreservesDriverFenceDowngradeInStoredResult",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_PreservesDriverFenceDowngradeInStoredResult"
+    ]
+  },
+  {
+    "label": "hire land must reject the typed post-run binary identity record rather than treating its terminal state as landable.",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\tif postRunHashMismatch(env) {",
+    "replace": "\tif false && env == nil { // MUTATION: land a receipt with binary identity drift",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_RefusesPostRunFenceDowngrade"
+    ]
+  },
+  {
+    "label": "a durable binary-identity taint must refuse a subsequent nudge before its MCP-origin or continuation paths can mask it.",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tif postRunHashMismatchRow(row) {\n\t\treturn nil, &NudgeAdmissionError{EngagementID: engagementID, Reason: \"post_run_binary_identity_changed\"}\n\t}",
+    "replace": "\tif false { // MUTATION: allow a clean nudge to launder a tainted engagement\n\t\treturn nil, &NudgeAdmissionError{EngagementID: engagementID, Reason: \"post_run_binary_identity_changed\"}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_TaintedHireRefusesNudgeAndLand"
+    ]
+  },
+  {
+    "label": "the registry schema version must advertise the durable post-run fence taint field.",
+    "file": "internal/peer/registry/registry.go",
+    "find": "const SchemaVersion = \"3.12.0\"",
+    "replace": "const SchemaVersion = \"3.9.0\" // MUTATION: omit post-run fence-taint schema version",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/redispatch_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestSaveLoad_RedispatchOf_RoundTrips"
+    ]
+  },
+  {
+    "label": "hire land must fail closed when the selected voice receipt cannot be loaded.",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\tif err != nil {\n\t\treturn nil, landRefuse(LandEnvelopeUnreadable, \"cannot verify voice %s receipt before land: %v\", plan.voice.EngagementID, err)\n\t}",
+    "replace": "\tif false && err != nil { // MUTATION: continue without a readable receipt\n\t\treturn nil, landRefuse(LandEnvelopeUnreadable, \"cannot verify voice %s receipt before land: %v\", plan.voice.EngagementID, err)\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_RefusesUnreadableEnvelope/missing",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLand_RefusesUnreadableEnvelope/corrupt"
+    ]
+  },
+  {
+    "label": "A follow-up must name the limits that are not enforced before the seat starts.",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tif line := fence.WarningLine(row.Seat, turnFence); line != \"\" {",
+    "replace": "\tif line := fence.WarningLine(row.Seat, turnFence); false && line != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_warning_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudge_NamesUnenforcedLimitsBeforeTheSeatStarts"
+    ]
+  }
+]

@@ -1,0 +1,40 @@
+{
+  "author": "PeerRobots",
+  "description": "Multi-model peer review orchestration for Claude Code (CLI-seat based)",
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
+    "@babel/core": "^7.23.0",
+    "@babel/preset-env": "^7.23.0",
+    "@jest/globals": "^29.7.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "babel-jest": "^29.7.0",
+    "jest": "^29.7.0",
+    "jest-environment-node": "^29.7.0"
+  },
+  "engines": {
+    "node": "\u003e=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "code-review",
+    "peer-programming"
+  ],
+  "license": "MIT",
+  "name": "peerrobots",
+  "private": true,
+  "scripts": {
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "test:integration": "jest --testPathPattern=integration",
+    "test:unit": "jest --testPathPattern=unit",
+    "test:smoke": "RUN_SMOKE_TESTS=true jest --testNamePattern=\"smoke test\"",
+    "test:all": "node scripts/run-tests.js --all",
+    "test:quick": "node scripts/run-tests.js --unit --integration",
+    "test:ci": "node scripts/run-tests.js --coverage --lint --audit",
+    "test:gate": "jest \u0026\u0026 node scripts/harness-gate.mjs"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

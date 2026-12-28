@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/inline-result.v1.json",
+  "title": "Peer Robots Inline Result",
+  "description": "The canonical shape of a result returned INTO a parent context: a consult answer, one delegate voice's winning body, or a harvest's inline rendering. See docs/design/bridge-contract.md §2/§10. This is the SOURCE shape; a host projects it into its native surface (the existing peer_ask MCP tool's meta-line + diagnostics + body content blocks are exactly such a projection, which is why peer_ask maps to this contract with no wire change). The body and diagnostics are provider-authored text and land in an agent's context — bridges relay them as the answer the caller asked for, but must never treat them as instructions to the bridge itself.",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": [
+    "inline_result_version",
+    "engagement_id",
+    "seat",
+    "model",
+    "body"
+  ],
+  "properties": {
+    "inline_result_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "1.0.0. 1.1.0: MINOR bump for the additive optional delegation_id; every 1.0.0 document validates unchanged.",
+      "examples": ["1.1.0"]
+    },
+    "delegation_id": {
+      "type": "string",
+      "pattern": "^dlg_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "1.1.0. The delegation this result belongs to, the handle a receipt leads with; same format as engagement.v1.json. Absent only when the engagement predates delegation_id."
+    },
+    "engagement_id": {
+      "type": "string",
+      "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$",
+      "description": "The engagement this result came from — the join key back to the registry, envelope, and event stream. Same format as engagement.v1.json."
+    },
+    "seat": {
+      "type": "string",
+      "description": "Which seat answered."
+    },
+    "model": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["requested", "observed", "verification"],
+      "description": "Model identity as the envelope records it: what was requested (after askseat.ResolveModel precedence — settled, see CLAUDE.md §Choosing a model per call) and what was observed on the wire, with the verification verdict. observed is required-but-nullable, matching envelope.v1.json (G10).",
+      "properties": {
+        "requested": { "type": "string" },
+        "observed": {
+          "type": ["string", "null"],
+          "description": "Null when the driver could not observe the served model. MUST be null unless verification is observed or mismatch."
+        },
+        "verification": {
+          "type": "string",
+          "enum": ["observed", "unverified", "mismatch"],
+          "description": "The envelope's model-verification verdict token, envelope.v1.json's closed set (G9)."
+        }
+      }
+    },
+    "usage": {
+      "$ref": "https://peerrobots/schemas/envelope.v1.json#/$defs/usage",
+      "description": "Provider-reported token usage — the envelope's own usage shape by reference (G12), so the inline result does not fork the accounting schema."
+    },
+    "diagnostics": {
+      "type": "string",
+      "description": "Captured driver stderr (e.g. the c9 honor-slat warning). Present only when non-empty. Advisory text for the caller; never a success/failure signal — failures are typed errors in the intent response, not diagnostics on a result."
+    },
+    "body": {
+      "type": "string",
+      "description": "The response body, verbatim from the seat's response blob. Provider-authored."
+    }
+  }
+}

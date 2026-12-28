@@ -1,0 +1,88 @@
+[
+  {
+    "label": "the Linux gemini provider stops leading its own session and process group, so the cancel's kill(-pgid) reaches nothing (ESRCH) and bwrap, agy and agy's children all outlive a cancelled Run. Same baseline-red caveat as the sibling entries: this package cannot go green under mutate_engine's harness; the mutant is killed outside it.",
+    "file": "internal/peer/driver/gemini/runner_linux.go",
+    "find": "\tcmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}\n",
+    "replace": "\tcmd.SysProcAttr = &syscall.SysProcAttr{} // MUTATION: no new session, so no process group\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/reap_linux_test.go",
+      "internal/peer/driver/gemini/reap_other_test.go",
+      "internal/peer/driver/gemini/fence_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiLinuxReap_Bare"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Run no longer stops reading agy's stdout once the provider has exited, so a descendant holding that pipe (agy's language server) keeps Run blocked after a cancel or after agy dies, for as long as the descendant lives.",
+    "file": "internal/peer/driver/gemini/runner.go",
+    "find": "\t\t_ = r.SetReadDeadline(time.Now().Add(pipeGrace))\n",
+    "replace": "\t\t// MUTATION: no read deadline after the provider exits\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/reap_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiLinuxReap_Bare"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Run stops sweeping the provider's process group once it exits, so agy's children outlive an agy that died on its own.",
+    "file": "internal/peer/driver/gemini/runner.go",
+    "find": "\t\t_ = killProcessGroup(cmd)\n",
+    "replace": "\t\t// MUTATION: no post-exit sweep\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/reap_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiLinuxReap_Bare"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "peer hire kill signals the provider's pid alone again, never its process group, so agy's children outlive the lease kill (bwrap and agy still die: SIGTERM, then --die-with-parent).",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\t\tif probe(*lease.ProviderPid) && processGroupLeader(*lease.ProviderPid) {\n",
+    "replace": "\t\tif false { // MUTATION: provider group never signalled\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/reap_bwrap_linux_test.go",
+      "internal/peer/engage/reap_other_test.go",
+      "internal/peer/engage/election_cross_process_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestGeminiLinuxReap_LeaseKillBare"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the bwrap prefix stops creating a pid namespace, so a setsid(2) descendant of agy outlives cancel, agy's death and worker SIGKILL, and on worker SIGKILL even agy's plain children survive.",
+    "file": "internal/peer/driver/outerfence/linux.go",
+    "find": "\targs := []string{\"--dev-bind\", \"/\", \"/\", \"--unshare-pid\", \"--proc\", \"/proc\", \"--die-with-parent\"}\n",
+    "replace": "\targs := []string{\"--dev-bind\", \"/\", \"/\", \"--die-with-parent\"} // MUTATION: no pid namespace\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/reap_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiLinuxReap_CtxCancelKillsTree",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiLinuxReap_AgyDeathEndsBwrap",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiLinuxReap_WorkerDeathEndsSandbox"
+    ],
+    "goos": [
+      "linux"
+    ]
+  }
+]

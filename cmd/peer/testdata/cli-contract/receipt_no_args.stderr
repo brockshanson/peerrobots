@@ -1,0 +1,3 @@
+peer receipt: name one <id>; peer status --all lists them
+usage: peer receipt <id> [--json]
+peer help receipt

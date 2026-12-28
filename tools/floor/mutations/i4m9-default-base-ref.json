@@ -1,0 +1,93 @@
+[
+  {
+    "label": "default hire base must become an immutable commit before capture advances the lane HEAD",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif err != nil {\n\t\treturn err\n\t}\n\topts.baseBranch = worktree.LocalBranch(ctx, opts.RepoRoot, opts.BaseRef)\n\topts.BaseRef = base\n\treturn nil\n",
+    "replace": "\tif err != nil {\n\t\treturn err\n\t}\n\topts.baseBranch = worktree.LocalBranch(ctx, opts.RepoRoot, opts.BaseRef)\n\t_ = base\n\topts.BaseRef = \"HEAD\" // MUTATION: the lane now compares its captured HEAD to itself\n\treturn nil\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/i4m9_real_capture_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHire_DefaultBaseRefRetainsCapturedDiffShape"
+    ]
+  },
+  {
+    "label": "MintHire must pin the default base before it creates the detached worktree and minting row",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif err := resolveHireBaseRef(ctx, &opts); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: resolve base ref: %w\", err)\n\t}\n\tif opts.rules, err = checkHireLaunch(opts, launcher); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: %w\", err)\n\t}\n\tif opts.Voices > 1 {",
+    "replace": "\tif false { // MUTATION: leave the default HEAD symbolic before minting\n\t\treturn nil, fmt.Errorf(\"engage: hire: resolve base ref: %w\", context.Canceled)\n\t}\n\tif opts.rules, err = checkHireLaunch(opts, launcher); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: %w\", err)\n\t}\n\tif opts.Voices > 1 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/i4m9_real_capture_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHire_DefaultBaseRefRetainsCapturedDiffShape"
+    ]
+  },
+  {
+    "label": "ResumeHire must use the base_commit custody from mint rather than a later-moving lane HEAD",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\topts.BaseRef = row.BaseCommit\n\t} else if !fullCommitOID.MatchString(opts.BaseRef) {",
+    "replace": "\t\topts.BaseRef = \"HEAD\" // MUTATION: compare capture against the lane's moving HEAD\n\t} else if !fullCommitOID.MatchString(opts.BaseRef) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/i4m9_real_capture_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHire_DefaultBaseRefRetainsCapturedDiffShape"
+    ]
+  },
+  {
+    "label": "ResumeHire must not resolve the lane's later HEAD in place of its recorded base_commit",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\topts.BaseRef = row.BaseCommit\n\t} else if !fullCommitOID.MatchString(opts.BaseRef) {",
+    "replace": "\t\tvar err error\n\t\topts.BaseRef, err = worktree.ResolveRef(ctx, workdir, \"HEAD\") // MUTATION: substitute the later lane head\n\t\tif err != nil {\n\t\t\treturn nil, fmt.Errorf(\"engage: resume hire: resolve lane base ref: %w\", err)\n\t\t}\n\t} else if !fullCommitOID.MatchString(opts.BaseRef) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/i4m9_real_capture_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHire_DefaultBaseRefRetainsCapturedDiffShape"
+    ]
+  },
+  {
+    "label": "redispatched voices must retain their original parent base_commit rather than the current RepoRoot HEAD",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\t// Redispatch is another attempt in the original family, not a new\n\t// comparison epoch: every sibling keeps the parent's mint-time base.\n\tredispatchOpts.BaseRef = old.BaseCommit\n",
+    "replace": "\t// MUTATION: a redispatch silently changes comparison epoch.\n\tredispatchOpts.BaseRef, err = worktree.ResolveRef(ctx, redispatchOpts.RepoRoot, \"HEAD\")\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: redispatch: resolve base ref: %w\", err)\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/i4m9_real_capture_path_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestRedispatchParentHireRetainsOriginalBaseCommitAndDiffShape"
+    ]
+  },
+  {
+    "label": "redispatch must identify a pre-base_commit parent before it claims its bead or creates rows",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\tif old.BaseCommit == \"\" {\n\t\treturn nil, fmt.Errorf(\"engage: redispatch: parent %s predates base_commit custody; re-hire\", oldParentID)\n\t}\n\tif !fullCommitOID.MatchString(old.BaseCommit) {\n",
+    "replace": "\tif false && old.BaseCommit == \"\" { // MUTATION: legacy custody loses its actionable diagnosis\n\t\treturn nil, fmt.Errorf(\"engage: redispatch: parent %s predates base_commit custody; re-hire\", oldParentID)\n\t}\n\tif !fullCommitOID.MatchString(old.BaseCommit) {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_redispatch_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestRedispatchParentHire_RefusesLegacyParentWithoutBaseCommitBeforeClaim"
+    ]
+  },
+  {
+    "label": "MCP harvest must retain the admission repository root when resolving a recorded base",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\tif hasAdmission {\n\t\t// MCP execution custody owns the repository containing both the base\n\t\t// and every voice branch, independent of which ref selects the base.\n\t\tif admission.Execution.RepositoryRoot != \"\" {\n\t\t\trepoRoot = admission.Execution.RepositoryRoot\n\t\t}\n\t}\n",
+    "replace": "\tif false && hasAdmission { // MUTATION: ignore MCP repository custody\n\t\t// MCP execution custody owns the repository containing both the base\n\t\t// and every voice branch, independent of which ref selects the base.\n\t\tif admission.Execution.RepositoryRoot != \"\" {\n\t\t\trepoRoot = admission.Execution.RepositoryRoot\n\t\t}\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_kill_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHarvestParentHire_RecordedBaseSurvivesMovedHead"
+    ]
+  }
+]

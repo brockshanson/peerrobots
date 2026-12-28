@@ -1,0 +1,29 @@
+[
+  {
+    "file": "internal/peer/askbudget/plan.go",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/counter_history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestB1MalformedAskCounterSnapshotsRefuse",
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreImpossibleAskCounterRefusesWithoutRewrite"
+    ],
+    "label": "Ask historical enforced receipt cannot exceed original cap",
+    "find": "(t.Mode == ModeEnforced && t.CountAfter > t.Limit)",
+    "replace": "(false && t.Mode == ModeEnforced && t.CountAfter > t.Limit)"
+  },
+  {
+    "file": "internal/peer/askbudget/plan.go",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/counter_history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestB1MalformedAskCounterSnapshotsRefuse"
+    ],
+    "label": "Ask historical counters must be feasible before addition",
+    "find": "t.CountBefore > 200000 || t.CountAfter < 1 || t.CountAfter > 200016",
+    "replace": "false"
+  }
+]

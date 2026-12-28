@@ -1,0 +1,41 @@
+[
+  {
+    "label": "floor repair: peer-ask-output.v1.json carries standard fragment version signal",
+    "file": "schemas/peer-ask-output.v1.json",
+    "find": "\"$comment\": \"schema-version: 1.1.0\"",
+    "replace": "\"$comment\": \"fragment version signal removed\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "schema version convention peer-ask-output.v1.json carries a version signal"
+    ]
+  },
+  {
+    "label": "floor repair: peer-ledger-output.v1.json carries standard fragment version signal",
+    "file": "schemas/peer-ledger-output.v1.json",
+    "find": "\"$comment\": \"schema-version: 1.2.0\"",
+    "replace": "\"$comment\": \"fragment version signal removed\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "schema version convention peer-ledger-output.v1.json carries a version signal"
+    ]
+  },
+  {
+    "label": "floor repair: peer-result.v1.json carries standard fragment version signal",
+    "file": "schemas/peer-result.v1.json",
+    "find": "\"$comment\": \"schema-version: 1.6.0\"",
+    "replace": "\"$comment\": \"fragment version signal removed\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/fence-subclaims.test.js"
+    ],
+    "expect_fail": [
+      "schema version convention peer-result.v1.json carries a version signal"
+    ]
+  }
+]

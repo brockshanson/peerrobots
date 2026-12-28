@@ -1,0 +1,67 @@
+[
+  {
+    "label": "Wave D D7: per-verb help falls back to the index, hiding the requested page",
+    "file": "cmd/peer-setup/help.go",
+    "find": "fmt.Fprint(stdout, page)",
+    "replace": "usage(stdout)\n\t_ = page",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestSetupHelpGolden"
+    ]
+  },
+  {
+    "label": "Wave D D7: typo suggestions disappear while unknown-verb errors still succeed structurally",
+    "file": "cmd/peer-setup/help.go",
+    "find": "bestDist > len(typed)/3+1",
+    "replace": "bestDist > 0",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestSetupUnknownVerbIsOneLine"
+    ]
+  },
+  {
+    "label": "Wave D D6: peer-setup no longer accepts --version as the version alias",
+    "file": "cmd/peer-setup/main.go",
+    "find": "case \"version\", \"--version\":",
+    "replace": "case \"version\":",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestSetupVersionAlias"
+    ]
+  },
+  {
+    "label": "Wave D D7: help-looking artifact/preset values are mistaken for help flags",
+    "file": "cmd/peer-setup/help.go",
+    "find": "\t\t\ti++\n",
+    "replace": "\t\t\t// MUTATION: value no longer consumed\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestSetupHelpValuesRemainData"
+    ]
+  },
+  {
+    "label": "Wave D D6/D7: version alias stops resolving its canonical help page",
+    "file": "cmd/peer-setup/main.go",
+    "find": "\tif helpVerb == \"--version\" {\n\t\thelpVerb = \"version\"\n\t}",
+    "replace": "\t// MUTATION: version alias no longer resolves help",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestSetupVersionAlias"
+    ]
+  }
+]

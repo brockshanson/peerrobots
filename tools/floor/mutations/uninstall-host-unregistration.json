@@ -1,0 +1,86 @@
+[
+  {
+    "label": "uninstall DRIVES the host's own un-registration, it does not merely describe it — a version that skips straight past the host reproduces the bead exactly (tree gone, host still listing a plugin whose marketplace root does not exist) while every filesystem assertion stays green",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tu.Supported = true\n",
+    "replace": "\tu.Supported = true\n\treturn u // MUTATION: the host is never asked to forget anything\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go",
+      "internal/peer/setup/register_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallDrivesTheHostsOwnUnRegistration",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallRefusesToRemoveTheTreeWhenTheHostStillListsIt",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallRecoversAHostJammedByItsOwnStaleMarketplace",
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallStillDisclosesWhatItCannotAsk"
+    ]
+  },
+  {
+    "label": "the host is un-registered BEFORE the tree is removed — codex 0.149.0 cannot answer `plugin list` at all while a configured marketplace's root is missing, so the inverted order destroys the ability to confirm the one thing uninstall exists to confirm, and BOTH orders end with the same tree gone and the same registration gone",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tunreg := unregisterBridge(env, host, !current.Missing)\n",
+    "replace": "\tif !current.Missing {\n\t\t_ = os.RemoveAll(dir) // MUTATION: the tree goes first\n\t}\n\tunreg := unregisterBridge(env, host, !current.Missing)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallUnRegistersBeforeRemovingTheTree"
+    ]
+  },
+  {
+    "label": "the receipt reports what the HOST said after the removal verbs ran, not what the verbs returned — assuming absence is the same defect in the reverse direction, and it is invisible from the filesystem because the tree really does go away",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\tu.After = ask()\n",
+    "replace": "\tu.After = pluginpkg.RegistrationAbsent // MUTATION: the commands exited, so it must be gone\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallRefusesToRemoveTheTreeWhenTheHostStillListsIt"
+    ]
+  },
+  {
+    "label": "the PREVIEW names the measured argv an apply would run against the host — un-registering is now the first thing apply does, and a preview that still described only the directory removal understates the verb by exactly the half this bead added, which is the worst moment to understate anything",
+    "file": "internal/peer/setup/uninstall.go",
+    "find": "\treturn fmt.Sprintf(\"--apply runs `%s %s` and `%s %s`, then checks with `%s %s`.\",",
+    "replace": "\treturn fmt.Sprintf(\"--apply un-registers this plugin from %s.%.0s%.0s%.0s%.0s%.0s\", // MUTATION: the operator is told THAT, never WHAT",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/uninstall_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUninstallPreviewNamesTheUnRegistrationItWouldDrive"
+    ]
+  },
+  {
+    "label": "a host this table can INSTALL is a host it can UNINSTALL — the bead's root cause was structural, not incidental: apply drove marketplace-add and install, the table carried no reverse for either, so uninstall COULD not undo what apply DID, and nothing in the type made that asymmetry visible",
+    "file": "internal/peer/pluginpkg/installer.go",
+    "find": "\t\tUninstall:         []string{\"plugin\", \"uninstall\", PluginIDPlaceholder, \"--scope\", \"user\"},\n",
+    "replace": "\t\t// MUTATION: claude can be installed and never uninstalled again\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pluginpkg/installer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestEveryRegisteringHostCanBeUnRegistered",
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestUninstallArgvIsTheMeasuredArgv"
+    ]
+  },
+  {
+    "label": "a marketplace is de-registered BY NAME and never by path — by the time uninstall runs, its path may already be gone, so a path here is a verb that stops working at precisely the moment it is needed, and it would still substitute cleanly and still exit 0 against a host that ignores the argument",
+    "file": "internal/peer/pluginpkg/installer.go",
+    "find": "\t\tMarketplaceRemove:  []string{\"plugin\", \"marketplace\", \"remove\", MarketplaceNamePlaceholder},",
+    "replace": "\t\tMarketplaceRemove:  []string{\"plugin\", \"marketplace\", \"remove\", MarketplaceRootPlaceholder}, // MUTATION: addressed by a path that may not exist",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pluginpkg/installer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestEveryRegisteringHostCanBeUnRegistered",
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestUninstallArgvIsTheMeasuredArgv"
+    ]
+  }
+]

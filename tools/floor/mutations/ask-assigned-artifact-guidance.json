@@ -1,0 +1,17 @@
+[
+  {
+    "label": "a no-modify-files request must still be told that the one assigned artifact is Peer's permitted delivery channel. Removing that permission language recreates an earlier conflict: a reasonable request not to modify files wins over the only required output path, and an inline answer is then discarded as corroboration.",
+    "file": "internal/peer/engage/artifact.go",
+    "find": "channel. It is required and permitted even when the request asks you not\nto modify files or run tools. Instructions not to modify files apply to\nthe user's workspace, not to this assigned path.",
+    "replace": "channel. It is required. // MUTATION: drop the no-write carve-out",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_copy_test.go",
+      "internal/peer/engage/artifact_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAssignedArtifactPreamble_DeliveryChannelException",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAsk_Codex_RealDriver_NoModifyFilesRequest_ExplainsArtifactException"
+    ]
+  }
+]

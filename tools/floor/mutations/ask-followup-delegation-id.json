@@ -1,0 +1,28 @@
+[
+  {
+    "label": "a timed-out-then-finished ask names its dlg_ in the follow-up",
+    "file": "cmd/peer/ask_timeout.go",
+    "find": "\t\tresult.DelegationID = row.DelegationID",
+    "replace": "\t\t_ = row",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_timeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskTimeout_FastSeatAnswersLikeSynchronousAsk"
+    ]
+  },
+  {
+    "label": "the ask follow-up leads with dlg_, falling back to eng_ only for old rows",
+    "file": "cmd/peer/discovery_hints.go",
+    "find": "\tif result.DelegationID != \"\" {",
+    "replace": "\tif false && result.DelegationID != \"\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/discovery_hints_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskSuccessFollowupExactlyOnceAndStdoutUnchanged"
+    ]
+  }
+]

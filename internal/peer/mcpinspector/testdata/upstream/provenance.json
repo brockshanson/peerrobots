@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/modelcontextprotocol/ext-apps",
+  "commit": "82221c0c8ce7661efa6771c9d461511b1650495f",
+  "retrieved": "2026-10-16",
+  "upstream_notice": "none at pin",
+  "license_note": "The MCP project is relicensing from MIT to Apache-2.0; new code and specification contributions are Apache-2.0, non-specification documentation CC-BY-4.0, and contributions not yet relicensed remain MIT. Per-file entries follow the table below.",
+  "files": {
+    "src__generated__schema.json": {
+      "sha256": "e9af2289956641a266d99273facb746c2023bae48567d64bb83c63aadecb856f",
+      "license": "Apache-2.0 OR MIT (see LICENSE transition preamble)"
+    },
+    "specification__2026-01-26__apps.mdx": {
+      "sha256": "ee452a7d1b9b7fb900acfeb4d6932d3963375b0f3f37d196a4b93eb80312af0e",
+      "license": "Apache-2.0 OR MIT (see LICENSE transition preamble)"
+    },
+    "LICENSE": {
+      "sha256": "0382b0057770ca05e9c350a50aa3b1c1fea84da0bc81d723bf00b9aa841be58a",
+      "license": "license text (Apache-2.0 / MIT / CC-BY-4.0 transition notice)"
+    }
+  },
+  "trimmed": "Vendored set reduced to the generated schema, the Apps specification and the LICENSE; SDK sources and the example were removed.",
+  "adaptation": "none; preserved byte-for-byte from the pinned commit"
+}

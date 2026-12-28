@@ -1,0 +1,44 @@
+[
+  {
+    "label": "The attachment refusal identifies the resolved caller workspace in the CLI response.",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "\tprefix := fmt.Sprintf(\"attachment %d (%s) is outside %s: \", e.Index, e.Path, e.Workspace)\n",
+    "replace": "\tprefix := fmt.Sprintf(\"attachment %d (%s) is outside caller workspace: \", e.Index, e.Path)\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_attachment_workspace_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskAttachOutsideWorkspaceNamesRootInHumanAndJSONOutput"
+    ]
+  },
+  {
+    "label": "The Windows platform environment list includes TMP for the named environment test.",
+    "file": "internal/peer/envallow/envallow_windows.go",
+    "find": "\t\"TEMP\", \"TMP\",\n",
+    "replace": "\t\"TEMP\",\n",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/driver/codex/env_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEnv_WindowsKeepsPathAndSystemDropsCanary"
+    ]
+  },
+  {
+    "label": "Legacy noop-bead rows remain local-only engagements.",
+    "file": "internal/peer/registry/registry.go",
+    "find": "\t\tif r != nil && r.BeadID != nil && *r.BeadID == \"noop-bead\" {\n",
+    "replace": "\t\tif r != nil && r.BeadID != nil && *r.BeadID == \"not-noop-bead\" {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/registry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestRowEffectiveLedgerMode_LegacyNoopBeadIsLocalOnly"
+    ]
+  }
+]

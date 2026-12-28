@@ -1,0 +1,41 @@
+[
+  {
+    "label": "Codex seat stops passing --ignore-user-config, so the validated config-layer split can drift",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\targs = append(args,\n\t\t\"--skip-git-repo-check\",\n\t\t\"--strict-config\",\n\t\tignoreUserConfigFlag,\n",
+    "replace": "\targs = append(args,\n\t\t\"--skip-git-repo-check\",\n\t\t\"--strict-config\", // MUTATION: managed-requirements argv flag removed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_AdminRequirementsRetainedBySeatArgv"
+    ]
+  },
+  {
+    "label": "Codex Resume keeps --ignore-user-config, so managed requirements remain outside the blanked user layer",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\t\"resume\", threadID,\n\t\t\"--skip-git-repo-check\",\n\t\t\"--strict-config\",\n\t\tignoreUserConfigFlag,\n",
+    "replace": "\t\t\"resume\", threadID,\n\t\t\"--skip-git-repo-check\",\n\t\t\"--strict-config\", // MUTATION: managed-requirements argv flag removed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestResume_AdminRequirementsRetainedBySeatArgv"
+    ]
+  },
+  {
+    "label": "Codex Resume retains every provider-tool omission, so a continuation cannot re-enable web-search or hosted tools",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\targs = append(args, d.toolArgs()...)\n\trunner, args := passPrompt(d.cfg.Runner, args, msg)\n",
+    "replace": "\t// MUTATION: resume provider-tool omissions removed\n\trunner, args := passPrompt(d.cfg.Runner, args, msg)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestResume_AdminRequirementsRetainedBySeatArgv"
+    ]
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "label": "the seat store keeps the whole macOS app",
+    "file": "internal/peer/driver/store_source.go",
+    "find": "macOSAppBundle(path, runtime.GOOS); ok {",
+    "replace": "macOSAppBundle(path, runtime.GOOS); ok && false { // MUTATION",
+    "goos": [
+      "darwin"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/store_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestStoredMacOSAppIsKeptAndCheckedWhole"
+    ]
+  },
+  {
+    "label": "a stored app runs from all of its files",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "if stored != nil && stored.Node == \"\" && len(stored.Files) > 1 {",
+    "replace": "if false { // MUTATION",
+    "goos": [
+      "darwin"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/store_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestStoredMacOSAppIsKeptAndCheckedWhole"
+    ]
+  },
+  {
+    "label": "every file of a stored app is compared with its record",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "changed := checkStoredTree(stored, tree, filepath.Base(bundle)+\"/\"); changed != nil {",
+    "replace": "changed := checkStoredTree(stored, tree, filepath.Base(bundle)+\"/\"); changed != nil && false { // MUTATION",
+    "goos": [
+      "darwin"
+    ],
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/store_pin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestStoredMacOSAppIsKeptAndCheckedWhole"
+    ]
+  }
+]

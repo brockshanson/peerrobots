@@ -1,0 +1,94 @@
+[
+  {
+    "label": "M2 metadata never opens blob",
+    "file": "internal/peer/resultread/page.go",
+    "find": "snap.AvailableTurns = turns",
+    "replace": "snap.AvailableTurns = turns\n if r.OpenBlob != nil && env.Response != nil { f, err := r.OpenBlob(r.BlobRoot, env.Response.BlobPath); if err == nil { f.Close() } }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/metadata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestMetadataSelectorNeverTouchesBlob"
+    ]
+  },
+  {
+    "label": "M2 winner membership",
+    "file": "internal/peer/resultread/page.go",
+    "find": "if !member {",
+    "replace": "if false { _ = member",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/metadata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestMetadataSelectorRecordedWinnerAndFailedTurn"
+    ]
+  },
+  {
+    "label": "M2 winner backlink",
+    "file": "internal/peer/resultread/page.go",
+    "find": "if child.ParentEngagementID == nil || *child.ParentEngagementID != id {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/metadata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestMetadataSelectorRecordedWinnerAndFailedTurn"
+    ]
+  },
+  {
+    "label": "M2 newest failure remains selected",
+    "file": "internal/peer/resultread/page.go",
+    "find": "turn = turns[len(turns)-1]",
+    "replace": "turn = turns[0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/metadata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestMetadataSelectorRecordedWinnerAndFailedTurn"
+    ]
+  },
+  {
+    "label": "M5 initial secure reader",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if opts.LoadRow != nil {\n\t\tloadRow = opts.LoadRow\n\t}",
+    "replace": "if false { loadRow = opts.LoadRow }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_secure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeSecureReaderInitialAndLockedRefusal/initial"
+    ]
+  },
+  {
+    "label": "M5 secure reread under transaction lock",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if opts.LoadRow != nil {\n\t\t\tverified, err := opts.LoadRow(opts.RegistryRoot, engagementID)\n\t\t\tif err != nil {\n\t\t\t\treturn &NudgeRowReadError{EngagementID: engagementID, Err: err}\n\t\t\t}\n\t\t\tif _, present := registry.MCPAdmissionOf(verified); present {\n\t\t\t\treturn &NudgeOriginUnsupportedError{EngagementID: engagementID}\n\t\t\t}\n\t\t\tif !reflect.DeepEqual(current, verified) {\n\t\t\t\treturn &NudgeAdmissionError{EngagementID: engagementID, Reason: \"row_read_changed\"}\n\t\t\t}\n\t\t}",
+    "replace": "if false { _ = opts.LoadRow }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_secure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeSecureReaderInitialAndLockedRefusal/locked_error",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeSecureReaderInitialAndLockedRefusal/locked_snapshot"
+    ]
+  },
+  {
+    "label": "M5 transaction snapshot matches secure reread",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if !reflect.DeepEqual(current, verified) {",
+    "replace": "if false { _ = verified",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/nudge_secure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeSecureReaderInitialAndLockedRefusal/locked_snapshot"
+    ]
+  }
+]

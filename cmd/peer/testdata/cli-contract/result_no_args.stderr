@@ -1,0 +1,5 @@
+peer result: missing engagement id
+
+list  peer status --all
+usage: peer result <id> [flags]
+peer help result

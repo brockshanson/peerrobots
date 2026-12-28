@@ -1,0 +1,28 @@
+[
+  {
+    "label": "webSearchOmitFlag reverts to the [tools] bool an earlier test exercised — codex parses and discards it, so the hosted web tool is offered again while the net-mediated sub-claim still reads enforced",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "const webSearchOmitFlag = `web_search=\"disabled\"`",
+    "replace": "const webSearchOmitFlag = `tools.web_search=false` // MUTATION: the discarded legacy key",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexInvoke_ArgvCarriesTheOmissionFlag"
+    ]
+  },
+  {
+    "label": "Invoke stops appending toolOmissionArgs — the Detail still names the flag, but no codex exec ever receives it",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t// net-mediated half no sandbox flag above can reach.\n\targs = append(args, d.toolArgs()...)",
+    "replace": "\t// net-mediated half no sandbox flag above can reach.\n\t// MUTATION: omission flag dropped from the argv",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/net_subclaim_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_PassesTheWebSearchOmissionFlag"
+    ]
+  }
+]

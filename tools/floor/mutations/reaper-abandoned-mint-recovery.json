@@ -1,0 +1,15 @@
+[
+  {
+    "label": "restoring minting's unconditional in-flight skip leaves an abandoned local lease worktree stranded",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\tcase registry.StateMinting, registry.StateInvoking:\n",
+    "replace": "\tcase registry.StateMinting:\n\t\tentry.Outcome = WorktreeReapSkipped\n\t\tentry.Reason = fmt.Sprintf(\"engagement still in flight (state=%s)\", row.State)\n\t\treturn entry\n\tcase registry.StateInvoking:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/worktree_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapEngagementWorktrees_ReapsMintingWithAbandonedLease"
+    ]
+  }
+]

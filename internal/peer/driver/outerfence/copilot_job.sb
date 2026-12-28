@@ -1,0 +1,24 @@
+
+; From here on PROGRAM is Copilot. Its edit tool runs in the process that holds
+; the sign-in, so Copilot may change only the files it has to in its own home.
+(allow network-outbound
+  (require-all
+    (require-any (remote tcp "*:443") (literal "/private/var/run/mDNSResponder"))
+    (process-path (param "PROGRAM"))))
+(allow file-read-data file-read-metadata
+  (require-all (subpath (param "WORKTREE")) (process-path (param "PROGRAM"))))
+(deny process-exec* (literal "/usr/bin/security"))
+(deny file-write* (subpath (param "HOME_DIR")))
+(allow file-write*
+  (require-all
+    (require-any
+      (subpath (string-append (param "HOME_DIR") "/session-state"))
+      (subpath (string-append (param "HOME_DIR") "/logs"))
+      (subpath (string-append (param "HOME_DIR") "/tmp"))
+      (subpath (string-append (param "HOME_DIR") "/usage"))
+      (literal (string-append (param "HOME_DIR") "/settings.json.lock"))
+      (literal (string-append (param "HOME_DIR") "/session-store.db"))
+      (literal (string-append (param "HOME_DIR") "/session-store.db-journal"))
+      (literal (string-append (param "HOME_DIR") "/session-store.db-shm"))
+      (literal (string-append (param "HOME_DIR") "/session-store.db-wal")))
+    (process-path (param "PROGRAM"))))

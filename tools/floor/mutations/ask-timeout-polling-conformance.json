@@ -1,0 +1,67 @@
+[
+  {
+    "label": "pollingCadence: the real peer ask timeout receipt must retain its polling cadence",
+    "file": "schemas/peer-ask-output.v1.json",
+    "find": "        \"next_check_after_seconds\",\n        \"hint\"",
+    "replace": "        \"hint\"",
+    "runner": "jest",
+    "specs": [
+      "tests/integration/peer-ask-output-conformance.test.js"
+    ],
+    "expect_fail": [
+      "peer ask JSON public output union runtime timeout receipts retain the required polling cadence and hint"
+    ]
+  },
+  {
+    "label": "pollingCadence: the real peer ask timeout receipt must retain its recovery hint",
+    "file": "schemas/peer-ask-output.v1.json",
+    "find": "        \"next_check_after_seconds\",\n        \"hint\"\n      ]",
+    "replace": "        \"next_check_after_seconds\"\n      ]",
+    "runner": "jest",
+    "specs": [
+      "tests/integration/peer-ask-output-conformance.test.js"
+    ],
+    "expect_fail": [
+      "peer ask JSON public output union runtime timeout receipts retain the required polling cadence and hint"
+    ]
+  },
+  {
+    "label": "pollingCadence: the real peer wait timeout receipt must retain its polling cadence",
+    "file": "schemas/peer-status.v1.json",
+    "find": "        \"checked_at\",\n        \"next_check_after_seconds\"",
+    "replace": "        \"checked_at\"",
+    "runner": "jest",
+    "specs": [
+      "tests/integration/peer-ask-output-conformance.test.js"
+    ],
+    "expect_fail": [
+      "peer ask JSON public output union runtime timeout receipts retain the required polling cadence and hint"
+    ]
+  },
+  {
+    "label": "pollingCadence: the real CLI timeout receipt must carry a positive polling cadence",
+    "file": "internal/peer/status/format.go",
+    "find": "\t\t\tNextCheckAfterSeconds: report.Freshness.NextCheckAfterSeconds,\n",
+    "replace": "\t\t\tNextCheckAfterSeconds: 0, // MUTATION (pollingCadence)\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_wait_conformance_dump_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskWaitTimeoutObjectsAreRealForConformance"
+    ]
+  },
+  {
+    "label": "an over-broad floor-receipt ignore rule must trip the live-repo collision guard",
+    "file": ".gitignore",
+    "find": ".agents/floor-*.json\n",
+    "replace": ".agents/**/*.json\n",
+    "runner": "go",
+    "specs": [
+      "internal/snapshot/gitignore_guard_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/snapshot.TestGitignoreCollisions_LiveRepoHasNoUnexplainedCollision"
+    ]
+  }
+]

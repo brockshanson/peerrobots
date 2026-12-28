@@ -1,0 +1,28 @@
+[
+  {
+    "label": "changed paths do not churn the polling or pagination version",
+    "file": "internal/peer/status/version.go",
+    "find": "\twriteField(&b, \"cursor\", s.Cursor)\n",
+    "replace": "\twriteField(&b, \"cursor\", s.Cursor)\n\twriteField(&b, \"changed_paths_known\", strconv.FormatBool(s.ChangedPaths != nil)) // MUTATION: worktree writes churn cursor version\n\tfor _, changedPath := range s.ChangedPaths {\n\t\twriteField(&b, \"changed_path\", changedPath.Path)\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestChangedPathsDoNotChurnStatusVersion"
+    ]
+  },
+  {
+    "label": "an unchanged response suppresses rows and therefore cannot claim a complete path-overlap comparison",
+    "file": "internal/peer/status/query.go",
+    "find": "\t\treport.PathOverlapsIncomplete = true\n",
+    "replace": "\t\treport.PathOverlapsIncomplete = false // MUTATION: unchanged response falsely claims no overlap\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestIfVersionCurrentSuppressesRowsButNotFreshness"
+    ]
+  }
+]

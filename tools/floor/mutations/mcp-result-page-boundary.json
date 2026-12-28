@@ -1,0 +1,68 @@
+[
+  {
+    "label": "next must point at the end of the page just read",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "o.Next = &Next{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset,",
+    "replace": "o.Next = &Next{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset + 1,",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultPagesReassembleTheVerifiedBody"
+    ],
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_page_test.go"
+    ]
+  },
+  {
+    "label": "a continuation must name the digest it continues",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "if parsed.offset > 0 && (parsed.latest || parsed.turn == 0 || parsed.expectedSHA == \"\") {",
+    "replace": "if parsed.offset > 0 && (parsed.latest || parsed.turn == 0) {",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultContinuationRefusesAChangedOrUnnamedDigest"
+    ],
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_page_test.go"
+    ]
+  },
+  {
+    "label": "metadata-only must not claim a verified body",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\tout := baseResultJSON(id, row, env, turn, selectedByLatest)\n\tcode := exitOK\n\tif env.Response == nil {\n\t\tcode = reportNoResponse(stderr, id, env, turn, turnsWithResponse(",
+    "replace": "\tout := baseResultJSON(id, row, env, turn, selectedByLatest)\n\tif env.Response != nil {\n\t\tv := true\n\t\tout.DigestVerified = &v\n\t}\n\tcode := exitOK\n\tif env.Response == nil {\n\t\tcode = reportNoResponse(stderr, id, env, turn, turnsWithResponse(",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultMetadataOnlyOpensNoBlob"
+    ],
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_page_test.go"
+    ]
+  },
+  {
+    "label": "trust must follow whether response text is carried",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "\to.Trust = resultread.TrustMetadata\n\tif o.ResponseText != nil {",
+    "replace": "\to.Trust = resultread.TrustMetadata\n\tif true {",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultMetadataOnlyOpensNoBlob",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultJSONLabelsProviderErrorsAsWarnings"
+    ],
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_page_test.go"
+    ]
+  },
+  {
+    "label": "provider errors must surface as labelled warnings",
+    "file": "internal/peer/resultread/locator.go",
+    "find": "\tif env.Error != nil {\n\t\tlabel",
+    "replace": "\tif false && env.Error != nil {\n\t\tlabel",
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultJSONLabelsProviderErrorsAsWarnings"
+    ],
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_page_test.go"
+    ]
+  }
+]

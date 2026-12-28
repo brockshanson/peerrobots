@@ -1,0 +1,80 @@
+[
+  {
+    "label": "the claude driver drops the \"--\" before the brief, so a request or steer starting with '-' is parsed as a CLI option (\"--version\" printed the version; a \"--help: ...\" steer broke a healthy engagement).",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "args = append(args, sessionFlag, sessionID, \"--\", brief)",
+    "replace": "args = append(args, sessionFlag, sessionID, brief)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/dash_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestDashLeadingBriefAndSteerReachTheModelAsText"
+    ]
+  },
+  {
+    "label": "the codex driver drops the \"--\" before the brief; measured on codex-cli 0.154.0, `codex exec ... --version` then prints the version instead of running.",
+    "file": "internal/peer/driver/codex/runner.go",
+    "find": "return runner, append(args, \"--\", prompt)",
+    "replace": "return runner, append(args, prompt)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/dash_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestDashLeadingBriefReachesTheModelAsText"
+    ]
+  },
+  {
+    "label": "peer_steer drops the \"--\" before the message, so `peer nudge` reads a message like \"--json\" as its own flag.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "return []string{\"nudge\", \"--json\", a.ID, \"--\", a.Message}, nil",
+    "replace": "return []string{\"nudge\", \"--json\", a.ID, a.Message}, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/surface_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReadToolsReuseCLIAndPreserveErrors"
+    ]
+  },
+  {
+    "label": "`peer nudge` stops honoring \"--\", so a dash-leading steer message is parsed as a flag.",
+    "file": "cmd/peer/main.go",
+    "find": "stays literal.\n\t\tif arg == \"--\" {",
+    "replace": "stays literal.\n\t\tif false && arg == \"--\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/nudge_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeDelimiterKeepsDashLeadingMessageLiteral"
+    ]
+  },
+  {
+    "label": "the gemini driver stops binding the brief as -p's value on Invoke (a stray token between them), so a dash-leading brief is no longer guaranteed to reach agy as text.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\t\"-p\", brief,",
+    "replace": "\t\t\"-p\", \"\", brief,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/dash_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDashLeadingBriefAndSteerReachTheModelAsText"
+    ]
+  },
+  {
+    "label": "the gemini driver stops binding the steer message as -p's value on Resume.",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\t\t\"-p\", msg,",
+    "replace": "\t\t\"-p\", \"\", msg,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/dash_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDashLeadingBriefAndSteerReachTheModelAsText"
+    ]
+  }
+]

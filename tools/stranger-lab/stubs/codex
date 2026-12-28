@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -eu
+
+if [[ "${1-}" == "--version" ]]; then
+  printf '%s\n' 'codex-cli 0.175.0'
+  exit 0
+fi
+if [[ "${1-}" == "login" && "${2-}" == "status" ]]; then
+  printf '%s\n' 'Logged in using ChatGPT'
+  exit 0
+fi
+
+brief="${!#-}"
+result_path="$(printf '%s\n' "$brief" | grep -Eo '/[^[:space:]]+\.result' | head -n 1 || true)"
+if [[ -n "$result_path" ]]; then
+  mkdir -p "$(dirname "$result_path")"
+  printf '%s\n' 'Stranger Lab canned Codex answer; no provider was called.' > "$result_path"
+fi
+printf '%s\n' \
+  '{"type":"thread.started","thread_id":"stranger-lab-codex"}' \
+  '{"type":"turn.started"}' \
+  '{"type":"item.completed","item":{"id":"message-1","type":"agent_message","text":"Stranger Lab canned Codex answer; no provider was called."}}' \
+  '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'

@@ -1,0 +1,30 @@
+[
+  {
+    "label": "Native-Windows Copilot hire is withheld before provider resolution because its v1 command would run without a sandbox. Removing the platform predicate must make both the advertised roster and resolver test fail.",
+    "file": "internal/peer/seats/seats.go",
+    "find": "\tif seat == \"copilot\" && platform == \"windows\" {\n",
+    "replace": "\tif false && seat == \"copilot\" && platform == \"windows\" { // MUTATION: unfenced native-Windows hire is re-admitted\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seats/seats_test.go",
+      "internal/peer/askseat/askseat_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seats.TestCopilotHireIsWithheldOnNativeWindows",
+      "github.com/peerrobots/peerrobots/internal/peer/askseat.TestResolveHireLauncher_RefusesCopilotOnNativeWindows"
+    ]
+  },
+  {
+    "label": "The public peer hire command must classify a typed unavailable-seat error as a refusal, not caller misuse. Lowering it to usage would hide the native-Windows Copilot safety reason at the command boundary.",
+    "file": "cmd/peer/main.go",
+    "find": "\t\tvar refusal *seats.HireRefusal\n\t\tif errors.As(err, &refusal) {\n\t\t\treturn exitRefused\n\t\t}\n",
+    "replace": "\t\tvar refusal *seats.HireRefusal\n\t\tif false && errors.As(err, &refusal) { // MUTATION: unavailable seats become usage errors\n\t\t\treturn exitRefused\n\t\t}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHire_CopilotNativeWindowsRefusalUsesRefusedExit"
+    ]
+  }
+]

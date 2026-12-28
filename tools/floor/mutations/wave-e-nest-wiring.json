@@ -1,0 +1,107 @@
+[
+  {
+    "label": "wave E3: ask public resolver must explicitly carry the real prober",
+    "file": "internal/peer/askseat/askseat.go",
+    "find": "// Explicit ask resolver custody; nil driver defaults are separate.\n\t\t\tNestProber: geminidriver.DefaultNestProber,",
+    "replace": "// Explicit ask resolver custody; nil driver defaults are separate.\n\t\t\tNestProber: nil,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askseat/nest_wiring_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askseat.TestAskResolverExplicitlyWiresDefaultNestProber"
+    ]
+  },
+  {
+    "label": "wave E3: hire public resolver must explicitly carry the real prober",
+    "file": "internal/peer/askseat/askseat.go",
+    "find": "// Explicit hire resolver custody; nil driver defaults are separate.\n\t\t\tNestProber: geminidriver.DefaultNestProber,",
+    "replace": "// Explicit hire resolver custody; nil driver defaults are separate.\n\t\t\tNestProber: nil,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askseat/nest_wiring_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askseat.TestHireResolverExplicitlyWiresDefaultNestProber"
+    ]
+  },
+  {
+    "label": "wave E3: bare driver retains real default across harnesses",
+    "file": "internal/peer/driver/gemini/nest_probe.go",
+    "find": "return DefaultNestProber",
+    "replace": "return func() nestProbeResult { return nestProbeResult{} }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/nest_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestDriverNestProber_BareDriverKeepsRealDefault",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestNestProberInstanceInjectionDoesNotChangeBareDefault"
+    ]
+  },
+  {
+    "label": "wave E3: fake-injected roster fixture still pins hire writable posture",
+    "file": "internal/peer/askseat/askseat.go",
+    "find": "Getenv: getenv, Stderr: stderr, WorkspaceWrite: true, OwnFence: true,\n\t\t\t// Explicit hire resolver custody; nil driver defaults are separate.",
+    "replace": "Getenv: getenv, Stderr: stderr, WorkspaceWrite: false, OwnFence: true,\n\t\t\t// Explicit hire resolver custody; nil driver defaults are separate.",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askseat/askseat_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askseat.TestResolveHireLauncher_RosterAndPosture"
+    ]
+  },
+  {
+    "label": "wave E3: offline constructor retrofit retains actual continuation semantics",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "const continuationKind = \"conversation\"",
+    "replace": "const continuationKind = \"thread\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/gemini_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvoke_HappyPath_ModelVerified"
+    ]
+  },
+  {
+    "label": "wave E3: offline refusal fixture still protects parsed denied actions",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "`json:\"denied_actions,omitempty\"`",
+    "replace": "`json:\"dropped_denied_actions,omitempty\"`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/refusal_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestParseEnvelope_DeniedActionsSurvivesIntoEnvelope"
+    ]
+  },
+  {
+    "label": "wave E3: offline stream fixture still pins telemetry wire format",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "if d.cfg.StreamJSON {\n\t\treturn \"stream-json\"",
+    "replace": "if false && d.cfg.StreamJSON {\n\t\treturn \"stream-json\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/streamjson_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestOutputFormat_GatedByTelemetry"
+    ]
+  },
+  {
+    "label": "wave E3: offline timeout fixture still protects actual invocation flag",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\"--print-timeout\", printTimeout.String(),\n\t}\n\t// --dangerously-skip-permissions must never be",
+    "replace": "\"--removed-print-timeout\", printTimeout.String(),\n\t}\n\t// --dangerously-skip-permissions must never be",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/printtimeout_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestInvokePassesPrintTimeout"
+    ]
+  }
+]

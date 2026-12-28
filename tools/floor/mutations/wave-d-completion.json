@@ -1,0 +1,119 @@
+[
+  {
+    "label": "D4: completion must offer every parser-dispatched hire recovery verb",
+    "file": "cmd/peer/completion_cmd.go",
+    "find": "{\"reap\", \"finish\", \"kill\", \"harvest\", \"redispatch\", \"land\"}",
+    "replace": "{\"reap\", \"finish\", \"harvest\", \"redispatch\", \"land\"}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionParserParity"
+    ]
+  },
+  {
+    "label": "D4: parser-backed ask profile additions must fail parity until completion offers them",
+    "file": "cmd/peer/ask_json.go",
+    "find": "values = []string{\"--model\", \"--effort\", \"--role\", \"--net\", \"--brief-file\", \"--timeout\", \"--at\", \"--attach\", \"--review\", \"--seats\", \"--voice\", \"--voice-file\", \"--context\", \"--answer-format\", \"--synthesize\", \"--synthesis-brief\", \"--idempotency-key\"}",
+    "replace": "values = []string{\"--model\", \"--effort\", \"--role\", \"--net\", \"--brief-file\", \"--timeout\", \"--at\", \"--attach\", \"--review\", \"--seats\", \"--voice\", \"--voice-file\", \"--context\", \"--answer-format\", \"--synthesize\", \"--synthesis-brief\", \"--idempotency-key\", \"--future-option\"}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionParserParity"
+    ]
+  },
+  {
+    "label": "D4: help topics are candidates as well as top-level verbs",
+    "file": "cmd/peer/completion_cmd.go",
+    "find": "\"help\":       helpTopicNames(),",
+    "replace": "\"help\":       nil,",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionParserParity"
+    ]
+  },
+  {
+    "label": "D4: kill remove-worktrees is accepted by a reached subcommand extractor and must complete",
+    "file": "cmd/peer/completion_cmd.go",
+    "find": "\"--brief-file\", \"--remove-worktrees\", \"--json\"",
+    "replace": "\"--brief-file\", \"--json\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionParserParity"
+    ]
+  },
+  {
+    "label": "D4: hire synopsis must advertise detach, not only mention it later",
+    "file": "cmd/peer/help.go",
+    "find": "[--voices <n>] [--detach]",
+    "replace": "[--voices <n>]",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireRecoveryHelpAndSynopses"
+    ]
+  },
+  {
+    "label": "D4: plugin synopsis must advertise host-version",
+    "file": "cmd/peer/plugin_cmd.go",
+    "find": "[--host-version <version>] [--marketplace <dir>]",
+    "replace": "[--marketplace <dir>]",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireRecoveryHelpAndSynopses"
+    ]
+  },
+  {
+    "label": "D4: extractor refuses a nonliteral argv comparison instead of silently missing its flag",
+    "file": "cmd/peer/completion_parity_test.go",
+    "find": "fail(\"%s: nonliteral argv comparison needs extractor support\", name)",
+    "replace": "_ = name // MUTATION: silently ignore the unsupported branch",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionInventoryExtractorShapes"
+    ]
+  },
+  {
+    "label": "D4: extractor follows arbitrarily named local argv helpers, not a fixed parser naming convention",
+    "file": "cmd/peer/completion_parity_test.go",
+    "find": "visit(id.Name)",
+    "replace": "if strings.HasPrefix(id.Name,\"run\") {visit(id.Name)} // MUTATION: arbitrary parser helpers disappear",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_parity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCompletionInventoryExtractorShapes"
+    ]
+  },
+  {
+    "label": "nudge completion drops brief-file and help flags",
+    "file": "cmd/peer/completion_cmd.go",
+    "find": "\"nudge\":      {\"--brief-file\", \"--json\", \"-h\", \"--help\"}",
+    "replace": "\"nudge\":      {\"--json\"}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/completion_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeCompletionIncludesBriefAndHelp"
+    ]
+  }
+]

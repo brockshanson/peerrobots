@@ -1,0 +1,62 @@
+[
+  {
+    "label": "D1 self-application: the .git-presence/foreign-toplevel guard removed — floor reverts to walking ancestor .git dirs for HEAD, reproducing probe D's clean false receipt",
+    "file": "tools/floor/floor.sh",
+    "find": "  if [ ! -e \"$REPO_ROOT/.git\" ]; then\n    # No .git of REPO_ROOT's own. floor must NOT run `git rev-parse HEAD`\n    # here — git would walk ancestor directories and, if one of them holds\n    # a repo (real or merely foreign), return THAT repo's sha instead of\n    # refusing. Report a nearby foreign toplevel, if one exists, purely as\n    # a diagnostic — it does not change the refusal.\n    FOREIGN_TOPLEVEL=\"$(git -C \"$REPO_ROOT\" rev-parse --show-toplevel 2>/dev/null || true)\"\n    if [ -n \"$FOREIGN_TOPLEVEL\" ]; then\n      echo \"floor: no .git under $REPO_ROOT (nested inside a foreign repo rooted at $FOREIGN_TOPLEVEL) — refusing to stamp an unresolved sha; pass --no-git --sha <sha> if you know the sha\" >&2\n    else\n      echo \"floor: no .git under $REPO_ROOT — refusing to stamp an unresolved sha; pass --no-git --sha <sha> if you know the sha\" >&2\n    fi\n    exit 1\n  fi\n\n  # .git exists directly under REPO_ROOT — but confirm it actually ROOTS a\n  # repo there, not somewhere else (a .git file pointing at a foreign\n  # gitdir, or REPO_ROOT sitting inside a worktree/submodule whose real\n  # toplevel differs). Costs one extra git call; probe E confirmed this\n  # does not misfire on macOS's /var -> /private/var symlink resolution —\n  # REPO_ROOT (already resolved via `pwd -P` above) and --show-toplevel's\n  # own output land on the same resolved path.\n  GIT_TOPLEVEL=\"$(cd -- \"$REPO_ROOT\" && git rev-parse --show-toplevel 2>/dev/null || true)\"\n  if [ \"$GIT_TOPLEVEL\" != \"$REPO_ROOT\" ]; then\n    echo \"floor: $REPO_ROOT/.git does not root a repository at $REPO_ROOT — resolves to $GIT_TOPLEVEL instead — refusing\" >&2\n    exit 2\n  fi\n\n  SHA=\"$(git -C \"$REPO_ROOT\" rev-parse HEAD 2>/dev/null || true)\"\n  if [ -z \"$SHA\" ]; then\n    echo \"floor: could not resolve HEAD under $REPO_ROOT — refusing to stamp an unresolved sha\" >&2\n    exit 1\n  fi",
+    "replace": "  SHA=\"$(git -C \"$REPO_ROOT\" rev-parse HEAD 2>/dev/null || true)\"\n  if [ -z \"$SHA\" ]; then\n    echo \"floor: could not resolve HEAD under $REPO_ROOT — refusing to stamp an unresolved sha\" >&2\n    exit 1\n  fi",
+    "specs": [
+      "tests/unit/floor-nogit.test.js"
+    ],
+    "expect_fail": [
+      "floor D1 — the foreign-sha refusal, as a pair (L1) L1(a) — no .git of its own, nested inside a foreign repo that ignores it → refuses, names the foreign toplevel, writes no stamp anywhere"
+    ]
+  },
+  {
+    "label": "L2(b) self-application: the --sha-disagrees-with-resolvable-HEAD refusal removed — an injected sha silently wins over a resolvable one",
+    "file": "tools/floor/floor.sh",
+    "find": "if [ -n \"$VERIFY_SHA\" ] && [ \"$VERIFY_SHA\" != \"$SHA\" ]; then",
+    "replace": "if false; then",
+    "specs": [
+      "tests/unit/floor-nogit.test.js"
+    ],
+    "expect_fail": [
+      "floor --no-git / --sha (L2, L3) L2(b) — --sha X in a real checkout whose HEAD is Y != X → exit 2"
+    ]
+  },
+  {
+    "label": "L4(a) self-application: --expect-min's floor comparison narrowed from >= to == — a lane that gains coverage now fails its own baseline",
+    "file": "tools/floor/floor.sh",
+    "find": "    if g < e:",
+    "replace": "    if g != e:",
+    "specs": [
+      "tests/unit/floor-nogit.test.js"
+    ],
+    "expect_fail": [
+      "floor --expect-min (L4, L5) L4(a) — a baseline whose counts are STRICTLY BELOW observed (not merely equal), suite map a subset → exit 0"
+    ]
+  },
+  {
+    "label": "L5 self-application: --expect-min's ceiling comparison dropped — a pin drifted arbitrarily far above the truth no longer fails",
+    "file": "tools/floor/floor.sh",
+    "find": "    if g > ceiling:",
+    "replace": "    if False:",
+    "specs": [
+      "tests/unit/floor-nogit.test.js"
+    ],
+    "expect_fail": [
+      "floor --expect-min (L4, L5) L5 — a dimension above floor+slack → exit 1, \"the pin is stale, not the tree\""
+    ]
+  },
+  {
+    "label": "L8(a)/kib self-application: the provenance assertion must reject a committed pin that no longer agrees with its untouched stamp; anchor the assertion, not aaa's intentionally re-pinned baseline count",
+    "file": "tests/unit/floor-pin-provenance.test.js",
+    "find": "      expect(atHead.ok).toBe(false);",
+    "replace": "      expect(atHead.ok).toBe(true); // MUTATION (kib): a pin/stamp disagreement is accepted",
+    "specs": [
+      "tests/unit/floor-pin-provenance.test.js"
+    ],
+    "expect_fail": [
+      "kib pin-check — vacuity: pin/stamp agreement, both directions (L8) L8(a) — a matching pin/stamp pair (base commit) passes; L8(b) — the SAME pair with jest_tests bumped in the pin only (head commit) fails, naming jest_tests"
+    ]
+  }
+]

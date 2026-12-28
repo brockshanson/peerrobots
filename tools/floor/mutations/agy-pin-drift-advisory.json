@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the agy-pin-drift gate must stay advisory. Re-adding OVERALL_OK=0 after a 'drift' verdict would red the floor again for an installed agy version that merely differs from the driver's measured pin -- a disclosed honor-degrade, not a broken install.",
+    "file": "tools/floor/floor.sh",
+    "find": "      echo \"floor: $AGY_PIN_NAME WARN — installed agy is \\\"$AGY_PIN_INSTALLED\\\" but agyVersionMeasured (ceiling.go) is pinned to \\\"$AGY_PIN\\\" (disclosed honor-degrade, advisory, does not fail the floor)\" >&2",
+    "replace": "      echo \"floor: $AGY_PIN_NAME WARN — installed agy is \\\"$AGY_PIN_INSTALLED\\\" but agyVersionMeasured (ceiling.go) is pinned to \\\"$AGY_PIN\\\" (disclosed honor-degrade, advisory, does not fail the floor)\" >&2\n      OVERALL_OK=0 # MUTATION: re-introduce the old red-the-floor behavior on agy version drift",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-agy-pin-drift.test.js"
+    ],
+    "expect_fail": [
+      "agy-pin-drift floor ok is independent of the installed agy version — ok, drift and unmeasured all leave it unchanged"
+    ]
+  }
+]

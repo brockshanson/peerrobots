@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Immutable ask-plan grant v2",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "grant_version": {
+      "const": 2
+    },
+    "kind": {
+      "const": "ask_plan"
+    },
+    "count_unit": {
+      "const": "admitted_planned_provider_start"
+    },
+    "pool_scope": {
+      "const": "workspace_initial_starts"
+    },
+    "plan_id": {
+      "type": "string",
+      "pattern": "^eng_[A-Za-z0-9_-]+$",
+      "maxLength": 160
+    },
+    "admitted_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "mode": {
+      "enum": [
+        "enforced",
+        "off"
+      ]
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "window_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 604800
+    },
+    "count_before": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 200000
+    },
+    "count_after": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200016
+    },
+    "charged_units": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "slots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^eng_[A-Za-z0-9_-]+$",
+            "maxLength": 160
+          },
+          "role": {
+            "type": "string",
+            "pattern": "^ask_([0-9]|1[0-5])$"
+          }
+        }
+      }
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "grant_version",
+    "kind",
+    "count_unit",
+    "pool_scope",
+    "plan_id",
+    "admitted_at",
+    "mode",
+    "limit",
+    "window_seconds",
+    "count_before",
+    "count_after",
+    "charged_units",
+    "slots",
+    "request_sha256"
+  ],
+  "$id": "https://peerrobots/schemas/ask-plan-grant.v1.json",
+  "$comment": "schema-version: 1.0.0"
+}

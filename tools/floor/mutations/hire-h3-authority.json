@@ -1,0 +1,396 @@
+[
+  {
+    "label": "H3 bound ledger cwd",
+    "file": "internal/peer/bead/bound.go",
+    "find": "cmd.Dir = r.bound.root",
+    "replace": "cmd.Dir = \"/\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundRunnerPinsExecutableCwdAndRepository"
+    ]
+  },
+  {
+    "label": "H3 bound ledger repository flag",
+    "file": "internal/peer/bead/bound.go",
+    "find": "[]string{\"-C\", r.bound.root}",
+    "replace": "[]string{\"-C\", \"/\"}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundRunnerPinsExecutableCwdAndRepository"
+    ]
+  },
+  {
+    "label": "H3 strict ledger identity",
+    "file": "internal/peer/bead/identity.go",
+    "find": "!seen[\"id\"] || !ValidID(id)",
+    "replace": "!seen[\"id\"]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundCreateIdentityIsOneCanonicalAcknowledgement"
+    ]
+  },
+  {
+    "label": "H3 strict ledger duplicate keys",
+    "file": "internal/peer/bead/identity.go",
+    "find": "e != nil || !ok || seen[key]",
+    "replace": "e != nil || !ok",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundCreateIdentityIsOneCanonicalAcknowledgement"
+    ]
+  },
+  {
+    "label": "H3 parent exact identity",
+    "file": "internal/peer/bead/bound.go",
+    "find": "err != nil || got != id",
+    "replace": "err != nil || (got != id && false)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundParentRequiresExactReadOnlyRecord"
+    ]
+  },
+  {
+    "label": "H3 runtime directory ancestry",
+    "file": "internal/peer/hireauth/runtime.go",
+    "find": "err != nil || !st.IsDir()",
+    "replace": "err != nil || (st.IsDir() && false)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hireauth/runtime_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hireauth.TestRuntimeRefusesRegularFileAndDanglingRoots"
+    ]
+  },
+  {
+    "label": "H3 actual clean release gate",
+    "file": "internal/peer/hireauth/runtime.go",
+    "find": "if !clean {",
+    "replace": "if false && !clean {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hireauth/runtime_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hireauth.TestRuntimeRequiresCanonicalCapabilityAndIdentity"
+    ]
+  },
+  {
+    "label": "H3 bound state root identity",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "cfg.RegistryRoot != opts.RegistryRoot",
+    "replace": "(cfg.RegistryRoot != opts.RegistryRoot && false)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3FreshRuntimeRejectsMismatchedStateRoot"
+    ]
+  },
+  {
+    "label": "H3 actual fresh runner consumed",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "opts.BeadRunner = runtime.Runner()",
+    "replace": "opts.BeadRunner = bead.NoopRunner{}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3FreshRuntimeOverridesAmbientRunnerAndKeepsLauncherActor"
+    ]
+  },
+  {
+    "label": "H3 fresh runtime ledger runner, launcher actor kept",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "\topts.BeadRunner = runtime.Runner()\n",
+    "replace": "\t_ = runtime.Runner() // MUTATION: the ambient runner survives\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3FreshRuntimeOverridesAmbientRunnerAndKeepsLauncherActor"
+    ]
+  },
+  {
+    "label": "H3 parent check before admission",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "runtime.CheckParent(ctx, opts.ParentBeadID)",
+    "replace": "runtime.CheckParent(ctx, \"\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3MissingParentRefusesBeforeAdmissionOrCreate",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3ParentReadFailuresRemainPreAdmission"
+    ]
+  },
+  {
+    "label": "H3 raw shared invoke denied",
+    "file": "internal/peer/engage/hire_authority.go",
+    "find": "if opts.binding == nil {",
+    "replace": "if opts.binding == nil { return nil }; if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3DirectSharedInvokeRejectsRawOptions"
+    ]
+  },
+  {
+    "label": "H3 ephemeral judge at most once",
+    "file": "internal/peer/engage/hire_authority.go",
+    "find": "if !j.attempt.used.CompareAndSwap(false, true) {",
+    "replace": "if false && !j.attempt.used.CompareAndSwap(false, true) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3ReservedJudgeRequiresFreshTokenAndOneUse"
+    ]
+  },
+  {
+    "label": "H3 typed refusal never cleanup fallthrough",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\tdecision, err := gate.Pick(ctx, candidates, judge)\n\tif err != nil {\n\t\tif hireauth.IsRefusal(err) {",
+    "replace": "\tdecision, err := gate.Pick(ctx, candidates, judge)\n\tif err != nil {\n\t\tif false && hireauth.IsRefusal(err) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3AuthorityRefusalDoesNotFallThroughKillCleanup"
+    ]
+  },
+  {
+    "label": "H3 conflicting family preserves reaper",
+    "file": "internal/peer/reaper/mcp_preserve.go",
+    "find": "for _, id := range row.VoiceEngagementIDs {",
+    "replace": "for _, id := range row.VoiceEngagementIDs[:0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/h3_root_mixed_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestRootMixedParentRetainsMCPCustody"
+    ]
+  },
+  {
+    "label": "H3 exact turn0 canonical refusal acquired",
+    "file": "internal/peer/engage/hire_authority.go",
+    "find": "reader.ReadEnvelopeAt(ctx, r.EngagementID, r.Turns)",
+    "replace": "reader.ReadEnvelopeAt(ctx, r.EngagementID, 1)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3CanonicalTurnZeroRefusalsRemainCandidates"
+    ]
+  },
+  {
+    "label": "H3 digest checked acquisition",
+    "file": "internal/peer/resultread/bounded.go",
+    "find": "hex.EncodeToString(h[:]) != digest || !utf8.Valid(b)",
+    "replace": "(hex.EncodeToString(h[:]) != digest && false) || !utf8.Valid(b)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/bounded_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestBoundedBlobExactDigestLengthAndAcquisition"
+    ]
+  },
+  {
+    "label": "H3 refused retirement codec supports real lifecycle",
+    "file": "internal/peer/registry/storage_schema.go",
+    "find": "var value interface{}",
+    "replace": "if bytes.Contains(data, []byte(`\"refused_ceiling\"`)) && bytes.Contains(data, []byte(`\"retired\"`)) { return ErrStorageInvalid }; var value interface{}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/h3_retirement_test.go",
+      "internal/peer/registry/h3_root_refused_retirement_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestH3RefusedRetirementSchemaGoAndActualAjv",
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestRootCanonicalRefusedLoserCanRecordRetirement"
+    ]
+  },
+  {
+    "label": "H3 MCP judge --tools=",
+    "file": "internal/peer/gate/gate.go",
+    "find": "\"--tools=\"",
+    "replace": "\"--removed-tools=\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeProcessConfiguration"
+    ]
+  },
+  {
+    "label": "H3 MCP judge --disallowedTools=mcp__*",
+    "file": "internal/peer/gate/gate.go",
+    "find": "\"--disallowedTools=mcp__*\"",
+    "replace": "\"--removed-disallowedTools=mcp__*\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeProcessConfiguration"
+    ]
+  },
+  {
+    "label": "H3 MCP judge --strict-mcp-config",
+    "file": "internal/peer/gate/gate.go",
+    "find": "\"--strict-mcp-config\"",
+    "replace": "\"--removed-strict-mcp-config\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeProcessConfiguration"
+    ]
+  },
+  {
+    "label": "H3 MCP judge --restricted",
+    "file": "internal/peer/gate/gate.go",
+    "find": "\"--restricted\"",
+    "replace": "\"--removed-restricted\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeProcessConfiguration"
+    ]
+  },
+  {
+    "label": "H3 actual process voice CAS",
+    "file": "internal/peer/engage/hire.go",
+    "find": "if current.State != registry.StateMinting {",
+    "replace": "if false && current.State != registry.StateMinting {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_process_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3ActualProcessVoiceAndElectionExclusion"
+    ]
+  },
+  {
+    "label": "H3 crash claim cannot mint another election token",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if p.GateClaimedBy != nil {\n\t\t\treturn errGateAlreadyClaimed\n\t\t}\n\t\tif err := parentElectable(p); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tfor _, id := range p.VoiceEngagementIDs {",
+    "replace": "if false && p.GateClaimedBy != nil {\n\t\t\treturn errGateAlreadyClaimed\n\t\t}\n\t\tif err := parentElectable(p); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tfor _, id := range p.VoiceEngagementIDs {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3ClaimCrashGapDoesNotReplayJudge"
+    ]
+  },
+  {
+    "label": "H3 CLI authority before driver resolver",
+    "file": "cmd/peer/main.go",
+    "find": "if err != nil {\n\t\tterminalizeDetachedHireWorkerFailure(workerOpts, engagementID, fmt.Errorf(\"recover hire authority: %w\", err), stderr)\n\t\treportCLIError(stderr, \"hire worker\", \"authority unavailable\", err)",
+    "replace": "if false && err != nil {\n\t\tterminalizeDetachedHireWorkerFailure(workerOpts, engagementID, fmt.Errorf(\"recover hire authority: %w\", err), stderr)\n\t\treportCLIError(stderr, \"hire worker\", \"authority unavailable\", err)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_authority_test.go",
+      "cmd/peer/detach_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestH3CLIRoutingWorkerUsesRuntimeBeforeResolution"
+    ]
+  },
+  {
+    "label": "H3 recovered worker requires actual release authority",
+    "file": "internal/peer/hireauth/runtime.go",
+    "find": "if !clean {",
+    "replace": "if false && !clean {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_h3_red_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestH3RecoveredWorkerRequiresRuntime"
+    ]
+  },
+  {
+    "label": "H3 bound ledger strips project selectors at process boundary",
+    "file": "internal/peer/bead/bound.go",
+    "find": "cmd.Env = boundLedgerEnv(os.Environ())",
+    "replace": "cmd.Env = os.Environ()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundLedgerRoutingEnvironment"
+    ]
+  },
+  {
+    "label": "H3 bound ledger project keys case insensitive",
+    "file": "internal/peer/bead/bound.go",
+    "find": "switch strings.ToUpper(key) {",
+    "replace": "switch key {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundLedgerEnvironmentKeysCaseInsensitive"
+    ]
+  },
+  {
+    "label": "H3 bound ledger retains configured connectivity",
+    "file": "internal/peer/bead/bound.go",
+    "find": "\"BEADS_DOLT_SERVER_DATABASE\", \"BEADS_DOLT_DATA_DIR\":",
+    "replace": "\"BEADS_DOLT_SERVER_DATABASE\", \"BEADS_DOLT_DATA_DIR\", \"BEADS_DOLT_SERVER_HOST\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundLedgerRoutingEnvironment"
+    ]
+  },
+  {
+    "label": "H3 ledger environment fix preserves legacy forwarding",
+    "file": "internal/peer/bead/bead.go",
+    "find": "cmd := exec.CommandContext(ctx, \"bd\", args...)",
+    "replace": "cmd := exec.CommandContext(ctx, \"bd\", args...)\ncmd.Env = []string{}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/bound_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundLedgerLeavesLegacyEnvironmentUnchanged"
+    ]
+  }
+]

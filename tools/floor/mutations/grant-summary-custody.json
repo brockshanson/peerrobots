@@ -1,0 +1,241 @@
+[
+  {
+    "label": "Grant stops carrying the driver's Summary onto the granted profile, so help would print the generic fallback over every driver's own sentence",
+    "file": "internal/peer/fence/fence.go",
+    "find": "\t\t\tSummary:     ceilSlat.Summary,\n",
+    "replace": "\t\t\tSummary:     \"\", // MUTATION: summary dropped\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/summary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestGrantCarriesUserText"
+    ]
+  },
+  {
+    "label": "CheckUserText stops refusing issue ids, so maintainer provenance passes as user text",
+    "file": "internal/peer/fence/summary.go",
+    "find": "var userTextForbidden = []string{\"PeerRobots-\", ",
+    "replace": "var userTextForbidden = []string{ /* MUTATION: issue ids allowed */ ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/summary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestCheckUserTextRejectsMaintainerText"
+    ]
+  },
+  {
+    "label": "CheckUserText stops bounding length, so a paragraph passes as one sentence",
+    "file": "internal/peer/fence/summary.go",
+    "find": "if maxLen > 0 && len(s) > maxLen {",
+    "replace": "if false && maxLen > 0 && len(s) > maxLen { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/summary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestCheckUserTextRejectsMaintainerText"
+    ]
+  },
+  {
+    "label": "the summary lead-word check is disabled, so an 'Enforced:' sentence on a honor slat passes",
+    "file": "internal/peer/fence/summary.go",
+    "find": "if lead := summaryLead[e]; summary != \"\" && !strings.HasPrefix(summary, lead) {",
+    "replace": "if lead := summaryLead[e]; false && summary != \"\" && !strings.HasPrefix(summary, lead) { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/summary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestCheckProfileTextCatchesAnOverClaimingSentence"
+    ]
+  },
+  {
+    "label": "the no-run placeholder's fallback sentence claims enforcement",
+    "file": "internal/peer/fence/summary.go",
+    "find": "return \"Unknown: no fence was derived for this run, so nothing is enforced.\"",
+    "replace": "return \"Enforced: nothing ran.\" // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/summary_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestPlainSummaryFallbackStandsOnItsOwn"
+    ]
+  },
+  {
+    "label": "seats --why prints the provenance Detail again instead of the one sentence",
+    "file": "cmd/peer/help.go",
+    "find": "fmt.Fprintf(w, \"    %-11s %s%s\\n\", fence.Label(slat), class, fence.PlainSummary(slat, sp))",
+    "replace": "fmt.Fprintf(w, \"    %-11s %s%s\\n\", fence.Label(slat), class, *sp.Detail) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go",
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyRendersSummaryNotDetail",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyLinesStandOnTheirOwn"
+    ]
+  },
+  {
+    "label": "the JSON view drops the honor class from a slat entry",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\t\t\te.Class = string(sp.HonorReason)\n",
+    "replace": "\t\t\te.Class = \"\" // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyJSONShape"
+    ]
+  },
+  {
+    "label": "the JSON view's how repeats the summary instead of the mechanism",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\t\t\tHow:         fence.PlainHow(sp),\n",
+    "replace": "\t\t\tHow:         fence.PlainSummary(slat, sp), // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyJSONShape"
+    ]
+  },
+  {
+    "label": "the checked-in schema drifts from the summary bound the code enforces",
+    "file": "schemas/help-seats-why.v1.json",
+    "find": "\"maxLength\": 200",
+    "replace": "\"maxLength\": 300",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyJSONMatchesSchema"
+    ]
+  },
+  {
+    "label": "--json is accepted without --why, so 'peer help seats --json' silently prints the text view",
+    "file": "cmd/peer/help.go",
+    "find": "if asJSON && !why {",
+    "replace": "if false && asJSON && !why { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpJSONRequiresWhyOnSeats"
+    ]
+  },
+  {
+    "label": "codex's platform downgrade keeps the enforced sentence, so an unverified platform reads 'Enforced:'",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": "\t\t\t\tSummary: codexUnverifiedSummary(slat, platform, windowsMode),\n",
+    "replace": "\t\t\t\tSummary: txt.summary, // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexCeilingUserText",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexUnverifiedPlatformSummaryNamesThePlatform"
+    ]
+  },
+  {
+    "label": "codex's services sentence claims the macOS-only AF_UNIX deny on every platform",
+    "file": "internal/peer/driver/codex/ceiling_text.go",
+    "find": "\tif platform == measuredPlatform {\n",
+    "replace": "\tif true { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexUnverifiedPlatformSummaryNamesThePlatform"
+    ]
+  },
+  {
+    "label": "codex echoes a raw env-rehearsal reason into user text without checking it",
+    "file": "internal/peer/driver/codex/ceiling_text.go",
+    "find": "if reason != \"\" && fence.CheckUserText(reason, 0) == nil {",
+    "replace": "if reason != \"\" { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexCeilingUserText"
+    ]
+  },
+  {
+    "label": "gemini echoes a raw verify reason into user text without checking it",
+    "file": "internal/peer/driver/gemini/ceiling_text.go",
+    "find": "\tif fence.CheckUserText(s, 0) != nil {\n",
+    "replace": "\tif false { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiCeilingUserText"
+    ]
+  },
+  {
+    "label": "a gemini gate collapse prints an enforced sentence",
+    "file": "internal/peer/driver/gemini/ceiling_text.go",
+    "find": "\t\tp.Summary = fence.UnenforcedSummary(slat, why)\n",
+    "replace": "\t\tp.Summary = geminiServicesText.summary // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiCeilingUserText",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiCollapseSummaryNamesTheGate"
+    ]
+  },
+  {
+    "label": "gemini's version-gate sentence stops naming the installed and verified agy versions",
+    "file": "internal/peer/driver/gemini/ceiling_text.go",
+    "find": "\treturn fmt.Sprintf(\"installed agy %s is not the version peer verified (%s)\", v, agyPinFor(platform))\n",
+    "replace": "\treturn \"installed agy is not a verified version\" // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiCollapseSummaryNamesTheGate"
+    ]
+  },
+  {
+    "label": "claude's net sentence ignores the platform gate and says 'Enforced' where the sandbox is not switched on",
+    "file": "internal/peer/driver/claude/ceiling_text.go",
+    "find": "func claudeNetSummary(platform string) string {\n\tif sandboxEnforced(platform) {",
+    "replace": "func claudeNetSummary(platform string) string {\n\tif true { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeCeilingUserText",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeNetSummaryTracksThePlatformGate"
+    ]
+  },
+  {
+    "label": "claude echoes a raw secrets-rehearsal reason into user text without checking it",
+    "file": "internal/peer/driver/claude/ceiling_text.go",
+    "find": "if reason != \"\" && fence.CheckUserText(reason, 0) == nil {",
+    "replace": "if reason != \"\" { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/ceiling_text_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeSecretsFailedHowDoesNotEchoUnsafeRehearsalReason"
+    ]
+  }
+]

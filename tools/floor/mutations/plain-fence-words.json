@@ -1,0 +1,107 @@
+[
+  {
+    "label": "an unenforced limit must print as not enforced, never as the mode that was asked for; 'net: blocked' on an unenforced slat is a false claim",
+    "file": "internal/peer/fence/words.go",
+    "find": "\tif p.Enforcement == Honor {\n\t\treturn \"not enforced\"\n\t}\n",
+    "replace": "\t// MUTATION: print the requested mode as if something held it\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/words_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestLimitsLineReportsWritesAndReadsApart",
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestLimitWordsNeverPrintsAnUnenforcedModeAsHeld"
+    ]
+  },
+  {
+    "label": "the one-line fence must report reads beside writes; dropping reads restores the claim that the files limit covers both",
+    "file": "internal/peer/fence/words.go",
+    "find": "\t\t\tparts = append(parts, ReadsLabel+\": \"+word)\n",
+    "replace": "\t\t\t_ = word // MUTATION: say nothing about reads\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fence/words_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fence.TestLimitsLineReportsWritesAndReadsApart"
+    ]
+  },
+  {
+    "label": "seats --why prints reads as its own row, not only in the summary line",
+    "file": "cmd/peer/help.go",
+    "find": "\t\t\tfmt.Fprintf(w, \"    %-11s %s\\n\", fence.ReadsLabel, reads)\n",
+    "replace": "\t\t\t_ = reads // MUTATION: drop the reads row\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyLinesStandOnTheirOwn"
+    ]
+  },
+  {
+    "label": "printed text must not regain the private words slat and honor",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "peer: gemini limits are not enforced: %s\\n",
+    "replace": "peer: every slat degrades to honor: %s\\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/plain_words_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlainWords_NoFenceJargonInPrintedText"
+    ]
+  },
+  {
+    "label": "user docs must not regain the private words slat and honor",
+    "file": "README.md",
+    "find": "can read outside its worktree until you set a limit.",
+    "replace": "can read outside its worktree until you set a slat.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/plain_words_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlainWords_NoFenceJargonInUserDocs"
+    ]
+  },
+  {
+    "label": "the seats JSON says on the fs entry that reads are not limited",
+    "file": "cmd/peer/help_seats_json.go",
+    "find": "\t\t\te.Reads = &seatsWhyRead{Limited: readLimit != \"\", Summary: summary}\n",
+    "replace": "\t\t\te.Reads, _ = nil, summary // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_seats_why_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsWhyJSONReportsReadsOnFSOnly"
+    ]
+  },
+  {
+    "label": "peer help seats must show what an ask starts with, not the seat's limits before the project default",
+    "file": "internal/peer/engage/asklimits.go",
+    "find": "\trules.startWithProject(launcher, request)\n",
+    "replace": "\t// MUTATION: leave the project default out\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/asklimits_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskLimitsSaysWhatAnAskStartsWith"
+    ]
+  },
+  {
+    "label": "a read limit is shown only where the seat's other file limits hold",
+    "file": "internal/peer/engage/asklimits.go",
+    "find": "granted[fence.SlatFS].Enforcement != fence.Enforced || limit",
+    "replace": "/* MUTATION */ limit",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/asklimits_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskLimitsSaysWhatAnAskStartsWith"
+    ]
+  }
+]

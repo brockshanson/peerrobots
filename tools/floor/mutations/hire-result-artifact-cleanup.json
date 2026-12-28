@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a successful hire's exact harvested result artifact is not retained as operator dirt",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "return env.Response.Bytes == int64(len(data)) && env.Response.SHA256 == hashutil.SHA256Hex(data)",
+    "replace": "_ = hashutil.SHA256Hex(data) // MUTATION: accept any artifact bytes\n\treturn true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/harvested_artifact_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestReapEngagementWorktrees_PreservesChangedHarvestedArtifact"
+    ]
+  }
+]

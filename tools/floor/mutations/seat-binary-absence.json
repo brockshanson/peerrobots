@@ -1,0 +1,54 @@
+[
+  {
+    "label": "a host with no agy installed must read as an absence, not a failure: floor.sh turns the real-seat-binary consent on for every run, so dropping the PATH branch makes every such probe fail on fish, which has no agy, while the agy-pin-drift stage calls the identical absence advisory (owner ruling 2026-12-22).",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "\t\treturn name + \" not on PATH and \" + binEnv + \" unset\"",
+    "replace": "\t\treturn \"\" // MUTATION: a missing binary reads as present",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fence_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSeatBinaryAbsent_ReportsEachKindOfAbsence"
+    ]
+  },
+  {
+    "label": "a pinned agy that does not exist is an absence too, and it must be named: reporting it as present sends the probe to a path the floor cannot run, and the failure then looks like agy misbehaving rather than a bad pin.",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "\t\t\treturn binEnv + \" names \" + pinned + \", which does not exist\"",
+    "replace": "\t\t\treturn \"\" // MUTATION: a bad pin reads as present",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fence_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSeatBinaryAbsent_ReportsEachKindOfAbsence"
+    ]
+  },
+  {
+    "label": "the absence check must not swallow a binary that IS there: returning an absence for a real file would skip every probe on a host that can run them, which is the silent-skip failure the consent gate exists to prevent.",
+    "file": "internal/peer/driver/gemini/fence_probe_test.go",
+    "find": "\tif _, err := lookPath(seatpaths.Command(name, getenv)); err != nil {",
+    "replace": "\tif _, err := lookPath(seatpaths.Command(name, getenv)); err != nil || true { // MUTATION: every host reads as having no binary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/fence_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSeatBinaryAbsent_ReportsEachKindOfAbsence"
+    ]
+  },
+  {
+    "label": "the codex seat gets the same absence rule, so a host without codex reads as an absence rather than failing every real-binary probe.",
+    "file": "internal/peer/driver/codex/sandbox_probe_test.go",
+    "find": "\t\treturn name + \" not on PATH and \" + binEnv + \" unset\"",
+    "replace": "\t\treturn \"\" // MUTATION: a missing binary reads as present",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/sandbox_probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSeatBinaryAbsent_ReportsEachKindOfAbsence"
+    ]
+  }
+]

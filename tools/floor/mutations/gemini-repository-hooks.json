@@ -1,0 +1,237 @@
+[
+  {
+    "label": "an ask's scratch folder gets no boundary, so every ask is refused or reads the repository's hooks",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "\tif ownScratch {",
+    "replace": "\tif false && ownScratch {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAskNeverReachesTheRepositorysHooks",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAskRunsWhenPeerItselfRunsInTheScratchFolder"
+    ]
+  },
+  {
+    "label": "a follow-up skips the workspace check before peer writes to it",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tif err := d.checkWorkspace(addDir, e.OwnScratch); err != nil {\n\t\tfail := d.notStartedEnvelope(",
+    "replace": "\tif err := d.checkWorkspace(addDir, e.OwnScratch); false && err != nil {\n\t\tfail := d.notStartedEnvelope(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestRefusedHireKeepsALinkedCustomizationFolder"
+    ]
+  },
+  {
+    "label": "the check trusts any .git, including one agy walks past",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "\treturn err == nil && info.Mode().IsRegular() && info.Size() > 0",
+    "replace": "\treturn err == nil || true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAskRefusesAnEmptyRepositoryFolderInScratch"
+    ]
+  },
+  {
+    "label": "only .agents is checked, though agy reads four folder names",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "[]string{\".agents\", \".agent\", \"_agents\", \"_agent\"}",
+    "replace": "[]string{\".agents\"}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestHireRefusesARepositoryThatBringsItsOwnPrograms"
+    ]
+  },
+  {
+    "label": "plugin folders are not checked",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "\"hooks.json\", \"plugins\", ",
+    "replace": "\"hooks.json\", ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestHireRefusesARepositoryThatBringsItsOwnPrograms"
+    ]
+  },
+  {
+    "label": "a refused turn is recorded as if Gemini had run",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tfail.Error.ProviderNotStarted = true\n\treturn fail\n",
+    "replace": "\treturn fail\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestHireRefusesARepositoryThatBringsItsOwnPrograms"
+    ]
+  },
+  {
+    "label": "a hire whose .git holds peer's scratch boundary still runs",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "} else if isSearchBoundary(workspace) {",
+    "replace": "} else if false && isSearchBoundary(workspace) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestHireThatLostItsRepositoryLinkIsRefusedAndNotRewritten"
+    ]
+  },
+  {
+    "label": "the boundary file changes how Linux starts agy",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif isSearchBoundary(addDir) {\n\t\treadOnly = nil\n\t}\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestSearchBoundaryLeavesTheLinuxWrapperAndTheRepositoryAlone"
+    ]
+  },
+  {
+    "label": "a relative gitdir is resolved from peer's own folder, so peer writes excludes into another repository",
+    "file": "internal/peer/seatfile/exclude.go",
+    "find": "; !filepath.IsAbs(admin) {",
+    "replace": "; false && !filepath.IsAbs(admin) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/exclude_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestExcludeFromGitWritesOnlyToTheOwningRepository"
+    ]
+  },
+  {
+    "label": "a scratch folder replaced by a link lets peer rewrite another worktree's .git",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "os.Lstat(scratch); err != nil || !info.IsDir()",
+    "replace": "os.Stat(scratch); err != nil || !info.IsDir()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAskRefusesAScratchFolderReplacedByALink"
+    ]
+  },
+  {
+    "label": "cleanup deletes a .agents link that belongs to the repository",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "if info, err := os.Lstat(dir); err == nil && info.IsDir() {",
+    "replace": "if info, err := os.Stat(dir); err == nil && info.IsDir() {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCleanupKeepsALinkedAgentsFolder"
+    ]
+  },
+  {
+    "label": "a name from a later agy is left visible",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "slices.Contains(agyPlainEntries, entry.Name())",
+    "replace": "!slices.Contains(agyProgramEntries, entry.Name())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestEverythingButPlainAgyFoldersIsHidden"
+    ]
+  },
+  {
+    "label": "a folder in odd letter case is accepted",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "if !slices.Contains(agyCustomizationRoots, root) {",
+    "replace": "if false && !slices.Contains(agyCustomizationRoots, root) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestProgramsPeerCannotHideAreRefused"
+    ]
+  },
+  {
+    "label": "a linked folder that holds hooks is accepted",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "if folder.Type()&fs.ModeSymlink != 0 {",
+    "replace": "if false && folder.Type()&fs.ModeSymlink != 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestProgramsPeerCannotHideAreRefused"
+    ]
+  },
+  {
+    "label": "a link or a second name for a hooks file is accepted",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "info.IsDir() || info.Mode().IsRegular() && !sharesItsFile(info)",
+    "replace": "true || info.Mode().IsRegular() && !sharesItsFile(info)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestProgramsPeerCannotHideAreRefused"
+    ]
+  },
+  {
+    "label": "a hard link to a hooks file is accepted",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "info.Mode().IsRegular() && !sharesItsFile(info)",
+    "replace": "info.Mode().IsRegular() && (!sharesItsFile(info) || true)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestProgramsPeerCannotHideAreRefused"
+    ]
+  },
+  {
+    "label": "hooks are allowed where nothing hides them",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "if verdict.Verified && !d.canHidePrograms() {",
+    "replace": "if false && verdict.Verified && !d.canHidePrograms() {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestHooksAreAllowedOnlyWhereTheyAreHidden"
+    ]
+  },
+  {
+    "label": "Linux starts agy without the mounts that hide the hooks, or with mounts chosen before they changed",
+    "file": "internal/peer/driver/gemini/repo_programs.go",
+    "find": "if !containsSeq(spawn.Args, outerfence.MaskMounts(paths)...) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/repo_programs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestHooksAreAllowedOnlyWhereTheyAreHidden"
+    ]
+  }
+]

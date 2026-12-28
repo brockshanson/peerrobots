@@ -1,0 +1,639 @@
+[
+  {
+    "label": "codex's version check (versioncheck.go) must not see exported variables.",
+    "file": "internal/peer/driver/codex/versioncheck.go",
+    "find": "cmd.Env = envallow.VersionProbe(os.Environ())",
+    "replace": "cmd.Env = append(envallow.VersionProbe(nil), os.Environ()...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestLocalChecksNeverSeeExportedVariables"
+    ]
+  },
+  {
+    "label": "claude's version check (version.go) must not see exported variables.",
+    "file": "internal/peer/driver/claude/version.go",
+    "find": "cmd.Env = envallow.VersionProbe(os.Environ())",
+    "replace": "cmd.Env = append(envallow.VersionProbe(nil), os.Environ()...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestLocalChecksNeverSeeExportedVariables"
+    ]
+  },
+  {
+    "label": "gemini's version check (agybin.go) must not see exported variables.",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "cmd.Env = envallow.VersionProbe(os.Environ())",
+    "replace": "cmd.Env = append(envallow.VersionProbe(nil), os.Environ()...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestLocalChecksNeverSeeExportedVariables"
+    ]
+  },
+  {
+    "label": "copilot's version check (versioncheck.go) must not see exported variables.",
+    "file": "internal/peer/driver/copilot/versioncheck.go",
+    "find": "cmd.Env = envallow.VersionProbe(os.Environ())",
+    "replace": "cmd.Env = append(envallow.VersionProbe(nil), os.Environ()...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestLocalChecksNeverSeeExportedVariables"
+    ]
+  },
+  {
+    "label": "copilot's version check (version.go) must not see exported variables.",
+    "file": "internal/peer/driver/copilot/version.go",
+    "find": "cmd.Env = envallow.VersionProbe(os.Environ())",
+    "replace": "cmd.Env = append(envallow.VersionProbe(nil), os.Environ()...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestLocalChecksNeverSeeExportedVariables"
+    ]
+  },
+  {
+    "label": "doctor's checks must not see exported variables.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "ProbeWithEnv(ctx, envallow.VersionProbe(environ()), path",
+    "replace": "ProbeWithEnv(ctx, environ(), path",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestLocalChecksNeverSeeExportedVariables"
+    ]
+  },
+  {
+    "label": "doctor must say when Linux stops Codex's sandbox.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "blocked, fix := deps.CodexSandbox(); blocked",
+    "replace": "blocked, fix := deps.CodexSandbox(); !blocked",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectSaysWhenLinuxStopsCodexsSandbox"
+    ]
+  },
+  {
+    "label": "a codex turn on an untested version must record the warning.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tif env != nil \u0026\u0026 d.untested != \"\" {",
+    "replace": "\tif env != nil \u0026\u0026 d.untested == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryTurnOnAnUntestedVersionSaysSo"
+    ]
+  },
+  {
+    "label": "a claude turn on an untested version must record the warning.",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\tif env != nil \u0026\u0026 d.warning != \"\" {",
+    "replace": "\tif env != nil \u0026\u0026 d.warning == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnUntestedVersionSaysSoOnlyWhereNothingChecksIt"
+    ]
+  },
+  {
+    "label": "Windows must compare Codex with the version tested on Windows.",
+    "file": "internal/peer/driver/codex/versioncheck.go",
+    "find": "return codexVersionMeasuredWindows, codexMeasurementDateWindows",
+    "replace": "return codexVersionMeasured, codexMeasurementDateWindows",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestUntestedCodexWarningUsesThePlatformsTestedVersion"
+    ]
+  },
+  {
+    "label": "peer's own synthesis record must not be reported as a stray file.",
+    "file": "internal/peer/askbudget/store.go",
+    "find": " || strings.HasSuffix(name, \".panel-synthesis.json\")",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/store_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestStoreIgnoresMalformedNonEvidenceFiles"
+    ]
+  },
+  {
+    "label": "a panel's cost must include its synthesis.",
+    "file": "cmd/peer/ask_panel.go",
+    "find": "\t\tcosts = append(costs, cost)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPanelTotalIncludesTheSynthesisAndPeersOwnEstimates"
+    ]
+  },
+  {
+    "label": "a panel's printed tokens must include its synthesis.",
+    "file": "cmd/peer/ask_panel.go",
+    "find": "if add(s.Result); missing \u003e before {",
+    "replace": "if missing \u003e before {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPanelTotalIncludesTheSynthesisAndPeersOwnEstimates"
+    ]
+  },
+  {
+    "label": "nudge and receipt on a panel must name its voices.",
+    "file": "cmd/peer/panel_hint.go",
+    "find": "voices = append(voices, voice.Seat+\" \"+id)",
+    "replace": "voices = append(voices, voice.Seat)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeAndReceiptOnAPanelNameItsVoices"
+    ]
+  },
+  {
+    "label": "an apply must not drop agy from an installed profile.",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": "case st.AgyPath == \"\" \u0026\u0026 st.coversAgy:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/apparmor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestAppArmorApply_AgyIsOptionalButNeverDroppedSilently"
+    ]
+  },
+  {
+    "label": "a user-owned agy that the user chose must refuse.",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": "} else if err != nil {",
+    "replace": "} else if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/apparmor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestAppArmorApply_UserOwnedAgyOnPathIsLeftOutButAChosenOneRefuses"
+    ]
+  },
+  {
+    "label": "a working bwrap must not be reported as blocked.",
+    "file": "internal/peer/setup/apparmor.go",
+    "find": " || st.BwrapStarts == \"yes\" {",
+    "replace": " {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/apparmor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSandboxBlocked"
+    ]
+  },
+  {
+    "label": "a hire must check Git before it starts anything.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\tif err := worktree.CheckCaptureGit(ctx, opts.RepoRoot); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: nothing was started: %w\", err)\n\t}\n\tif err := resolveHireBaseRef(ctx, \u0026opts); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: resolve base ref: %w\", err)\n\t}\n\tif opts.rules, err = checkHireLaunch(opts, launcher); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: %w\", err)\n\t}\n\tif opts.delegationID",
+    "replace": "\tif err := resolveHireBaseRef(ctx, \u0026opts); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: resolve base ref: %w\", err)\n\t}\n\tif opts.rules, err = checkHireLaunch(opts, launcher); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: %w\", err)\n\t}\n\tif opts.delegationID",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_git_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireRefusesAnOldGitBeforeStartingTheSeat"
+    ]
+  },
+  {
+    "label": "doctor must say when Git is too old to hire.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "r.GitWarning = \"peer hire",
+    "replace": "_ = \"peer hire",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectSaysWhenGitIsTooOldToHire"
+    ]
+  },
+  {
+    "label": "doctor must name the agy the profile does not cover.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "deps.AgyUncovered(s.Executable); uncovered",
+    "replace": "deps.AgyUncovered(s.Executable); !uncovered",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/version_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectSaysWhenTheAgyPeerRunsIsNotCovered"
+    ]
+  },
+  {
+    "label": "a covered agy must not be reported.",
+    "file": "internal/peer/setup/apparmor_agy.go",
+    "find": "\"\\nprofile peerrobots-agy \"+agyPath+\" \"",
+    "replace": "\"\\nprofile peerrobots-agy missing \"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/apparmor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestAgyUncoveredNamesTheCopyPeerRuns"
+    ]
+  },
+  {
+    "label": "Codex's Linux secrets claim must cover its commands only.",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": ", but the Codex program itself is not stopped",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexLinuxSecretsClaimCoversItsCommandsOnly"
+    ]
+  },
+  {
+    "label": "a follow-up on a hire must check Git before it starts the seat.",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tif row.Verb == \"hire\" {\n\t\tif err := worktree.CheckCaptureGit(",
+    "replace": "\tif false {\n\t\tif err := worktree.CheckCaptureGit(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_git_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireThatContinuesRefusesAnOldGitBeforeStartingTheSeat"
+    ]
+  },
+  {
+    "label": "a detached hire must check Git before it starts the seat.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\treturn nil, fmt.Errorf(\"engage: resume hire: the seat was not started: %w\", err)\n",
+    "replace": "\t\t_ = err\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_git_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireThatContinuesRefusesAnOldGitBeforeStartingTheSeat"
+    ]
+  },
+  {
+    "label": "a printed setup command must quote an unusual path.",
+    "file": "internal/peer/setup/apparmor_agy.go",
+    "find": "return !plain(r) }) \u003c 0",
+    "replace": "return !plain(r) }) \u003c 99",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/apparmor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestPrintedCommandsQuoteWhatAShellWouldInterpret"
+    ]
+  },
+  {
+    "label": "a panel must say when the synthesis cost is not known.",
+    "file": "cmd/peer/ask_panel.go",
+    "find": "\t\tif cost.ChargedMicros == nil {",
+    "replace": "\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPanelTotalIncludesTheSynthesisAndPeersOwnEstimates"
+    ]
+  },
+  {
+    "label": "a planned hire must check Git before it is charged.",
+    "file": "internal/peer/engage/hire_planned.go",
+    "find": "\tif err = worktree.CheckCaptureGit(ctx, repo); err != nil {",
+    "replace": "\tif err = worktree.CheckCaptureGit(ctx, repo); false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireNamesAnOldGitAsTheReason"
+    ]
+  },
+  {
+    "label": "a judge must ignore the project's hooks and settings.",
+    "file": "internal/peer/gate/gate.go",
+    "find": ", \"--restricted\", \"--no-session-persistence\"}",
+    "replace": ", \"--no-session-persistence\"}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_IgnoreAProjectsHooksAndMCPServers"
+    ]
+  },
+  {
+    "label": "a judge must read a verbose reply.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "if err := json.Unmarshal(judgeEnvelope(reply), \u0026envelope); err != nil",
+    "replace": "if err := json.Unmarshal(reply, \u0026envelope); err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_IgnoreAProjectsHooksAndMCPServers"
+    ]
+  },
+  {
+    "label": "the hire judge must start outside the project.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "\tcmd.Dir = dir\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_IgnoreAProjectsHooksAndMCPServers"
+    ]
+  },
+  {
+    "label": "the planned-hire judge must start outside the project.",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "\tcmd.Dir = dir\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_IgnoreAProjectsHooksAndMCPServers"
+    ]
+  },
+  {
+    "label": "a failed judge must name the finished hires.",
+    "file": "internal/peer/engage/hire.go",
+    "find": "noWinner(candidates, nil, err)",
+    "replace": "err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_AFailedJudgeNamesTheFinishedHires"
+    ]
+  },
+  {
+    "label": "peer result must explain a failed judge on a detached hire.",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "cause := judgeFailure(envelopeRoot, row.GateClaimedBy); cause != \"\"",
+    "replace": "cause := judgeFailure(envelopeRoot, nil); cause != \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_AFailedJudgeIsExplainedByResult"
+    ]
+  },
+  {
+    "label": "only peer's own ask folder may be marked as scratch.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "row.Verb == \"ask\" \u0026\u0026 row.Workdir != nil \u0026\u0026 filepath.Base(*row.Workdir) == row.EngagementID",
+    "replace": "row.Verb == \"ask\" \u0026\u0026 row.Workdir != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/own_scratch_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestOnlyPeersOwnFolderIsMarkedAsScratch"
+    ]
+  },
+  {
+    "label": "advice after the cause must reach the terminal.",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "cause == nil || adviceFollows",
+    "replace": "cause == nil || adviceFollows \u0026\u0026 false",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCLIErrorKeepsAdviceThatFollowsTheCause"
+    ]
+  },
+  {
+    "label": "a failed judge must give Claude's own reason.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "err, judgeReason(stdout.Bytes(), stderr.String())",
+    "replace": "err, judgeReason(nil, stderr.String())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestClaudeJudge_AFailureGivesClaudesOwnReason"
+    ]
+  },
+  {
+    "label": "a hire that failed must not be picked as the winner.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "candidates[winner].Status != \"success\"",
+    "replace": "candidates[winner].Status == \"never\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestPick_RefusesAWinnerThatDidNotFinish"
+    ]
+  },
+  {
+    "label": "a failed judge must be explained in the terminal.",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "return fmt.Errorf(\"%v\\nNo winner was picked.",
+    "replace": "return fmt.Errorf(\"%.0v\\nIt failed.",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireVoices_AFailedJudgeIsExplainedInTheTerminal"
+    ]
+  },
+  {
+    "label": "a judge reply without a winner must not pick the first hire.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "\tif decision.WinnerIndex == nil {\n",
+    "replace": "\tif decision.WinnerIndex == nil {\n\t\treturn 0, decision.Reasoning, nil\n\t}\n\tif decision.WinnerIndex == nil {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/mcp_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestMCPJudgeStrictReply"
+    ]
+  },
+  {
+    "label": "a panel must end when sign-in refuses its last seat.",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t*row = *updated\n\tfinalizeAskParent(opts.RegistryRoot, row)\n\tif _, err",
+    "replace": "\t*row = *updated\n\tif _, err",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_EndsWhenItsSeatsAreRefused"
+    ]
+  },
+  {
+    "label": "a panel must not wait for a synthesis that never starts.",
+    "file": "cmd/peer/ask_synthesis_store.go",
+    "find": "\tengage.SettleAskPanel(root, synthesis.PanelEngagementID)\n",
+    "replace": "\t_ = engage.SettleAskPanel\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_EndsWhenItsSeatsAreRefused"
+    ]
+  },
+  {
+    "label": "kill must clear a stuck panel.",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "if row.ParentKind == \"ask\" {",
+    "replace": "if row.ParentKind == \"never\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_AStuckPanelCanBeCleared"
+    ]
+  },
+  {
+    "label": "reap must clear a panel whose synthesis never started.",
+    "file": "internal/peer/reaper/ask_plan.go",
+    "find": "registry.PanelSynthesisSkipped(opts.RegistryRoot, parent.EngagementID)",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_AStuckPanelCanBeCleared"
+    ]
+  },
+  {
+    "label": "a panel with a seat still running must not be closed.",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "if len(open) \u003e 0 {",
+    "replace": "if len(open) \u003e 99 {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_KillNamesTheSeatsStillRunning"
+    ]
+  },
+  {
+    "label": "a panel over the hourly limit must name the setting.",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "if plan == nil \u0026\u0026 askErrorKind(err) != \"transaction_failed\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_TheHourlyLimitNamesItsSetting"
+    ]
+  },
+  {
+    "label": "a synthesis record is not a saved ask.",
+    "file": "internal/peer/registry/registry.go",
+    "find": "!strings.HasSuffix(name, PanelSynthesisSuffix) \u0026\u0026 ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/registry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestIsRowFileName"
+    ]
+  },
+  {
+    "label": "a stopped panel must not start its synthesis.",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "err != nil || parent.State != registry.StateInvoking {",
+    "replace": "err != nil \u0026\u0026 parent == nil {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_AStoppedPanelNeverStartsItsSynthesis"
+    ]
+  },
+  {
+    "label": "the judge's reason must not repeat a credential.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "strings.TrimSpace(string(driver.RedactVendorLog([]byte(reason))))",
+    "replace": "strings.TrimSpace(string(driver.CapVendorLog([]byte(reason))))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestClaudeJudge_AFailureGivesClaudesOwnReason"
+    ]
+  },
+  {
+    "label": "status must not call a hire done when every copy failed.",
+    "file": "cmd/peer/status_human.go",
+    "find": "if everyCopyFailed(s.HireParent) {",
+    "replace": "if false \u0026\u0026 everyCopyFailed(s.HireParent) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_StatusSaysWhenEveryCopyFailed"
+    ]
+  }
+]

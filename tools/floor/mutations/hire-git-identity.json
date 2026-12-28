@@ -1,0 +1,94 @@
+[
+  {
+    "label": "a hire with no Git identity loses its commit",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "runEnv(ctx, path, identity, \"git\", \"commit-tree\"",
+    "replace": "runEnv(ctx, path, identity[:0], \"git\", \"commit-tree\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCaptureNeedsNoGitIdentity"
+    ]
+  },
+  {
+    "label": "peer signs for a person who has a Git identity",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "\"git\", \"var\", who+\"IDENT\"); err == nil {",
+    "replace": "\"git\", \"var\", who+\"IDENT\"); err == nil && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCaptureNeedsNoGitIdentity"
+    ]
+  },
+  {
+    "label": "a name set for the session is ignored",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "if name == \"\" || email == \"\" {",
+    "replace": "if true { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestCaptureNeedsNoGitIdentity"
+    ]
+  },
+  {
+    "label": "the result hides that peer was the author",
+    "file": "internal/peer/engage/capture.go",
+    "find": "if capture.SignedByPeer {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/git_identity_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireWithNoGitIdentityIsSavedAndLands",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpWithNoGitIdentityIsSaved"
+    ]
+  },
+  {
+    "label": "the answer page hides that peer was the author",
+    "file": "cmd/peer/layout.go",
+    "find": "if w.Code == envelope.WarningCodeNoGitIdentity {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestEveryAnswerSaysWhenPeerWasTheAuthor"
+    ]
+  },
+  {
+    "label": "plain output hides that peer was the author",
+    "file": "cmd/peer/main.go",
+    "find": " || warning.Code == envelope.WarningCodeNoGitIdentity {",
+    "replace": " { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestEveryAnswerSaysWhenPeerWasTheAuthor"
+    ]
+  },
+  {
+    "label": "the author note is called provider text",
+    "file": "internal/peer/resultread/locator.go",
+    "find": " || w.Code == envelope.WarningCodeNoGitIdentity {",
+    "replace": " { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestEveryAnswerSaysWhenPeerWasTheAuthor"
+    ]
+  }
+]

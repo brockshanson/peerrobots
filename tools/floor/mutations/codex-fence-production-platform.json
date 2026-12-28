@@ -1,0 +1,30 @@
+[
+  {
+    "label": "productionPlatform: codex's per-slat PLATFORM gate must be live on the PRODUCTION path — Fence() passing a pinned literal made the Linux and unmeasured-platform branches dead code while every derivation-level test kept passing, so codex printed darwin's Enforced ceiling on hosts nobody had measured",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tceiling := deriveCodexCeilingMode(d.platform, d.cfg.WorkspaceWrite,",
+    "replace": "\tceiling := deriveCodexCeilingMode(measuredPlatform /* MUTATION (productionPlatform): the gate goes inert again, silently */, d.cfg.WorkspaceWrite,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/fence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestFence_PlatformGateIsLiveOnTheProductionPath"
+    ]
+  },
+  {
+    "label": "productionPlatform: an unmeasured platform must DOWNGRADE, not inherit darwin's Enforced words — an unreachable safety branch is the bug, so a default branch that quietly re-enforces has to be caught by the Fence()-level cells rather than only by the derivation ones",
+    "file": "internal/peer/driver/codex/ceiling.go",
+    "find": "\t\t\treturn fence.SlatProfile{Mode: mode, Enforcement: fence.Honor, HonorReason: fence.ReasonUnmeasured, Detail: fence.Detail(fmt.Sprintf(",
+    "replace": "\t\t\treturn fence.SlatProfile{Mode: mode, Enforcement: fence.Enforced, HonorReason: fence.ReasonUnmeasured, Detail: fence.Detail(fmt.Sprintf( // MUTATION (productionPlatform): the unmeasured platform claims enforcement anyway",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/fence_test.go",
+      "internal/peer/driver/codex/ceiling_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestFence_PlatformGateIsLiveOnTheProductionPath",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestDeriveCodexCeiling_UnmeasuredPlatform_O3b"
+    ]
+  }
+]

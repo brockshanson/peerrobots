@@ -1,0 +1,16 @@
+[
+  {
+    "label": "FindByDelegationID must filter by the requested delegation — dropping the id comparison hands a dlg_ CLI resolver every engagement in the registry as a false multi-voice match, turning every single-voice ask or hire into a refused, unresolvable id",
+    "file": "internal/peer/registry/registry.go",
+    "find": "\t\trow, err := Load(root, strings.TrimSuffix(name, \".json\"))\n\t\tif err != nil || row.DelegationID != id {\n\t\t\tcontinue\n\t\t}",
+    "replace": "\t\trow, err := Load(root, strings.TrimSuffix(name, \".json\"))\n\t\tif err != nil { // MUTATION: every row matches, regardless of delegation_id\n\t\t\tcontinue\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/delegation_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestFindByDelegationID_ReturnsOnlyMatchingRowsSorted",
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestFindByDelegationID_NoMatchesIsEmptyNotError"
+    ]
+  }
+]

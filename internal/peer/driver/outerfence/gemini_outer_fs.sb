@@ -1,0 +1,38 @@
+; gemini_outer_fs.sb — wrapper, shipped (spec
+; docs/design/gemini-spawn-fence-spec-2026-09-22.md §2.3). go:embed'd into the
+; binary, so this file cannot drift independently of the code
+; that hashes it (fenceconfig.go's outerFSProfileSHA256).
+;
+; Extends the spike profile
+; (internal/peer/driver/gemini/testdata/outer_seatbelt_fs.sb, left untouched
+; as that spike's own historical fixture) with the PTY allowance the spike's
+; own header flagged as "the standard darwin candidates, unmeasured here" —
+; see this repo's build-lane report for the live re-measurement (legs 6-7)
+; that confirms the addition does not also weaken the write-confinement leg
+; 8 depends on.
+;
+; A macOS Seatbelt profile that changes exactly ONE dimension relative to an
+; unwrapped process: filesystem WRITES. Everything else — read, network,
+; process-exec, mach, sysctl, ioctl — is left at (allow default) so a
+; regression in the wrapped agy call can be attributed to the write rule and
+; nothing else.
+;
+; Three parameters are supplied per-invocation via `sandbox-exec -D`:
+;   WORKTREE     the engagement's worktree (hire) or scratch dir (ask)
+;   HOME_DIR     the driver-authored scoped HOME (fenceconfig.go's scopedHome)
+;   TMPDIR_REAL  the realpath'd $TMPDIR, for agy's own scratch/log/socket use
+;
+; A write anywhere else must be denied at the kernel.
+(version 1)
+(allow default)
+(deny file-write*)
+(allow file-write*
+  (subpath (param "WORKTREE"))
+  (subpath (param "HOME_DIR"))
+  (subpath (param "TMPDIR_REAL"))
+  (literal "/dev/null")
+  (literal "/dev/ptmx")
+  (regex #"^/dev/ttys[0-9]+$"))
+; The lane's .git pointer stays read-only: peer runs git through it unfenced
+; after the seat exits (Fencebreak FB-GIT-01).
+(deny file-write* (literal (string-append (param "WORKTREE") "/.git")))

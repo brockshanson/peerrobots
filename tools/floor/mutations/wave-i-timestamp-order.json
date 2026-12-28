@@ -1,0 +1,81 @@
+[
+  {
+    "label": "I3 timestamp order: actual Query compares parsed instants rather than strings",
+    "file": "internal/peer/status/query.go",
+    "find": "comparison := compareTimestamps(ev.Timestamp, prev.timestamp)",
+    "replace": "comparison := strings.Compare(ev.Timestamp, prev.timestamp)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_timestamp_order_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveITimestampChronology",
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveITimestampEqualInstantTies"
+    ]
+  },
+  {
+    "label": "I3 timestamp order: freshness latest handles variable/mixed fractional precision",
+    "file": "internal/peer/status/version.go",
+    "find": "compareTimestamps(s.LastEventAt, f.LatestObservationAt) > 0",
+    "replace": "strings.Compare(s.LastEventAt, f.LatestObservationAt) > 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_timestamp_order_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIFreshnessChronologicalExtrema"
+    ]
+  },
+  {
+    "label": "I3 timestamp order: freshness lease minimum handles variable/mixed fractional precision",
+    "file": "internal/peer/status/version.go",
+    "find": "compareTimestamps(s.LeaseExpiresAt, f.LeaseExpiresAt) < 0",
+    "replace": "strings.Compare(s.LeaseExpiresAt, f.LeaseExpiresAt) < 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_timestamp_order_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveIFreshnessChronologicalExtrema"
+    ]
+  },
+  {
+    "label": "I3 timestamp order: equal instants preserve strict same-writer sequence order",
+    "file": "internal/peer/status/query.go",
+    "find": "newer = ev.SequenceNumber > prev.sequenceNumber",
+    "replace": "newer = ev.SequenceNumber >= prev.sequenceNumber",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_timestamp_order_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveITimestampEqualInstantTies"
+    ]
+  },
+  {
+    "label": "I3 timestamp order: equal instants across writers preserve append order",
+    "file": "internal/peer/status/query.go",
+    "find": "newer = true // append order: this line is later, it wins",
+    "replace": "newer = false // MUTANT: incorrectly preserve earlier writer",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_timestamp_order_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveITimestampEqualInstantTies"
+    ]
+  },
+  {
+    "label": "I3 timestamp order: invalid timestamps retain existing fallback without admission",
+    "file": "internal/peer/status/query.go",
+    "find": "return strings.Compare(a, b)",
+    "replace": "return 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wave_i_timestamp_order_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaveITimestampMalformedFallback"
+    ]
+  }
+]

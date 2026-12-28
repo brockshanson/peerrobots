@@ -1,0 +1,15 @@
+[
+  {
+    "label": "a refused fence skip cannot hide a package failure without a test event",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    if rc != 0 and not failing and refused and not build_failed and not pkg_failed_without_test_failure:\n",
+    "replace": "    if rc != 0 and not failing and refused and not build_failed:\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-build-failure.test.js"
+    ],
+    "expect_fail": [
+      "mutation engine compiler receipts all-refused probes do not hide another package failure"
+    ]
+  }
+]

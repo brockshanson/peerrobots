@@ -1,0 +1,75 @@
+{
+  "manifest_version": "0.3",
+  "name": "peer",
+  "display_name": "peer",
+  "version": "0.0.0",
+  "description": "Ask Codex, Gemini, or Claude for a bounded second opinion, with durable results.",
+  "long_description": "Runs the peer CLI you already installed (`peer mcp-serve`). The bundle ships no binary: install peer and run peer-setup first. You choose the project folders peer may use; each ask's results are saved in that folder's .peerrobots. If peer is missing, too old, or no project folder is configured, the extension offers one tool, peer_setup_needed, that says what to fix.",
+  "author": {
+    "name": "Brock Hanson"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/brockshanson/peerrobots.git"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/launch.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/launch.mjs",
+        "${user_config.project_dirs}"
+      ],
+      "env": {
+        "PEER_BIN": "${user_config.peer_path}",
+        "PEER_MIN_VERSION": "0.0.0"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "peer_ask",
+      "description": "Ask another model family for one bounded second opinion."
+    },
+    {
+      "name": "peer_status",
+      "description": "Check an engagement's progress."
+    },
+    {
+      "name": "peer_result",
+      "description": "Read a saved answer."
+    },
+    {
+      "name": "peer_steer",
+      "description": "Send one correction to an existing engagement."
+    },
+    {
+      "name": "peer_doctor",
+      "description": "Check which seats are installed and signed in."
+    }
+  ],
+  "tools_generated": false,
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ]
+  },
+  "user_config": {
+    "project_dirs": {
+      "type": "directory",
+      "title": "Project folders",
+      "description": "Folders peer may work in. Each ask is saved in the chosen folder's Git toplevel/.peerrobots. With more than one, the assistant names the folder on each call. Optional: leave it empty and the extension still starts, but calls peer_setup_needed instead of running peer, since peer never runs without an allowed folder.",
+      "multiple": true
+    },
+    "peer_path": {
+      "type": "file",
+      "title": "peer executable",
+      "description": "Leave blank to auto-detect (PATH, ~/.local/bin, %LOCALAPPDATA%\\PeerRobots\\bin).",
+      "required": false
+    }
+  }
+}

@@ -1,0 +1,107 @@
+== hire, one voice
+codex  gpt-5.6-terra  4m12s                           unreviewed  OICEA2
+────────────────────────────────────────────────────────────────────────
+Added a retry cap.
+────────────────────────────────────────────────────────────────────────
+3,401 tokens  $0.0096 list
+gates     not run; run them before you land this
+worktree  /work/shop-voice-a
+
+bead    shop-1a2
+land    peer hire land ARENT1 --preview
+review  peer hire harvest ARENT1
+
+== hire, failed voice
+codex  gpt-5.6-terra  4m12s                               failed  OICEA2
+error     provider_exit: codex exited with status 1
+worktree  /work/shop-voice-a
+
+bead    shop-1a2
+review  peer hire harvest ARENT1
+
+== hire --detach
+bead    shop-1a2
+voices  2
+watch   peer status eng_01KVAA0000000000000PARENT1
+stop    peer hire kill eng_01KVAA0000000000000PARENT1
+
+== harvest
+hire  2 voices                                              done  ARENT1
+
+id      eng_01KVAA0000000000000PARENT1
+bead    shop-1a2
+base    main  aaaaaaaaa
+winner  OICEA2
+
+voice                                                       done  OICEA2
+branch   peer/voice-a
+commits  1  bbbbbbbbb
+changes  2 files  +41 -3
+answer   peer result OICEA2
+
+voice                                                     failed  OICEB3
+branch    peer/voice-b
+commits   unknown
+worktree  missing
+answer    none
+error     diffstat: bad revision
+
+== land --preview
+land preview  main                               nothing changed  OICEA2
+
+move      aaaaaaaaa to bbbbbbbbb  2 files  +41 -3
+bead      shop-1a2  close
+worktree  OICEA2  remove
+worktree  OICEB3  archive
+expires   2026-12-22T10:15:00Z
+
+apply  peer hire land ARENT1 --apply lnd_4f2a
+
+== land --apply
+land  main                                                landed  OICEA2
+
+moved     aaaaaaaaa to bbbbbbbbb
+bead      shop-1a2  closed
+worktree  OICEA2  removed
+
+== hire kill
+stopped ARENT1
+bead   shop-1a2  released, still open
+voice  OICEA2  stopped  worktree kept, it has changes
+voice  OICEB3  done  worktree removed
+
+== reap --dry-run
+would remove OICEA2   48.0 MiB  landed on main
+kept         OICEB3    3.0 KiB  has uncommitted changes
+
+would remove 1 (48.0 MiB)  kept 1  skipped 0
+
+== panel with synthesis
+panel  2 voices  1 failed                                   done  ARENT1
+
+codex  skeptic  gpt-5.6-terra  12s                          done  OICEA2
+────────────────────────────────────────────────────────────────────────
+Yes. fetchAll retries a cancelled request.
+────────────────────────────────────────────────────────────────────────
+
+claude                                                 timed out  OICEB3
+
+claude  synthesis                                           done  ARENT1
+────────────────────────────────────────────────────────────────────────
+One voice answered. It found the retry bug.
+────────────────────────────────────────────────────────────────────────
+
+total  3,401 tokens  $0.0153 list  2 turns did not report usage
+again  peer result ARENT1
+
+== receipt
+codex  hire  turn 1                                   unreviewed  OICEA2
+
+id          eng_01KVAA0000000000000VOICEA2
+model       gpt-5.6-terra
+time        4m12s
+usage       3,120 in, 281 out
+total       3,401 tokens
+list price  $0.0153
+gates       not run; run them before you land this
+

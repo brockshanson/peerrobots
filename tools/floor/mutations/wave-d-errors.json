@@ -1,0 +1,123 @@
+[
+  {
+    "label": "D5: every unknown ID names the remedy with one public prefix",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "return \"no engagement \" + e.ID + \" (peer status lists them)\"",
+    "replace": "return \"no engagement \" + e.ID",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestUnknownEngagementDiagnosticsAcrossVerbs",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckMixedIDsRetainsSuccessfulChanges",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMissingWinnerNamesTheWinner"
+    ]
+  },
+  {
+    "label": "D5: public error prefix belongs to the calling verb once",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "fmt.Fprintf(stderr, \"peer %s: %s\\n\", verb, seatText(stderr, message))",
+    "replace": "fmt.Fprintf(stderr, \"peer: peer %s: %s\\n\", verb, seatText(stderr, message))",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_test.go",
+      "cmd/peer/nudge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestErrorPrefixAndAskJSONMessage",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRunNudge_UnsupportedResumeDriverHasNoEffects"
+    ]
+  },
+  {
+    "label": "D5: absent result capture is not an absent registry engagement",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "env, turn, turns, err := loadEnvelopeTurn(envelopeRoot, id, parsed.turn)\n\tif err != nil {",
+    "replace": "env, turn, turns, err := loadEnvelopeTurn(envelopeRoot, id, parsed.turn)\n\tif err != nil {\n err = &missingEngagementError{ID:id,Cause:err}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMissingResultFilesAreNotUnknownEngagement"
+    ]
+  },
+  {
+    "label": "D5: wrapped and joined store causes stay private until debug",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "if cliPrivateCause(err) || errors.As(err, &pathError) {",
+    "replace": "if false && (cliPrivateCause(err) || errors.As(err, &pathError)) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPublicErrorFormattingKeepsContextAndDebugBoundary"
+    ]
+  },
+  {
+    "label": "D5: domain resolution keeps the supported-seat remedy without helper wrappers",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "adviceFollows := cause != nil && !strings.HasSuffix(err.Error(), cause.Error())",
+    "replace": "adviceFollows := cause != nil && err != nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeDomainResolutionFailureKeepsRemedy"
+    ]
+  },
+  {
+    "label": "D5: brief reader returns its failure rather than printing and discarding it",
+    "file": "cmd/peer/brief_input.go",
+    "find": "return \"\", exitTransactionError, fmt.Errorf(\"read brief: %w\", err)",
+    "replace": "return \"\", exitTransactionError, nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/brief_input_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestBriefInputReadFailure"
+    ]
+  },
+  {
+    "label": "D5: wait JSON unknown-ID error carries the same public message",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "if jsonOut {\n\t\twriteAskCLIError(stdout, \"transaction_failed\", message, id)\n\t}",
+    "replace": "if false && jsonOut {\n\t\twriteAskCLIError(stdout, \"transaction_failed\", message, id)\n\t}",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ledger_wait_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaitJSONUsageAndUnknownErrors"
+    ]
+  },
+  {
+    "label": "D5: acknowledgement does not abandon valid IDs after an unknown ID",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "reportIDCLIError(stdout, stderr, \"ack\", \"engagement unavailable\", id, err, false)\n\t\t\tfailed++\n\t\t\tcontinue",
+    "replace": "reportIDCLIError(stdout, stderr, \"ack\", \"engagement unavailable\", id, err, false)\n\t\t\tfailed++\n\t\t\tbreak",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckMixedIDsRetainsSuccessfulChanges"
+    ]
+  },
+  {
+    "label": "D5: missing winner diagnostics name the winner, not the parent",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "id = winnerID",
+    "replace": "id = row.EngagementID",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/cli_errors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMissingWinnerNamesTheWinner"
+    ]
+  }
+]

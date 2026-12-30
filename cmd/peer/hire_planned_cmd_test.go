@@ -122,18 +122,18 @@ func TestPlannedHireEffortFlagReachesResolver(t *testing.T) {
 		gotSeat, gotModel, gotEffort = seat, model, effort
 		return resolveHireDetachTestLauncher(seat, model, effort, getenv, stderr)
 	}
-	code, _ := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-5.6-terra", "--effort", "medium", "codex", "--", "do the thing")
+	code, _ := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-6.1-terra", "--effort", "medium", "codex", "--", "do the thing")
 	if code != exitOK {
 		t.Fatalf("hire exit=%d; --effort must be accepted by the planned-hire parser", code)
 	}
-	if gotSeat != "codex" || gotModel != "gpt-5.6-terra" || gotEffort != "medium" {
-		t.Fatalf("resolver saw seat=%q model=%q effort=%q, want codex/gpt-5.6-terra/medium", gotSeat, gotModel, gotEffort)
+	if gotSeat != "codex" || gotModel != "gpt-6.1-terra" || gotEffort != "medium" {
+		t.Fatalf("resolver saw seat=%q model=%q effort=%q, want codex/gpt-6.1-terra/medium", gotSeat, gotModel, gotEffort)
 	}
 }
 
 func TestPlannedHireObjectsMatchTheirSchema(t *testing.T) {
 	plannedHireFixture(t, nil)
-	_, _, started := runPlannedHireRaw(t, "--planned", "--json", "--voices", "2", "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+	_, _, started := runPlannedHireRaw(t, "--planned", "--json", "--voices", "2", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 	validateHireStart(t, started)
 	t.Setenv("PEER_MCP_HIRE_BASE", "")
 	_, _, refused := runPlannedHireRaw(t, "--planned", "--json", "codex", "--", "do the thing")
@@ -142,7 +142,7 @@ func TestPlannedHireObjectsMatchTheirSchema(t *testing.T) {
 
 func TestPlannedHireStatusMatchesStatusSchema(t *testing.T) {
 	plannedHireFixture(t, nil)
-	code, started := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+	code, started := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 	if code != exitOK {
 		t.Fatalf("hire exit %d %+v", code, started)
 	}
@@ -193,7 +193,7 @@ func TestPlannedHireMultiVoiceFixtureIDRefusesBeforeEffects(t *testing.T) {
 	spawned, ledger := plannedHireFixtureWithLedger(t, nil)
 	t.Setenv("PEER_ENGAGEMENT_ID", seamEngagementID)
 
-	code, out := runPlannedHireJSON(t, "--planned", "--json", "--voices", "2", "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+	code, out := runPlannedHireJSON(t, "--planned", "--json", "--voices", "2", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 	if code != exitTransactionError || out.Outcome != "unavailable" || out.Failure == nil || out.Failure.Code != "hire_identity_unavailable" {
 		t.Fatalf("fixture-ID multi-voice hire = exit %d object %+v", code, out)
 	}
@@ -209,7 +209,7 @@ func TestPlannedHireStartsOneWorkerPerAdmittedVoice(t *testing.T) {
 	for _, voices := range []string{"1", "2"} {
 		t.Run(voices, func(t *testing.T) {
 			spawned := plannedHireFixture(t, nil)
-			code, out := runPlannedHireJSON(t, "--planned", "--json", "--voices", voices, "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+			code, out := runPlannedHireJSON(t, "--planned", "--json", "--voices", voices, "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 			if code != exitOK || out.Kind != "hire_start" || out.Outcome != "started" || out.Partial || out.Reservation != "confirmed" {
 				t.Fatalf("exit %d object %+v failure %+v", code, out, out.Failure)
 			}
@@ -237,7 +237,7 @@ func TestPlannedHireStartsOneWorkerPerAdmittedVoice(t *testing.T) {
 
 func TestPlannedHireSpawnFailureIsSettledNotLive(t *testing.T) {
 	plannedHireFixture(t, errors.New("spawn refused"))
-	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 	if code != exitTransactionError || out.Outcome != "failed" || !out.Partial || out.Failure == nil || out.Failure.Code != "hire_start_unavailable" {
 		t.Fatalf("exit %d object %+v", code, out)
 	}
@@ -250,7 +250,7 @@ func TestPlannedHireRefusesWhenBeadsAreOff(t *testing.T) {
 	t.Setenv("PEER_HIRE_NO_BEAD", "1")
 	dir := t.TempDir()
 	stdout, stderr := withFakeStdio(t, dir, "")
-	code := runHire([]string{"--planned", "--json", "--model", "gpt-5.6-terra", "codex", "--", "do the thing"}, stdout, stderr)
+	code := runHire([]string{"--planned", "--json", "--model", "gpt-6.1-terra", "codex", "--", "do the thing"}, stdout, stderr)
 	stdout.Close()
 	stderr.Close()
 	if got := readFile(t, filepath.Join(dir, "stderr")); code != exitUsage || !strings.Contains(got, "unset PEER_HIRE_NO_BEAD") {
@@ -273,7 +273,7 @@ func TestPlannedHireNamesAnOldGitAsTheReason(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 	if code != exitRefused || out.Outcome != "unavailable" || out.Partial || out.Failure == nil || out.Failure.Code != "git_unsupported" || out.Failure.Precondition != "git_2_40_or_newer" || out.Reservation != "not_reserved" {
 		t.Fatalf("exit %d object %+v failure %+v", code, out, out.Failure)
 	}

@@ -24,6 +24,8 @@ type projectLauncher struct {
 	*roleLauncher
 	cannot bool
 	own    bool
+	newer  bool
+	asked  bool
 	now    string
 	turns  []string
 	views  []*project.View
@@ -32,11 +34,23 @@ type projectLauncher struct {
 
 func (l *projectLauncher) CanReadProject() bool     { return !l.cannot }
 func (l *projectLauncher) ReadsOnlyOwnFolder() bool { return l.own }
-func (l *projectLauncher) ReadProject() bool        { return l.set(role.ReadProject) }
-func (l *projectLauncher) CanLimitReads() bool      { return !l.cannot }
-func (l *projectLauncher) LimitReads() bool         { return l.set(role.ReadWorktree) }
-func (l *projectLauncher) CanLimitJobReads() bool   { return !l.cannot }
-func (l *projectLauncher) LimitJobReads() bool      { return l.set(role.ReadWorktree) }
+func (l *projectLauncher) Fence(request fence.Request) (fence.Profile, error) {
+	l.asked = true
+	return l.roleLauncher.Fence(request)
+}
+
+func (l *projectLauncher) UntestedVersionWarning() string {
+	if l.newer && l.asked {
+		return "peer has not tested its limits"
+	}
+	return ""
+}
+
+func (l *projectLauncher) ReadProject() bool      { return l.set(role.ReadProject) }
+func (l *projectLauncher) CanLimitReads() bool    { return !l.cannot }
+func (l *projectLauncher) LimitReads() bool       { return l.set(role.ReadWorktree) }
+func (l *projectLauncher) CanLimitJobReads() bool { return !l.cannot }
+func (l *projectLauncher) LimitJobReads() bool    { return l.set(role.ReadWorktree) }
 
 func (l *projectLauncher) set(word string) bool {
 	if !l.cannot {
@@ -106,8 +120,8 @@ func TestWhatAnAskMayRead(t *testing.T) {
 		"policy says worktree":       {policy: read("worktree"), want: "worktree"},
 		"role narrower than policy":  {role: read("worktree"), policy: read("anything"), want: "worktree"},
 		"policy narrower than role":  {role: read("project"), policy: read("worktree"), refused: true},
-		"seat cannot":                {cannot: true, want: "open", note: "can read files outside it"},
-		"seat is only asked to":      {asks: true, want: "open", note: "can read files outside it"},
+		"seat cannot":                {cannot: true, want: "open", note: "can read files outside it; it starts in this ask's own folder and is not shown your project, so attach the files it needs"},
+		"seat is only asked to":      {asks: true, want: "open", note: "can read files outside it; it starts in this ask's own folder and is not shown your project, so attach the files it needs"},
 		"seat stays in its folder":   {cannot: true, own: true, want: "open", note: "cannot open your project to it"},
 		"seat cannot, role needs it": {cannot: true, role: read("project"), refused: true},
 		"home folder":                {dir: "HOME", want: "worktree", note: "not the current folder: your home folder is inside it"},
@@ -160,6 +174,40 @@ func TestWhatAnAskMayRead(t *testing.T) {
 				t.Errorf("row %q %+v brief %q", row.ReadLimit, row.Project, l.briefs[0])
 			}
 		})
+	}
+}
+
+func TestAnAskThatStartsInACheckoutIsNotSaidToLackTheProject(t *testing.T) {
+	repo := projectRepo(t)
+	opts, stderr := testOpts(t, "question"), &bytes.Buffer{}
+	opts.Stderr, opts.BudgetGetenv, opts.ProjectDir, opts.Workdir = stderr, policyEnv(t, map[string]string{"read": "project"}), repo, repo
+	if path, err := role.Dir(opts.BudgetGetenv); err != nil || os.Remove(filepath.Join(path, "policy.yaml")) != nil {
+		t.Fatal("could not remove the policy", err)
+	}
+	if _, err := Ask(t.Context(), opts, &projectLauncher{roleLauncher: newRoleLauncher(t), cannot: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := stderr.String(); !strings.Contains(got, "can read files outside it") || strings.Contains(got, "not shown your project") {
+		t.Errorf("notes %q", got)
+	}
+}
+
+func TestAnUntestedSeatIsNotSaidToStayInItsFolder(t *testing.T) {
+	repo := projectRepo(t)
+	for newer, want := range map[bool]string{false: "it can read only this ask's own folder", true: "so it may read more"} {
+		opts, stderr := testOpts(t, "question"), &bytes.Buffer{}
+		opts.Stderr, opts.BudgetGetenv, opts.ProjectDir = stderr, policyEnv(t, map[string]string{"read": "project"}), repo
+		path, err := role.Dir(opts.BudgetGetenv)
+		if err != nil || os.Remove(filepath.Join(path, "policy.yaml")) != nil {
+			t.Fatal("could not remove the policy", err)
+		}
+		l := &projectLauncher{roleLauncher: newRoleLauncher(t), cannot: true, own: true, newer: newer}
+		if _, err := Ask(t.Context(), opts, l); err != nil {
+			t.Fatal(err)
+		}
+		if got := stderr.String(); !strings.Contains(got, want) || newer && strings.Contains(got, "it can read only") {
+			t.Errorf("newer %v: notes %q, want %q", newer, got, want)
+		}
 	}
 }
 

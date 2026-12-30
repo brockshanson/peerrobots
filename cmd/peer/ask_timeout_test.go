@@ -454,10 +454,9 @@ func TestResultWait_RealBinaryReturnsAnswerOrTimeoutReceipt(t *testing.T) {
 	})
 }
 
-// A plan child's durable grant is already represented by result JSON's
-// admission field. Its ticket is KindAskPlan rather than KindAsk, so asking
-// the single-ask recovery path to interpret it would manufacture the
-// unavailable-custody warning. The wait receipt likewise belongs to the turn
+// A plan child's durable grant is already represented by result JSON's admission field. Its ticket
+// is KindAskPlan rather than KindAsk, so asking the single-ask recovery path to interpret it would
+// manufacture the unavailable-custody warning. The wait receipt likewise belongs to the turn
 // currently in flight, not to the original admission after a nudge.
 func TestResultWaitCustodyTargetsInFlightTurnAndSkipsPlanChild(t *testing.T) {
 	plain := statusTestRow("eng_wait_turn", registry.StateInvoking)

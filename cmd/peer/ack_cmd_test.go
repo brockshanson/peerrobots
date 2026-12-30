@@ -1,12 +1,18 @@
 package main
 
 import (
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/status"
 )
 
 func ackFixture(t *testing.T, rows map[string]registry.State) string {
@@ -275,5 +281,153 @@ func TestAckedRowsAreNotNewsToWatch(t *testing.T) {
 
 	if got := watchRun("eng_err", "--once"); !strings.Contains(got, "eng_err") {
 		t.Fatalf("watching an acknowledged row BY NAME reported nothing: %q", got)
+	}
+}
+
+func reviewedJob(t *testing.T, n int) string {
+	t.Helper()
+	root, _, _ := resultFixture(t, "eng_reviewed", registry.StateIdle,
+		fixtureTurn{turn: 1, status: envelope.StatusSuccess, body: "first answer"},
+		fixtureTurn{turn: 2, status: envelope.StatusSuccess, body: "new answer"})
+	setReviewedTurn(t, root, n)
+	return root
+}
+
+func setReviewedTurn(t *testing.T, root string, n int) {
+	t.Helper()
+	if _, err := registry.Update(root, "eng_reviewed", func(row *registry.Row) error {
+		row.Turns = n
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAckRequiresTheReviewedTurn(t *testing.T) {
+	const id = "eng_reviewed"
+	root := reviewedJob(t, 2)
+	for _, args := range [][]string{{id, "--turn", "1"}, {"--turn=1", id}} {
+		code, out, diag := ackRun(t, args...)
+		if code != exitTransactionError || out != "" || !strings.Contains(diag, "job changed") || !strings.Contains(diag, "turn 1") || !strings.Contains(diag, "turn 2") || !strings.Contains(diag, "peer status "+id) || harvestedAt(t, root, id) != "" {
+			t.Errorf("stale review: exit %d, out %q, diagnostic %q", code, out, diag)
+		}
+	}
+	if code, _, diag := ackRun(t, id, "--turn", "2"); code != exitOK || harvestedAt(t, root, id) == "" {
+		t.Fatalf("current turn: %d %s", code, diag)
+	}
+	before := harvestedAt(t, root, id)
+	if code, _, diag := ackRun(t, id, "--turn=2"); code != exitOK || harvestedAt(t, root, id) != before {
+		t.Fatalf("repeated ack: %d %s", code, diag)
+	}
+	if code, _, diag := ackRun(t, id, "--turn", "1"); code != exitTransactionError || !strings.Contains(diag, "job changed") || harvestedAt(t, root, id) != before {
+		t.Fatalf("stale ack hidden as no-op: %d %s", code, diag)
+	}
+}
+
+func TestAckRejectsAmbiguousTurns(t *testing.T) {
+	root := reviewedJob(t, 2)
+	for _, args := range [][]string{{"eng_reviewed", "--turn"}, {"eng_reviewed", "--turn", "-1"}, {"eng_reviewed", "--turn="}, {"eng_reviewed", "--turn=2", "--turn", "2"}, {"--turn", "2", "--all"}, {"--turn=2", "eng_reviewed", "eng_reviewed"}} {
+		if code, _, diag := ackRun(t, args...); code != exitUsage || harvestedAt(t, root, "eng_reviewed") != "" {
+			t.Fatalf("args %v: %d %s", args, code, diag)
+		}
+	}
+}
+
+func TestResultAckNeverMarksALaterTurnSeen(t *testing.T) {
+	root := reviewedJob(t, 2)
+	for _, format := range [][]string{nil, {"--raw"}, {"--json"}, {"--json", "--max-bytes", "9"}, {"--json", "--metadata-only"}} {
+		args := append([]string{"eng_reviewed", "--turn", "1", "--ack"}, format...)
+		code, body, diag := resultRun(t, args...)
+		if code != exitTransactionError || !strings.Contains(diag, "job changed") || body == "" || strings.Contains(body, "new answer") || harvestedAt(t, root, "eng_reviewed") != "" {
+			t.Errorf("%v stale read acknowledged: exit=%d diag=%s", format, code, diag)
+		}
+	}
+}
+
+func TestResultAckRechecksAfterDisplay(t *testing.T) {
+	const id = "eng_reviewed"
+	data := strings.Repeat("first answer ", 1<<16)
+	root, _, _ := resultFixture(t, id, registry.StateIdle, fixtureTurn{turn: 1, status: envelope.StatusSuccess, body: data})
+	setReviewedTurn(t, root, 1)
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	deadline := time.AfterFunc(10*time.Second, func() { reader.Close() })
+	defer deadline.Stop()
+	diag, err := os.CreateTemp(t.TempDir(), "diagnostic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer diag.Close()
+	done := make(chan int, 1)
+	go func() {
+		code := runResult([]string{id, "--raw", "--ack"}, writer, diag)
+		writer.Close()
+		done <- code
+	}()
+	var first [1]byte
+	if _, err := io.ReadFull(reader, first[:]); err != nil {
+		t.Fatal(err)
+	}
+	setReviewedTurn(t, root, 2)
+	tail, err := io.ReadAll(reader)
+	if err != nil || string(first[:])+string(tail) != data {
+		t.Fatalf("reviewed bytes changed: %d %v", len(tail), err)
+	}
+	code := <-done
+	msg := readFile(t, diag.Name())
+	if code != exitTransactionError || !strings.Contains(msg, "job changed") || harvestedAt(t, root, id) != "" {
+		t.Fatalf("turn advanced during ack: exit=%d %s", code, msg)
+	}
+}
+
+func TestAckCountsAStoppedFollowUp(t *testing.T) {
+	const id = "eng_stopped"
+	root := ackFixture(t, map[string]registry.State{id: registry.StateError})
+	envelopes := filepath.Join(filepath.Dir(root), "envelopes")
+	t.Setenv("PEER_ENVELOPE_ROOT", envelopes)
+	row, err := registry.Load(root, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := row.Turns + 1
+	writeEnvelopeTurn(t, envelopes, id, stopped)
+
+	if code, _, stderr := ackRun(t, id, "--turn", strconv.Itoa(row.Turns)); code == exitOK || harvestedAt(t, root, id) != "" {
+		t.Fatalf("the earlier turn hid the stopped one: exit %d, stderr %q", code, stderr)
+	}
+	code, stdout, stderr := ackRun(t, id)
+	if want := fmt.Sprintf("%s turn %d marked as seen\n", id, stopped); code != exitOK || stdout != want {
+		t.Fatalf("bare ack = %d %q, want %q; stderr %q", code, stdout, want, stderr)
+	}
+	if code, _, stderr := ackRun(t, id, "--turn", strconv.Itoa(stopped)); code != exitOK {
+		t.Fatalf("repeat of the stopped turn = %d; stderr %q", code, stderr)
+	}
+}
+
+func TestAckCountsAFollowUpThatDiedWithoutARecord(t *testing.T) {
+	const id = "eng_died"
+	root, envelopes, _ := resultFixture(t, id, registry.StateError, fixtureTurn{turn: 1, status: envelope.StatusSuccess, body: "first answer"})
+	if code, _, stderr := ackRun(t, id, "--turn", "1"); code == exitOK || !strings.Contains(stderr, "now turn 2") || harvestedAt(t, root, id) != "" {
+		t.Fatalf("the answered turn hid the dead one: exit %d, stderr %q", code, stderr)
+	}
+	if l := statusLineOf(&status.Snapshot{EngagementID: id, State: registry.StateError, Turns: 1}, root, envelopes, time.Now()); l.turn != 2 {
+		t.Errorf("status offers to mark turn %d", l.turn)
+	}
+	if code, stdout, stderr := ackRun(t, id); code != exitOK || stdout != id+" turn 2 marked as seen\n" {
+		t.Fatalf("bare ack = %d %q; stderr %q", code, stdout, stderr)
+	}
+}
+
+func writeEnvelopeTurn(t *testing.T, root, id string, turn int) {
+	t.Helper()
+	dir := filepath.Join(root, id)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, strconv.Itoa(turn)+".json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

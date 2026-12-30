@@ -263,6 +263,11 @@ func resolveLandFamily(ctx context.Context, opts HireOptions, id string) (*regis
 	if family == nil {
 		family = voices[0]
 	}
+	for _, row := range append([]*registry.Row{family}, voices...) {
+		if err := row.RefuseChange(); err != nil {
+			return nil, nil, nil, opts, fmt.Errorf("engage: hire land: %w", err)
+		}
+	}
 	opts, err = PrepareRecoveredHireOptions(ctx, family, opts)
 	if err != nil {
 		return nil, nil, nil, opts, err

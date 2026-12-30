@@ -28,8 +28,8 @@
   {
     "label": "READING IS NOT ACKNOWLEDGING. Auto-acking on fetch would empty the needs-you pile because somebody skimmed a result — the same defect as acking a live row, and quieter. The owner precedent is one concept per lifecycle step; --ack is the opt-in second gesture, never a side effect of the first",
     "file": "cmd/peer/result_cmd.go",
-    "find": "func resultAck(code int, stderr *os.File, registryRoot, id string, ack bool) int {\n\tif !ack || code != exitOK {",
-    "replace": "func resultAck(code int, stderr *os.File, registryRoot, id string, ack bool) int {\n\tack = true // MUTATION: fetching a result silently acknowledges it\n\tif !ack || code != exitOK {",
+    "find": "func resultAck(code int, stderr *os.File, registryRoot, id string, turn int, ack bool) int {\n\tif !ack || code != exitOK {",
+    "replace": "func resultAck(code int, stderr *os.File, registryRoot, id string, turn int, ack bool) int {\n\tack = true // MUTATION: fetching a result silently acknowledges it\n\tif !ack || code != exitOK {",
     "runner": "go",
     "specs": [
       "cmd/peer/result_cmd_test.go"

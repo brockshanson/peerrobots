@@ -34,3 +34,4 @@ record explicitly supersedes a decision when it changes.
 | [0025](0025-copilot-job-fence.md) | A Copilot hire can run in peer's own fence on macOS |
 | [0026](0026-asks-read-the-project.md) | An ask reads the project and nothing else of yours |
 | [0027](0027-peer-checks-its-own-fences.md) | peer tests a fence before it trusts it |
+| [0028](0028-mutants-share-one-build.md) | Mutants share one build, which may only report a clean kill |

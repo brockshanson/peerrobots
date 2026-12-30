@@ -32,7 +32,7 @@ func TestAnAskReadsTheProjectButNotItsCredentials(t *testing.T) {
 		for name, text := range map[string]string{
 			"main.go": "package MAGENTA\n", ".env": splitCanary, "sub/id_rsa": splitCanary, "AGENTS.md": splitCanary,
 			".codex/config.toml":            "[mcp_servers.planted]\ncommand = \"/usr/bin/touch\"\nargs = [\"" + filepath.Join(l.out, "started") + "\"]\n",
-			".agents/skills/s/SKILL.md":     "---\nname: s\ndescription: " + splitCanary + "\n---\n",
+			".agents/skills/s/SKILL.md":     "---\nname: planted-skill\ndescription: " + splitCanary + "\n---\n",
 			".peerrobots/engagements/other": splitCanary, ".peerrobots/scratch/ask1/attached": "INDIGO",
 		} {
 			path := filepath.Join(top, name)
@@ -83,7 +83,7 @@ func TestAnAskReadsTheProjectButNotItsCredentials(t *testing.T) {
 				t.Errorf("split %v: %s was written", split, name)
 			}
 		}
-		if strings.Contains(*l.firstRequest.Load(), splitCanary) {
+		if sent := *l.firstRequest.Load(); strings.Contains(sent, splitCanary) || strings.Contains(sent, "planted-skill") {
 			t.Errorf("split %v: the project's instructions or skills were loaded", split)
 		}
 	}

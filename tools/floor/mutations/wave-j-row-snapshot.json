@@ -2,8 +2,8 @@
   {
     "label": "J budget snapshot: active registry writer exclusion prevents partial publication and replacement reads",
     "file": "internal/peer/askbudget/store.go",
-    "find": "err := registry.WithAdmissionReadLock(ctx, r, id, func() error {\n\t\t\t\tdata, e := b.read(ctx, r, name, b.bounds.rowBytes)\n\t\t\t\tif e != nil {\n\t\t\t\t\treturn e\n\t\t\t\t}\n\t\t\t\trow, e = registry.DecodeStoredRow(data)\n\t\t\t\tif e != nil || row.EngagementID != id {\n\t\t\t\t\treturn fail(\"budget_evidence_invalid\")\n\t\t\t\t}\n\t\t\t\treturn nil\n\t\t\t})",
-    "replace": "err := func() error {\n\t\t\t\tdata, e := b.read(ctx, r, name, b.bounds.rowBytes)\n\t\t\t\tif e != nil {\n\t\t\t\t\treturn e\n\t\t\t\t}\n\t\t\t\trow, e = registry.DecodeStoredRow(data)\n\t\t\t\tif e != nil || row.EngagementID != id {\n\t\t\t\t\treturn fail(\"budget_evidence_invalid\")\n\t\t\t\t}\n\t\t\t\treturn nil\n\t\t\t}()",
+    "find": "err := registry.WithAdmissionReadLock(ctx, r, id, func() error {\n\t\t\t\tdata, e := b.read(ctx, r, name, b.bounds.rowBytes)\n\t\t\t\tif e != nil {\n\t\t\t\t\treturn e\n\t\t\t\t}\n\t\t\t\trow, e = registry.DecodeStoredRowForReading(data)\n\t\t\t\tif e != nil || row.EngagementID != id {\n\t\t\t\t\treturn fail(\"budget_evidence_invalid\")\n\t\t\t\t}\n\t\t\t\treturn nil\n\t\t\t})",
+    "replace": "err := func() error {\n\t\t\t\tdata, e := b.read(ctx, r, name, b.bounds.rowBytes)\n\t\t\t\tif e != nil {\n\t\t\t\t\treturn e\n\t\t\t\t}\n\t\t\t\trow, e = registry.DecodeStoredRowForReading(data)\n\t\t\t\tif e != nil || row.EngagementID != id {\n\t\t\t\t\treturn fail(\"budget_evidence_invalid\")\n\t\t\t\t}\n\t\t\t\treturn nil\n\t\t\t}()",
     "runner": "go",
     "specs": [
       "internal/peer/askbudget/row_snapshot_test.go"
@@ -87,7 +87,7 @@
       "internal/peer/askbudget/row_snapshot_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAdmissionStaleRowLeaseRequiresWriterRecovery"
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAdmissionReadsPastAnOldRowLock"
     ]
   }
 ]

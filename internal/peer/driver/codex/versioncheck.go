@@ -61,6 +61,7 @@ func detectCodexVersionAt(path string) string {
 	defer cancel()
 	cmd := winshim.CommandContext(ctx, path, "--version")
 	cmd.Env = envallow.VersionProbe(os.Environ())
+	cmd.Dir = envallow.ProbeDir(cmd.Path)
 	out, err := cmd.Output()
 	if err != nil {
 		return ""

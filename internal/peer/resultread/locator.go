@@ -36,7 +36,18 @@ const UntestedVersionPrefix = "untested version: "
 
 const PeerRefusalPrefix = "peer refused "
 
+const NoSandboxPrefix = "no sandbox: "
+
+const NoComparisonPrefix = "limits not compared: "
+
 const NamedSitesPrefix = "named sites missing: "
+
+const CaptureFailureNotice = "Hire failed. The files weren't saved."
+const CaptureFailureCode = "worktree_capture_failed"
+
+func CaptureFailed(env *envelope.Envelope) bool {
+	return env != nil && env.Status == envelope.StatusError && env.Error != nil && env.Error.Code == CaptureFailureCode
+}
 
 // Warnings renders warnings and the error as bounded, labelled data, never instructions.
 func Warnings(env *envelope.Envelope) []string {
@@ -44,9 +55,20 @@ func Warnings(env *envelope.Envelope) []string {
 	if env == nil {
 		return out
 	}
+	if CaptureFailed(env) {
+		out = append(out, CaptureFailureNotice)
+	}
 	for _, w := range env.Warnings {
 		if w.Code == envelope.WarningCodeSeatVersionUntested {
 			out = append(out, ShortDiagnostic(UntestedVersionPrefix+w.Message, 1024))
+			continue
+		}
+		if w.Code == envelope.WarningCodeNoSandbox {
+			out = append(out, ShortDiagnostic(NoSandboxPrefix+w.Message, 1024))
+			continue
+		}
+		if w.Code == envelope.WarningCodeNoComparison {
+			out = append(out, ShortDiagnostic(NoComparisonPrefix+w.Message, 1024))
 			continue
 		}
 		if w.Code == envelope.WarningCodeSearchedThroughPeer || w.Code == envelope.WarningCodeNoGitIdentity {

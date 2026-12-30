@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -26,6 +27,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
 	"github.com/peerrobots/peerrobots/internal/peer/siteproxy"
 )
 
@@ -125,6 +127,17 @@ type launchPlan struct {
 	write     bool
 }
 
+var errNoScript = errors.New("Codex's JavaScript tool did not run, so peer could not test it")
+
+func (p launchPlan) advise(r selfcheck.Report) selfcheck.Report {
+	if errors.Is(r.Stopped, errNoScript) {
+		if _, err := os.Stat(filepath.Join(filepath.Dir(p.program), "..", "codex-package.json")); errors.Is(err, fs.ErrNotExist) {
+			r.Settled, r.Fix = true, "This Codex is a single file without its helper programs, so running it again won't help. Delete that file, then run `npm install -g @openai/codex`"
+		}
+	}
+	return r
+}
+
 func (d *Driver) prepareLaunch(ctx context.Context, plan launchPlan) (launch, error) {
 	if d.split() {
 		run, err := d.startSplit(ctx, d, plan)
@@ -187,7 +200,9 @@ func startSplit(ctx context.Context, d *Driver, plan launchPlan) (_ launch, err 
 	}
 	key, results := s.key(plan), s.saved(plan)
 	program := driver.CheckedProgram{Install: key.Install, Version: d.lastSeatVersion, Program: plan.program, Results: results.Dir, Getenv: d.cfg.Getenv, Stderr: d.cfg.Stderr}
-	if err := d.Checked("codex", program, func() error { return results.Once(ctx, key, s.report, checkedLimits...) }); err != nil {
+	if err := d.Checked("codex", program, func() error {
+		return results.Once(ctx, key, func(ctx context.Context) selfcheck.Report { return plan.advise(s.report(ctx)) }, checkedLimits...)
+	}); err != nil {
 		return launch{}, err
 	}
 	return launch{path: sandboxExecPath, args: append(append([]string{}, s.wrap...), plan.args...), env: s.env, stop: s.close}, nil
@@ -196,7 +211,7 @@ func startSplit(ctx context.Context, d *Driver, plan launchPlan) (_ launch, err 
 var quickCheckJob = outerfence.QuickCheck.Job
 
 func (s *splitRun) quickCheck(ctx context.Context, plan launchPlan) error {
-	results := outerfence.ResultsDir(outerfence.Lookup(plan.env), homeFromEnv(plan.env))
+	results := s.d.resultsDir(plan)
 	q := outerfence.QuickCheck{SandboxExec: sandboxExecPath, Profile: s.profile, Root: s.root, Results: results, Hire: plan.write,
 		Extra: outerfence.HiddenStep(s.planted)}
 	if s.d.projectReads {

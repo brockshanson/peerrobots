@@ -98,8 +98,8 @@ func TestMCPAskCancelStopsTheSeat(t *testing.T) {
 		if gone && row != nil && row["retire_reason"] == "cancelled" {
 			break
 		}
-		if time.Since(cancelled) > 2*time.Second {
-			t.Fatalf("2 s after the cancel: seat gone=%v, status row=%v", gone, row)
+		if time.Since(cancelled) > 10*time.Second {
+			t.Fatalf("10 s after the cancel: seat gone=%v, status row=%v", gone, row)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

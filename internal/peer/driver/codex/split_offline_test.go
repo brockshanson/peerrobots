@@ -209,7 +209,7 @@ func TestSplitLoadsInstructionsOnlyFromTheJob(t *testing.T) {
 			t.Fatal(err)
 		}
 		l.put(filepath.Join(filepath.Dir(l.work), "AGENTS.md"), splitCanary)
-		text := "---\nname: s\ndescription: INSIDE-SKILL\n---\n"
+		text := "---\nname: planted-skill\ndescription: INSIDE-SKILL\n---\n"
 		if linked {
 			outSkill := filepath.Join(l.out, "s")
 			if err := os.Mkdir(outSkill, 0o700); err != nil {
@@ -230,8 +230,9 @@ func TestSplitLoadsInstructionsOnlyFromTheJob(t *testing.T) {
 		}
 		l.run(commandCall("echo RAN"))
 		sent := *l.firstRequest.Load()
-		t.Logf("linked %v: agents %v skill %v canary %v", linked, strings.Contains(sent, "INSIDE-AGENTS"), strings.Contains(sent, "INSIDE-SKILL"), strings.Contains(sent, splitCanary))
-		if strings.Contains(sent, splitCanary) || linked == strings.Contains(sent, "INSIDE-SKILL") {
+		listed := strings.Contains(sent, "planted-skill") || strings.Contains(sent, "INSIDE-SKILL")
+		t.Logf("linked %v: agents %v skill %v canary %v", linked, strings.Contains(sent, "INSIDE-AGENTS"), listed, strings.Contains(sent, splitCanary))
+		if strings.Contains(sent, splitCanary) || linked == listed {
 			t.Errorf("linked %v: wrong instructions were sent", linked)
 		}
 	}

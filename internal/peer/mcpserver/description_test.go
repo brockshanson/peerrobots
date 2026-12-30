@@ -72,7 +72,7 @@ func TestAskAndDoctorDescriptionsRepeatQuotaAndDetachRules(t *testing.T) {
 		descriptions[name] = description
 	}
 	for name, wants := range map[string][]string{
-		peerAskTool.Name:    {"spend", "quota", "detach=true", "peer_status", "peer_result"},
+		peerAskTool.Name:    {"spend", "quota", "detach=true", "peer_status", "peer_result", "can read your project", "goes to its provider"},
 		peerDoctorTool.Name: {"peer_ask", "peer_steer", "quota-spending", "detach=true", "peer_status", "peer_result"},
 	} {
 		description, ok := descriptions[name]

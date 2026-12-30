@@ -17,20 +17,21 @@ func TestDoctorSaysWhatItsChecksCover(t *testing.T) {
 	oldPlatform, oldNow := doctorPlatform, doctorNow
 	t.Cleanup(func() { doctorPlatform, doctorNow = oldPlatform, oldNow })
 	doctorPlatform = "darwin"
-	doctorNow = func() time.Time { return time.Date(2026, 12, 25, 18, 0, 0, 0, time.UTC) }
+	doctorNow = func() time.Time { return time.Date(2026, 12, 25, 18, 0, 0, 0, time.Local) }
 	all := []selfcheck.Limit{selfcheck.Files, selfcheck.Writes, selfcheck.Network, selfcheck.Environment, selfcheck.Programs}
 	escaped := &selfcheck.Problem{Verdict: selfcheck.Fail, Limit: selfcheck.Network, Why: "x", Seat: "codex", Version: "0.180.0"}
 	for name, c := range map[string]struct {
 		seat, status, version string
 		held                  map[string][]selfcheck.Limit
 		err                   error
-		says, never           string
+		says, never, note     string
 		ready                 bool
 	}{
 		"both jobs":       {seat: "codex", held: map[string][]selfcheck.Limit{"ask": all[:4], "hire": all[1:4]}, says: "checked: file changes, network, secrets (2026-12-25)", ready: true},
 		"every limit":     {seat: "claude", held: map[string][]selfcheck.Limit{"ask": all}, says: "checked: files, network, secrets, programs (2026-12-25)", ready: true},
 		"hires only":      {seat: "copilot", version: "9.9.9", held: map[string][]selfcheck.Limit{"hire": all[:4]}, says: "checked: files, network, secrets (2026-12-25); hires only, asks not checked", ready: true},
 		"new version":     {seat: "gemini", version: "9.9.9", held: map[string][]selfcheck.Limit{"ask": all, "hire": all}, says: "checked: files", never: "NOT ENFORCED", ready: true},
+		"not compared":    {seat: "codex", held: map[string][]selfcheck.Limit{"ask": all}, note: "a policy stops the comparison", says: "hires not checked; a policy stops the comparison", ready: true},
 		"nothing checked": {seat: "codex", held: map[string][]selfcheck.Limit{}, says: "peer doesn't check this seat here yet", never: "checked:", ready: true},
 		"escaped":         {seat: "codex", err: escaped, says: "didn't keep this job off the network", never: "checked:"},
 		"signed out":      {seat: "codex", status: "not signed in", err: errors.New("must not run"), never: "must not run"},
@@ -41,11 +42,11 @@ func TestDoctorSaysWhatItsChecksCover(t *testing.T) {
 				status = "ready"
 			}
 			r := doctor.Report{Ready: status == "ready", Seats: []doctor.Seat{{Seat: c.seat, Status: status, Version: c.version, ClaimsUnmeasured: c.version != ""}}}
-			selfCheckSeats(context.Background(), &r, func(_ context.Context, verb, seat string) ([]selfcheck.Limit, error) {
+			selfCheckSeats(context.Background(), &r, func(_ context.Context, verb, seat string) ([]selfcheck.Limit, string, error) {
 				if seat == "claude" && verb == "hire" || seat != c.seat {
 					t.Errorf("checked %s %s", seat, verb)
 				}
-				return slices.Clone(c.held[verb]), c.err
+				return slices.Clone(c.held[verb]), c.note, c.err
 			})
 			text := strings.Join(doctorLines(&bytes.Buffer{}, r), "\n")
 			if !strings.Contains(strings.Join(strings.Fields(text), " "), c.says) || c.never != "" && strings.Contains(text, c.never) || strings.Contains(text, "verified") {
@@ -58,11 +59,11 @@ func TestDoctorSaysWhatItsChecksCover(t *testing.T) {
 	}
 	doctorPlatform = "windows"
 	r := doctor.Report{Seats: []doctor.Seat{{Seat: "codex", Status: "ready"}, {Seat: "claude", Status: "ready"}}}
-	selfCheckSeats(context.Background(), &r, func(_ context.Context, _, seat string) ([]selfcheck.Limit, error) {
+	selfCheckSeats(context.Background(), &r, func(_ context.Context, _, seat string) ([]selfcheck.Limit, string, error) {
 		if seat != "claude" {
 			t.Errorf("checked %s on Windows", seat)
 		}
-		return all, nil
+		return all, "", nil
 	})
 	if text := strings.Join(doctorLines(&bytes.Buffer{}, r), "\n"); r.Seats[1].SelfCheck == nil || !strings.Contains(strings.Join(strings.Fields(text), " "), "peer tests only claude's limits before a job so far") {
 		t.Errorf("doctor on Windows says:\n%s", text)

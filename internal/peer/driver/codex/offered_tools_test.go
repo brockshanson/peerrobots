@@ -36,9 +36,9 @@ func offerTool(tools string) int {
 	return 0
 }
 
-// Recorded 2026-12-28 on Linux from the first request that each version sent to a local server.
+// Recorded 2026-12-28 on Linux from the first request that each version sent to a local server, and 2026-12-29 for gpt-6.1-terra, the first model with the last two common tools.
 func TestPeerKnowsTheToolsThatRecentCodexVersionsOffer(t *testing.T) {
-	common := []string{"exec", "wait", "followup_task", "interrupt_agent", "list_agents", "send_message", "spawn_agent", "wait_agent"}
+	common := []string{"exec", "wait", "followup_task", "interrupt_agent", "list_agents", "send_message", "spawn_agent", "wait_agent", "request_user_input_async", "sleep"}
 	for version, added := range map[string]string{"0.175.0": "request_user_input", "0.177.3": "list_agent_models", "0.180.0": "list_agent_models"} {
 		for _, tool := range append(slices.Clone(common), added) {
 			if !slices.Contains(knownTools, tool) {

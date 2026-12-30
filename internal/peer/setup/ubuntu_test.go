@@ -101,7 +101,7 @@ func TestUbuntuPlansOnlyWhatIsMissing(t *testing.T) {
 	})
 	t.Run("gemini gets a copy that only root can change", func(t *testing.T) {
 		h := newUbuntuHost(t, "agy")
-		install := "sudo install -D -o root -g root -m 0755 " + h.have["agy"] + " " + agyRootCopy
+		install := copyAsRoot(h.have["agy"])
 		want(t, h, install, write, load, "")
 		h.write(h.path(agyRootCopy), "agy v1")
 		want(t, h, write, load, "")
@@ -122,7 +122,19 @@ func TestUbuntuPlansOnlyWhatIsMissing(t *testing.T) {
 		h.vars["PEER_AGY_BIN"] = h.path(agyRootCopy)
 		want(t, h)
 		h.write(h.have["agy"], "agy v2")
-		want(t, h, "sudo install -D -o root -g root -m 0755 "+h.have["agy"]+" "+agyRootCopy)
+		want(t, h, copyAsRoot(h.have["agy"]))
+	})
+	t.Run("Homebrew's agy is copied as the program its script starts", func(t *testing.T) {
+		h := newUbuntuHost(t, "agy")
+		program := h.write(filepath.Join(h.home, "Caskroom", "antigravity"), "\x7fELF agy v1")
+		h.write(h.have["agy"], "#!/bin/bash\nAGY_CLI_DISABLE_AUTO_UPDATE=\"true\" exec \""+program+"\"  \"$@\"\n")
+		want(t, h, copyAsRoot(program), write, load, "")
+		if err := os.Remove(program); err != nil {
+			t.Fatal(err)
+		}
+		if got := PlanUbuntu(h.AppArmorEnv, "/p/peer-setup").Blocked; !strings.Contains(got, h.have["agy"]) {
+			t.Fatalf("a script without its program: blocked = %q", got)
+		}
 	})
 	t.Run("nothing to do", func(t *testing.T) {
 		want(t, newUbuntuHost(t))
@@ -284,6 +296,10 @@ func TestUbuntuQuotesAndRefusesOddPaths(t *testing.T) {
 	if pl := PlanUbuntu(h.AppArmorEnv, "/p/peer-setup"); pl.Blocked == "" {
 		t.Fatalf("a missing agy was accepted: %+v", pl)
 	}
+}
+
+func copyAsRoot(from string) string {
+	return UbuntuStep{Argv: []string{"sudo", "install", "-D", "-o", "root", "-g", "root", "-m", "0755", from, agyRootCopy}}.Command()
 }
 
 const (

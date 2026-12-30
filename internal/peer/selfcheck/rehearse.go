@@ -15,6 +15,7 @@ type Rehearsal struct {
 	mu     sync.Mutex
 	held   []Limit
 	failed *Problem
+	note   string
 	ended  bool
 }
 
@@ -49,11 +50,20 @@ func (r *Rehearsal) add(found Finding, want []Limit) {
 		r.failed = p
 		return
 	}
+	if found.Note != "" {
+		r.note = found.Note
+	}
 	for _, limit := range want {
 		if !slices.Contains(r.held, limit) {
 			r.held = append(r.held, limit)
 		}
 	}
+}
+
+func (r *Rehearsal) Note() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.note
 }
 
 func (r *Rehearsal) Result() (held []Limit, reachedJob bool, problem *Problem) {

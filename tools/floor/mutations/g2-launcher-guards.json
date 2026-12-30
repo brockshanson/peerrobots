@@ -132,8 +132,8 @@
   {
     "label": "Codex New must bind the shared real spawn-environment finalizer",
     "file": "internal/peer/driver/codex/codex.go",
-    "find": "\td := &Driver{cfg: cfg, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit}\n",
-    "replace": "\td := &Driver{cfg: cfg, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: func(_ driver.SeatID, env []string) ([]string, error) { return env, nil }, startSplit: startSplit} // MUTATION: Codex New bypasses the real finalizer\n",
+    "find": "\td := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit}\n",
+    "replace": "\td := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: func(_ driver.SeatID, env []string) ([]string, error) { return env, nil }, startSplit: startSplit} // MUTATION: Codex New bypasses the real finalizer\n",
     "runner": "go",
     "specs": [
       "internal/peer/driver/codex/env_forge_test.go"

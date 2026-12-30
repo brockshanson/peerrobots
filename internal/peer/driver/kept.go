@@ -29,6 +29,7 @@ type KeptCopy struct {
 	seat    string
 	store   *seatstore.Store
 	saving  chan error
+	left    string
 	stderr  io.Writer
 }
 
@@ -52,10 +53,11 @@ func (k *KeptCopy) CheckProblem() *selfcheck.Problem { return k.problem }
 func (k *KeptCopy) DropProblem() { k.problem = nil }
 
 func (k *KeptCopy) Checked(seat string, p CheckedProgram, check func() error) error {
-	k.problem, k.failed, k.seat, k.store, k.stderr = nil, p.Install, seat, keptStore(p), p.Stderr
+	k.problem, k.failed, k.seat, k.store, k.stderr, k.left = nil, p.Install, seat, keptStore(p), p.Stderr, ""
 	keeps := k.program == "" && !p.FromSession && p.Install != "" && k.store != nil
 	if keeps {
 		k.warn(k.store.Seen(seat, p.Install))
+		k.left = k.store.LeftBehind(seat)
 	}
 	err := check()
 	if errors.As(err, &k.problem) {
@@ -90,12 +92,16 @@ func keptStore(p CheckedProgram) *seatstore.Store {
 	if err != nil {
 		return nil
 	}
-	return &seatstore.Store{Root: filepath.Join(filepath.Dir(p.Results), "seats"), PathsFile: paths}
+	return &seatstore.Store{Root: filepath.Join(filepath.Dir(p.Results), "seats"), OldCodex: seatstore.OldCodexRoot(p.Getenv), PathsFile: paths}
 }
 
 func (k *KeptCopy) FinishKeeping() {
 	if k.saving != nil {
-		k.warn(<-k.saving)
+		err := <-k.saving
+		k.warn(err)
+		if err == nil && k.left != "" && k.stderr != nil {
+			fmt.Fprintf(k.stderr, "peer: Codex's saved copy is now in %s, because XDG_DATA_HOME is set. `peer seat gc` deletes older ones in %s once they aren't needed\n", filepath.Join(k.store.Root, k.seat), k.left)
+		}
 		k.saving = nil
 	}
 }

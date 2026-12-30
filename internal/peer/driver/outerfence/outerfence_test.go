@@ -228,7 +228,7 @@ func TestHiddenMountsEmptyWhatASystemFolderHolds(t *testing.T) {
 		if hide {
 			argv = slices.Insert(argv, slices.Index(argv, "--"), mounts...)
 		}
-		argv = append(argv, "--ro-bind", "/", "/", "--", "/bin/sh", "-c", "cat "+file+" "+dir+"/id "+tool)
+		argv = append(argv, "--ro-bind", "/", "/", "--", "/bin/cat", file, dir+"/id", tool)
 		out, _ := exec.Command(bwrap, argv...).CombinedOutput()
 		if n := strings.Count(string(out), "MADE-UP"); (n == 0) != hide || !hide && n != 3 {
 			t.Errorf("hide=%v: a sandbox inside read %d files: %s", hide, n, out)

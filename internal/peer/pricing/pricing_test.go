@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/askseat"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/codex"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 )
 
@@ -110,6 +112,15 @@ func TestRates_AreDatedAndBounded(t *testing.T) {
 		}
 		if r.Input <= 0 || r.Output <= 0 || r.CachedInput < 0 || r.CachedInput > r.Input {
 			t.Fatalf("%s: implausible rates %+v", model, r)
+		}
+	}
+}
+
+func TestDefaultModels_HaveARate(t *testing.T) {
+	u := envelope.Usage{Availability: envelope.UsageReported, Input: i64(1), Output: i64(1)}
+	for seat, model := range map[string]string{"codex": codex.DefaultModel, "gemini": gemini.DefaultModel} {
+		if c := Of(seat, envelope.Model{Requested: model}, u, time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)); c.ListEquivalentMicros == nil {
+			t.Errorf("%s asks for %s by default, which Rates does not price: %v", seat, model, *c.EstimateWithheld)
 		}
 	}
 }

@@ -275,3 +275,38 @@ func TestResultWithMissingReceiptUsesSeatFallbackInReadableText(t *testing.T) {
 		t.Fatalf("legacy receipt fallback text = %q, want %q", text, want)
 	}
 }
+
+func TestCaptureFailureDoesNotBypassTheDigest(t *testing.T) {
+	for _, code := range []int{0, emuExitProviderFailed} {
+		srv, stdout, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+		srv.cfg.RunCLI = func(_ context.Context, args []string) ([]byte, []byte, error) {
+			var err error
+			if code != 0 {
+				err = cliExit(code)
+			}
+			return []byte(`{"engagement_id":"eng_01m6vq5rb8qv646cmt1g839myg","turn":1,"status":"error","error":{"code":"worktree_capture_failed"},"response_text":"unverified body","digest_verified":false}`), nil, err
+		}
+		responses := runLines(t, srv, stdout, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"peer_result","arguments":{"id":"eng_01m6vq5rb8qv646cmt1g839myg"}}}`)
+		result, ok := responses[0]["result"].(map[string]interface{})
+		if !ok {
+			t.Fatalf("missing tool result: %v", responses[0])
+		}
+		raw, _ := json.Marshal(result)
+		if result["isError"] != true || result["structuredContent"] != nil || strings.Contains(string(raw), "unverified body") {
+			t.Fatalf("exposed a failed verification, exit %d: %s", code, raw)
+		}
+	}
+}
+
+func TestCaptureFailureKeepsTheVerifiedAnswer(t *testing.T) {
+	srv, stdout, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+	srv.cfg.RunCLI = func(_ context.Context, args []string) ([]byte, []byte, error) {
+		return []byte(`{"engagement_id":"eng_01m6vq5rb8qv646cmt1g839myg","seat":"codex","turn":1,"status":"error","trust":"provider_authored","error":{"code":"worktree_capture_failed"},"response_text":"the saved report","digest_verified":true,"warnings":[],"model":{},"receipt":{"answerer":"a","record_location":"b","allowance":"c"}}`), nil, cliExit(emuExitProviderFailed)
+	}
+	responses := runLines(t, srv, stdout, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"peer_result","arguments":{"id":"eng_01m6vq5rb8qv646cmt1g839myg"}}}`)
+	result, _ := responses[0]["result"].(map[string]interface{})
+	raw, _ := json.Marshal(result)
+	if result["isError"] != true || !strings.Contains(string(raw), "the saved report") || !strings.Contains(string(raw), "The files weren't saved") {
+		t.Fatalf("failed hire lost its answer or its failure: %s", raw)
+	}
+}

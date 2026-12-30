@@ -106,7 +106,7 @@
   {
     "label": "D8: the old-failure footer's exact wording is what the PEER_NOW clock seam is proven against -- the seam test pins this literal text reaching the table footer, independent of discovery_hints_test.go's own coverage of the same string.",
     "file": "cmd/peer/discovery_hints.go",
-    "find": "fmt.Fprintf(w, \"\\n%d failure%s older than a day  peer ack <id>\\n\", count, plural)",
+    "find": "fmt.Fprintf(w, \"\\n%d failure%s older than a day  peer ack <id> --turn=<n>\\n\", count, plural)",
     "replace": "fmt.Fprintf(w, \"\\n%d failure%s older than a day\\n\", count, plural) // MUTATION: the footer drops the remedy",
     "runner": "go",
     "specs": [

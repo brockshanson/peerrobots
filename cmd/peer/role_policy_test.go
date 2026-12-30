@@ -98,6 +98,32 @@ func TestBuiltInRolesRunUnderEveryPolicyWeRecommend(t *testing.T) {
 	}
 }
 
+func TestAPolicySavedWithTheRolesIsReported(t *testing.T) {
+	starts, _ := roleHarness(t, false)
+	const warning = "policy.yaml is ignored; peer reads the policy only from "
+	commands := [][]string{{"role", "list"}, {"role", "show", "critic"}, {"role", "check", "critic", "--json"}, {"help", "seats"}, {"ask", "codex", "question"}}
+	for _, args := range commands {
+		if _, out, errout := runPeer(t, args...); strings.Contains(out+errout, warning) {
+			t.Errorf("%v warns about nothing: %s%s", args, out, errout)
+		}
+	}
+	writeConfigFile(t, "roles/policy.yaml", "read: worktree\n")
+	*starts = 0
+	for _, args := range commands {
+		code, out, errout := runPeer(t, args...)
+		where := errout
+		if args[0] == "help" {
+			where = out
+		}
+		if code != exitOK || strings.Count(where, warning) != 1 || strings.Contains(out, warning) && args[0] != "help" {
+			t.Errorf("%v exit %d must warn once: %s\n%s", args, code, out, errout)
+		}
+	}
+	if *starts != 1 {
+		t.Errorf("the ask started %d times", *starts)
+	}
+}
+
 func TestALimitLeftOutIsShownWithItsSource(t *testing.T) {
 	roleHarness(t, false)
 	for policy, want := range map[string][]string{

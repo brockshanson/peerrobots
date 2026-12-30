@@ -93,7 +93,8 @@ func (s *Server) readResource(ctx context.Context, params json.RawMessage) (inte
 	}
 	out, diag, runErr := s.cfg.RunCLI(ctx, argv)
 	structured, decodeErr := decodeCLIJSON(out)
-	if runErr != nil || decodeErr != nil {
+	failedReport := argv[0] == "result" && structured["engagement_id"] == argv[2] && verifiedCaptureReport(structured) && recordedResult(structured, runErr)
+	if decodeErr != nil || (runErr != nil && !failedReport) {
 		return nil, &rpcError{Code: -32002, Message: "Peer resource unavailable: " + cliFailureText("resources/read", argv, structured, diag, fmt.Errorf("%v", runErr))}
 	}
 	text, _ := json.MarshalIndent(structured, "", "  ")

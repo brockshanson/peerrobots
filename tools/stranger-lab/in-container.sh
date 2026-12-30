@@ -11,6 +11,7 @@ export GOTMPDIR="$HOME/go-tmp"
 export TMPDIR="$HOME/tmp"
 export TMPPREFIX="$HOME/zsh"
 mkdir -p "$OUTPUT" "$HOME" "$GOCACHE" "$GOTMPDIR" "$TMPDIR"
+trap 'chmod -R a+rwX "$OUTPUT"' EXIT # the host user is someone else on Linux
 
 RESULTS_JSONL="$OUTPUT/blocks.jsonl"
 RESULTS_JSON="$OUTPUT/blocks.json"
@@ -40,48 +41,44 @@ run_lab_check() {
   fi
 }
 
-RELEASE_ARTIFACTS=/lab/release-artifacts
-if [ -d "$RELEASE_ARTIFACTS" ]; then
-  cp "$RELEASE_ARTIFACTS"/install.sh "$RELEASE_ARTIFACTS"/SHA256SUMS "$RELEASE_ARTIFACTS"/peer_*.tar.gz "$ROOT/"
-fi
+mkdir -p "$HOME/lab-bin"
+cp "$LAB/release-curl.sh" "$HOME/lab-bin/curl" && chmod 0755 "$HOME/lab-bin/curl"
+export PATH="$HOME/lab-bin:$PATH"
 
 python3 "$LAB/extract.py" --root "$ROOT" --output "$OUTPUT/extracted.sh" --manifest "$OUTPUT/manifest.json" > "$OUTPUT/extract-summary.json"
 
-CODEX_ONLY=/tmp/stranger-lab-codex-only
-mkdir -p "$CODEX_ONLY"
-ln -sf "$LAB/stubs/codex" "$CODEX_ONLY/codex"
-export PATH="$CODEX_ONLY:$PATH"
 export STRANGER_LAB_RESULT_FILE="$RESULTS_JSONL"
 export STRANGER_LAB_LOG_DIR="$LOG_DIR"
 export STRANGER_LAB_WORKDIR="$ROOT"
 run_lab_check document-fences "README.md + SETUP.md" "selected runnable fences" bash "$OUTPUT/extracted.sh"
 
-stub_contract() {
-  "$LAB/stubs/codex" --version
-  "$LAB/stubs/codex" exec --json 'offline probe' | python3 -c 'import json,sys; events=[json.loads(x) for x in sys.stdin if x.strip()]; assert events[-1]["type"] == "turn.completed"'
-  "$LAB/stubs/agy" --version
-  "$LAB/stubs/agy" -p 'offline probe' --output-format json | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "SUCCESS"'
-  "$LAB/stubs/claude" --version
-  "$LAB/stubs/claude" --print --output-format stream-json 'offline probe' | python3 -c 'import json,sys; events=[json.loads(x) for x in sys.stdin if x.strip()]; assert events[-1]["subtype"] == "success"'
+installed_release() {
+  export PATH="$HOME/.local/bin:$PATH"
+  peer version && command -v peer peer-setup && grep -q 'signature verified' "$LOG_DIR"/block-*.log
 }
-run_lab_check stub-contract "tools/stranger-lab/stubs" "all seat stubs answer their offline contracts" stub_contract
+run_lab_check installed-release "README.md quick start" "the README's install leaves a working, signature-checked peer" installed_release
+
+no_ai_tools() {
+  local rc=0 out
+  export PATH="$HOME/.local/bin:$PATH"
+  out="$(peer doctor 2>&1)" || rc=$?
+  printf '%s\nexit %s\n' "$out" "$rc"
+  for seat in codex gemini claude copilot; do
+    grep -Eq "^$seat +missing" <<<"$out" || return 1
+  done
+  grep -q 'npm install -g @openai/codex' <<<"$out" || return 1
+  cd "$(mktemp -d)" && git init --quiet
+  rc=0
+  out="$(peer ask codex 'Is anyone there?' 2>&1)" || rc=$?
+  printf '%s\nexit %s\n' "$out" "$rc"
+  [ "$rc" -ne 0 ] && grep -qi 'codex' <<<"$out" && ! grep -q 'panic:' <<<"$out"
+}
+run_lab_check no-ai-tools "README.md quick start" "with no AI tool installed, peer doctor and peer ask say what to install" no_ai_tools
 
 build_dev_binaries() {
   GOBIN="$HOME/.local/peer-dev/bin" go install -C "$ROOT" -trimpath -buildvcs=false ./cmd/peer ./cmd/peer-setup
 }
 run_lab_check dev-build "docs/install.md pre-release source export" "go install builds peer + peer-setup to \$HOME/.local/peer-dev/bin" build_dev_binaries
-
-dry_ask() {
-  local project
-  project=$(mktemp -d /tmp/stranger-lab-project.XXXXXX)
-  git -C "$project" init --quiet
-  (
-    cd "$project"
-    PEERROBOTS_DIR="$project/.peerrobots" "$HOME/.local/peer-dev/bin/peer" ask codex \
-      'Return the Stranger Lab canned answer only.'
-  )
-}
-run_lab_check dry-ask "lab-owned smoke" "installed peer ask codex with the offline Codex stub" dry_ask
 
 STRANGER_LAB_RESULTS_JSONL="$RESULTS_JSONL" STRANGER_LAB_RESULTS_JSON="$RESULTS_JSON" \
   python3 -c 'import json, os; rows=[json.loads(line) for line in open(os.environ["STRANGER_LAB_RESULTS_JSONL"], encoding="utf-8") if line.strip()]; result={"schema":"stranger-lab-results.v1","passed":sum(x["status"]=="pass" for x in rows),"failed":sum(x["status"]=="fail" for x in rows),"blocks":rows}; json.dump(result, open(os.environ["STRANGER_LAB_RESULTS_JSON"], "w", encoding="utf-8"), indent=2, sort_keys=True); print(json.dumps({"passed":result["passed"],"failed":result["failed"]}, sort_keys=True))' \

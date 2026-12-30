@@ -127,6 +127,8 @@ const maxRateAge = 90 * 24 * time.Hour
 // carry the 2027-01-01 rates, so before then they read 2x the promo price;
 // gemini-4-hydrogen is flat-rate, implicit caching only.
 var Rates = map[string]Rate{
+	"gpt-6.2-sol":       {Input: 2.00, CachedInput: 0.10, Output: 10.00, AsOf: "2026-12-28", ValidUntil: "2027-03-28", Source: openAIPricing},
+	"gpt-6.1-terra":     {Input: 1.00, CachedInput: 0.05, Output: 5.00, AsOf: "2026-12-28", ValidUntil: "2027-03-28", Source: openAIPricing},
 	"gpt-5.6-sol":       {Input: 5.00, CachedInput: 0.50, Output: 30.00, AsOf: "2026-12-06", ValidUntil: "2027-03-06", Source: openAIPricing},
 	"gpt-5.6-terra":     {Input: 2.00, CachedInput: 0.20, Output: 12.00, AsOf: "2026-11-07", ValidUntil: "2027-02-05", Source: openAIPricing},
 	"gpt-5.6-luna":      {Input: 0.20, CachedInput: 0.02, Output: 1.20, AsOf: "2026-11-07", ValidUntil: "2027-02-05", Source: openAIPricing},

@@ -355,5 +355,21 @@
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAJobUsesProgramsAVersionManagerInstalled"
     ]
+  },
+  {
+    "label": "the check that no command starts agy is blind when the folder's name has a space",
+    "file": "internal/peer/driver/outerfence/jobfence.go",
+    "find": "`\"$0\" \"$1\"`, cat, open}",
+    "replace": "cat + \" \" + open}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/outerfence/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestJobRuleCheckFailsWithoutTheRules"
+    ],
+    "goos": [
+      "darwin"
+    ]
   }
 ]

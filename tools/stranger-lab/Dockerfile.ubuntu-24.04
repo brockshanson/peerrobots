@@ -4,7 +4,7 @@ FROM ubuntu:24.04
 
 ARG GO_VERSION=1.26.12
 RUN apt-get update \
- && apt-get install -y --no-install-recommends bash ca-certificates curl git make nodejs npm python3 tar \
+ && apt-get install -y --no-install-recommends bash ca-certificates curl git make nodejs npm openssh-client python3 tar \
  && rm -rf /var/lib/apt/lists/* \
  && case "$(dpkg --print-architecture)" in amd64) go_arch=amd64;; arm64) go_arch=arm64;; *) echo 'unsupported container architecture' >&2; exit 1;; esac \
  && curl --fail --location --silent --show-error "https://go.dev/dl/go${GO_VERSION}.linux-${go_arch}.tar.gz" -o /tmp/go.tgz \

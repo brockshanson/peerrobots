@@ -1,4 +1,4 @@
-# Native Windows: not supported in v1.0.0
+# Native Windows: not supported in v1.0.1
 
 On Windows, use **WSL2**, which builds and behaves like Linux. The release also has
 native Windows packages. They run, but with fewer checks than on macOS and Linux. This

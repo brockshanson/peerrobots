@@ -130,3 +130,28 @@ func TestNudgeDelimiterKeepsDashLeadingMessageLiteral(t *testing.T) {
 		})
 	}
 }
+
+func TestNudgeFailedCaptureKeepsOnlyTheReport(t *testing.T) {
+	const id = "eng_hire_resumed"
+	_, root, _ := resultFixture(t, id, registry.StateError, fixtureTurn{turn: 2, status: envelope.StatusError, body: "verified report", errMsg: "failed to save"})
+	env, err := envelope.ReadTurn(root, id, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.Error.Code = "worktree_capture_failed"
+	old := runNudgeEngagement
+	t.Cleanup(func() { runNudgeEngagement = old })
+	runNudgeEngagement = func(context.Context, string, string, engage.NudgeOptions) (*engage.AskResult, error) {
+		return &engage.AskResult{EngagementID: id, Envelope: env, Failed: true}, nil
+	}
+	for _, args := range [][]string{{id, "finish"}, {id, "finish", "--json"}} {
+		o, e := withFakeStdio(t, t.TempDir(), "")
+		code := runNudge(args, o, e)
+		o.Close()
+		e.Close()
+		body, diag := readFile(t, o.Name()), readFile(t, e.Name())
+		if code != exitProviderFailed || !strings.Contains(body, "verified report") || !strings.Contains(diag, "Hire failed. The files weren't saved.") || strings.Contains(diag, "peer hire land") {
+			t.Errorf("nudge %v exit %d: %q %s", args, code, body, diag)
+		}
+	}
+}

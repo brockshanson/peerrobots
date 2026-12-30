@@ -171,7 +171,7 @@ func Bead(opts QueryOptions, beadID string) ([]Summary, error) {
 	selected := make([]envelope.Envelope, 0, len(envelopes))
 	registryRoot := filepath.Join(opts.Root, "registry")
 	for _, env := range envelopes {
-		row, err := registry.Load(registryRoot, env.EngagementID)
+		row, err := registry.LoadForReading(registryRoot, env.EngagementID)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue

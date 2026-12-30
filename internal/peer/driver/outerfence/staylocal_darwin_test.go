@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 func TestStayLocalLeavesOnlyThisComputer(t *testing.T) {
@@ -46,7 +48,7 @@ func TestStayLocalLeavesOnlyThisComputer(t *testing.T) {
 	if out := fencedShell(t, local, root, dial(ports[1])); strings.Contains(out, "OK") {
 		t.Errorf("another port on this computer was reached: %s", out)
 	}
-	if out := fencedShell(t, local, root, "read x < "+user+"/f && echo OK"); strings.Contains(out, "OK") {
+	if out := fencedShell(t, local, root, "read x < "+shelltext.POSIX(user+"/f")+" && echo OK"); strings.Contains(out, "OK") {
 		t.Error("the other rules were lost")
 	}
 	for _, wrap := range [][]string{nil, {"-f"}, {"-f", filepath.Join(root, "none")}} {

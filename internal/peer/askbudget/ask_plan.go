@@ -3,6 +3,7 @@ package askbudget
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/hashutil"
 )
@@ -50,7 +51,7 @@ func (s Service) VerifyAskPlanChild(ctx context.Context, root, id, digest string
 		return nil, safeError(e)
 	}
 	defer r.Close()
-	lock, e := acquire(ctx, r)
+	lock, e := acquire(ctx, r, 2*time.Second)
 	if e != nil {
 		return nil, e
 	}

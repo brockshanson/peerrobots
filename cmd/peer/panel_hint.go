@@ -13,7 +13,7 @@ func panelVoicesHint(root string, row *registry.Row, verb string) error {
 	}
 	var voices []string
 	for _, id := range row.VoiceEngagementIDs {
-		if voice, err := registry.Load(root, id); err == nil {
+		if voice, err := registry.LoadForReading(root, id); err == nil {
 			voices = append(voices, voice.Seat+" "+id)
 		}
 	}

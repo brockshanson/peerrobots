@@ -1,0 +1,67 @@
+[
+  {
+    "label": "the default Codex model needs a price, or every ask loses its estimate.",
+    "file": "internal/peer/pricing/pricing.go",
+    "find": "\t\"gpt-6.1-terra\":     {",
+    "replace": "\t\"gpt-6.0-terra\":     {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/pricing/pricing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pricing.TestDefaultModels_HaveARate"
+    ]
+  },
+  {
+    "label": "Codex offers a tool to the default model that peer does not know, so its check refuses every job.",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "\"request_user_input_async\", \"sleep\",",
+    "replace": "\"request_user_input_async\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/offered_tools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPeerKnowsTheToolsThatRecentCodexVersionsOffer"
+    ]
+  },
+  {
+    "label": "a model that Codex refuses must come with a way out.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "if !strings.Contains(r.failure, \"model is not supported when using Codex\") {",
+    "replace": "if true { // MUTATION: no advice",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/failure_detail_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAModelThatCodexRefusesComesWithAWayOut"
+    ]
+  },
+  {
+    "label": "only a refused model gets the advice to start a new job.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "if !strings.Contains(r.failure, \"model is not supported when using Codex\") {",
+    "replace": "if r.failure == \"\" { // MUTATION: advise on any failure",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/failure_detail_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAModelThatCodexRefusesComesWithAWayOut"
+    ]
+  },
+  {
+    "label": "a follow-up on a refused model must not suggest --model, which peer nudge does not have.",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tif followUp {\n\t\treturn \"\\nA follow-up",
+    "replace": "\tif false {\n\t\treturn \"\\nA follow-up",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/failure_detail_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAModelThatCodexRefusesComesWithAWayOut"
+    ]
+  }
+]

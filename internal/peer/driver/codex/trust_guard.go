@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 )
 
 type trustGuard struct {
@@ -40,7 +42,7 @@ func newTrustGuard(codexHome, workdir string) (*trustGuard, error) {
 	if main := mainRepoRoot(workdir); main != "" {
 		g.addRoot(main)
 	}
-	b, err := os.ReadFile(g.path)
+	b, err := fsutil.ReadFile(g.path)
 	switch {
 	case err == nil:
 		g.existed = true
@@ -56,7 +58,7 @@ func newTrustGuard(codexHome, workdir string) (*trustGuard, error) {
 }
 
 func (g *trustGuard) restore() ([]string, error) {
-	after, err := os.ReadFile(g.path)
+	after, err := fsutil.ReadFile(g.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -65,6 +67,18 @@ func (g *trustGuard) restore() ([]string, error) {
 	}
 	if g.existed && bytes.Equal(after, g.before) {
 		return nil, nil
+	}
+	unlock, err := lockfile.Acquire(g.path+".peer.lock", 5*time.Second)
+	if err != nil {
+		return nil, fmt.Errorf("codex trust guard: lock %s: %w", g.path, err)
+	}
+	defer unlock()
+	after, err = fsutil.ReadFile(g.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("codex trust guard: re-read %s: %w", g.path, err)
 	}
 	out, reverted := revertProjectTables(string(g.before), string(after), g.eligible)
 	if len(reverted) == 0 {
@@ -263,7 +277,7 @@ func writeFileAtomic(path string, data []byte, mode fs.FileMode) error {
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("codex trust guard: close temp: %w", err)
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := fsutil.RenameReplace(tmp, path); err != nil {
 		return fmt.Errorf("codex trust guard: replace %s: %w", path, err)
 	}
 	return nil

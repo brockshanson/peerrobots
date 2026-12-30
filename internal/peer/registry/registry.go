@@ -190,6 +190,7 @@ type Row struct {
 	PanelSynthesis          *PanelSynthesis            `json:"-"`
 	mcpAdmission            *MCPAdmission
 	mcpExtras               map[string]json.RawMessage
+	newerVersion            string
 	EngagementSchemaVersion string        `json:"engagement_schema_version"`
 	EngagementID            string        `json:"engagement_id"`
 	Name                    string        `json:"name"`
@@ -455,6 +456,8 @@ const (
 // <id>.lock, it is not yet stale, and lockRetryAttempts is exhausted.
 var ErrLocked = errors.New("registry: engagement is locked by another writer")
 
+var errOldLock = errors.New("registry: the lock is older than any save should take")
+
 func acquireLock(root, engagementID string) (func(), error) {
 	return acquireLockAttempts(root, engagementID, lockRetryAttempts)
 }
@@ -517,9 +520,12 @@ func acquireLockPath(ctx context.Context, path string, attempts int, ops registr
 			}
 		} else {
 			retryErr = nil
-			// Reader leases may validate a competing lock, but only writers
-			// perform canonical stale takeover. No reader rename/link fallback.
-			if _, err := ops.stat(path); err != nil {
+			// Only writers perform canonical stale takeover. No reader rename/link fallback.
+			info, err := ops.stat(path)
+			if err == nil && time.Since(info.ModTime()) > staleLockAfter {
+				return nil, errOldLock
+			}
+			if err != nil {
 				switch {
 				case lockfile.RetryLockObservation(err):
 					retryErr = fmt.Errorf("stat: %w", err)
@@ -837,13 +843,23 @@ func stampMintOrigin(row *Row) {
 	}
 }
 
-// Load reads the row for engagementID.
+// Load reads the row for engagementID. It refuses a row that a later peer
+// saved, so a command that changes a job stops before it does anything.
 func Load(root, engagementID string) (*Row, error) {
+	return loadRow(root, engagementID, DecodeStoredRow)
+}
+
+// LoadForReading is Load for a command that only shows the job.
+func LoadForReading(root, engagementID string) (*Row, error) {
+	return loadRow(root, engagementID, DecodeStoredRowForReading)
+}
+
+func loadRow(root, engagementID string, decode func([]byte) (*Row, error)) (*Row, error) {
 	data, err := fsutil.ReadFile(rowPath(root, engagementID))
 	if err != nil {
 		return nil, fmt.Errorf("registry: read %s: %w", engagementID, err)
 	}
-	row, err := DecodeStoredRow(data)
+	row, err := decode(data)
 	if err != nil {
 		return nil, fmt.Errorf("registry: unmarshal %s: %w", engagementID, err)
 	}
@@ -881,7 +897,7 @@ func FindByDelegationID(root, id string) ([]string, error) {
 		if e.IsDir() || !IsRowFileName(name) {
 			continue
 		}
-		row, err := Load(root, strings.TrimSuffix(name, ".json"))
+		row, err := LoadForReading(root, strings.TrimSuffix(name, ".json"))
 		if err != nil || row.DelegationID != id {
 			continue
 		}

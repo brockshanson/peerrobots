@@ -92,7 +92,8 @@ that save.
 Attacks on the profile found three gaps that are now closed and tested: reading
 another program's environment, reading saved preferences, and stopping other
 programs. `(target others)` leaves out programs in the same process group, so
-the profile denies `process-info*` and re-allows only the job's own programs.
+the profile denies `process-info*` and re-allows a command only itself. The agent may
+also look at its job's programs. Until v1.0.1 a command could look at the agent too.
 Reading the environment is refused only when `process-info*` and the
 `kern.procargs` sysctl are both denied.
 

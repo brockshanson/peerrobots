@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/testutil/realtemp"
 )
 
 func assertStartDenied(t *testing.T, out, errout *os.File, path string) {
@@ -77,7 +78,7 @@ func TestStartDenyGateRefusesEveryCLIStartBeforeState(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
+			root := realtemp.Dir(t)
 			cwd := filepath.Join(root, "nested")
 			if err := os.Mkdir(cwd, 0o755); err != nil {
 				t.Fatal(err)
@@ -110,7 +111,7 @@ func TestStartDenyGateRefusesAttachmentBeforeState(t *testing.T) {
 		return &unknownFlagTestLauncher{}, model, effort, nil
 	}
 	t.Cleanup(func() { resolveAskLauncher = old })
-	root := t.TempDir()
+	root := realtemp.Dir(t)
 	blocked := filepath.Join(root, "blocked")
 	if err := os.Mkdir(blocked, 0o755); err != nil {
 		t.Fatal(err)

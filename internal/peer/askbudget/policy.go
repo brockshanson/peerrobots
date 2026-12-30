@@ -21,10 +21,16 @@ const ModeOff = "off"
 type Error struct {
 	Code      string
 	Uncertain bool
+	Job       string
 }
 
-func (e *Error) Error() string { return "ask admission: " + e.Code }
-func fail(code string) error   { return &Error{Code: code} }
+func (e *Error) Error() string {
+	if e.Job != "" {
+		return "ask admission: " + e.Code + " by job " + e.Job
+	}
+	return "ask admission: " + e.Code
+}
+func fail(code string) error { return &Error{Code: code} }
 func Code(err error) string {
 	if e, ok := err.(*Error); ok {
 		return e.Code

@@ -74,7 +74,7 @@ func SweepAskPlans(opts AskPlanSweepOptions) (*AskPlanSweepResult, error) {
 		opts.Stderr = os.Stderr
 	}
 	if opts.loadRow == nil {
-		opts.loadRow = registry.Load
+		opts.loadRow = registry.LoadForReading
 	}
 	if opts.Host == "" {
 		h, err := os.Hostname()
@@ -112,6 +112,10 @@ func SweepAskPlans(opts AskPlanSweepOptions) (*AskPlanSweepResult, error) {
 			continue
 		}
 		result.Visited++
+		if err := parent.RefuseChange(); err != nil {
+			fmt.Fprintf(opts.Stderr, "peer reap: kept %s: %v\n", id, err)
+			continue
+		}
 		entry := sweepOneAskPlan(opts, parent, now)
 		if entry.Settled != "" || len(entry.TerminalizedChildren) > 0 {
 			result.Entries = append(result.Entries, entry)
@@ -124,7 +128,7 @@ func sweepOneAskPlan(opts AskPlanSweepOptions, parent *registry.Row, now time.Ti
 	entry := AskPlanSweepEntry{ParentEngagementID: parent.EngagementID}
 	settled, success := true, false
 	for _, id := range parent.VoiceEngagementIDs {
-		child, err := registry.Load(opts.RegistryRoot, id)
+		child, err := registry.LoadForReading(opts.RegistryRoot, id)
 		if errors.Is(err, fs.ErrNotExist) && registry.PanelSynthesisSkipped(opts.RegistryRoot, parent.EngagementID) {
 			continue
 		}

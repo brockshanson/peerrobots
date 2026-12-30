@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -30,7 +32,10 @@ func CheckSignIn(ctx context.Context, launcher Launcher, engagement *Engagement)
 // neither reads as signed out. Any other cause returns fallback.
 func SignInCheckFailure(checkCtx context.Context, seat SeatID, cause error, fallback *SignInError) *SignInError {
 	var pathErr *fs.PathError
+	var missing *exec.Error
 	switch {
+	case errors.As(cause, &missing) && errors.Is(cause, exec.ErrNotFound) && !isSeatProgram(seat, missing.Name):
+		return &SignInError{Seat: seat, Code: SignInSeatMissing, Message: fmt.Sprintf("%s needs %s, and peer cannot find it on PATH", seat, missing.Name)}
 	case errors.Is(cause, exec.ErrNotFound),
 		errors.As(cause, &pathErr) && pathErr.Op == "fork/exec" && errors.Is(cause, fs.ErrNotExist):
 		return SeatMissingError(seat, string(seat))
@@ -38,6 +43,11 @@ func SignInCheckFailure(checkCtx context.Context, seat SeatID, cause error, fall
 		return &SignInError{Seat: seat, Code: SignInTimedOut, Message: fmt.Sprintf("%s did not finish its sign-in check within %s, so nothing was sent to the provider; the machine may be busy, try again", seat, SignInCheckTimeout)}
 	}
 	return fallback
+}
+
+func isSeatProgram(seat SeatID, name string) bool {
+	base := strings.TrimSuffix(filepath.Base(name), ".exe")
+	return base == string(seat) || seat == "gemini" && base == "agy"
 }
 
 // SeatMissingError says the seat's CLI could not be found.
@@ -56,4 +66,14 @@ func CheckInstalled(launcher Launcher) error {
 		return checker.CheckInstalled()
 	}
 	return nil
+}
+
+// StatusUnreadable says that a seat's sign-in check gave no answer, and why.
+// Without the cause, a sandbox that cannot start reads as a sign-in problem.
+func StatusUnreadable(check string, cause error) string {
+	text := check + " was unavailable or unrecognised"
+	if cause != nil {
+		text += " (" + strings.TrimSpace(cause.Error()) + ")"
+	}
+	return text + "; refusing to start a provider leg"
 }

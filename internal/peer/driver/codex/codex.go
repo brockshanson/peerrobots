@@ -33,6 +33,8 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/refusal"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/signin"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/standins"
+	"github.com/peerrobots/peerrobots/internal/peer/envallow"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
@@ -107,6 +109,8 @@ type Driver struct {
 	lastSeatIdentity  driver.SeatIdentity
 	lastSeatVersion   string
 	untested          string
+	companyPolicy     string
+	checkNote         string
 	lastSeatPath      string
 	lastFenceSeatSHA  string
 	lastFenceSeatErr  error
@@ -199,8 +203,8 @@ func New(cfg Config) *Driver {
 	if cfg.Stderr == nil {
 		cfg.Stderr = os.Stderr
 	}
-	d := &Driver{cfg: cfg, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit}
-	if _, real := cfg.Runner.(ExecRunner); real && !standInsOnly {
+	d := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit}
+	if _, real := cfg.Runner.(ExecRunner); real && !standins.Only {
 		d.checkJob = checkJob
 	}
 	return d
@@ -595,11 +599,15 @@ func (d *Driver) PreflightSignIn(ctx context.Context, e *driver.Engagement) erro
 	if d.cfg.SignInProbe != nil {
 		return d.cfg.SignInProbe(ctx, e)
 	}
+	program := driver.RealCommand(d.Command("codex", d.cfg.Getenv))
+	if program == "" {
+		return nil // The job is refused next, with the way out.
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, driver.SignInCheckTimeout)
 	defer cancel()
 	var stderr bytes.Buffer
-	output, err := d.cfg.Runner.Run(probeCtx, d.Command("codex", d.cfg.Getenv), []string{"login", "status"},
-		"", d.spawnEnv(d.cfg.Environ()), &stderr, nil, nil)
+	output, err := d.cfg.Runner.Run(probeCtx, program, []string{"login", "status"},
+		envallow.ProbeDir(program), d.spawnEnv(d.cfg.Environ()), &stderr, nil, nil)
 	status := strings.TrimSpace(string(append(output, stderr.Bytes()...)))
 	if err == nil && status == "Logged in using ChatGPT" {
 		return nil
@@ -607,7 +615,7 @@ func (d *Driver) PreflightSignIn(ctx context.Context, e *driver.Engagement) erro
 	if status == "Not logged in" {
 		return &driver.SignInError{Seat: d.Seat(), Code: driver.SignInNotSignedIn, Message: "codex is not signed in; run `codex login` before retrying"}
 	}
-	return driver.SignInCheckFailure(probeCtx, d.Seat(), err, &driver.SignInError{Seat: d.Seat(), Code: driver.SignInContract, Message: "codex login status was unavailable or unrecognised; refusing to start a provider leg"})
+	return driver.SignInCheckFailure(probeCtx, d.Seat(), err, &driver.SignInError{Seat: d.Seat(), Code: driver.SignInContract, Message: driver.StatusUnreadable("codex login status", err)})
 }
 
 func (d *Driver) resume(ctx context.Context, e *driver.Engagement, msg string) (*envelope.Envelope, error) {
@@ -762,6 +770,16 @@ type turnResult struct {
 	usage         *envelope.Usage
 	sawTurnStart  bool
 	failure       string
+}
+
+func (r turnResult) modelAdvice(followUp bool) string {
+	if !strings.Contains(r.failure, "model is not supported when using Codex") {
+		return ""
+	}
+	if followUp {
+		return "\nA follow-up keeps the model its conversation started with, so start a new job. peer's default model is " + DefaultModel + "."
+	}
+	return "\nChoose another model with `--model` or PEER_MODEL_CODEX. `codex debug models` lists the ones Codex offers."
 }
 
 func failureDetail(runErr error, res turnResult, stderr *bytes.Buffer) string {
@@ -1027,11 +1045,14 @@ func (d *Driver) finishInvocation(e *driver.Engagement, model string, startedAt,
 		if signin.IsLoginURLError(runErr) {
 			return d.loginURLFailure(e, model, startedAt, endedAt, res, signin.Message, continuationFallback)
 		}
+		if errors.Is(runErr, errLimitsReplaced) {
+			return failure("driver_contract_violation", fmt.Sprintf("codex: peer stopped this job because %v. %s", runErr, d.policyFix()))
+		}
 		if d.split() && !res.sawTurnStart && policyRefused(stderrBuf.String()) {
 			d.policyStopped = true
 			return failure("driver_contract_violation", d.statedLimitError().Error())
 		}
-		return failure("provider_invocation_failed", failureDetail(runErr, res, stderrBuf))
+		return failure("provider_invocation_failed", failureDetail(runErr, res, stderrBuf)+res.modelAdvice(continuationFallback != nil))
 	}
 
 	if len(res.responseParts) == 0 {
@@ -1042,7 +1063,7 @@ func (d *Driver) finishInvocation(e *driver.Engagement, model string, startedAt,
 			msg = "codex exec produced no turn.started event at all"
 		}
 		if res.failure != "" {
-			msg = fmt.Sprintf("%s; provider: %s", msg, truncate(res.failure, 2000))
+			msg = fmt.Sprintf("%s; provider: %s", msg, truncate(res.failure, 2000)) + res.modelAdvice(continuationFallback != nil)
 		}
 		return failure(code, msg)
 	}
@@ -1225,12 +1246,16 @@ func (d *Driver) Resume(ctx context.Context, e *driver.Engagement, msg string) (
 }
 
 func (d *Driver) announceUntested() {
+	d.checkNote = ""
 	if d.untested != "" {
 		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", d.untested)
 	}
 }
 
 func (d *Driver) recordUntested(env *envelope.Envelope) *envelope.Envelope {
+	if env != nil && d.checkNote != "" {
+		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeNoComparison, Message: d.checkNote})
+	}
 	if env != nil && d.untested != "" {
 		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeSeatVersionUntested, Message: d.untested})
 	}

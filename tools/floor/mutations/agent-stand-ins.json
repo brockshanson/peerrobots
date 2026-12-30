@@ -1,0 +1,353 @@
+[
+  {
+    "label": "a command found on PATH is followed to the program it starts",
+    "file": "internal/peer/driver/identity.go",
+    "find": "\treturn RealProgram(path, resolved)\n",
+    "replace": "\treturn resolved // MUTATION: keep the stand-in\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInIsFollowedToTheProgramItStarts"
+    ]
+  },
+  {
+    "label": "a mise stand-in asks mise for the program",
+    "file": "internal/peer/driver/launcher.go",
+    "find": "\t\ttarget = askManager(resolved, name)\n",
+    "replace": "\t\ttarget = \"\" // MUTATION: never ask mise\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInIsFollowedToTheProgramItStarts"
+    ]
+  },
+  {
+    "label": "a Volta stand-in asks volta, not its shim",
+    "file": "internal/peer/driver/launcher.go",
+    "find": "filepath.Join(filepath.Dir(resolved), \"volta\")",
+    "replace": "resolved",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInIsFollowedToTheProgramItStarts"
+    ]
+  },
+  {
+    "label": "an asdf script asks asdf for the program",
+    "file": "internal/peer/driver/launcher.go",
+    "find": "\t\treturn askManager(string(found[1])+string(found[2]), string(found[3])), true\n",
+    "replace": "\t\treturn \"\", true // MUTATION: never ask asdf\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInIsFollowedToTheProgramItStarts"
+    ]
+  },
+  {
+    "label": "a pnpm script names the program",
+    "file": "internal/peer/driver/launcher.go",
+    "find": "strings.TrimSpace(to), true",
+    "replace": "to[:0], true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInIsFollowedToTheProgramItStarts"
+    ]
+  },
+  {
+    "label": "a version manager runs outside the project",
+    "file": "internal/peer/driver/launcher.go",
+    "find": "cmd.Dir, cmd.WaitDelay = envallow.ProbeDir(cmd.Path), time.Second",
+    "replace": "cmd.Dir, cmd.WaitDelay = \"\", time.Second",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInIsFollowedToTheProgramItStarts"
+    ]
+  },
+  {
+    "label": "a version manager gets no settings or tokens of its own",
+    "file": "internal/peer/driver/launcher.go",
+    "find": "\tcmd.Env = envallow.VersionProbe(os.Environ())\n\tcmd.Dir",
+    "replace": "\tcmd.Env = append(envallow.VersionProbe(nil), os.Environ()...)\n\tcmd.Dir",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInIsFollowedToTheProgramItStarts"
+    ]
+  },
+  {
+    "label": "a stand-in that peer can't follow is never run",
+    "file": "internal/peer/driver/launcher.go",
+    "find": "\tif !filepath.IsAbs(target) {\n\t\treturn \"\"\n",
+    "replace": "\tif !filepath.IsAbs(target) {\n\t\treturn resolved\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInThatPeerCannotFollowIsRefused"
+    ]
+  },
+  {
+    "label": "Copilot on PATH is followed",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\treturn d.realCopilot(found, path)\n",
+    "replace": "\t_ = found\n\treturn path, nil // MUTATION: keep the stand-in\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotFollowsAVersionManagersStandIns"
+    ]
+  },
+  {
+    "label": "Copilot named by its path is followed",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\treturn d.realCopilot(binary, resolved)\n",
+    "replace": "\t\treturn resolved, nil // MUTATION: keep the stand-in\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotFollowsAVersionManagersStandIns"
+    ]
+  },
+  {
+    "label": "Copilot's Node is followed",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "node = driver.RealProgram(found, node); node == \"\"",
+    "replace": "found == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotFollowsAVersionManagersStandIns"
+    ]
+  },
+  {
+    "label": "a hire's tools are followed",
+    "file": "internal/peer/driver/copilot/hire.go",
+    "find": "path = driver.RealProgram(found, path); path == \"\"",
+    "replace": "found == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotFollowsAVersionManagersStandIns"
+    ]
+  },
+  {
+    "label": "a manager is not taken for the program",
+    "file": "internal/peer/driver/launcher.go",
+    "find": "slices.Contains([]string{\"mise\", \"volta-shim\"}, filepath.Base(real))",
+    "replace": "slices.Contains([]string{}, filepath.Base(real))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInThatPeerCannotFollowIsRefused"
+    ]
+  },
+  {
+    "label": "a refused stand-in says what to do",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "\t\tif RealCommand(command) == \"\" {\n",
+    "replace": "\t\tif RealCommand(command) == \"MUTATION\" {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInThatPeerCannotFollowIsRefused"
+    ]
+  },
+  {
+    "label": "Claude's sign-in check runs the program itself",
+    "file": "internal/peer/driver/claude/signin.go",
+    "find": "driver.RealCommand(d.Command(\"claude\", d.cfg.Getenv))",
+    "replace": "d.Command(\"claude\", d.cfg.Getenv)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSignInAsksTheProgramBehindAStandIn"
+    ]
+  },
+  {
+    "label": "Codex's sign-in check runs the program itself",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "driver.RealCommand(d.Command(\"codex\", d.cfg.Getenv))",
+    "replace": "d.Command(\"codex\", d.cfg.Getenv)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSignInAsksTheProgramBehindAStandIn"
+    ]
+  },
+  {
+    "label": "Claude version check runs outside the project",
+    "file": "internal/peer/driver/claude/version.go",
+    "find": "\tcmd.Dir = envallow.ProbeDir(cmd.Path)\n",
+    "replace": "\t_ = envallow.ProbeDir(cmd.Path) // MUTATION: stay in the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestVersionCheckRunsOutsideTheProject"
+    ]
+  },
+  {
+    "label": "Codex version check runs outside the project",
+    "file": "internal/peer/driver/codex/versioncheck.go",
+    "find": "\tcmd.Dir = envallow.ProbeDir(cmd.Path)\n",
+    "replace": "\t_ = envallow.ProbeDir(cmd.Path) // MUTATION: stay in the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestVersionCheckRunsOutsideTheProject"
+    ]
+  },
+  {
+    "label": "Copilot version check runs outside the project",
+    "file": "internal/peer/driver/copilot/version.go",
+    "find": "\tcmd.Dir = envallow.ProbeDir(cmd.Path)\n",
+    "replace": "\t_ = envallow.ProbeDir(cmd.Path) // MUTATION: stay in the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotVersionChecksRunOutsideTheProject"
+    ]
+  },
+  {
+    "label": "setup's Copilot version check runs outside the project",
+    "file": "internal/peer/driver/copilot/versioncheck.go",
+    "find": "\tcmd.Dir = envallow.ProbeDir(cmd.Path)\n",
+    "replace": "\t_ = envallow.ProbeDir(cmd.Path) // MUTATION: stay in the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotVersionChecksRunOutsideTheProject"
+    ]
+  },
+  {
+    "label": "Gemini version check runs outside the project",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "\tcmd.Dir = envallow.ProbeDir(cmd.Path)\n",
+    "replace": "\t_ = envallow.ProbeDir(cmd.Path) // MUTATION: stay in the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyVersionCheckRunsOutsideTheProject"
+    ]
+  },
+  {
+    "label": "doctor runs agents outside the project",
+    "file": "internal/peer/doctor/probe.go",
+    "find": "\tcmd.Dir = envallow.ProbeDir(cmd.Path)\n",
+    "replace": "\t_ = envallow.ProbeDir(cmd.Path) // MUTATION: stay in the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestDoctorRunsAgentsOutsideTheProject"
+    ]
+  },
+  {
+    "label": "Copilot refuses a stand-in that it can't follow",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif real == \"\" {\n\t\treturn \"\", &driver.SeatBinaryError{Seat: \"copilot\", Path: command",
+    "replace": "\tif real == \"MUTATION\" {\n\t\treturn \"\", &driver.SeatBinaryError{Seat: \"copilot\", Path: command",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotRefusesAStandInItCannotFollow"
+    ]
+  },
+  {
+    "label": "Codex sign-in check runs outside the project",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\tenvallow.ProbeDir(program), d.spawnEnv",
+    "replace": "\t\tenvallow.ProbeDir(program)[:0], d.spawnEnv",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSignInStartsNodeOutsideTheProject"
+    ]
+  },
+  {
+    "label": "Claude sign-in check runs outside the project",
+    "file": "internal/peer/driver/claude/signin.go",
+    "find": "\tdir := envallow.ProbeDir(program)\n",
+    "replace": "\tdir := envallow.ProbeDir(program)[:0] // MUTATION: stay in the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSignInStartsNodeOutsideTheProject"
+    ]
+  },
+  {
+    "label": "a check finds an agent named without its folder",
+    "file": "internal/peer/envallow/probe.go",
+    "find": "\t\tprogram = found\n",
+    "replace": "\t\t_ = found // MUTATION: only a full path leaves the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestSignInStartsNodeOutsideTheProject"
+    ]
+  },
+  {
+    "label": "setup starts agents outside the project",
+    "file": "internal/peer/setup/detect.go",
+    "find": "\t\t\tcmd.Dir = envallow.ProbeDir(cmd.Path)\n",
+    "replace": "\t\t\t_ = envallow.ProbeDir(cmd.Path) // MUTATION: stay in the project\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/stand_in_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestSetupStartsAgentsOutsideTheProject"
+    ]
+  }
+]

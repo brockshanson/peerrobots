@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"os"
@@ -19,16 +20,16 @@ import (
 
 const doctorCheckWait = 2 * time.Minute
 
-type rehearse func(ctx context.Context, verb, seat string) ([]selfcheck.Limit, error)
+type rehearse func(ctx context.Context, verb, seat string) (held []selfcheck.Limit, note string, err error)
 
-func rehearseSeat(ctx context.Context, verb, seat string) ([]selfcheck.Limit, error) {
+func rehearseSeat(ctx context.Context, verb, seat string) ([]selfcheck.Limit, string, error) {
 	resolve := askseat.ResolveLauncher
 	if verb == "hire" {
 		resolve = askseat.ResolveHireLauncher
 	}
 	launcher, model, _, err := resolve(seat, "", "", os.Getenv, io.Discard)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	return engage.RehearseChecks(ctx, os.Getenv, verb, launcher, model)
 }
@@ -61,11 +62,11 @@ func selfCheckSeats(ctx context.Context, r *doctor.Report, run rehearse) {
 }
 
 func selfCheckSeat(ctx context.Context, s *doctor.Seat, jobs []string, run rehearse) {
-	held, errs := make([][]selfcheck.Limit, len(jobs)), make([]error, len(jobs))
+	held, notes, errs := make([][]selfcheck.Limit, len(jobs)), make([]string, len(jobs)), make([]error, len(jobs))
 	var all sync.WaitGroup
 	for i, verb := range jobs {
 		all.Go(func() {
-			held[i], errs[i] = run(ctx, verb, s.Seat)
+			held[i], notes[i], errs[i] = run(ctx, verb, s.Seat)
 		})
 	}
 	all.Wait()
@@ -75,6 +76,7 @@ func selfCheckSeat(ctx context.Context, s *doctor.Seat, jobs []string, run rehea
 	}
 	var both []selfcheck.Limit
 	for i, verb := range jobs {
+		c.Note = cmp.Or(c.Note, notes[i])
 		switch {
 		case errs[i] != nil:
 			if c.Problem == "" {
@@ -134,6 +136,9 @@ func selfCheckText(c *doctor.SelfCheck) string {
 	text := "checked: " + strings.Join(c.Checked, ", ") + " (" + day + ")"
 	if len(c.NotCovered) > 0 {
 		text += "; " + list(c.Jobs) + " only, " + list(c.NotCovered) + " not checked"
+	}
+	if c.Note != "" {
+		text += "; " + c.Note
 	}
 	return text
 }

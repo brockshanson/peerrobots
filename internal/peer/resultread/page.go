@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 )
 
@@ -52,7 +53,7 @@ func readRecordBytes(root, name string) ([]byte, error) {
 		return nil, err
 	}
 	defer dir.Close()
-	f, err := dir.Open(name)
+	f, err := fsutil.OpenReplaced(func() (*os.File, error) { return dir.Open(name) })
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +89,7 @@ func (r Reader) secureRow(id string) (*registry.Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	row, err := registry.DecodeStoredRow(b)
+	row, err := registry.DecodeStoredRowForReading(b)
 	if err != nil {
 		return nil, err
 	}

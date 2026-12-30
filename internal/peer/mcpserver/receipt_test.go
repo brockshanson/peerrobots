@@ -97,3 +97,36 @@ func TestUntestedVersionWarningReachesMCPText(t *testing.T) {
 		t.Fatal("peer's own warning is labelled provider text")
 	}
 }
+
+func TestMCPTextSaysAnAnswerHadNoSandbox(t *testing.T) {
+	structured := map[string]interface{}{"engagement_id": "eng_x", "turn": float64(0), "status": "success", "digest_verified": true, "warnings": []interface{}{
+		resultread.UntestedVersionPrefix + "not tested", resultread.NoSandboxPrefix + "nothing was closed. Install bubblewrap.",
+	}}
+	facts := receiptFactsFromStructured(structured)
+	for _, text := range []string{answerReceipt(resultjson.ReceiptForSeat("copilot"), "m", "eng_x", 0, facts), metadataText(structured)} {
+		if !strings.Contains(text, "every requested limit enforced") || !strings.Contains(text, "Warning: untested version: not tested. Warning: no sandbox: nothing was closed. Install bubblewrap") || strings.Contains(text, "..") {
+			t.Errorf("MCP text = %q", text)
+		}
+	}
+}
+
+func TestMCPTextSaysThatLimitsWereNotCompared(t *testing.T) {
+	structured := map[string]interface{}{"engagement_id": "eng_x", "turn": float64(0), "status": "success", "digest_verified": true, "warnings": []interface{}{resultread.NoComparisonPrefix + "a policy stops it"}}
+	for _, text := range []string{answerReceipt(resultjson.ReceiptForSeat("codex"), "m", "eng_x", 0, receiptFactsFromStructured(structured)), metadataText(structured)} {
+		if !strings.Contains(text, "Warning: limits not compared: a policy stops it") {
+			t.Errorf("MCP text = %q", text)
+		}
+	}
+}
+
+func TestAPanelShowsEachVoicesWarnings(t *testing.T) {
+	voice := func(warnings ...interface{}) map[string]interface{} {
+		return map[string]interface{}{"seat": "copilot", "status": "success", "result": map[string]interface{}{"response_text": "yes", "warnings": warnings}}
+	}
+	text := panelText(map[string]interface{}{"voices": []interface{}{
+		voice(resultread.NoSandboxPrefix + "nothing was closed."), voice("provider_authored warning x: y"),
+	}}, 40000)
+	if strings.Count(text, "Fence: ") != 1 || !strings.Contains(text, "Warning: no sandbox: nothing was closed.\n") {
+		t.Errorf("panel text = %q", text)
+	}
+}

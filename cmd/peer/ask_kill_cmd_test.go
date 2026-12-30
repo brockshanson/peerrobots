@@ -76,9 +76,8 @@ func TestAskKillCLI_ExpiredLeaseReportsNotSignalled(t *testing.T) {
 		t.Fatalf("start detached ask exit=%d stderr=%s", startCode, startErr)
 	}
 	id := strings.TrimSpace(detachOut)
-	// An expired lease leaves the worker running. Release and join it before
-	// TempDir cleanup, or the still-running worker can race deletion while it
-	// writes its terminal receipt.
+	// An expired lease leaves the worker running. Release and join it before TempDir cleanup, or
+	// the still-running worker can race deletion while it writes its terminal receipt.
 	t.Cleanup(func() {
 		_ = os.WriteFile(h.release, nil, 0o644)
 		// Wait for the worker's done marker, not just idle: the worker still
@@ -86,9 +85,8 @@ func TestAskKillCLI_ExpiredLeaseReportsNotSignalled(t *testing.T) {
 		waitForDetachedTerminalState(t, h.registryRoot, id, registry.StateIdle, h.workerDoneDir)
 	})
 	waitForDetachedState(t, h.registryRoot, id, registry.StateInvoking)
-	// The registry transition precedes the detached worker's lease write.
-	// Poll the durable lease rather than assuming that observing `invoking`
-	// also proves the worker has finished starting.
+	// The registry transition precedes the detached worker's lease write. Poll the durable lease
+	// rather than assuming that observing `invoking` also proves the worker has finished starting.
 	lease := waitForLease(t, h.registryRoot, id)
 	lease.LeaseExpiresAt = time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
 	data, err := json.Marshal(lease)

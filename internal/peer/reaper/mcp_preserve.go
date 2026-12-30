@@ -37,3 +37,15 @@ func preserveMCPCustody(root string, row *registry.Row) bool {
 	}
 	return false
 }
+
+func newerFamily(root string, parent *registry.Row) error {
+	if err := parent.RefuseChange(); err != nil {
+		return err
+	}
+	for _, id := range parent.VoiceEngagementIDs {
+		if voice, err := registry.LoadForReading(root, id); err == nil && voice.RefuseChange() != nil {
+			return voice.RefuseChange()
+		}
+	}
+	return nil
+}

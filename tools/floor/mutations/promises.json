@@ -1,0 +1,31 @@
+[
+  {
+    "label": "a status reply holds a field that its format does not list",
+    "file": "internal/peer/status/format.go",
+    "find": "`json:\"diff_basis,omitempty\"`",
+    "replace": "`json:\"diff_base,omitempty\"`",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/promises_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPromisesHoldForGeneratedJobs"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the format check passes over a field that is not listed",
+    "file": "internal/testutil/jsoncheck/jsoncheck.go",
+    "find": "if extra == false {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/testutil/jsoncheck/jsoncheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/testutil/jsoncheck.TestARuleRefusesWhatBreaksIt"
+    ]
+  }
+]

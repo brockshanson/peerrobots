@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 func fencedShell(t *testing.T, wrap []string, dir, script string) string {
@@ -22,7 +24,7 @@ func codexFixture(t *testing.T) string {
 	if IsNestedSeatbeltRefusal(DefaultNestProber()) {
 		t.Skip("already inside a sandbox")
 	}
-	root := realDir(t)
+	root := oddDir(t)
 	for _, name := range []string{"work/f", "work/.git/f", "work/.codex/f", "work/.agents/f", "user/f", "user/.codex/auth.json", "user/Library/Keychains/f", "serve/f"} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -36,7 +38,7 @@ func codexFixture(t *testing.T) string {
 }
 
 func names(dir string) string {
-	return "cd / && set -- " + dir + "/*; [ -n \"${1%%*\\*}\" ] && echo OK"
+	return "cd / && set -- " + shelltext.POSIX(dir) + "/*; [ -n \"${1%%*\\*}\" ] && echo OK"
 }
 
 func TestTheProcessWithTheSignInStartsNothingAndSeesNoJobFiles(t *testing.T) {
@@ -52,24 +54,25 @@ func TestTheProcessWithTheSignInStartsNothingAndSeesNoJobFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	q := shelltext.POSIX
 	for script, allowed := range map[string]bool{
-		"read x < " + user + "/.codex/auth.json && echo OK":    true,
-		"read x < " + user + "/Library/Keychains/f && echo OK": true,
-		"echo x > " + user + "/.codex/new && echo OK":          true,
-		"/bin/date >/dev/null && echo OK":                      true,
-		"/bin/ls / >/dev/null && echo OK":                      false,
-		"/bin/bash -c 'echo OK'":                               false,
-		"read x < " + user + "/f && echo OK":                   false,
-		"read x < " + linked + " && echo OK":                   true,
-		"read x < " + linked + ".other && echo OK":             false,
-		names(user):                                              true,
-		names(user + "/code"):                                    true,
-		names(user + "/dotfiles"):                                false,
-		names(work):                                              false,
-		"read x < " + work + "/f && echo OK":                     false,
-		"[ -e " + work + "/.codex ] && echo OK":                  false,
-		"echo x > " + work + "/new && echo OK":                   false,
-		"read x < /System/Volumes/Data" + user + "/f && echo OK": false,
+		"read x < " + q(user+"/.codex/auth.json") + " && echo OK":    true,
+		"read x < " + q(user+"/Library/Keychains/f") + " && echo OK": true,
+		"echo x > " + q(user+"/.codex/new") + " && echo OK":          true,
+		"/bin/date >/dev/null && echo OK":                            true,
+		"/bin/ls / >/dev/null && echo OK":                            false,
+		"/bin/bash -c 'echo OK'":                                     false,
+		"read x < " + q(user+"/f") + " && echo OK":                   false,
+		"read x < " + q(linked) + " && echo OK":                      true,
+		"read x < " + q(linked+".other") + " && echo OK":             false,
+		names(user):               true,
+		names(user + "/code"):     true,
+		names(user + "/dotfiles"): false,
+		names(work):               false,
+		"read x < " + q(work+"/f") + " && echo OK":                        false,
+		"[ -e " + q(work+"/.codex") + " ] && echo OK":                     false,
+		"echo x > " + q(work+"/new") + " && echo OK":                      false,
+		"read x < " + q("/System/Volumes/Data"+user+"/f") + " && echo OK": false,
 	} {
 		if out, _ := exec.Command("/bin/bash", "-c", script).CombinedOutput(); !strings.Contains(string(out), "OK") {
 			t.Errorf("%s: does not work outside the fence, so it shows nothing: %s", script, out)
@@ -82,7 +85,7 @@ func TestTheProcessWithTheSignInStartsNothingAndSeesNoJobFiles(t *testing.T) {
 
 func TestTheCommandServerKeepsToItsJob(t *testing.T) {
 	root := codexFixture(t)
-	work, user := filepath.Join(root, "work"), filepath.Join(root, "user")
+	work, user, q := filepath.Join(root, "work"), filepath.Join(root, "user"), shelltext.POSIX
 	for _, server := range []CommandServer{{}, {ReadOnly: true, ReadAnything: true}} {
 		paths := JobPaths{Worktree: work, Home: filepath.Join(root, "serve"), Keychains: filepath.Join(root, "serve"), Program: "/bin/bash",
 			LogFile: filepath.Join(root, "serve", "log"), ProxyPort: 1, Hidden: []string{filepath.Join(user, ".codex")}, Commands: &server}
@@ -92,15 +95,15 @@ func TestTheCommandServerKeepsToItsJob(t *testing.T) {
 		}
 		wrap := DarwinJobWrapperArgv(profile, paths)
 		for script, allowed := range map[string]bool{
-			"/bin/cat f && echo OK":                                                 true,
-			"echo x > new && echo OK":                                               !server.ReadOnly,
-			"/bin/cat " + user + "/f && echo OK":                                    server.ReadAnything,
-			"/bin/cat " + user + "/.codex/auth.json && echo OK":                     false,
-			"/bin/cat /System/Volumes/Data" + user + "/.codex/auth.json && echo OK": false,
-			"echo x > .git/f && echo OK":                                            false,
-			"echo x > .codex/f && echo OK":                                          false,
-			"echo x > .agents/f && echo OK":                                         false,
-			"echo x > " + user + "/new && echo OK":                                  false,
+			"/bin/cat f && echo OK":                                                          true,
+			"echo x > new && echo OK":                                                        !server.ReadOnly,
+			"/bin/cat " + q(user+"/f") + " && echo OK":                                       server.ReadAnything,
+			"/bin/cat " + q(user+"/.codex/auth.json") + " && echo OK":                        false,
+			"/bin/cat " + q("/System/Volumes/Data"+user+"/.codex/auth.json") + " && echo OK": false,
+			"echo x > .git/f && echo OK":                                                     false,
+			"echo x > .codex/f && echo OK":                                                   false,
+			"echo x > .agents/f && echo OK":                                                  false,
+			"echo x > " + q(user+"/new") + " && echo OK":                                     false,
 		} {
 			control := exec.Command("/bin/bash", "-c", script)
 			control.Dir = work

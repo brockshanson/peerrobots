@@ -53,7 +53,8 @@ the job's copy and passes it in `COPILOT_GITHUB_TOKEN`, which Copilot does not h
 to the commands. The fence closes Copilot's environment to them, the user's own
 `config.json`, and the homes of peer's other Copilot sessions. Copilot does hand it
 to the `git` it starts itself, so peer puts a `git` first in its path that drops it.
-The check before the job plants a token there and looks for it in a command. A saved
+The check before the job plants a token there and looks for it in a command, and in
+what macOS tells a command about Copilot's process. In v1.0.0 that last way was open. A saved
 sign-in that is not one plain token is refused.
 
 ## Rejected

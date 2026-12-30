@@ -176,7 +176,7 @@ func finishTimedAskWithReviewSkipped(stdout, stderr *os.File, jsonOut bool, opts
 		Failed:       env.Status != envelope.StatusSuccess,
 		Refused:      env.Status == envelope.StatusRefused,
 	}
-	if row, err := registry.Load(opts.RegistryRoot, id); err == nil {
+	if row, err := registry.LoadForReading(opts.RegistryRoot, id); err == nil {
 		result.DelegationID = row.DelegationID
 	}
 	return finishAsk(stdout, stderr, jsonOut, result, reviewSkipped...)
@@ -186,7 +186,7 @@ func finishAsk(stdout, stderr *os.File, jsonOut bool, result *engage.AskResult, 
 	if jsonOut {
 		code := writeAskCompletedWithReviewSkipped(stdout, stderr, result, reviewSkipped)
 		if code == exitOK && result.Envelope.Status == envelope.StatusSuccess {
-			writeAskFollowup(stderr, followupID(result))
+			writeAskFollowup(stderr, followupID(result), result.Envelope.Turn)
 		}
 		return code
 	}
@@ -204,7 +204,7 @@ func finishAsk(stdout, stderr *os.File, jsonOut bool, result *engage.AskResult, 
 			writeAskFindings(stderr, result)
 		}
 		writeAskFollowUpHint(stderr, result)
-		writeAskFollowup(stderr, followupID(result))
+		writeAskFollowup(stderr, followupID(result), result.Envelope.Turn)
 	}
 	return askExitCode(result)
 }

@@ -28,7 +28,7 @@ import (
 
 var (
 	hireVoiceLinePattern  = regexp.MustCompile(`peer: hire voice (\S+) workdir=`)
-	resultFileLinePattern = regexp.MustCompile(`(?m)^  (\S+\.result)$`)
+	resultFileLinePattern = regexp.MustCompile(`(?m)^  (\S.*\.result)$`)
 )
 
 type statusTelemetryCodexRunner struct{ seatPath string }

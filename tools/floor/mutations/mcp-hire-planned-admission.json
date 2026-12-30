@@ -101,6 +101,9 @@
     "expect_fail": [
       "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireStartsOneWorkerPerAdmittedVoice"
     ],
+    "goos": [
+      "darwin"
+    ],
     "runner": "go"
   },
   {

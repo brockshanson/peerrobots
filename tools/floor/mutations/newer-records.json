@@ -1,0 +1,171 @@
+[
+  {
+    "label": "a newer job can be changed",
+    "file": "internal/peer/registry/newer.go",
+    "find": "if r == nil || r.newerVersion == \"\" {",
+    "replace": "if r == nil || r.newerVersion != \"later\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestNewerRowsAreReadButNeverWritten"
+    ]
+  },
+  {
+    "label": "unknown parts of an admission are dropped",
+    "file": "internal/peer/registry/newer.go",
+    "find": "if custodyKey(key) || (wrapped",
+    "replace": "if false && custodyKey(key) || (wrapped",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestNewerRowsKeepTheChecksOnTheirAdmission"
+    ]
+  },
+  {
+    "label": "a damaged row passes for a newer one",
+    "file": "internal/peer/registry/newer.go",
+    "find": "theirs > ours",
+    "replace": "theirs >= ours",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestUnknownFieldsNeedANewerVersion"
+    ]
+  },
+  {
+    "label": "a newer job stops every new ask",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "registry.DecodeStoredRowForReading(data)",
+    "replace": "registry.DecodeStoredRow(data)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/newer_record_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNewerRecordsAreReadableButNotChanged"
+    ]
+  },
+  {
+    "label": "a newer job cannot be shown",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "registry.LoadForReading(root, id)",
+    "replace": "registry.Load(root, id)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/newer_record_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNewerRecordsAreReadableButNotChanged"
+    ]
+  },
+  {
+    "label": "a refusal hides that the job is newer",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "if errors.As(err, &newer) {",
+    "replace": "if false && errors.As(err, &newer) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/newer_record_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNewerRecordsAreReadableButNotChanged"
+    ]
+  },
+  {
+    "label": "a newer job offers a reply",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "row == nil || row.RefuseChange() != nil ||",
+    "replace": "row == nil ||",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/newer_record_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNewerRecordsAreReadableButNotChanged"
+    ]
+  },
+  {
+    "label": "reap closes a newer panel",
+    "file": "internal/peer/reaper/ask_plan.go",
+    "find": "if err := parent.RefuseChange(); err != nil {",
+    "replace": "if err := parent.RefuseChange(); false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepsLeaveNewerJobsAlone"
+    ]
+  },
+  {
+    "label": "reap closes a newer job",
+    "file": "internal/peer/reaper/stranded.go",
+    "find": "if err := row.RefuseChange(); err != nil {",
+    "replace": "if err := row.RefuseChange(); false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepsLeaveNewerJobsAlone"
+    ]
+  },
+  {
+    "label": "reap closes a hire with a newer copy",
+    "file": "internal/peer/reaper/parent.go",
+    "find": "if err := newerFamily(opts.RegistryRoot, row); err != nil {",
+    "replace": "if err := newerFamily(opts.RegistryRoot, row); false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestSweepsLeaveNewerJobsAlone"
+    ]
+  },
+  {
+    "label": "kill closes a hire around its newer copy",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "if errors.As(loadErr, &newer) {",
+    "replace": "if false && errors.As(loadErr, &newer) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestKillLeavesAHireWithANewerCopyAlone"
+    ]
+  },
+  {
+    "label": "land accepts a newer hire",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "if err := row.RefuseChange(); err != nil {",
+    "replace": "if err := row.RefuseChange(); false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestLandRefusesANewerHireBeforeItsPreview"
+    ]
+  },
+  {
+    "label": "a reply reaches a newer job",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "if err := row.RefuseChange(); err != nil {",
+    "replace": "if err := row.RefuseChange(); false && err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/newer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestReplyStopsBeforeASeatIsChosenForANewerJob"
+    ]
+  }
+]

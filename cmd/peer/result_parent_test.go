@@ -63,3 +63,30 @@ func TestResult_ParentRow_NoWinnerYet_PrintsInFlightHint(t *testing.T) {
 		t.Fatalf("expected the in-flight hint, got %q", stderr)
 	}
 }
+
+func TestResultFailedHireLinksSavedReportWithoutPickingAWinner(t *testing.T) {
+	const id = "eng_report"
+	root, envRoot, _ := resultFixture(t, id, registry.StateError, fixtureTurn{turn: 1, status: envelope.StatusError, body: "answer survived"})
+	env, err := envelope.ReadTurn(envRoot, id, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.Error.Code = "worktree_capture_failed"
+	if _, _, err := envelope.Store(envRoot, env); err != nil {
+		t.Fatal(err)
+	}
+	parent := statusTestRow("eng_parent", registry.StateError)
+	parent.Verb, parent.Fence, parent.FenceBasis = "hire", fence.DegenerateProfile(), fence.BasisNoInvocation
+	parent.Voices, parent.VoiceEngagementIDs = 2, []string{id, "eng_no_report"}
+	if err := registry.Create(root, parent); err != nil {
+		t.Fatal(err)
+	}
+	code, body, diag := resultRun(t, "eng_parent")
+	if code != exitProviderFailed || body != "" || !strings.Contains(diag, "files weren't saved") || !strings.Contains(diag, "peer result "+id+" --turn 1") || strings.Contains(diag, "peer result eng_no_report") || strings.Contains(diag, "winner:") {
+		t.Fatalf("failed parent exit %d: %q %s", code, body, diag)
+	}
+	code, body, diag = resultRun(t, id, "--turn", "1", "--ack")
+	if code != exitProviderFailed || strings.TrimSpace(body) != "answer survived" || !strings.Contains(diag, "files weren't saved") || harvestedAt(t, root, id) == "" {
+		t.Fatalf("ack erased failure or failed to mark reviewed report: exit %d: %q %s", code, body, diag)
+	}
+}

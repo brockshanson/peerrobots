@@ -1,0 +1,435 @@
+[
+  {
+    "label": "a refused comparison counts only beside a policy file",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "!policy || free.policy",
+    "replace": "free.policy",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMayStopOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "a comparison that had started was not refused",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "free.policy == policyRefuses && free.calls > 0",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMayStopOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "a refused comparison does not excuse a limited run that failed",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "if free.policy == policyRefuses && err == nil {\n\t\tfreeErr = nil\n",
+    "replace": "if free.policy == policyRefuses {\n\t\tfreeErr, err = nil, nil\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMayStopOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "only a refused comparison may end in an error",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "free.policy == policyRefuses && err == nil",
+    "replace": "free.policy != policyAllows && err == nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMayStopOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "a policy explains a missing comparison, never an escape",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "t.Free = t.Free || free.policy.hides(t.Limit)",
+    "replace": "if free.policy.hides(t.Limit) {\n\t\t\tt.Free, t.In = true, false\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMayStopOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "a read-only comparison must still read",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": " && limit != selfcheck.Files",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMayStopOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "a pass without the comparison says so",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "r.Note = fmt.Sprintf(noComparison, d.companyPolicy)",
+    "replace": "_ = noComparison",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanyPolicyMayStopOnlyTheComparison"
+    ]
+  },
+  {
+    "label": "another failure of the comparison is not a policy's",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "if policyRefused(stderr) {\n\t\t\treturn policyRefuses",
+    "replace": "if true {\n\t\t\treturn policyRefuses",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlyCodexsOwnWordsCountAsAPolicy"
+    ]
+  },
+  {
+    "label": "only Codex reports a policy, not the model",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "event.Item.Type != \"error\" ||",
+    "replace": "false ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlyCodexsOwnWordsCountAsAPolicy"
+    ]
+  },
+  {
+    "label": "only the comparison mode counts as made read-only",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "strings.Contains(said, \"`DangerFullAccess` is not in the allowed set\")",
+    "replace": "said != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlyCodexsOwnWordsCountAsAPolicy"
+    ]
+  },
+  {
+    "label": "a policy file that cannot be read stops the job",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "if unreadable != nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAPolicyFileThatCannotBeReadStopsTheJob"
+    ]
+  },
+  {
+    "label": "an error about the policy file is not blamed on the job",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": " || strings.Contains(err.Error(), d.companyPolicy)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAPolicyFileThatCannotBeReadStopsTheJob"
+    ]
+  },
+  {
+    "label": "a job ends when a policy replaces its limits",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "\t\t\tw.stop()\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobEndsWhenAPolicyReplacesItsLimits"
+    ]
+  },
+  {
+    "label": "a job with replaced limits is an error",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "case w.said == \"\":\n\t\treturn err",
+    "replace": "case true:\n\t\treturn err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobEndsWhenAPolicyReplacesItsLimits",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobWithReplacedLimitsNamesTheSetting"
+    ]
+  },
+  {
+    "label": "the replaced profile names its setting",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "its setting `allowed_permission_profiles` leaves",
+    "replace": "a setting leaves",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobEndsWhenAPolicyReplacesItsLimits",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobWithReplacedLimitsNamesTheSetting"
+    ]
+  },
+  {
+    "label": "the replaced mode names its setting",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "its setting `allowed_sandbox_modes` leaves",
+    "replace": "a setting leaves",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobEndsWhenAPolicyReplacesItsLimits"
+    ]
+  },
+  {
+    "label": "only runs with peer's profile are watched",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "if !slices.Contains(args, `default_permissions=\"peer\"`) {",
+    "replace": "if slices.Contains(args, \"no such argument\") {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobEndsWhenAPolicyReplacesItsLimits"
+    ]
+  },
+  {
+    "label": "a run without live events is watched too",
+    "file": "internal/peer/driver/codex/runner.go",
+    "find": "io.MultiWriter(&stdout, limits)",
+    "replace": "&stdout",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobEndsWhenAPolicyReplacesItsLimits"
+    ]
+  },
+  {
+    "label": "a run with live events is watched too",
+    "file": "internal/peer/driver/codex/runner.go",
+    "find": "io.TeeReader(stdoutPipe, limits)",
+    "replace": "io.Reader(stdoutPipe)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobEndsWhenAPolicyReplacesItsLimits"
+    ]
+  },
+  {
+    "label": "a job with replaced limits says why it stopped",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "if errors.Is(runErr, errLimitsReplaced) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobWithReplacedLimitsNamesTheSetting"
+    ]
+  },
+  {
+    "label": "an answer keeps its check's note",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "if env != nil && d.checkNote != \"\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAnAnswerSaysThatItsLimitsWereNotCompared"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a note does not outlive its job",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\td.checkNote = \"\"\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_check_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAnAnswerSaysThatItsLimitsWereNotCompared"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the real Codex passes under a company read list",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "got.policy = comparisonUnder(events, stderr.String(), err)",
+    "replace": "_ = comparisonUnder(events, \"\", nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestRealCodexUnderACompanyPolicy"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a broken rule still stops the job under a company read list",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "t.Free = t.Free || free.policy.hides(t.Limit)",
+    "replace": "if free.policy.hides(t.Limit) {\n\t\t\tt.Free, t.In = true, false\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestRealCodexUnderACompanyPolicy"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the real Codex's replaced profile is noticed",
+    "file": "internal/peer/driver/codex/company_policy.go",
+    "find": "\"Configured value for `permission_profile` is disallowed by requirements\"",
+    "replace": "\"Something else\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/policy_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestRealCodexUnderACompanyPolicy"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a saved pass keeps its note",
+    "file": "internal/peer/selfcheck/store.go",
+    "find": "Problem: r.Problem, Note: r.Note}",
+    "replace": "Problem: r.Problem}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/once_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestASavedPassKeepsItsNote"
+    ]
+  },
+  {
+    "label": "a note is told at each launch",
+    "file": "internal/peer/selfcheck/once.go",
+    "find": "if r.Finding.Note != \"\" && s.Note != nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/once_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestASavedPassKeepsItsNote"
+    ]
+  },
+  {
+    "label": "doctor gets a check's note",
+    "file": "internal/peer/selfcheck/rehearse.go",
+    "find": "r.note = found.Note",
+    "replace": "_ = found.Note",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/rehearse_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestDoctorReportsAProblemOnlyWhenTheJobWouldStop"
+    ]
+  },
+  {
+    "label": "doctor prints a check's note",
+    "file": "cmd/peer/doctor_selfcheck.go",
+    "find": "text += \"; \" + c.Note",
+    "replace": "_ = c.Note",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorSaysWhatItsChecksCover"
+    ]
+  },
+  {
+    "label": "a saved answer shows that its limits were not compared",
+    "file": "cmd/peer/layout.go",
+    "find": " || w.Code == envelope.WarningCodeNoComparison",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestASavedAnswerSaysItsLimitsWereNotCompared"
+    ]
+  },
+  {
+    "label": "a read answer says that its limits were not compared",
+    "file": "internal/peer/resultread/locator.go",
+    "find": "if w.Code == envelope.WarningCodeNoComparison {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestASavedAnswerSaysItsLimitsWereNotCompared"
+    ]
+  },
+  {
+    "label": "MCP text says that limits were not compared",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": " || strings.HasPrefix(text, resultread.NoComparisonPrefix)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMCPTextSaysThatLimitsWereNotCompared"
+    ]
+  }
+]

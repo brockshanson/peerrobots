@@ -20,10 +20,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
@@ -73,6 +75,11 @@ func leasePath(dir, engagementID string) string {
 	return filepath.Join(dir, engagementID+".lease.json")
 }
 
+func HasLease(dir, engagementID string) bool {
+	_, err := os.Lstat(leasePath(dir, engagementID))
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
 // LoadLease reads the sidecar for engagementID. A missing file is NOT an
 // error — it returns (nil, nil), because "no lease yet" (a pre-lease or
 // tier-2 row) is a legitimate, common state the evaluator must distinguish
@@ -101,12 +108,65 @@ func LoadLease(dir, engagementID string) (*Lease, error) {
 	return &l, nil
 }
 
+func lockLease(dir, id string) (func(), error) {
+	return lockfile.Acquire(leasePath(dir, id)+".lock", 5*time.Second)
+}
+
+var leaseOwners sync.Map
+
+// The next turn can start before this worker stops. A missing lease is still ours, because an older peer removes one without checking.
+func (s *supervisor) ownsSidecar() bool {
+	dir, id := s.opts.LeaseDir, s.opts.EngagementID
+	if owner, _ := leaseOwners.Load(leasePath(dir, id)); owner != s {
+		return false
+	}
+	l, err := LoadLease(dir, id)
+	return err == nil && (l == nil || l.Pid == s.opts.Pid && l.Host == s.opts.Host)
+}
+
+func (s *supervisor) publishSidecar(l *Lease) error {
+	dir, id := s.opts.LeaseDir, s.opts.EngagementID
+	if !s.published {
+		if err := stateroot.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("supervisor: mkdir %s: %w", dir, err)
+		}
+	}
+	unlock, err := lockLease(dir, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if s.published && !s.ownsSidecar() {
+		return fmt.Errorf("supervisor: lease for %s has changed owners", id)
+	}
+	if err := writeLease(dir, l); err != nil {
+		return err
+	}
+	if !s.published {
+		s.published = true
+		leaseOwners.Store(leasePath(dir, id), s)
+	}
+	return nil
+}
+
+func (s *supervisor) releaseSidecar() {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	dir, id := s.opts.LeaseDir, s.opts.EngagementID
+	defer leaseOwners.CompareAndDelete(leasePath(dir, id), s)
+	unlock, err := lockLease(dir, id)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	if s.ownsSidecar() {
+		_ = os.Remove(leasePath(dir, id))
+	}
+}
+
 var leaseTmpNonce uint64
 
 func writeLease(dir string, l *Lease) error {
-	if err := stateroot.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("supervisor: mkdir %s: %w", dir, err)
-	}
 	data, err := json.MarshalIndent(l, "", "  ")
 	if err != nil {
 		return fmt.Errorf("supervisor: marshal lease: %w", err)
@@ -133,6 +193,11 @@ func writeLease(dir string, l *Lease) error {
 // gone" are swallowed for the same reason — nothing durable depends on
 // this succeeding.
 func ReleaseLease(dir, engagementID string) {
+	unlock, err := lockLease(dir, engagementID)
+	if err != nil {
+		return
+	}
+	defer unlock()
 	_ = os.Remove(leasePath(dir, engagementID))
 }
 

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 )
 
@@ -266,7 +267,7 @@ func Remember(path string) {
 	if admin == "" || insideDir(path, filepath.Dir(common)) {
 		return
 	}
-	_ = os.WriteFile(recordPath(path), []byte(common+"\n"), 0o600)
+	_ = fsutil.WriteFile(recordPath(path), []byte(common+"\n"), 0o600)
 }
 
 func Forget(path string) {

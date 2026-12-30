@@ -1,5 +1,21 @@
 {
   "codex": {
+        "gpt-6.2-sol": {
+          "multiplier": 10,
+          "cache_read_weight": 0.05,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": true,
+          "output_includes_thinking": true,
+          "aliases": []
+        },
+        "gpt-6.1-terra": {
+          "multiplier": 5,
+          "cache_read_weight": 0.05,
+          "cache_write_weight": 1.25,
+          "input_includes_cache": true,
+          "output_includes_thinking": true,
+          "aliases": []
+        },
         "gpt-5.6-sol": {
           "multiplier": 5,
           "cache_read_weight": 0.1,

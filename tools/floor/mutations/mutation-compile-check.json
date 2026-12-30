@@ -11,5 +11,44 @@
     "expect_fail": [
       "whole-table mutation anchors --compile rejects non-building Go mutants and invalid JavaScript without changing source files"
     ]
+  },
+  {
+    "label": "an entry that a system can't prove passes the table check",
+    "file": "tools/floor/check_mutation_anchors.py",
+    "find": "            if unbuilt:\n",
+    "replace": "            if False:\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation-anchors.test.js"
+    ],
+    "expect_fail": [
+      "whole-table mutation anchors refuses a Go entry whose expected test is not built on a system that runs it"
+    ]
+  },
+  {
+    "label": "the table check doesn't read a test's build rule",
+    "file": "tools/floor/check_mutation_anchors.py",
+    "find": "    if not rule:\n        return True\n",
+    "replace": "    if True:\n        return True\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation-anchors.test.js"
+    ],
+    "expect_fail": [
+      "whole-table mutation anchors refuses a Go entry whose expected test is not built on a system that runs it"
+    ]
+  },
+  {
+    "label": "the table check doesn't read the system in a test's file name",
+    "file": "tools/floor/check_mutation_anchors.py",
+    "find": "    if suffix and suffix[1] != system:\n",
+    "replace": "    if False:\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation-anchors.test.js"
+    ],
+    "expect_fail": [
+      "whole-table mutation anchors refuses a Go entry whose expected test is not built on a system that runs it"
+    ]
   }
 ]

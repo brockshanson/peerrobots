@@ -220,6 +220,9 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 		}
 		return nil, fmt.Errorf("nudge: load %s: %w", engagementID, err)
 	}
+	if err := row.RefuseChange(); err != nil {
+		return nil, fmt.Errorf("nudge: %w", err)
+	}
 	if postRunHashMismatchRow(row) {
 		return nil, &NudgeAdmissionError{EngagementID: engagementID, Reason: "post_run_binary_identity_changed"}
 	}
@@ -284,6 +287,7 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 	if err != nil {
 		return nil, fmt.Errorf("nudge: %w", err)
 	}
+	warnStrayPolicy(opts.Getenv, opts.Stderr)
 	rules, err := loadLaunchRules(opts.Getenv, ran)
 	if err != nil {
 		return nil, fmt.Errorf("nudge: %w", err)

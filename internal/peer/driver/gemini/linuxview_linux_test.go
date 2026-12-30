@@ -161,7 +161,7 @@ func TestTheLinuxViewHoldsOnlyTheJob(t *testing.T) {
 			t.Fatalf("%s: %s", name, v.Reason)
 		}
 		cmd := exec.Command(sp.Path, sp.Args...)
-		cmd.Dir, cmd.Env = work, append(os.Environ(), sh.jobEnv()...)
+		cmd.Dir, cmd.Env = work, withSystemPath(append(os.Environ(), sh.jobEnv()...))
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != tc.want {
 			t.Errorf("%s: worked=%v, want %v: %s", name, err == nil, tc.want, out)
@@ -187,7 +187,7 @@ func TestTheLinuxViewHoldsOnlyTheJob(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := exec.Command(sp.Path, sp.Args...)
-			cmd.Dir, cmd.Env = work, append(os.Environ(), sh.jobEnv()...)
+			cmd.Dir, cmd.Env = work, withSystemPath(append(os.Environ(), sh.jobEnv()...))
 			out, err := cmd.CombinedOutput()
 			if err == nil {
 				t.Errorf("%s: the job reached Windows: %s", name, out)
@@ -216,7 +216,7 @@ until [ -s left-beat ]; do sleep 0.05; done`
 		t.Fatal(err)
 	}
 	cmd := exec.Command(sp.Path, sp.Args...)
-	cmd.Dir, cmd.Env = work, append(os.Environ(), sh.jobEnv()...)
+	cmd.Dir, cmd.Env = work, withSystemPath(append(os.Environ(), sh.jobEnv()...))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}

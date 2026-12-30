@@ -105,10 +105,34 @@ account, and the offline run has no account. peer cannot see one that adds folde
 `--disallowedTools`. The policy `allowManagedPermissionRulesOnly` drops the rules
 in the settings, and hidden files were then readable. The full check found this.
 
-**Codex and Gemini.** Codex's check runs with the flags of the real job, so a
-policy cannot stop one and not the other. A policy that forbids
-`danger-full-access` stops both when peer's own macOS fence is used. Gemini's
-company settings come from its server with the account and do not reach the
+**Codex on Linux.** The limited run has the flags of the real job, so a policy
+treats both alike. The comparison does not: it runs with `danger-full-access`, which
+Codex refuses as soon as `/etc/codex/requirements.toml` holds a `deny_read` list. When
+the policy leaves an approval mode open that lets Codex go on, it runs the comparison
+read-only instead. peer used to refuse every Codex job in both cases.
+
+peer now accepts the limited run alone, if that file exists and Codex itself says that
+the policy refused or reduced the comparison. A refusal counts only if the comparison
+made no call. Any other failure of it stops the job, as before. The limited run must
+still show that every call arrived, that its commands ran, and that the reads and writes
+the job may do worked. A read-only comparison can still read, so it must still reach the
+files that the limited run could not. As with Claude, a policy never explains an escape.
+
+What is lost: when the comparison is refused, nothing on that computer shows that an
+attempt would have worked without the limit. The same attempts are compared on every
+computer without a policy. peer says so with each answer and in `peer doctor`.
+
+**A Codex policy can replace peer's limits.** `allowed_permission_profiles` and
+`allowed_sandbox_modes` can make Codex drop the profile that peer wrote and use its own.
+Codex then prints a warning and carries on, and hidden files can be read. peer looks for
+that warning in the check and in the real job, stops at once, and names the setting. A
+list that includes `peer` does not help: Codex then refuses each run that does not
+define that profile. A policy file that peer or Codex cannot read stops the job too.
+
+A policy that forbids `danger-full-access` stops the check and the job alike where
+peer's own macOS fence is used.
+
+**Gemini's company settings** come from its server with the account and do not reach the
 offline run.
 
 ## Jobs without a quick check of every limit
@@ -243,6 +267,13 @@ Measured the same day: allow rules for Claude's reads, writes and commands let n
 past peer's limits, with the rules in Claude's settings on macOS, Linux and Windows, and
 in a company policy file on Linux. A policy file with such rules was not tried on macOS
 or Windows.
+
+Measured 2026-12-29 on Linux with Codex 0.175.0 and 0.180.0, a scripted model and a
+made-up `/etc/codex/requirements.toml`, for an ask and a hire. With a read list, with and
+without an approval rule, and with a list of modes that leaves out `danger-full-access`,
+the check passed and hidden files stayed closed. With peer's rule for a hidden file
+opened on purpose, the check failed in both. A list of profiles and a file that can't be
+parsed or read stopped the job, and the message named the setting or the file.
 
 ## What the offline tests cannot show
 

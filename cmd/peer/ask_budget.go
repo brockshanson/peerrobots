@@ -85,6 +85,9 @@ func reportAskTransaction(stdout, stderr *os.File, jsonOut bool, err error) int 
 		message = "ask admission history is invalid; inspect the local engagement store before another request"
 	case "budget_io_error", "budget_locked", "budget_deadline_exceeded", "budget_already_admitted":
 		message = "ask admission could not be established; inspect recorded custody before another request"
+		if id == "" && b == nil {
+			message = askNotCounted(err, message)
+		}
 	}
 	if kind == "transaction_failed" {
 		message = cliErrorMessage(message, err)
@@ -96,6 +99,23 @@ func reportAskTransaction(stdout, stderr *os.File, jsonOut bool, err error) int 
 		writeAskBudgetDisclosure(stderr, b)
 	}
 	return code
+}
+
+func askNotCounted(err error, otherwise string) string {
+	var e *askbudget.Error
+	if !errors.As(err, &e) || e.Uncertain {
+		return otherwise
+	}
+	switch e.Code {
+	case "budget_locked":
+		if e.Job != "" {
+			return fmt.Sprintf("job %s is being saved, or peer was stopped while saving it; nothing was started or counted. Ask again in a minute; if that doesn't help, run peer ack %s", e.Job, e.Job)
+		}
+		return "another peer command held a record this ask needs for too long; nothing was started or counted, so you can ask again"
+	case "budget_deadline_exceeded":
+		return "saving this ask took too long, probably because the disk is slow; nothing was started or counted, so you can ask again"
+	}
+	return otherwise
 }
 
 func admissionWindow(seconds int) string {

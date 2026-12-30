@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -253,6 +254,37 @@ func TestQueryEvaluatesLeaseState(t *testing.T) {
 	}
 	if report.Snapshots[0].LeaseState != supervisor.StateInvoking {
 		t.Fatalf("LeaseState = %q, want invoking", report.Snapshots[0].LeaseState)
+	}
+}
+
+func TestQuerySkipsTheLeaseAFinishedJobNoLongerHas(t *testing.T) {
+	dir := t.TempDir()
+	writeRow(t, dir, baseRow("eng_running", registry.StateInvoking))
+	for id, state := range map[string]registry.State{"eng_idle": registry.StateIdle, "eng_error": registry.StateError, "eng_kept": registry.StateIdle} {
+		writeRow(t, dir, baseRow(id, state))
+	}
+	if err := os.WriteFile(filepath.Join(dir, "eng_kept.lease.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	report, err := Query(Options{
+		RegistryRoot: dir, LeaseDir: dir, LogDir: filepath.Join(dir, "no-events"), IncludeTerminal: true,
+		LoadLease: func(_, id string) (*supervisor.Lease, error) {
+			asked = append(asked, id)
+			return &supervisor.Lease{Pid: 77}, nil
+		},
+	})
+	if err != nil || len(report.Snapshots) != 4 {
+		t.Fatalf("Query = %+v, %v", report, err)
+	}
+	slices.Sort(asked)
+	if !slices.Equal(asked, []string{"eng_kept", "eng_running"}) {
+		t.Errorf("read the leases of %v", asked)
+	}
+	for _, snap := range report.Snapshots {
+		if (snap.LeasePID == 77) != slices.Contains(asked, snap.EngagementID) {
+			t.Errorf("%s shows lease process %d", snap.EngagementID, snap.LeasePID)
+		}
 	}
 }
 

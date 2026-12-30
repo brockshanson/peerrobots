@@ -10,6 +10,24 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 )
 
+func TestResultFindingsOfAHireWhoseFilesWereNotSavedIsAFailure(t *testing.T) {
+	const id = "eng_unsaved"
+	for _, answer := range []string{"```json\n{\"findings\": []}\n```\n", "prose only"} {
+		_, envRoot, _ := resultFixture(t, id, registry.StateError, fixtureTurn{turn: 1, status: envelope.StatusError, body: answer})
+		env, err := envelope.ReadTurn(envRoot, id, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		env.Error.Code = "worktree_capture_failed"
+		if _, _, err := envelope.Store(envRoot, env); err != nil {
+			t.Fatal(err)
+		}
+		if code, doc, diag := findingsRun(t, id); code != exitProviderFailed || doc.Response == nil || !strings.Contains(diag, "files weren't saved") {
+			t.Errorf("%q: exit %d, status %s, %s", answer, code, doc.Status, diag)
+		}
+	}
+}
+
 func findingsRun(t *testing.T, id string) (int, findings.Document, string) {
 	t.Helper()
 	code, stdout, stderr := receiptRun(t, "result", id, "--findings")

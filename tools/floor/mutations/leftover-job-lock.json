@@ -1,0 +1,80 @@
+[
+  {
+    "label": "a job lock that a killed peer left keeps every ask out",
+    "file": "internal/peer/registry/registry.go",
+    "find": "return nil, errOldLock",
+    "replace": "_ = errOldLock",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_lock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAKillWhileAJobIsSavedKeepsNoAskOutForLong"
+    ]
+  },
+  {
+    "label": "a job that is being saved is read without waiting for its writer",
+    "file": "internal/peer/registry/registry.go",
+    "find": "if err == nil && time.Since(info.ModTime()) > staleLockAfter {",
+    "replace": "if err == nil && time.Since(info.ModTime()) > -staleLockAfter {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_lock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAKillWhileAJobIsSavedKeepsNoAskOutForLong"
+    ]
+  },
+  {
+    "label": "an ask that reads past a slow writer removes its lock",
+    "file": "internal/peer/registry/admission_read.go",
+    "find": "\t\treturn readPastOldLock(ctx, read)",
+    "replace": "\t\t_ = root.Remove(id + \".lock\")\n\t\treturn readPastOldLock(ctx, read)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_lock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAnAskPastASlowWriterLeavesItsSaveAlone"
+    ]
+  },
+  {
+    "label": "a job replaced while it is read refuses the ask",
+    "file": "internal/peer/registry/admission_read.go",
+    "find": "err == nil || attempt == lockRetryAttempts",
+    "replace": "err == nil || attempt > 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_lock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAJobReplacedPastAnOldLockIsReadWhole"
+    ]
+  },
+  {
+    "label": "a refusal doesn't name the job whose lock is in the way",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "&Error{Code: \"budget_locked\", Job: id}",
+    "replace": "&Error{Code: \"budget_locked\"}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/row_lock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAKillWhileAJobIsSavedKeepsNoAskOutForLong"
+    ]
+  },
+  {
+    "label": "a refusal doesn't name the command that clears a job's lock",
+    "file": "cmd/peer/ask_budget.go",
+    "find": "\t\tif e.Job != \"\" {",
+    "replace": "\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_slow_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestARefusalSaysWhetherTheAskWasCounted"
+    ]
+  }
+]

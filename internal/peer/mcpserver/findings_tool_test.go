@@ -178,6 +178,31 @@ func TestPeerResultFindingsReturnsTheDocumentFaithfully(t *testing.T) {
 	}
 }
 
+func TestPeerResultFindingsSaysWhenTheHiresFilesWereNotSaved(t *testing.T) {
+	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+	srv.cfg.RunCLI = func(context.Context, []string) ([]byte, []byte, error) {
+		return []byte(`{"schema":"peer-findings.v1","schema_version":"1.0.0","engagement_id":"eng_one","turn":1,"status":"parsed","response":{"sha256":"` + strings.Repeat("0", 64) + `","bytes":1},"findings":[]}`), nil, cliExit(emuExitProviderFailed)
+	}
+	result := srv.callCLITool(context.Background(), "peer_result", json.RawMessage(`{"id":"eng_one","findings":true}`))
+	if !result.IsError || !strings.HasPrefix(result.Content[0].Text, "Hire failed. The files weren't saved.") || result.StructuredContent == nil {
+		t.Fatalf("a failed hire's findings look successful: %+v", result)
+	}
+}
+
+func TestAFailedHireWithoutAnAnswerSaysWhyItsFilesWereNotSaved(t *testing.T) {
+	const why = "worktree capture: another Git command holds index.lock"
+	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+	srv.cfg.RunCLI = func(context.Context, []string) ([]byte, []byte, error) {
+		return []byte(`{"engagement_id":"eng_one","turn":1,"status":"error","error":{"code":"worktree_capture_failed","message":"` + why + `"}}`), nil, cliExit(emuExitProviderFailed)
+	}
+	for tool, args := range map[string]string{"peer_result": `{"id":"eng_one"}`, "peer_steer": `{"id":"eng_one","message":"go on"}`} {
+		result := srv.callCLITool(context.Background(), tool, json.RawMessage(args))
+		if !result.IsError || !strings.Contains(result.Content[0].Text, why) {
+			t.Errorf("%s hides why the files were not saved: %+v", tool, result)
+		}
+	}
+}
+
 func TestPeerResultFindingsRefusesPaging(t *testing.T) {
 	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
 	for _, raw := range []string{`{"id":"eng_one","findings":true,"max_bytes":10}`, `{"id":"eng_one","findings":true,"metadata_only":true}`} {

@@ -36,6 +36,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/refusal"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/signin"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/standins"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
@@ -147,7 +148,7 @@ const continuationKind = "session"
 func New(cfg Config) *Driver {
 	if cfg.Runner == nil {
 		cfg.Runner = ExecRunner{}
-		if cfg.checkJob == nil {
+		if cfg.checkJob == nil && !standins.Only {
 			cfg.checkJob = checkJob
 		}
 	}

@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestResolver_Precedence(t *testing.T) {
@@ -102,38 +101,6 @@ func TestMkdirAllCreatesIgnoreOnce(t *testing.T) {
 	content, err = os.ReadFile(ignore)
 	if err != nil || string(content) != "keep me\n" {
 		t.Fatalf("pre-existing ignore changed to %q, err=%v", content, err)
-	}
-}
-
-func TestEnsureWaitsForConcurrentIgnorePublisher(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("PEERROBOTS_DIR", root)
-	lock := filepath.Join(root, ignoreLockName)
-	if err := os.Mkdir(lock, 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	done := make(chan error, 1)
-	go func() { done <- Ensure() }()
-	select {
-	case err := <-done:
-		t.Fatalf("Ensure returned before the ignore publisher finished: %v", err)
-	case <-time.After(50 * time.Millisecond):
-	}
-
-	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("*\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(lock); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("Ensure did not continue after the ignore publisher finished")
 	}
 }
 

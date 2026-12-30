@@ -1,13 +1,19 @@
 package codex
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"slices"
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
 )
 
 const (
@@ -66,4 +72,121 @@ func (d *Driver) underPolicy(e *driver.Engagement, run func() (*envelope.Envelop
 	}
 	env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeCompanyPolicy, Message: policyFallback})
 	return env, err
+}
+
+const (
+	companyPolicyFile = "/etc/codex/requirements.toml"
+	noComparison      = "the company policy in %s stops the run that peer compares Codex's limits with, so peer checked the limits without it: what the job may do worked, and nothing got out"
+	maxPolicyLine     = 64 << 10
+)
+
+type policyEffect int
+
+const (
+	policyAllows policyEffect = iota
+	policyRefuses
+	policyReadOnly
+)
+
+func (p policyEffect) hides(limit selfcheck.Limit) bool {
+	return p == policyRefuses || p == policyReadOnly && limit != selfcheck.Files
+}
+
+func hasCompanyPolicy(path string) (bool, error) {
+	_, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func comparisonUnder(stdout []byte, stderr string, err error) policyEffect {
+	if err != nil {
+		if policyRefused(stderr) {
+			return policyRefuses
+		}
+		return policyAllows
+	}
+	for line := range bytes.Lines(stdout) {
+		if said := replacedLimits(line); strings.Contains(said, "`DangerFullAccess` is not in the allowed set") {
+			return policyReadOnly
+		}
+	}
+	return policyAllows
+}
+
+func (d *Driver) noteCheck(note string) {
+	d.checkNote = note
+	fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", note)
+}
+
+func (d *Driver) policyFix() string {
+	return "Use another seat, or ask whoever manages the company policy for Codex (" + d.companyPolicy + " on Linux) to change it"
+}
+
+var errLimitsReplaced = errors.New("a company policy for Codex replaced peer's limits with its own")
+
+func replacedLimits(line []byte) string {
+	if !bytes.Contains(line, []byte("disallowed by requirements")) {
+		return ""
+	}
+	var event struct {
+		Type string `json:"type"`
+		Item struct {
+			Type    string `json:"type"`
+			Message string `json:"message"`
+		} `json:"item"`
+	}
+	if json.Unmarshal(line, &event) != nil || event.Type != "item.completed" || event.Item.Type != "error" ||
+		!strings.HasPrefix(event.Item.Message, "Configured value for `permission_profile` is disallowed by requirements") {
+		return ""
+	}
+	return event.Item.Message
+}
+
+type limitWatch struct {
+	stop func()
+	line []byte
+	long bool
+	said string
+}
+
+func watchLimits(args []string, stop func()) *limitWatch {
+	if !slices.Contains(args, `default_permissions="peer"`) {
+		stop = nil
+	}
+	return &limitWatch{stop: stop}
+}
+
+func (w *limitWatch) Write(p []byte) (int, error) {
+	if w.stop == nil || w.said != "" {
+		return len(p), nil
+	}
+	for part := range bytes.Lines(p) {
+		w.long = w.long || len(w.line)+len(part) > maxPolicyLine
+		if !w.long {
+			w.line = append(w.line, part...)
+		}
+		if part[len(part)-1] != '\n' {
+			continue
+		}
+		if w.said = replacedLimits(w.line); w.said != "" {
+			w.stop()
+			break
+		}
+		w.line, w.long = w.line[:0], false
+	}
+	return len(p), nil
+}
+
+func (w *limitWatch) result(err error) error {
+	switch {
+	case w.said == "":
+		return err
+	case strings.Contains(w.said, "falling back from `peer`"):
+		return fmt.Errorf("%w, because its setting `allowed_permission_profiles` leaves peer's out. Adding `peer` to that list doesn't help", errLimitsReplaced)
+	case strings.Contains(w.said, "`sandbox_mode`"):
+		return fmt.Errorf("%w, because its setting `allowed_sandbox_modes` leaves out the mode that this job needs", errLimitsReplaced)
+	}
+	return fmt.Errorf("%w (%s)", errLimitsReplaced, truncate(w.said, 300))
 }

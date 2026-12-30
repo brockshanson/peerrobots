@@ -46,17 +46,22 @@ var homebrewAgy = regexp.MustCompile("^#!/bin/bash\nAGY_CLI_DISABLE_AUTO_UPDATE=
 // AgyProgram returns the program behind Homebrew's agy script, because a pinned
 // script would start a program that peer has not pinned.
 func AgyProgram(path string) (string, error) {
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 4096 {
-		return path, err
+	for range 4 {
+		info, err := os.Stat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Size() > 4096 {
+			return path, err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return path, nil
+		}
+		found := homebrewAgy.FindSubmatch(raw)
+		if found == nil {
+			return path, nil
+		}
+		if path, err = filepath.EvalSymlinks(string(found[1])); err != nil {
+			return "", err
+		}
 	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return path, nil
-	}
-	found := homebrewAgy.FindSubmatch(raw)
-	if found == nil {
-		return path, nil
-	}
-	return filepath.EvalSymlinks(string(found[1]))
+	return "", errors.New("agy is a script that only starts other scripts")
 }

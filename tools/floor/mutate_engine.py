@@ -44,7 +44,8 @@ Delta-scoped algorithm:
      be "covered" by an entry that would only ever run jest.
   2. T empty and not --allow-no-new-tests -> FAIL ("no new tests to prove").
   3. Every t in T must be named in some mutation entry's `specs` under
-     tools/floor/mutations/*.json, else FAIL naming the uncovered file(s).
+     tools/floor/mutations/*.json, or of the folder FLOOR_MUTATION_TABLES names
+     (breaks.py), else FAIL naming the uncovered file(s).
   4. For each entry covering some t: anchor must occur exactly once in `file`
      (test-mutate.mjs:341-345's rotted-table check).
   5. Baseline: once per (runner, package/spec set, cwd, test selection), byte-check the source
@@ -88,6 +89,7 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 if script_dir not in sys.path:
     sys.path.insert(0, script_dir)
 from mutation_anchors import check_anchor
+import shared_build
 
 base_ref, repo_root, workdir, mutate_jest_cmd, allow_no_new_tests = sys.argv[1:6]
 allow_no_new_tests = allow_no_new_tests == '1'
@@ -211,7 +213,7 @@ if not new_test_files:
     print(json.dumps(result, indent=2, sort_keys=True))
     sys.exit(1)
 
-mut_dir = os.path.join(repo_root, 'tools', 'floor', 'mutations')
+mut_dir = os.environ.get('FLOOR_MUTATION_TABLES') or os.path.join(repo_root, 'tools', 'floor', 'mutations')
 entries = []
 if os.path.isdir(mut_dir):
     for fn in sorted(os.listdir(mut_dir)):
@@ -428,6 +430,18 @@ def go_tests_that_ran(stdout):
     return ran
 
 
+def go_test_env():
+    """The environment of every Go baseline and mutant, on either build path."""
+    extra_env = {
+        'PEER_TEST_REQUIRE_FENCE_PROBES': '1',
+        'PEER_TEST_CODEX_SANDBOX_PROBES': '1',
+        'PEER_TEST_REAL_SEAT_BINARIES': '1',
+    }
+    if 'PEER_TEST_GEMINI_FENCE_PROBES' in os.environ:
+        extra_env['PEER_TEST_GEMINI_FENCE_PROBES'] = os.environ['PEER_TEST_GEMINI_FENCE_PROBES']
+    return sanitized_runner_env(extra_env)
+
+
 def run_go(specs, out_json, cwd=None, execution_root=None, expect_fail=None, tags=None):
     """Run the PACKAGES containing `specs` and report fully-qualified failures.
 
@@ -465,14 +479,7 @@ def run_go(specs, out_json, cwd=None, execution_root=None, expect_fail=None, tag
     if run_pattern:
         cmd += ['-run', run_pattern]
     cmd += pkg_dirs
-    extra_env = {
-        'PEER_TEST_REQUIRE_FENCE_PROBES': '1',
-        'PEER_TEST_CODEX_SANDBOX_PROBES': '1',
-        'PEER_TEST_REAL_SEAT_BINARIES': '1',
-    }
-    if 'PEER_TEST_GEMINI_FENCE_PROBES' in os.environ:
-        extra_env['PEER_TEST_GEMINI_FENCE_PROBES'] = os.environ['PEER_TEST_GEMINI_FENCE_PROBES']
-    env = sanitized_runner_env(extra_env)
+    env = go_test_env()
     r = run_runner(cmd, cwd=(cwd or execution_root), timeout=600, env=env)
     if run_pattern and not set(expect_fail) <= go_tests_that_ran(r.stdout):
         cmd = [c for c in cmd if c not in ('-run', run_pattern)]
@@ -677,9 +684,35 @@ def node_check(path, cwd):
     )
 
 
+def jest_name_pattern(names):
+    """A `jest -t` pattern that selects exactly these full test names."""
+    return '^(' + '|'.join(_go_re_escape(name) for name in names) + ')$'
+
+
 def run_jest(specs, out_json, cwd=None, execution_root=None, expect_fail=None):
+    """Run only the pre-registered tests, or whole spec files if one did not run.
+
+    A floor that a test starts shares this run's Go cache, so it may never clear
+    it: other baselines and mutants are building from it at the same time.
+    """
+    if whole_packages():
+        expect_fail = None
+    rc, statuses, r = _run_jest(specs, out_json, cwd, execution_root, expect_fail)
+    if expect_fail and any(statuses.get(name) not in ('passed', 'failed') for name in expect_fail):
+        rc, statuses, r = _run_jest(specs, out_json, cwd, execution_root, None)
+    failing = [name for name, status in statuses.items() if status == 'failed']
+    return rc, failing, r.stdout, r.stderr, 0, False, False
+
+
+def _run_jest(specs, out_json, cwd, execution_root, names):
     execution_root = execution_root or repo_root
+    try:
+        os.unlink(out_json)
+    except FileNotFoundError:
+        pass
     cmd = mutate_jest_cmd.split() + list(specs) + ['--silent', '--json', f'--outputFile={out_json}']
+    if names:
+        cmd += ['-t', jest_name_pattern(names)]
     if cwd is not None and os.path.realpath(cwd) != os.path.realpath(execution_root):
         cmd = cmd + ['--rootDir', execution_root]
     else:
@@ -688,18 +721,20 @@ def run_jest(specs, out_json, cwd=None, execution_root=None, expect_fail=None):
     if env.get('GOCACHE'):
         env['FLOOR_GOCACHE'] = env['GOCACHE']
         env['FLOOR_GOCACHE_ALLOW_SHARED'] = '1'
+        env['FLOOR_GOCACHE_MAX_GB'] = '1024'
     r = run_runner(cmd, cwd=cwd, timeout=600, env=env)
-    failing = []
+    statuses = {}
     try:
         with open(out_json) as f:
             d = json.load(f)
         for tr in d.get('testResults', []):
             for a in tr.get('assertionResults', []):
-                if a.get('status') == 'failed':
-                    failing.append(a.get('fullName') or a.get('title'))
+                name = a.get('fullName') or a.get('title')
+                if statuses.get(name) != 'failed':
+                    statuses[name] = a.get('status')
     except (FileNotFoundError, json.JSONDecodeError):
         pass
-    return r.returncode, failing, r.stdout, r.stderr, 0, False, False
+    return r.returncode, statuses, r
 
 
 def progress(kind, state, **fields):
@@ -715,11 +750,13 @@ def runner_package_set(runner, specs):
     return tuple(sorted(set(specs)))
 
 
+def whole_packages():
+    return os.environ.get('FLOOR_MUTATION_FULL_PACKAGE') == '1'
+
+
 def baseline_key(runner, specs, entry_cwd, expect_fail=None, tags=None):
     """Key by selection so baseline and mutant use identical `-run` inputs."""
-    selection = None
-    if runner == 'go' and expect_fail and os.environ.get('FLOOR_MUTATION_FULL_PACKAGE') != '1':
-        selection = tuple(sorted(expect_fail))
+    selection = tuple(sorted(expect_fail)) if expect_fail and not whole_packages() else None
     key = (runner, runner_package_set(runner, specs), os.path.relpath(entry_cwd, repo_root), selection)
     return key + (tuple(sorted(tags)),) if tags else key
 
@@ -1127,6 +1164,37 @@ def run_baseline(group_index, group):
     return record, rc, failing, refused
 
 
+def run_baselines(groups_list, done, workers):
+    """Take the remaining baselines, never two over one spec file or package.
+
+    They share the source checkout, as `go test ./...` and jest already do for
+    different packages and files; one package twice at once would be new.
+    """
+    locks = {}
+    for _, group in groups_list:
+        for target in group['key'][1]:
+            locks.setdefault((group['key'][0], target), threading.Lock())
+
+    def take(item):
+        index, group = item
+        held = [locks[(group['key'][0], target)] for target in sorted(group['key'][1])]
+        for lock in held:
+            lock.acquire()
+        try:
+            return run_baseline(index, group)
+        finally:
+            for lock in reversed(held):
+                lock.release()
+
+    results = dict(done)
+    todo = [item for item in groups_list if item[0] not in done]
+    if todo:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(todo))) as pool:
+            for (index, _), outcome in zip(todo, pool.map(take, todo)):
+                results[index] = outcome
+    return results
+
+
 _cache_dir = os.environ.get('FLOOR_MUTATION_CACHE') or None
 _cache_inputs_memo = {}
 _cache_lock = threading.Lock()
@@ -1487,6 +1555,63 @@ def _run_mutant_uncached(context):
     return idx, entry_result, critical
 
 
+class SharedBuildSupport:
+    """The engine functions shared_build.py may use, by name."""
+
+    def __init__(self):
+        self.repo_root, self.workdir, self.go = repo_root, workdir, mutate_go_cmd
+        self.go_test_env = go_test_env
+        self.acquire_slot, self.release_slot = acquire_slot, release_slot
+        self.run_runner, self.progress = run_runner, progress
+        self.go_run_pattern, self.go_import_paths = go_run_pattern, go_import_paths
+        self.go_tests_that_ran, self.classify_go_events = go_tests_that_ran, classify_go_events
+
+
+def prove_from_shared_build(all_contexts, workers):
+    """Settle clean kills from one shared build; return the contexts left over."""
+    chosen = [c for c in all_contexts if shared_build.eligible(c)]
+    if os.environ.get('FLOOR_MUTATION_REBUILD') == '1' or len(chosen) < shared_build.MIN_ENTRIES:
+        return all_contexts, None
+    clean, clean_error = source_tree_unmutated()
+    if not clean:
+        return all_contexts, None
+    started = time.monotonic()
+    progress('shared-build', 'start', entries=len(chosen))
+    build = shared_build.SharedBuild(SharedBuildSupport(), os.path.dirname(os.path.dirname(script_dir)))
+    killed, returned = {}, {}
+    try:
+        runnable, returned = build.prepare(chosen)
+        progress('shared-build', 'compiled', entries=len(runnable), rebuild=len(returned),
+                 elapsed_ms=int((time.monotonic() - started) * 1000))
+        if runnable:
+            killed, unsettled = build.prove(runnable, workers)
+            returned.update(unsettled)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        build.notes.append(f'shared build stopped: {exc}')
+        killed = {}
+    finally:
+        build.close()
+    for context in chosen:
+        settled = killed.get(context['idx'])
+        if settled is None:
+            context['result']['rebuilt_because'] = returned.get(context['idx'], 'the shared build stopped')
+            continue
+        refused = settled.pop('refused')
+        context['result'].update(settled, ok=True, killed=True, baseline_green=True, proof='shared-build')
+        if refused:
+            context['result']['baseline_refused_skips'] = refused
+    summary = {
+        'entries': len(chosen), 'killed': len(killed), 'rebuilt': len(chosen) - len(killed),
+        'selections': getattr(build, 'selections', 0), 'timings': build.timings, 'notes': build.notes,
+        'elapsed_ms': int((time.monotonic() - started) * 1000),
+    }
+    for note in build.notes:
+        print(f'floor: mutation shared-build note: {note}', file=sys.stderr, flush=True)
+    progress('shared-build', 'finish', killed=summary['killed'], rebuild=summary['rebuilt'],
+             elapsed_ms=summary['elapsed_ms'])
+    return [c for c in all_contexts if c['idx'] not in killed], summary
+
+
 mutation_results = [None] * len(needed_entries)
 contexts = []
 overall_ok = True
@@ -1499,6 +1624,12 @@ for idx, entry in enumerate(needed_entries):
         continue
     contexts.append(context)
 
+requested_workers, workers_error = worker_count()
+if not workers_error:
+    contexts, shared_summary = prove_from_shared_build(contexts, requested_workers)
+    if shared_summary:
+        result['shared_build'] = shared_summary
+
 groups = {}
 for context in contexts:
     groups.setdefault(context['baseline_key'], {'key': context['baseline_key'], 'contexts': []})['contexts'].append(context)
@@ -1506,11 +1637,9 @@ for context in contexts:
 baseline_records = []
 runnable_contexts = []
 union_results = go_union_baseline(list(enumerate(groups.values())))
+baseline_results = run_baselines(list(enumerate(groups.values())), union_results, requested_workers or 1)
 for group_index, group in enumerate(groups.values()):
-    if group_index in union_results:
-        record, rc, failing, refused = union_results[group_index]
-    else:
-        record, rc, failing, refused = run_baseline(group_index, group)
+    record, rc, failing, refused = baseline_results[group_index]
     baseline_records.append(record)
     for context in group['contexts']:
         entry_result = context['result']
@@ -1528,7 +1657,6 @@ for group_index, group in enumerate(groups.values()):
             entry_result['baseline_refused_skips'] = refused
         runnable_contexts.append(context)
 
-requested_workers, workers_error = worker_count()
 if workers_error:
     for context in runnable_contexts:
         context['result'].update({'ok': False, 'error': workers_error})

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/envallow"
 	"github.com/peerrobots/peerrobots/internal/peer/winshim"
 	"os"
 	"strings"
@@ -92,6 +93,7 @@ func runProbe(parent context.Context, env []string, path string, args ...string)
 	if env != nil {
 		cmd.Env = append([]string(nil), env...)
 	}
+	cmd.Dir = envallow.ProbeDir(cmd.Path)
 	cmd.WaitDelay = ProbeWaitDelay
 	detachFromTerminal(cmd)
 	var out capture

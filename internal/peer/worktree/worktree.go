@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
@@ -457,6 +458,27 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+func reserveArchive(root, id string, now time.Time) (string, error) {
+	for ; ; now = now.Add(time.Nanosecond) {
+		stem := filepath.Join(root, id+"-"+now.UTC().Format("20060102T150405.000000000Z"))
+		if err := os.Mkdir(stem+".partial", 0o700); os.IsExist(err) {
+			continue
+		} else if err != nil {
+			return "", err
+		}
+		_, err := os.Lstat(stem + ".manifest.json")
+		if os.IsNotExist(err) {
+			return stem, nil
+		}
+		if removeErr := os.Remove(stem + ".partial"); removeErr != nil {
+			return "", removeErr
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+}
+
 // DoIn writes preservation artifacts under archiveRoot. A relative archiveRoot
 // is resolved once against repoRoot before git bundle runs, so the bundle
 // and the tarball (written in-process, writeTarball) land in the same place.
@@ -472,9 +494,12 @@ func DoIn(ctx context.Context, repoRoot, path, branchName, archiveRoot, engageme
 	if err := stateroot.MkdirAll(absArchiveRoot, 0o755); err != nil {
 		return Archive{}, fmt.Errorf("worktree: mkdir archive root %s: %w", absArchiveRoot, err)
 	}
-	stamp := time.Now().UTC().Format("20060102T150405Z")
-	bundlePath := filepath.Join(absArchiveRoot, fmt.Sprintf("%s-%s.bundle", engagementID, stamp))
-	tarPath := filepath.Join(absArchiveRoot, fmt.Sprintf("%s-%s.tar.gz", engagementID, stamp))
+	stem, err := reserveArchive(absArchiveRoot, engagementID, time.Now())
+	if err != nil {
+		return Archive{}, fmt.Errorf("worktree: reserve archive: %w", err)
+	}
+	defer os.Remove(stem + ".partial")
+	bundlePath, tarPath := stem+".bundle", stem+".tar.gz"
 
 	if ctx, err = pinLane(ctx, absRepoRoot, path); err != nil {
 		return Archive{}, err
@@ -523,12 +548,17 @@ func DoIn(ctx context.Context, repoRoot, path, branchName, archiveRoot, engageme
 		}
 	}
 
-	if err := writeTarball(ctx, tarPath, path); err != nil {
+	stagedTar := filepath.Join(stem+".partial", "worktree")
+	defer os.Remove(stagedTar)
+	if err := writeTarball(ctx, stagedTar, path); err != nil {
 		return Archive{}, fmt.Errorf("worktree: tar %s: %w", path, err)
 	}
-	tarSHA, err := fileSHA256(tarPath)
+	tarSHA, err := fileSHA256(stagedTar)
 	if err != nil {
 		return Archive{}, fmt.Errorf("worktree: tarball %s did not verify after create: %w", tarPath, err)
+	}
+	if err := fsutil.RenameReplace(stagedTar, tarPath); err != nil {
+		return Archive{}, fmt.Errorf("worktree: publish tarball %s: %w", tarPath, err)
 	}
 
 	archive := Archive{
@@ -539,7 +569,7 @@ func DoIn(ctx context.Context, repoRoot, path, branchName, archiveRoot, engageme
 		ContainedIn:    containedIn,
 		ContainedInOID: containedOID,
 		ArchivedTip:    tip,
-		ManifestPath:   filepath.Join(absArchiveRoot, fmt.Sprintf("%s-%s.manifest.json", engagementID, stamp)),
+		ManifestPath:   stem + ".manifest.json",
 	}
 	manifest := ArchiveManifest{Branch: branchRef, Tip: tip, Tar: tarPath, TarSHA256: tarSHA, Thin: bundlePath != ""}
 	if containedIn != "" {
@@ -551,7 +581,7 @@ func DoIn(ctx context.Context, repoRoot, path, branchName, archiveRoot, engageme
 	if err != nil {
 		return Archive{}, err
 	}
-	if err := writeFileDurably(archive.ManifestPath, append(data, '\n')); err != nil {
+	if err := fsutil.WriteFile(archive.ManifestPath, append(data, '\n'), 0o600); err != nil {
 		return Archive{}, fmt.Errorf("worktree: write archive manifest: %w", err)
 	}
 	return archive, nil
@@ -807,26 +837,6 @@ func Destroy(ctx context.Context, repoRoot, path, branchName, baseRef string, op
 		}
 	}
 	return nil
-}
-
-func writeFileDurably(path string, data []byte) error {
-	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }
 
 // VerifyArchiveManifest parses an archive manifest and checks that what it

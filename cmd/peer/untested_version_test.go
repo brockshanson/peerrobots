@@ -19,6 +19,26 @@ func TestAnswerPageShowsTheUntestedVersionWarning(t *testing.T) {
 	}
 }
 
+func TestASavedAnswerSaysItHadNoSandbox(t *testing.T) {
+	env := &envelope.Envelope{Warnings: []envelope.Warning{{Code: envelope.WarningCodeNoSandbox, Message: "ran with no sandbox"}}}
+	if rows := turnNotes(env, "ask"); len(rows) != 1 || rows[0].label != "warning" || rows[0].text != "ran with no sandbox" {
+		t.Errorf("rows = %+v", rows)
+	}
+	if got := resultread.Warnings(env); len(got) != 1 || got[0] != resultread.NoSandboxPrefix+"ran with no sandbox" {
+		t.Errorf("warnings = %q", got)
+	}
+}
+
+func TestASavedAnswerSaysItsLimitsWereNotCompared(t *testing.T) {
+	env := &envelope.Envelope{Warnings: []envelope.Warning{{Code: envelope.WarningCodeNoComparison, Message: "a policy stops it"}}}
+	if rows := turnNotes(env, "ask"); len(rows) != 1 || rows[0].label != "warning" || rows[0].text != "a policy stops it" {
+		t.Errorf("rows = %+v", rows)
+	}
+	if got := resultread.Warnings(env); len(got) != 1 || got[0] != resultread.NoComparisonPrefix+"a policy stops it" {
+		t.Errorf("warnings = %q", got)
+	}
+}
+
 func TestEveryAnswerSaysWhoSearchedForIt(t *testing.T) {
 	env := &envelope.Envelope{Warnings: []envelope.Warning{{Code: envelope.WarningCodeSearchedThroughPeer, Message: "through codex; to OpenAI"}}}
 	if rows := turnNotes(env, "ask"); len(rows) != 1 || rows[0].label != "searched" || rows[0].text != "through codex; to OpenAI" {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver/procwall"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
+	"github.com/peerrobots/peerrobots/internal/testutil/realtemp"
 )
 
 func TestSeatStartsBehindTheProcessWall(t *testing.T) {
@@ -55,7 +56,7 @@ func TestAHiresCommandsCannotReadAnotherProgramsEnvironment(t *testing.T) {
 	for _, sites := range [][]string{nil, {"go.dev"}} {
 		d := New(Config{Platform: "linux", WorkspaceWrite: true})
 		d.sites = sites
-		spawn, err := d.buildHireSpawnAt(&scopedHome{root: t.TempDir()}, t.TempDir(), "/bin/sh", []string{"-c", script})
+		spawn, err := d.buildHireSpawnAt(&scopedHome{root: realtemp.Dir(t)}, realtemp.Dir(t), "/bin/sh", []string{"-c", script})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,10 +75,10 @@ func TestTheQuickCheckNeedsTheWholeWriteFence(t *testing.T) {
 	was := nestedCheck
 	t.Cleanup(func() { nestedCheck = was })
 	nestedCheck = func(string) error { return nil }
-	home := t.TempDir()
+	home := realtemp.Dir(t)
 	d := New(Config{Platform: "linux", WorkspaceWrite: true, RealHome: home, Environ: func() []string { return nil }})
-	work := t.TempDir()
-	spawn, err := d.buildHireSpawnAt(&scopedHome{root: t.TempDir()}, work, "/bin/sh", nil)
+	work := realtemp.Dir(t)
+	spawn, err := d.buildHireSpawnAt(&scopedHome{root: realtemp.Dir(t)}, work, "/bin/sh", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

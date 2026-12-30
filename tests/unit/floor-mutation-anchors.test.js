@@ -412,6 +412,52 @@ describe('whole-table mutation anchors', () => {
     }
   });
 
+  test('type-checks a large table in one pass and still reports the mutant that does not build', () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-anchor-type-check-'));
+    try {
+      fs.mkdirSync(path.join(repoRoot, 'tools/floor/mutations'), { recursive: true });
+      fs.mkdirSync(path.join(repoRoot, 'guard'), { recursive: true });
+      fs.writeFileSync(path.join(repoRoot, 'go.mod'), 'module typecheckfixture\n\ngo 1.21\n');
+      const lines = Array.from({ length: 9 }, (_, i) => `func guarded${i}() int { return ${i} }`);
+      fs.writeFileSync(path.join(repoRoot, 'guard/guard.go'), `package guard\n\n${lines.join('\n')}\n`);
+      fs.writeFileSync(
+        path.join(repoRoot, 'guard/guard_test.go'),
+        'package guard\n\nimport "testing"\n\nfunc TestGuard(t *testing.T) { _ = guarded0() }\n',
+      );
+      fs.writeFileSync(
+        path.join(repoRoot, 'tools/floor/mutations/table.json'),
+        JSON.stringify(lines.map((line, i) => ({
+          label: `mutant ${i}`,
+          file: 'guard/guard.go',
+          find: line,
+          replace: line.replace(`return ${i}`, i === 4 ? 'return "text"' : 'return 99'),
+          runner: 'go',
+          specs: ['guard/guard_test.go'],
+        }))),
+      );
+      const goLog = path.join(repoRoot, 'go-log');
+      const loggedGo = path.join(repoRoot, 'logged-go');
+      fs.writeFileSync(loggedGo, '#!/bin/sh\necho "$1" >>"$GO_LOG"\nexec go "$@"\n');
+      fs.chmodSync(loggedGo, 0o755);
+      const links = (env) => {
+        fs.writeFileSync(goLog, '');
+        const result = checkWithEnv(repoRoot, { FLOOR_MUTATE_GO_CMD: loggedGo, GO_LOG: goLog, ...env }, '--compile', '--json');
+        expect(result.status).toBe(1);
+        return {
+          rotted: JSON.parse(result.stdout).rotted.map(r => ({ ...r, detail: r.detail.replace(/^\S*guard\.go/, 'guard.go') })),
+          count: fs.readFileSync(goLog, 'utf8').split('\n').filter(line => line === 'test').length,
+        };
+      };
+      const checked = links({ FLOOR_MUTATION_REBUILD: '' });
+      const rebuilt = links({ FLOOR_MUTATION_REBUILD: '1' });
+      expect(checked.rotted).toEqual([expect.objectContaining({ label: 'mutant 4', error: 'mutant does not compile' })]);
+      expect(rebuilt.rotted).toEqual(checked.rotted);
+      expect([checked.count, rebuilt.count]).toEqual([3, 11]);
+    } finally {
+      fs.rmSync(repoRoot, { recursive: true, force: true });
+    }
+  });
+
   test('fails closed when Go ignores an overlay', () => {
     const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-anchor-overlay-control-'));
     try {
@@ -460,6 +506,55 @@ describe('whole-table mutation anchors', () => {
       expect(JSON.parse(result.stdout).rotted).toEqual(expect.arrayContaining([
         expect.objectContaining({ label: 'overlay control mutant', error: 'overlay positive control did not fail' }),
       ]));
+    } finally {
+      fs.rmSync(repoRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('refuses a Go entry whose expected test is not built on a system that runs it', () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-anchors-systems-'));
+    try {
+      const specs = {
+        'any_test.go': '',
+        'linux_only_test.go': '//go:build linux\n\n',
+        'name_linux_test.go': '',
+        'unix_test.go': '//go:build !windows && (amd64 || arm64)\n\n',
+        'mac_test.go': '//go:build darwin\n\n',
+        'tagged_test.go': '//go:build stress\n\n',
+      };
+      fs.mkdirSync(path.join(repoRoot, 'tools/floor/mutations'), { recursive: true });
+      fs.writeFileSync(path.join(repoRoot, 'guard.go'), 'package p\n\nvar guarded = 1\n');
+      for (const [name, rule] of Object.entries(specs)) {
+        fs.writeFileSync(path.join(repoRoot, name), `${rule}package p\n\nfunc TestGuard(t *testing.T) {}\n`);
+      }
+      fs.writeFileSync(path.join(repoRoot, 'helper_test.go'), 'package p\n');
+      const entry = (label, files, more = {}) => ({
+        label, file: 'guard.go', find: 'guarded = 1', replace: 'guarded = 2', runner: 'go',
+        specs: files, expect_fail: ['example.com/p.TestGuard/case'], ...more,
+      });
+      fs.writeFileSync(path.join(repoRoot, 'tools/floor/mutations/table.json'), JSON.stringify([
+        entry('any', ['any_test.go']),
+        entry('unix', ['unix_test.go']),
+        entry('linux, marked', ['linux_only_test.go'], { goos: ['linux'] }),
+        entry('one test for each', ['linux_only_test.go', 'mac_test.go']),
+        entry('tagged', ['tagged_test.go'], { tags: ['stress'] }),
+        entry('bad: linux', ['linux_only_test.go']),
+        entry('bad: linux by name', ['name_linux_test.go']),
+        entry('bad: linux with a helper', ['linux_only_test.go', 'helper_test.go']),
+        entry('bad: marked for the wrong system', ['mac_test.go'], { goos: ['linux'] }),
+        entry('bad: tag left out', ['tagged_test.go']),
+      ]));
+      const result = check(repoRoot, '--json');
+      expect(result.status).toBe(1);
+      const systems = Object.fromEntries(JSON.parse(result.stdout).rotted
+        .map(item => [item.label, item.error.match(/not built on (.*);/)?.[1]]));
+      expect(systems).toEqual({
+        'bad: linux': 'darwin',
+        'bad: linux by name': 'darwin',
+        'bad: linux with a helper': 'darwin',
+        'bad: marked for the wrong system': 'linux',
+        'bad: tag left out': 'darwin or linux',
+      });
     } finally {
       fs.rmSync(repoRoot, { recursive: true, force: true });
     }

@@ -715,6 +715,7 @@ type Options struct {
 	// Optional read-only I/O adapters let a stricter transport preserve this
 	// canonical reducer while containing filesystem reads to configured roots.
 	LoadRow      func(root, id string) (*registry.Row, error)
+	LoadLease    func(dir, id string) (*supervisor.Lease, error)
 	LoadEnvelope func(root, id string) (*envelope.Envelope, error)
 	// ChangedPaths reads the paths changed in one hire worktree against its
 	// immutable base commit. Nil uses the bounded, read-only Git observer.
@@ -919,7 +920,7 @@ func Query(opts Options) (*Report, error) {
 			continue
 		}
 
-		lease, err := supervisor.LoadLease(opts.LeaseDir, id)
+		lease, err := opts.readLease(row.State, id)
 		if err != nil {
 			return nil, err
 		}
@@ -1841,8 +1842,20 @@ func (o Options) readRow(root, id string) (*registry.Row, error) {
 	if o.LoadRow != nil {
 		return o.LoadRow(root, id)
 	}
-	return registry.Load(root, id)
+	return registry.LoadForReading(root, id)
 }
+
+func (o Options) readLease(state registry.State, id string) (*supervisor.Lease, error) {
+	finishedWithoutLease := state.Terminal() && !supervisor.HasLease(o.LeaseDir, id)
+	if finishedWithoutLease {
+		return nil, nil
+	}
+	if o.LoadLease != nil {
+		return o.LoadLease(o.LeaseDir, id)
+	}
+	return supervisor.LoadLease(o.LeaseDir, id)
+}
+
 func (o Options) readEnvelope(root, id string) (*envelope.Envelope, error) {
 	if o.LoadEnvelope != nil {
 		return o.LoadEnvelope(root, id)

@@ -121,7 +121,7 @@ const FollowUpPlaceholder = "<message>"
 
 // Without a recorded session the seat would not remember the answer, so the
 // follow-up is a fresh ask that quotes it.
-func AnswerNextSteps(seat, delegationID, engagementID string, resumable bool) []NextStep {
+func AnswerNextSteps(seat, delegationID, engagementID string, resumable bool, turn int) []NextStep {
 	cliID := delegationID
 	if cliID == "" {
 		cliID = engagementID
@@ -133,12 +133,14 @@ func AnswerNextSteps(seat, delegationID, engagementID string, resumable bool) []
 	return []NextStep{
 		followUp,
 		{Why: "read this answer again", CLI: "peer result " + cliID, MCP: &MCPCall{Tool: "peer_result", Arguments: map[string]string{"id": engagementID}}},
-		{Why: "mark it handled so peer status stops listing it", CLI: "peer ack " + cliID},
+		{Why: "mark only this turn as seen after review", CLI: AckCommand(cliID, turn)},
 	}
 }
 
+func AckCommand(id string, turn int) string { return fmt.Sprintf("peer ack %s --turn=%d", id, turn) }
+
 func Resumable(row *registry.Row) bool {
-	if row == nil || !row.Continuation.Usable() {
+	if row == nil || row.RefuseChange() != nil || !row.Continuation.Usable() {
 		return false
 	}
 	_, mcp := registry.MCPAdmissionOf(row)
@@ -447,7 +449,7 @@ func (o *Output) Finish(env *envelope.Envelope) {
 	}
 	o.NextSteps = nil
 	if o.ResponseText != nil && o.Status == string(envelope.StatusSuccess) {
-		o.NextSteps = AnswerNextSteps(o.Seat, o.DelegationID, o.EngagementID, o.resumable)
+		o.NextSteps = AnswerNextSteps(o.Seat, o.DelegationID, o.EngagementID, o.resumable, o.Turn)
 	}
 	o.Warnings = append(resultread.Warnings(env), o.systemWarnings...)
 	o.Fence = HonorSummary(env.Fence)

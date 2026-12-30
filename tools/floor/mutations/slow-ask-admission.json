@@ -1,0 +1,119 @@
+[
+  {
+    "label": "a slow disk refuses an ask after 5 seconds",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "const admissionLimit = 30 * time.Second",
+    "replace": "const admissionLimit = 5 * time.Second",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/slow_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAnAskHasTimeForASlowDisk"
+    ]
+  },
+  {
+    "label": "an ask is refused because a slower one is still being counted",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "lock, err := acquire(ctx, r, s.limit())",
+    "replace": "lock, err := acquire(ctx, r, 2*time.Second)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/slow_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAnAskWaitsForASlowerOne"
+    ]
+  },
+  {
+    "label": "a long wait for another ask is blamed on the disk",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "\t\tif errors.Is(ctx.Err(), context.DeadlineExceeded) {\n\t\t\terr = fail(\"budget_locked\")\n\t\t}\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/slow_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAnAskThatWaitedTooLongIsNotCounted"
+    ]
+  },
+  {
+    "label": "a slow ask says nothing while it waits",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "func() { s.tell(message) }",
+    "replace": "func() {}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/slow_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestASlowAskSaysWhatItWaitsFor"
+    ]
+  },
+  {
+    "label": "a refusal that wasn't counted sounds as if it may have been",
+    "file": "cmd/peer/ask_budget.go",
+    "find": "message = askNotCounted(err, message)",
+    "replace": "_ = askNotCounted(err, message)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_slow_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestARefusalSaysWhetherTheAskWasCounted"
+    ]
+  },
+  {
+    "label": "a refusal that may have been counted says that nothing was",
+    "file": "cmd/peer/ask_budget.go",
+    "find": "!errors.As(err, &e) || e.Uncertain",
+    "replace": "!errors.As(err, &e)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_slow_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestARefusalSaysWhetherTheAskWasCounted"
+    ]
+  },
+  {
+    "label": "an ask that is slow to start outlasts the host's own limit",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "case <-time.After(time.Duration(wait)*time.Second + startGrace):",
+    "replace": "case <-time.After(5 * time.Second):",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_start_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAnAskThatIsSlowToStartStillAnswersTheHost"
+    ]
+  },
+  {
+    "label": "a cancelled ask that is slow to start keeps running",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\t\tif !s.cancelledByClient(ctx) {\n\t\t\treturn nil, nil, errStillStarting",
+    "replace": "\t\tif true {\n\t\t\treturn nil, nil, errStillStarting",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_start_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestACancelledAskThatIsSlowToStartIsStopped"
+    ]
+  },
+  {
+    "label": "the host hears nothing while an ask is slow to start",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "defer s.progressWhile(ctx, \"\", time.Now())()",
+    "replace": "_ = s.progressWhile",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_start_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestASlowStartSendsProgress"
+    ]
+  }
+]

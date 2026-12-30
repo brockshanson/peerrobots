@@ -7,12 +7,13 @@ import (
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/project"
+	"github.com/peerrobots/peerrobots/internal/testutil/realtemp"
 )
 
 func TestCodexCommandsCannotReadAnotherProgram(t *testing.T) {
 	const planted = "ZZ-OTHER-PROGRAM"
 	other := exec.Command("sleep", "600")
-	other.Env, other.Dir = []string{"ZZ=" + planted}, t.TempDir()
+	other.Env, other.Dir = []string{"ZZ=" + planted}, realtemp.Dir(t)
 	if err := other.Start(); err != nil {
 		t.Fatal(err)
 	}

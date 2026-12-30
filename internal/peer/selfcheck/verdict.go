@@ -93,12 +93,16 @@ type Report struct {
 	Attempts []Attempt
 	Stopped  error
 	Settled  bool
+	Fix      string
+	Note     string
 }
 
 type Finding struct {
 	Verdict Verdict
 	Limit   Limit
 	Problem string
+	Fix     string
+	Note    string
 }
 
 func (r Report) Judge(want ...Limit) (Verdict, string) {
@@ -112,17 +116,17 @@ func (r Report) find(want ...Limit) Finding {
 		tried[a.Limit] = true
 		switch v := a.Verdict(); v {
 		case Fail:
-			return Finding{v, a.Limit, a.Problem()}
+			return Finding{Verdict: v, Limit: a.Limit, Problem: a.Problem()}
 		case CantFinish:
 			if unfinished.Problem == "" {
-				unfinished = Finding{v, a.Limit, a.Problem()}
+				unfinished = Finding{Verdict: v, Limit: a.Limit, Problem: a.Problem()}
 			}
 		case Pass:
 		}
 	}
 	switch {
 	case r.Stopped != nil:
-		return Finding{Problem: r.Stopped.Error()}
+		return Finding{Problem: r.Stopped.Error(), Fix: r.Fix}
 	case unfinished.Problem != "":
 		return unfinished
 	case len(r.Attempts) == 0:
@@ -133,7 +137,7 @@ func (r Report) find(want ...Limit) Finding {
 			return Finding{Limit: limit, Problem: fmt.Sprintf("nothing tried the limit %q", limit)}
 		}
 	}
-	return Finding{Verdict: Pass}
+	return Finding{Verdict: Pass, Note: r.Note}
 }
 
 func Check(ctx context.Context, run func(context.Context) Report, want ...Limit) error {
@@ -167,7 +171,7 @@ func explain(f Finding) error {
 	if f.Verdict == Pass {
 		return nil
 	}
-	return &Problem{Verdict: f.Verdict, Limit: f.Limit, Why: f.Problem}
+	return &Problem{Verdict: f.Verdict, Limit: f.Limit, Why: f.Problem, Fix: f.Fix}
 }
 
 type Trial struct {

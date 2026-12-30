@@ -26,7 +26,7 @@ peer) or GitHub Copilot (`copilot`).
 1. **Install peer** on macOS, Linux or WSL2:
 
    ```sh
-   curl -fsSLO https://github.com/brockshanson/peerrobots/releases/download/v1.0.0/install.sh
+   curl -fsSLO https://github.com/brockshanson/peerrobots/releases/download/v1.0.1/install.sh
    bash install.sh
    export PATH="$HOME/.local/bin:$PATH"
    ```
@@ -41,7 +41,7 @@ peer) or GitHub Copilot (`copilot`).
      Ubuntu and Debian, run `peer-setup ubuntu`. It installs both and adds the AppArmor
      permission that newer Ubuntu versions require, and it asks first. On other
      distributions, install the two packages yourself.
-   - **Windows:** use WSL2. Native Windows isn't supported in v1.0.0.
+   - **Windows:** use WSL2. Native Windows isn't supported in v1.0.1.
 
 3. **Check that you're ready.** `peer doctor` finds your agents, looks for their sign-ins,
    and checks that the sandbox blocks what it should. It prints the fix for anything
@@ -65,34 +65,39 @@ peer) or GitHub Copilot (`copilot`).
    peer ask codex "Review this change for bugs. Two findings maximum." --review HEAD~1
    ```
 
-   Replace `codex` with any agent you have, or list several to get a separate review
-   from each:
+   Replace `codex` with any agent you have.
+
+   List several agents to ask them all at once. Here, Codex and Claude each review your
+   last commit without seeing the other's answer:
 
    ```sh
-   peer ask codex,claude "Review this change for bugs. Two findings maximum." --review HEAD~1
+   peer ask codex,claude "List the two worst bugs in this change with their line numbers. Plain text, under ten words each." --review HEAD~1
    ```
 
-   In a terminal, a panel looks like this:
-
    ```
-   panel  2 voices                                             done  v2f5bx
+   panel  2 voices                                             done  7gh4bw
 
-   codex  gpt-5.6-terra  34s                                   done  9hc6se
+   codex  gpt-6.1-terra  45s                                   done  rw94sw
    ────────────────────────────────────────────────────────────────────────
-   1. High: retry.go:12 returns nil when the call fails, so your caller
-      sees a success.
-   2. Low: retry.go:17 still sleeps after the last attempt.
-   ────────────────────────────────────────────────────────────────────────
-
-   claude  claude-opus-5-6, asked opus  12s                    done  eh0k90
-   ────────────────────────────────────────────────────────────────────────
-   1. High: the error check on retry.go:12 is inverted. Failures return
-      nil, and successes are retried.
-   2. High: retry.go:11 allows one more attempt than you asked for.
+   Lines 12–13: Failed calls return success without retrying.
+   Lines 12–19: Successful calls repeat, then report failure.
    ────────────────────────────────────────────────────────────────────────
 
-   total  130,756 tokens  $0.0590 list
-   again  peer result v2f5bx
+   claude  claude-opus-5-5, asked opus  33s                    done  natg0y
+   ────────────────────────────────────────────────────────────────────────
+   1. retry.go:12–13: returns nil on error, retries on success.
+   2. retry.go:11: `<=` makes attempts+1 calls (off-by-one).
+   ────────────────────────────────────────────────────────────────────────
+
+   total  123,667 tokens  $0.0523 list
+   again  peer result 7gh4bw
+   ```
+
+   Both agents found the bug on line 12. Claude also found one on line 11 that Codex
+   didn't list. To continue with one of them, use the id beside its name:
+
+   ```sh
+   peer nudge natg0y "Show me the fix for line 11."
    ```
 
    `list` is what the tokens would cost at the public price, not a charge.
@@ -165,7 +170,7 @@ your project unless you [set a limit](#what-a-seat-can-touch).
 ## Use it from your agent
 
 Any agent that can run shell commands can run `peer` for you. peer also has an
-integration for each of these apps. How you set them up may change after v1.0.0:
+integration for each of these apps. Their setup steps can change in any release:
 
 | App | What it adds | How you ask |
 |---|---|---|
@@ -250,7 +255,7 @@ You need Go 1.26 or newer and git.
 ```sh
 git clone https://github.com/brockshanson/peerrobots.git peer
 cd peer
-git checkout v1.0.0
+git checkout v1.0.1
 export PATH="$HOME/.local/bin:$PATH"
 make install
 peer version
@@ -259,8 +264,8 @@ peer version
 Expected receipt (the commit, platform and Go version vary):
 
 ```
-peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.0.0, <release commit>)
-peer v1.0.0 (<release commit>, clean) <os>/<arch> go<version>
+peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.0.1, <release commit>)
+peer v1.0.1 (<release commit>, clean) <os>/<arch> go<version>
 ```
 
 </details>

@@ -143,7 +143,7 @@ func treeFreezePaths(root string) ([]treeFreezeTarget, error) {
 // CodexAlias reports the one link that OpenAI's installer adds to a package. A copy
 // leaves it out, so nothing follows it.
 func CodexAlias(root, path string) bool {
-	if path != filepath.Join(root, "codex") {
+	if rel, err := filepath.Rel(root, path); err != nil || rel != "codex" {
 		return false
 	}
 	target, err := os.Readlink(path)

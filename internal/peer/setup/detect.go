@@ -18,6 +18,7 @@ import (
 	codexdriver "github.com/peerrobots/peerrobots/internal/peer/driver/codex"
 	copilotdriver "github.com/peerrobots/peerrobots/internal/peer/driver/copilot"
 	geminidriver "github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
+	"github.com/peerrobots/peerrobots/internal/peer/envallow"
 	"github.com/peerrobots/peerrobots/internal/peer/pluginpkg"
 	"github.com/peerrobots/peerrobots/internal/peer/savedvars"
 	"github.com/peerrobots/peerrobots/internal/peer/winshim"
@@ -88,7 +89,9 @@ func DefaultEnv() Env {
 		LookPath:   exec.LookPath,
 		OS:         runtime.GOOS,
 		Run: func(name string, args ...string) ([]byte, error) {
-			return winshim.CommandContext(context.Background(), name, args...).CombinedOutput()
+			cmd := winshim.CommandContext(context.Background(), name, args...)
+			cmd.Dir = envallow.ProbeDir(cmd.Path)
+			return cmd.CombinedOutput()
 		},
 		Now:   time.Now,
 		Saved: savedvars.System,

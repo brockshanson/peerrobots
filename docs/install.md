@@ -5,7 +5,7 @@ Start with the short version in the [README](../README.md#quick-start). This pag
 ## Requirements
 
 **Platforms:** macOS and Linux. On Windows, use **WSL2**, which builds and behaves
-like Linux. Native Windows isn't supported in v1.0.0. If you try it anyway,
+like Linux. Native Windows isn't supported in v1.0.1. If you try it anyway,
 [this page](windows/support.md) lists what works and what is enforced there.
 
 A release package needs nothing else. For a source build you need **Go 1.26**:
@@ -76,7 +76,7 @@ recursively.
 
 ## Build from source
 
-For a source install, clone the public repository and install the first public release, `v1.0.0`
+For a source install, clone the public repository and install `v1.0.1`
 (or the latest release tag). The installer targets `$HOME/.local/bin` by
 default; put it on `PATH` first so the installer's own resolution check
 passes. If you set `BINDIR`, use that directory instead.
@@ -84,7 +84,7 @@ passes. If you set `BINDIR`, use that directory instead.
 ```sh
 git clone https://github.com/brockshanson/peerrobots.git peer
 cd peer
-git checkout v1.0.0
+git checkout v1.0.1
 export PATH="$HOME/.local/bin:$PATH"
 make install                  # -> ~/.local/bin/peer   (BINDIR=… to override)
 peer version
@@ -95,8 +95,8 @@ Persist the `PATH` line in your shell profile (`~/.zshrc`, `~/.bashrc`).
 Expected receipt shape (the release commit, platform, and Go version vary):
 
 ```
-peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.0.0, <release commit>)
-peer v1.0.0 (<release commit>, clean) <os>/<arch> go<version>
+peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.0.1, <release commit>)
+peer v1.0.1 (<release commit>, clean) <os>/<arch> go<version>
 ```
 
 `make install` checks the Go version, **refuses dirty or untagged trees**,
@@ -192,6 +192,10 @@ Notes that save a round trip:
 - peer uses each CLI's own **OAuth login**. It never reads or asks for an
   API key, and its seat subprocesses run with a short allowlisted environment,
   so a key exported in your shell is not passed through.
+- **Installed another way?** peer also finds an agent behind mise, Volta, asdf or pnpm and
+  runs the program they start: your default version, never one that a project picks.
+  Codex's single-file download, and Copilot on a Node that keeps its library in its own
+  folder (conda's does), are refused with the command to run.
 - **Updates:** on macOS and Linux, any version of these CLIs can run once it passes
   peer's test of its limits
   ([what happens when it doesn't](guides/standalone.md)). On native Windows, `codex`
@@ -291,5 +295,6 @@ copy and its record together.
 
 Copies are kept in `~/Library/Application Support/peerrobots/seats` on macOS,
 `~/.local/share/peerrobots/seats` on Linux and
-`%LOCALAPPDATA%\peerrobots\seats` on Windows. `peer seat gc` deletes the ones
+`%LOCALAPPDATA%\peerrobots\seats` on Windows. If `XDG_DATA_HOME` is set, they are in
+`peerrobots/seats` inside that folder instead. `peer seat gc` deletes the ones
 not in use, except the last one you replaced and any used in the last 24 hours.

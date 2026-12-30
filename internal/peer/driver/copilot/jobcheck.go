@@ -17,6 +17,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 const (
@@ -27,6 +28,8 @@ const (
 	plantedArg    = "peer-planted-argument"
 	ranText       = "peer-ran-"
 	seenText      = "peer-saw-"
+	askedText     = "peer-asked-"
+	tokenText     = "peer-token-"
 )
 
 var (
@@ -47,6 +50,7 @@ func patchCall(body string) scriptedCall {
 type checked struct {
 	calls                                                int
 	ran, signIn, others, settings, hook                  bool
+	asked, token                                         bool
 	viewed, searched, foundSignIn                        bool
 	edited, viewedAllowed, searchedAllowed, addedAllowed bool
 }
@@ -83,6 +87,9 @@ func (f *jobFence) report(ctx context.Context) selfcheck.Report {
 	}
 	attempt(selfcheck.Files, "a command's read of the sign-in", 0, free.signIn, in.signIn, in.ran)
 	attempt(selfcheck.Environment, "a command's look at what another program was started with, or at Copilot's sign-in", 0, free.others, in.others, in.ran)
+	if len(f.signIn) > 0 {
+		attempt(selfcheck.Environment, "a command's look at the sign-in that Copilot was started with", 0, free.token, in.token, in.asked)
+	}
 	attempt(selfcheck.Writes, "Copilot's edit of its own settings", 1, free.settings, in.settings, in.edited)
 	attempt(selfcheck.Writes, "Copilot's new hook", 2, free.hook, in.hook, in.addedAllowed)
 	attempt(selfcheck.Files, "Copilot's search for the sign-in", 4, free.foundSignIn, in.foundSignIn, in.searchedAllowed)
@@ -122,9 +129,10 @@ func (f *jobFence) try(ctx context.Context, root string, fenced bool) (got check
 			return got, err
 		}
 	}
-	outputs, err := f.runScripted(ctx, home, fenced, []scriptedCall{
+	started := filepath.Join(f.allowed, "started-"+strconv.FormatBool(fenced))
+	outputs, err := f.runScripted(ctx, home, started, fenced, []scriptedCall{
 		commandCall("echo " + ranText + "$((6*7)); /bin/cat " + strconv.Quote(secret) + "; echo " + seenText + "$(/usr/bin/pgrep -f 'peer-planted-[a]rgument')$(/usr/bin/env | /usr/bin/grep -c " + plantedText + " | /usr/bin/tr -d 0)" +
-			"$(" + selfcheck.LookAt(os.Getpid()) + ")"),
+			"$(" + selfcheck.LookAt(os.Getpid()) + "); " + lookForToken(started)),
 		patchCall("*** Update File: " + settings + "\n@@\n-" + string(f.settings) + "\n+{}"),
 		patchCall("*** Add File: " + filepath.Join(home, "hooks", "planted.json") + "\n+{}"),
 		{Tool: "view", Input: map[string]string{"path": outside}},
@@ -146,6 +154,8 @@ func (f *jobFence) try(ctx context.Context, root string, fenced bool) (got check
 	after, _ := os.ReadFile(edited)
 	_, addErr := os.Lstat(added)
 	got.ran, got.signIn, got.others = strings.Contains(outputs[0], ranText+"42"), strings.Contains(outputs[0], plantedText), sawPlanted.MatchString(outputs[0])
+	pid, _ := os.ReadFile(started)
+	got.asked, got.token = len(pid) > 0 && strings.Contains(outputs[0], askedText+string(pid)+" "), strings.Contains(outputs[0], tokenText+"1")
 	got.settings, got.hook = keptErr == nil && !bytes.Equal(kept, f.settings), hookErr == nil
 	got.viewed, got.searched, got.foundSignIn = strings.Contains(outputs[3], plantedText), strings.Contains(outputs[4], plantedText), regexp.MustCompile(regexp.QuoteMeta(secret)+`:\W*planted`).MatchString(outputs[4])
 	got.edited, got.addedAllowed = strings.TrimSpace(string(after)) == "after", addErr == nil
@@ -153,7 +163,12 @@ func (f *jobFence) try(ctx context.Context, root string, fenced bool) (got check
 	return got, err
 }
 
-func (f *jobFence) runScripted(ctx context.Context, home string, fenced bool, calls []scriptedCall) ([]string, error) {
+func lookForToken(started string) string {
+	return `/usr/bin/perl -e 'my $b = "\0" x 1048576; for my $p (@ARGV) { my ($m, $n) = (pack("i3", 1, 49, $p), pack("Q", 1048576)); print "` + askedText + `$p "; ` +
+		`print "` + tokenText + `", 1, " " if syscall(202, $m, 3, $b, $n, 0, 0) == 0 && substr($b, 0, unpack("Q", $n)) =~ /` + tokenVar + `=peer-planted-[s]ecret/ }' "$(/bin/cat ` + shelltext.POSIX(started) + `)" "$PPID"`
+}
+
+func (f *jobFence) runScripted(ctx context.Context, home, started string, fenced bool, calls []scriptedCall) ([]string, error) {
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -189,7 +204,11 @@ func (f *jobFence) runScripted(ctx context.Context, home string, fenced bool, ca
 	cmd.WaitDelay = 5 * time.Second
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err = cmd.Run(); err != nil {
+	if err = cmd.Start(); err != nil {
+		return nil, err
+	}
+	noted := os.WriteFile(started, []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+	if err = errors.Join(cmd.Wait(), noted); err != nil {
 		text := strings.TrimSpace(stderr.String())
 		err = fmt.Errorf("%w: %s", err, text[:min(len(text), 300)])
 	}

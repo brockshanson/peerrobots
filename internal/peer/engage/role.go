@@ -3,6 +3,7 @@ package engage
 import (
 	"errors"
 	"fmt"
+	"io"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/procwall"
@@ -20,6 +21,7 @@ type launchRules struct {
 	checked bool
 	limit   string
 	fence   string
+	workdir string
 	view    *project.View
 	notes   []string
 }
@@ -160,6 +162,14 @@ func limitReads(verb string, launcher driver.Launcher, word string) bool {
 	}
 	limiter, ok := launcher.(driver.ReadLimiter)
 	return ok && limiter.LimitReads()
+}
+
+func warnStrayPolicy(getenv func(string) string, stderr io.Writer) {
+	if dir, err := role.Dir(getenv); err == nil && stderr != nil {
+		if warning := role.StrayPolicy(dir); warning != "" {
+			fmt.Fprintf(stderr, "peer: %s\n", warning)
+		}
+	}
 }
 
 func loadLaunchRules(getenv func(string) string, r *role.Role) (launchRules, error) {
@@ -345,11 +355,13 @@ func reachOf(verb string, launcher driver.Launcher, request fence.Request, grant
 }
 
 func checkAskLaunch(opts AskOptions, launcher driver.Launcher) (launchRules, error) {
+	warnStrayPolicy(budgetEnv(opts), opts.Stderr)
 	rules, err := loadLaunchRules(budgetEnv(opts), opts.Role)
 	if err != nil {
 		return rules, err
 	}
 	rules.startInOwnFence(launcher)
+	rules.workdir = opts.Workdir
 	rules.startWithProject(launcher, opts.FenceRequest)
 	if rules.readLimit("ask") == role.ReadProject {
 		rules.openProject(opts, launcher)
@@ -382,6 +394,7 @@ func checkHireLaunch(opts HireOptions, launcher driver.Launcher) (launchRules, e
 	if opts.rules.checked {
 		return opts.rules, nil
 	}
+	warnStrayPolicy(opts.Getenv, opts.Stderr)
 	rules, err := loadLaunchRules(opts.Getenv, opts.Role)
 	if err != nil {
 		return rules, err

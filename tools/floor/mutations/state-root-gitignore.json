@@ -2,8 +2,8 @@
   {
     "label": "default state directory creation writes the private ignore rule",
     "file": "internal/peer/stateroot/root.go",
-    "find": "n, writeErr := io.WriteString(file, \"*\\n\")",
-    "replace": "n, writeErr := 2, error(nil) // MUTATION: omit the state-root ignore contents",
+    "find": "ignoreRule     = \"*\\n\"",
+    "replace": "ignoreRule     = \"\"",
     "runner": "go",
     "specs": [
       "cmd/peer/stateroot_contract_test.go",
@@ -15,16 +15,68 @@
     ]
   },
   {
-    "label": "concurrent state-root writers wait for ignore publication",
+    "label": "a lock left by a killed v1.0.0 blocks every later command",
     "file": "internal/peer/stateroot/root.go",
-    "find": "for range 500 {",
-    "replace": "for range 0 { // MUTATION: skip waiting for the ignore publisher",
+    "find": "\terr := writeNewFile(path, []byte(ignoreRule), 0o600)\n",
+    "replace": "\tif _, err := os.Lstat(filepath.Join(root, ignoreLockName)); err == nil {\n\t\treturn errors.New(\"locked\")\n\t}\n\terr := writeNewFile(path, []byte(ignoreRule), 0o600)\n",
     "runner": "go",
     "specs": [
-      "internal/peer/stateroot/root_test.go"
+      "internal/peer/stateroot/concurrent_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestEnsureWaitsForConcurrentIgnorePublisher"
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestEnsureAfterAKillAtEachStep"
+    ]
+  },
+  {
+    "label": "an empty ignore file that a killed v1.0.0 left keeps records visible to Git",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "ignore.Mode().IsRegular() \u0026\u0026 ignore.Size() == 0 \u0026\u0026 age",
+    "replace": "false \u0026\u0026 age",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestEnsureAfterAKillAtEachStep"
+    ]
+  },
+  {
+    "label": "an empty ignore file that the user saved beside an old lock is changed",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "age \u003c time.Minute",
+    "replace": "age \u003c 9999*time.Hour",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestEnsureAfterAKillAtEachStep"
+    ]
+  },
+  {
+    "label": "a folder without hard links stops every command",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "if err = writeIgnore(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL); err != nil {",
+    "replace": "if err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestIgnoreRuleWithoutHardLinks"
+    ]
+  },
+  {
+    "label": "records are created although the ignore rule was not",
+    "file": "internal/peer/stateroot/root.go",
+    "find": "return fmt.Errorf(\"create state root ignore: %w\", err)",
+    "replace": "return nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestNothingIsCreatedWithoutTheIgnoreRule"
     ]
   }
 ]

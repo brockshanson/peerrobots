@@ -7,9 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
+// Open refuses any link on the way to root/rel. Another peer may replace the file meanwhile, so it tries again with every check.
 func Open(root, rel string) (*os.File, error) {
+	return fsutil.OpenReplaced(func() (*os.File, error) { return openOnce(root, rel) })
+}
+
+func openOnce(root, rel string) (*os.File, error) {
 	r, err := os.OpenRoot(root)
 	if err != nil {
 		return nil, err
@@ -52,7 +59,7 @@ func Open(root, rel string) (*os.File, error) {
 		if err != nil {
 			return nil, err
 		}
-		return nil, errors.New("path changed while opening")
+		return nil, fsutil.ErrReplaced
 	}
 	return f, nil
 }

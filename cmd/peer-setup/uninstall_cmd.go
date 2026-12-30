@@ -112,6 +112,20 @@ func runUninstall(args []string, stdout, stderr *os.File) int {
 	if !ok {
 		return exitTransactionError
 	}
+	var writes []string
+	if f.apply {
+		writes = append(writes, readPath)
+	}
+	if f.out != "" && !samePath(f.out, readPath) {
+		writes = append(writes, f.out)
+	}
+	unlock, err := lockReceipts(writes...)
+	if err != nil {
+		fmt.Fprintln(stderr, "peer-setup: uninstall: lock receipt:", err)
+		return exitTransactionError
+	}
+	defer unlock()
+
 	prior, err := setup.ReadReceipt(readPath)
 	if err != nil {
 		fmt.Fprintf(stderr, "peer-setup: uninstall: cannot read the apply receipt at %s: %v\n", readPath, err)

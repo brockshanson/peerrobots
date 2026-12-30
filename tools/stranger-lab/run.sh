@@ -30,7 +30,8 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 69
 fi
 
-release_pretty_tag=v1.0.0
+release_pretty_tag="$(sed -n 's#.*/releases/download/\(v[0-9.]*\)/install\.sh.*#\1#p' "$REPO_ROOT/README.md" | head -1)"
+[ -n "$release_pretty_tag" ] || { printf 'stranger-lab: README.md names no release to install\n' >&2; exit 1; }
 release_tag="v0.0.0-rc.$(date -u +%s)"
 release_src_dir=
 release_signing_dir=
@@ -44,7 +45,7 @@ cleanup_release() {
 }
 trap cleanup_release EXIT
 
-# README block-001's download is unreachable here, so build and sign a local release under its pinned v1.0.0 label; the throwaway tag goes on a disposable clone, since a real tag is shared by every worktree.
+# README block-001's download is unreachable here, so build and sign a local release under the label it pins; the throwaway tag goes on a disposable clone, since a real tag is shared by every worktree.
 release_src_dir="$(mktemp -d "${TMPDIR:-/tmp}/stranger-lab-src.XXXXXX")/src"
 git clone --no-hardlinks --quiet "$REPO_ROOT" "$release_src_dir"
 git -C "$release_src_dir" checkout --quiet "$(git -C "$REPO_ROOT" rev-parse HEAD)"
@@ -72,8 +73,11 @@ built_archive="$release_dir/peer_${release_tag}_linux_${docker_arch}.tar.gz"
 release_stage_dir="$(mktemp -d "${TMPDIR:-/tmp}/stranger-lab-stage.XXXXXX")"
 staged_archive="$release_stage_dir/peer_${release_pretty_tag}_linux_${docker_arch}.tar.gz"
 cp "$built_archive" "$staged_archive"
-cp "$release_dir/install.sh" "$release_stage_dir/install.sh"
+sed "s/^release_version=.*/release_version=$release_pretty_tag/" "$release_dir/install.sh" > "$release_stage_dir/install.sh"
 sed "s/_${release_tag}_/_${release_pretty_tag}_/g" "$release_dir/SHA256SUMS" > "$release_stage_dir/SHA256SUMS"
+ssh-keygen -q -Y sign -f "$release_signing_dir/throwaway_ed25519" -n peerrobots-release "$release_stage_dir/SHA256SUMS"
+printf 'release@peerrobots %s\n' "$(cat "$release_signing_dir/throwaway_ed25519.pub")" > "$release_stage_dir/allowed_signers"
+chmod -R a+rX "$release_stage_dir"
 
 image="peerrobots-stranger-lab:${distro}"
 docker build --file "$LAB_DIR/Dockerfile.${distro}" --tag "$image" "$REPO_ROOT"

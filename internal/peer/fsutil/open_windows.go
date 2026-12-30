@@ -14,6 +14,10 @@ import (
 // Without it, a tailer holding events.jsonl makes every
 // RenameReplace onto that path fail until the tailer lets go.
 func OpenShared(path string) (*os.File, error) {
+	return OpenReplaced(func() (*os.File, error) { return openShared(path) })
+}
+
+func openShared(path string) (*os.File, error) {
 	p, err := windows.UTF16PtrFromString(fixLongPath(path))
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}

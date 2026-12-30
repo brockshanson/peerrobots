@@ -371,7 +371,7 @@ var peerAskTool = tool{
 	Name:         "peer_ask",
 	Title:        "Ask a peer model",
 	Annotations:  map[string]bool{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
-	Description:  "Ask Codex, Gemini, Claude, or Copilot for a bounded second opinion. peer_ask spends the chosen provider's quota; peer_status, peer_result and peer_doctor spend none. For anything that may run longer than a minute, call peer_ask with detach=true, then check peer_status and read the answer with peer_result; the work continues if the chat closes. For seat=codex, this asks OpenAI's Codex agent using the account Codex is signed in with, usually your company ChatGPT account; it cannot see or change your ChatGPT chats, memory, Projects, or custom GPTs. The seat works in its own scratch folder and is given only the request and any attached files, not your project, so attach the files it should read. The answer is saved with a durable engagement id. A refusal or a seat failure is returned as a tool error.",
+	Description:  "Ask Codex, Gemini, Claude, or Copilot for a bounded second opinion. peer_ask spends the chosen provider's quota; peer_status, peer_result and peer_doctor spend none. For anything that may run longer than a minute, call peer_ask with detach=true, then check peer_status and read the answer with peer_result; the work continues if the chat closes. For seat=codex, this asks OpenAI's Codex agent using the account Codex is signed in with, usually your company ChatGPT account; it cannot see or change your ChatGPT chats, memory, Projects, or custom GPTs. By default the seat can read your project, except credential files peer hides, and what it reads goes to its provider. It can't change the project. The answer is saved with a durable engagement id. A refusal or a seat failure is returned as a tool error.",
 	OutputSchema: cliOutputSchema(peerAskOutputSchemaRef),
 	InputSchema: map[string]interface{}{
 		"type": "object",
@@ -840,7 +840,7 @@ type receiptFacts struct {
 	cost      map[string]interface{}
 	answerAt  string
 	honor     []map[string]interface{}
-	untested  string
+	warnings  []string
 }
 
 func receiptFactsFromStructured(structured map[string]interface{}) receiptFacts {
@@ -861,8 +861,8 @@ func receiptFactsFromStructured(structured map[string]interface{}) receiptFacts 
 	}
 	warnings, _ := structured["warnings"].([]interface{})
 	for _, w := range warnings {
-		if text, _ := w.(string); strings.HasPrefix(text, resultread.UntestedVersionPrefix) {
-			facts.untested = text
+		if text, _ := w.(string); strings.HasPrefix(text, resultread.UntestedVersionPrefix) || strings.HasPrefix(text, resultread.NoSandboxPrefix) || strings.HasPrefix(text, resultread.NoComparisonPrefix) {
+			facts.warnings = append(facts.warnings, text)
 		}
 	}
 	if fence, ok := structured["fence"].(map[string]interface{}); ok {
@@ -928,7 +928,7 @@ func (f receiptFacts) answerFileText() string {
 
 func (f receiptFacts) fenceText() string {
 	if len(f.honor) == 0 {
-		return "every requested limit enforced; file reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy"
+		return "every requested limit enforced; file reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy" + f.warningText()
 	}
 	names := []string{}
 	for _, slat := range f.honor {
@@ -939,14 +939,15 @@ func (f receiptFacts) fenceText() string {
 		}
 		names = append(names, fmt.Sprintf("%s (%s)", fence.Label(fence.Slat(name)), reason))
 	}
-	return "not enforced on " + strings.Join(names, ", ") + "; the seat was only asked to keep to these limits. File reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy" + f.untestedText()
+	return "not enforced on " + strings.Join(names, ", ") + "; the seat was only asked to keep to these limits. File reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy" + f.warningText()
 }
 
-func (f receiptFacts) untestedText() string {
-	if f.untested == "" {
-		return ""
+func (f receiptFacts) warningText() string {
+	text := ""
+	for _, warning := range f.warnings {
+		text += ". Warning: " + strings.TrimSuffix(warning, ".")
 	}
-	return ". Warning: " + f.untested
+	return text
 }
 
 func answerReceipt(receipt resultjson.Receipt, model, id string, turn int, facts receiptFacts) string {

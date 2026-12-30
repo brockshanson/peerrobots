@@ -1,0 +1,50 @@
+[
+  {
+    "label": "a Node whose copy can't start is refused before the check",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "missing := missingLibrary(node.Path()); missing != nil",
+    "replace": "missing := missingLibrary(node.Path()); false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/node_library_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestCopilotRefusesANodeWhoseCopyLosesItsLibrary"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "only a missing library is refused",
+    "file": "internal/peer/driver/node_library.go",
+    "find": "\tif _, why, ok := strings.Cut(stderr.String(), loaderError); ok {\n",
+    "replace": "\tif _, why, _ := strings.Cut(stderr.String(), loaderError); true {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/node_library_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestCopilotRefusesANodeWhoseCopyLosesItsLibrary"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a Node that names no folder of its own is not started",
+    "file": "internal/peer/driver/node_library.go",
+    "find": ", \"$ORIGIN\") {\n",
+    "replace": ", \"\") {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/node_library_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestCopilotRefusesANodeWhoseCopyLosesItsLibrary"
+    ],
+    "goos": [
+      "linux"
+    ]
+  }
+]

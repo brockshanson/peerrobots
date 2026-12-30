@@ -3,6 +3,7 @@ package codex
 import (
 	"bytes"
 	"context"
+	"io"
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver/leash"
@@ -86,10 +87,11 @@ func (r ExecRunner) Run(ctx context.Context, name string, args []string, dir str
 		cmd.Stdin = strings.NewReader(*r.stdin)
 	}
 	cmd.Stderr = watchedStderr
+	limits := watchLimits(args, cancel)
 
 	if tap == nil {
 		var stdout bytes.Buffer
-		cmd.Stdout = &stdout
+		cmd.Stdout = io.MultiWriter(&stdout, limits)
 		if err := cmd.Start(); err != nil {
 			return nil, err
 		}
@@ -98,7 +100,7 @@ func (r ExecRunner) Run(ctx context.Context, name string, args []string, dir str
 			pidCB(cmd.Process.Pid)
 		}
 		err := cmd.Wait()
-		return stdout.Bytes(), watcher.Result(err)
+		return stdout.Bytes(), limits.result(watcher.Result(err))
 	}
 
 	stdoutPipe, err := cmd.StdoutPipe()
@@ -114,10 +116,10 @@ func (r ExecRunner) Run(ctx context.Context, name string, args []string, dir str
 		pidCB(cmd.Process.Pid)
 	}
 
-	captured, copyErr := provstream.CopyAndTap(stdoutPipe, tap)
+	captured, copyErr := provstream.CopyAndTap(io.TeeReader(stdoutPipe, limits), tap)
 	waitErr := cmd.Wait()
 	if copyErr != nil {
 		tap.RecordScannerError(copyErr)
 	}
-	return captured, watcher.Result(waitErr)
+	return captured, limits.result(watcher.Result(waitErr))
 }

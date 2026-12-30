@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
@@ -128,6 +129,50 @@ func TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart(t *testing.T) {
 	}
 	if env, err := open.Invoke(t.Context(), engagement(), "q"); err != nil || env.Status != envelope.StatusSuccess || r.args == nil {
 		t.Errorf("an ask with no limits to hold was refused: %+v, %v", env.Error, err)
+	}
+}
+
+func TestALinuxAskSaysWhenItHasNoSandbox(t *testing.T) {
+	prev := linuxSandboxStarts
+	t.Cleanup(func() { linuxSandboxStarts = prev })
+	for name, tc := range map[string]struct {
+		resume, back, hides bool
+		want                int
+	}{
+		"ask":                       {hides: true, want: 1},
+		"follow-up":                 {hides: true, resume: true, want: 1},
+		"refused before it started": {hides: true, back: true},
+		"nothing asked for one":     {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			asked := 0
+			linuxSandboxStarts = func() bool { asked++; return tc.back && asked > 1 }
+			var stderr strings.Builder
+			d := testDriver(t, &fakeRunner{stdout: fixture(t, "ask-ok-1.0.121.jsonl")})
+			d.cfg.Platform, d.cfg.Stderr = "linux", &stderr
+			if tc.hides {
+				d.cfg.Hidden = hide()
+			}
+			env, err := d.Invoke(t.Context(), engagement(), "q")
+			if tc.resume && err == nil {
+				stderr.Reset()
+				next := engagement()
+				next.Turn, next.Continuation = 1, &driver.EngagementContinuation{Kind: "session", ID: env.Continuation.ID}
+				env, err = d.Resume(t.Context(), next, "more")
+			}
+			if err != nil || (env.Status == envelope.StatusSuccess) == tc.back {
+				t.Fatalf("%+v, %v", env, err)
+			}
+			told := 0
+			for _, w := range env.Warnings {
+				if w.Code == envelope.WarningCodeNoSandbox && strings.Contains(w.Message, "no sandbox") && strings.Contains(w.Message, "credential files") {
+					told++
+				}
+			}
+			if printed := strings.Count(stderr.String(), "peer: warning: "+noSandbox); told != tc.want || printed != tc.want {
+				t.Errorf("result says it %d times, screen %d, want %d: %+v %s", told, printed, tc.want, env.Warnings, stderr.String())
+			}
+		})
 	}
 }
 

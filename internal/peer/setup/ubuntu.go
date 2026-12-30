@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/seatpaths"
 )
 
@@ -165,6 +166,14 @@ func PlanUbuntu(e AppArmorEnv, peerSetup string) UbuntuPlan {
 				if real, err := filepath.EvalSymlinks(p); err == nil && real != rootCopy {
 					from = real
 				}
+			}
+		}
+		if from != "" {
+			if program, err := driver.AgyProgram(from); err != nil {
+				pl.Blocked = fmt.Sprintf("agy at %q starts a program that cannot be used: %v", from, err)
+				return pl
+			} else {
+				from = program
 			}
 		}
 		if strings.ContainsFunc(from, unicode.IsControl) {

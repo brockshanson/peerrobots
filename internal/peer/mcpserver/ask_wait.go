@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -47,6 +48,33 @@ func waitSecondsArg(raw *int, tool string) (int, error) {
 
 func waitFlag(seconds int) string { return strconv.Itoa(seconds) + "s" }
 
+var startGrace = 10 * time.Second
+
+var errStillStarting = errors.New("peer is still starting this ask, probably because the disk is slow, and has no id for it yet; it may still run, so look for it with peer_status before asking again")
+
+func (s *Server) startAsk(ctx context.Context, detachArgv []string, wait int) ([]byte, []byte, error) {
+	defer s.progressWhile(ctx, "", time.Now())()
+	type answer struct {
+		out, diag []byte
+		err       error
+	}
+	done := make(chan answer, 1)
+	go func() {
+		out, diag, err := s.cfg.RunCLI(context.WithoutCancel(ctx), detachArgv)
+		done <- answer{out, diag, err}
+	}()
+	var a answer
+	select {
+	case a = <-done:
+	case <-time.After(time.Duration(wait)*time.Second + startGrace):
+		if !s.cancelledByClient(ctx) {
+			return nil, nil, errStillStarting
+		}
+		a = <-done
+	}
+	return a.out, a.diag, a.err
+}
+
 func (s *Server) callTimedAsk(ctx context.Context, detachArgv []string, wait int) *toolResult {
 	if s.cfg.RunCLI == nil {
 		return errorResult("peer: this server cannot run the peer CLI")
@@ -58,7 +86,10 @@ func (s *Server) callTimedAsk(ctx context.Context, detachArgv []string, wait int
 	// The latch: the --detach child never sees a cancel (it mints state, and
 	// RunCLI's cancel is SIGKILL); one that arrived meanwhile is acted on
 	// once the id is back.
-	out, diag, err := s.cfg.RunCLI(context.WithoutCancel(ctx), detachArgv)
+	out, diag, err := s.startAsk(ctx, detachArgv, wait)
+	if errors.Is(err, errStillStarting) {
+		return errorResult("peer_ask: " + err.Error())
+	}
 	structured, decodeErr := decodeCLIJSON(out)
 	id, _ := structured["engagement_id"].(string)
 	if s.cancelledByClient(ctx) {

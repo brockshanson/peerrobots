@@ -86,12 +86,46 @@ func WithMCPAdmission(row *Row, a MCPAdmission) (*Row, error) {
 // DecodeStoredRow consumes already acquired bytes. Secure reader containment and
 // aggregate/cancellation bounds remain at the caller; this function opens nothing.
 func DecodeStoredRow(data []byte) (*Row, error) {
+	row, err := DecodeStoredRowForReading(data)
+	if err != nil {
+		return nil, err
+	}
+	if err := row.RefuseChange(); err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// DecodeStoredRowForReading also accepts a row that a later peer saved, and
+// leaves out what this version doesn't know. Never act on such a row: a limit
+// it was held to may be among the parts left out. The record of what admitted
+// the job is never trimmed: an unknown part there makes the row invalid.
+func DecodeStoredRowForReading(data []byte) (*Row, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return nil, err
 	}
 	if fields == nil || strictStoredJSON(data) != nil {
 		return nil, ErrStorageInvalid
+	}
+	known, newer, err := knownPart(data)
+	if err != nil {
+		return nil, err
+	}
+	row, err := decodeKnownRow(known)
+	if err != nil {
+		return nil, err
+	}
+	if newer != "" {
+		row.EngagementSchemaVersion, row.newerVersion = newer, newer
+	}
+	return row, nil
+}
+
+func decodeKnownRow(data []byte) (*Row, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
 	}
 	marker := bytes.TrimSpace(fields["engagement_schema_version"])
 	isEnvelope := len(marker) > 0 && marker[0] == '{'
@@ -184,6 +218,9 @@ func DecodeStoredRow(data []byte) (*Row, error) {
 func EncodeStoredRow(row *Row) ([]byte, error) {
 	if row == nil {
 		return nil, ErrStorageInvalid
+	}
+	if err := row.RefuseChange(); err != nil {
+		return nil, err
 	}
 	if validateAskPlanBinding(row) != nil {
 		return nil, ErrStorageInvalid
@@ -587,14 +624,7 @@ func exactAskRowKeys(raw json.RawMessage, typ reflect.Type) error {
 		if json.Unmarshal(raw, &fields) != nil || fields == nil {
 			return ErrStorageInvalid
 		}
-		known := map[string]reflect.Type{}
-		for i := 0; i < typ.NumField(); i++ {
-			f := typ.Field(i)
-			tag := strings.Split(f.Tag.Get("json"), ",")[0]
-			if f.PkgPath == "" && tag != "" && tag != "-" {
-				known[tag] = f.Type
-			}
-		}
+		known := jsonFields(typ)
 		for key, value := range fields {
 			child, ok := known[key]
 			if !ok || exactAskRowKeys(value, child) != nil {

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/peerrobots/peerrobots/internal/testutil/realtemp"
 )
 
 func linuxOuterFSArgv(worktree, homeDir, tmpdirReal, agyPath string) []string {
@@ -136,7 +138,7 @@ func TestLinuxOuterFSWrapper_NestedSandboxStarts(t *testing.T) {
 	if out, err := exec.Command(bwrap, plainNest...).CombinedOutput(); err != nil {
 		t.Skipf("this host refuses bwrap inside a plain bwrap (Ubuntu 24.04's AppArmor bwrap profile does), so the wrapper's own nesting is unmeasurable here: %v %s", err, out)
 	}
-	dir := t.TempDir()
+	dir := realtemp.Dir(t)
 	argv := append(linuxOuterFSArgv(dir, dir, dir, bwrap),
 		"--ro-bind", "/", "/", "--dev", "/dev", "--unshare-user", "--unshare-net", "--", "true")
 	if out, err := exec.Command(bwrap, argv...).CombinedOutput(); err != nil {

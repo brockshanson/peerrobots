@@ -303,10 +303,11 @@ func TestMCPDetachedLifecycleAndReadSurface(t *testing.T) {
 	if !ok {
 		t.Fatalf("metadata-only result has no numeric turn: %v", metadata)
 	}
-	metadataWant := fmt.Sprintf("Metadata only; an answer is recorded (not opened). Read it with peer_result id %s turn %d.", receipt.ID, int(metadataTurn))
+	limits := "every requested limit enforced; file reads"
 	if runtime.GOOS == "darwin" {
-		metadataWant += " Fence: not enforced on secrets (unbuilt); the seat was only asked to keep to these limits. File reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy. Warning: untested version: peer has not tested codex-cli 0.154.0, only " + codexdriver.CodexVersionMeasured() + "; it still applies the same limits."
+		limits = "not enforced on secrets (unbuilt); the seat was only asked to keep to these limits. File reads"
 	}
+	metadataWant := fmt.Sprintf("Metadata only; an answer is recorded (not opened). Read it with peer_result id %s turn %d. Fence: %s are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy. Warning: untested version: peer has not tested codex-cli 0.154.0, only %s; it still applies the same limits.", receipt.ID, int(metadataTurn), limits, codexdriver.CodexVersionMeasured())
 	if got := resultText(oneModel[2]); got != metadataWant {
 		t.Fatalf("metadata-only MCP text = %q, want %q", got, metadataWant)
 	}
@@ -369,6 +370,7 @@ type nativeSeatConfig struct {
 	SleepUntilKilled bool
 	WorktreeFile     string
 	WorktreeText     string
+	CaptureLock      bool
 	CommitMessage    string
 }
 
@@ -414,6 +416,7 @@ type config struct {
 	SleepUntilKilled bool
 	WorktreeFile     string
 	WorktreeText     string
+	CaptureLock      bool
 	CommitMessage    string
 }
 
@@ -475,8 +478,17 @@ func main() {
 	if cfg.WorktreeFile != "" {
 		branch, _ := exec.Command("git", "branch", "--show-current").Output()
 		write(cfg.WorktreeFile, strings.ReplaceAll(cfg.WorktreeText, "$BRANCH", strings.TrimSpace(string(branch))))
-		_ = exec.Command("git", "add", "-A").Run()
-		_ = exec.Command("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "commit", "-q", "-m", cfg.CommitMessage).Run()
+		if cfg.CaptureLock {
+			lock, err := exec.Command("git", "rev-parse", "--git-path", "index.lock").Output()
+			if err != nil { os.Exit(97) }
+			path := strings.TrimSpace(string(lock))
+			write(path,"fixture lock")
+			old := time.Now().Add(-time.Minute)
+			if os.Chtimes(path,old,old)!=nil { os.Exit(98) }
+		} else {
+			_ = exec.Command("git", "add", "-A").Run()
+			_ = exec.Command("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "commit", "-q", "-m", cfg.CommitMessage).Run()
+		}
 	}
 	if cfg.ResponseText != "" {
 		fmt.Println("{\"type\":\"thread.started\",\"thread_id\":\"fixture-thread\"}")

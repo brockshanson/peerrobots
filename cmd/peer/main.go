@@ -45,6 +45,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/reaper"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/reporoot"
+	"github.com/peerrobots/peerrobots/internal/peer/resultread"
 	"github.com/peerrobots/peerrobots/internal/peer/role"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 	"github.com/peerrobots/peerrobots/internal/peer/seats"
@@ -1254,18 +1255,16 @@ func printResult(stdout, stderr *os.File, result *engage.AskResult, verb string)
 	env := result.Envelope
 	writeReceiptLines(stderr, result)
 
-	switch env.Status {
-	case envelope.StatusSuccess:
+	if env.Status == envelope.StatusSuccess || (resultread.CaptureFailed(env) && env.Response != nil) {
 		data, readErr := blob.ReadResponse(blobRootFromEnv(os.Getenv), env.Response.SHA256, env.Response.BlobPath)
 		if readErr != nil {
 			reportCLIError(stderr, verb, "saved answer unreadable", readErr)
 			return
 		}
 		writeAnswer(stdout, data)
-	default:
-		if env.Error != nil {
-			reportCLIError(stderr, verb, env.Error.Code, errors.New(env.Error.Message))
-		}
+	}
+	if env.Status != envelope.StatusSuccess && env.Error != nil {
+		reportCLIError(stderr, verb, env.Error.Code, errors.New(env.Error.Message))
 	}
 }
 
@@ -1566,6 +1565,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 			reason = fmt.Sprintf(" reason=%q", v.Envelope.Error.Message)
 		}
 		fmt.Fprintf(stderr, "peer: hire voice %s workdir=%s refused=%v failed=%v%s%s\n", v.EngagementID, v.Workdir, v.Refused, v.Failed, code, reason)
+		reportCaptureFailure(stderr, v.Envelope)
 		writePeerNotes(stderr, v.Envelope)
 	}
 	if noneFinished(result) {
@@ -1582,7 +1582,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		fmt.Fprintln(stdout, result.BeadID)
 	}
 	for _, v := range result.Voices {
-		uncaptured := uncapturedAnswer(v.Envelope)
+		uncaptured := resultread.CaptureFailed(v.Envelope)
 		if v.Envelope != nil && v.Envelope.Response != nil && (v.Envelope.Status == envelope.StatusSuccess || uncaptured) {
 			data, rerr := blob.ReadResponse(opts.BlobRoot, v.Envelope.Response.SHA256, v.Envelope.Response.BlobPath)
 			if rerr == nil {
@@ -1644,7 +1644,7 @@ func runHireFinish(args []string, stdout, stderr *os.File) int {
 		return code
 	}
 	args = []string{id}
-	row, err := loadCLIEngagement(registryRootFromEnv(getenv), args[0])
+	row, err := loadCLIEngagementToChange(registryRootFromEnv(getenv), args[0])
 	if err != nil {
 		reportIDCLIError(stdout, stderr, "hire finish", "engagement unavailable", args[0], err, false)
 		return exitTransactionError
@@ -1726,7 +1726,7 @@ func runPromote(args []string, stdout, stderr *os.File) int {
 		return code
 	}
 	positional[0] = id
-	if _, err := loadCLIEngagement(registryRootFromEnv(getenv), positional[0]); err != nil {
+	if _, err := loadCLIEngagementToChange(registryRootFromEnv(getenv), positional[0]); err != nil {
 		reportIDCLIError(stdout, stderr, "promote", "engagement unavailable", positional[0], err, false)
 		return exitTransactionError
 	}
@@ -1807,7 +1807,7 @@ func runNudge(args []string, stdout, stderr *os.File) int {
 	} else {
 		id = resolved
 	}
-	row, err := loadCLIEngagement(registryRootFromEnv(getenv), id)
+	row, err := loadCLIEngagementToChange(registryRootFromEnv(getenv), id)
 	if err != nil {
 		reportIDCLIError(stdout, stderr, "nudge", "engagement unavailable", id, err, jsonOut)
 		return exitTransactionError
@@ -1857,6 +1857,7 @@ func runNudge(args []string, stdout, stderr *os.File) int {
 		return exitTransactionError
 	}
 
+	reportCaptureFailure(stderr, result.Envelope)
 	if jsonOut {
 		return writeCompletedTurn(stdout, stderr, result, false)
 	}

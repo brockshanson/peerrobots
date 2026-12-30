@@ -289,5 +289,57 @@
     "expect_fail": [
       "github.com/peerrobots/peerrobots/cmd/peer.TestALimitLeftOutIsShownWithItsSource"
     ]
+  },
+  {
+    "label": "a policy saved with the roles is ignored in silence",
+    "file": "internal/peer/role/role.go",
+    "find": "dir == \"\" || err != nil {\n\t\treturn \"\"",
+    "replace": "true || dir == \"\" || err != nil {\n\t\treturn \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAPolicySavedWithTheRolesIsReported"
+    ]
+  },
+  {
+    "label": "an ask does not say that the policy is in the wrong folder",
+    "file": "internal/peer/engage/role.go",
+    "find": "\twarnStrayPolicy(budgetEnv(opts), opts.Stderr)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAPolicySavedWithTheRolesIsReported"
+    ]
+  },
+  {
+    "label": "a hire does not say that the policy is in the wrong folder",
+    "file": "internal/peer/engage/role.go",
+    "find": "\twarnStrayPolicy(opts.Getenv, opts.Stderr)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireAndANudgeReportAPolicySavedWithTheRoles"
+    ]
+  },
+  {
+    "label": "a nudge does not say that the policy is in the wrong folder",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\twarnStrayPolicy(opts.Getenv, opts.Stderr)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireAndANudgeReportAPolicySavedWithTheRoles"
+    ]
   }
 ]

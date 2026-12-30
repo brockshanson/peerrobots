@@ -2,14 +2,16 @@ package registry
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
+	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
 // Both lock paths share the pid.token/O_EXCL protocol and token-bound release.
-// Only writers recover stale locks; readers refuse after a bounded wait.
+// Only writers recover stale locks; readers read past them and leave them.
 // A reader supplies operations on its already-open root; reopening Root.Name
 // would let a pathname replacement redirect lock writes outside that anchor.
 type registryLockOps struct {
@@ -27,9 +29,9 @@ var pathLockOps = registryLockOps{os.OpenFile, os.ReadFile, os.Stat, os.Remove, 
 // WithAdmissionReadLock keeps the confined byte reader and canonical decoder
 // under the same per-ID exclusion as Create/Save/Update. Lock operations and
 // reads share this exact directory anchor even if its old pathname is replaced.
-// Readers never take over stale locks: an abandoned row lock blocks admission
-// until an existing registry writer or owner performs canonical recovery. This
-// preserves Go1.24 and avoids reopening a mutable path for rename/link.
+// Readers never take over stale locks. Every writer publishes a whole row with
+// one link or rename, so past a stale lock they read the old row or the new one,
+// and a slow writer that still holds the lock goes on undisturbed.
 // Acquire budget exclusion first; release this lease before evaluation/commit.
 // The callback must not request budget admission or mutate registry rows.
 func WithAdmissionReadLock(ctx context.Context, root *os.Root, id string, read func() error) error {
@@ -41,6 +43,9 @@ func WithAdmissionReadLock(ctx context.Context, root *os.Root, id string, read f
 		return info, err
 	}, root.Remove, nil, nil, false}
 	release, err := acquireLockPath(ctx, id+".lock", lockRetryAttempts, ops)
+	if errors.Is(err, errOldLock) {
+		return readPastOldLock(ctx, read)
+	}
 	if err != nil {
 		return err
 	}
@@ -49,6 +54,19 @@ func WithAdmissionReadLock(ctx context.Context, root *os.Root, id string, read f
 		return err
 	}
 	return read()
+}
+
+// A row replaced while it is being opened fails the reader's own checks, so read it again.
+func readPastOldLock(ctx context.Context, read func() error) error {
+	for attempt := 1; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := read(); err == nil || attempt == lockRetryAttempts {
+			return err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // Tokens are pid.counter plus a newline, not arbitrary registry payloads.

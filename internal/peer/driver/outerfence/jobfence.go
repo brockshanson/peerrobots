@@ -217,7 +217,7 @@ func CheckDarwinJobRules(ctx context.Context, sandboxExec, dir string, sites, pl
 		{"agy reaches its network", bash, []string{bash, "-c", dial(own)}, true},
 		{"a command reaches agy's network", cat, []string{bash, "-c", dial(own)}, false},
 		{"a command reaches the proxy for its sites", cat, []string{bash, "-c", dial(forCommands)}, sites},
-		{"a command starts agy", cat, []string{bash, "-c", cat + " " + open}, false},
+		{"a command starts agy", cat, []string{bash, "-c", `"$0" "$1"`, cat, open}, false},
 	} {
 		p.Program = c.program
 		wrapped := DarwinJobWrapperArgv(profile, p)

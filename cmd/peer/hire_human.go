@@ -13,6 +13,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/gate"
 	"github.com/peerrobots/peerrobots/internal/peer/reaper"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/resultread"
 )
 
 func shortOID(oid string) string {
@@ -40,8 +41,10 @@ func beadRow(id, note string) []labelled {
 	return []labelled{{label: "bead", text: strings.TrimSpace(id + "  " + note), command: true}}
 }
 
-func uncapturedAnswer(env *envelope.Envelope) bool {
-	return env != nil && env.Status == envelope.StatusError && env.Error != nil && env.Error.Code == "worktree_capture_failed"
+func reportCaptureFailure(stderr io.Writer, env *envelope.Envelope) {
+	if resultread.CaptureFailed(env) {
+		fmt.Fprintln(stderr, resultread.CaptureFailureNotice)
+	}
 }
 
 // A pipe keeps the "peer: hire voice" lines, which callers parse.
@@ -59,7 +62,8 @@ func writeHireHuman(stdout, stderr *os.File, result *engage.HireResult, blobRoot
 			continue
 		}
 		writeTurnHeader(stderr, v.Envelope, v.Envelope.Turn, v.EngagementID, false)
-		if v.Envelope.Response != nil && (v.Envelope.Status == envelope.StatusSuccess || uncapturedAnswer(v.Envelope)) {
+		reportCaptureFailure(stderr, v.Envelope)
+		if v.Envelope.Response != nil && (v.Envelope.Status == envelope.StatusSuccess || resultread.CaptureFailed(v.Envelope)) {
 			writeRule(stderr)
 			if data, err := blob.ReadResponse(blobRoot, v.Envelope.Response.SHA256, v.Envelope.Response.BlobPath); err != nil {
 				reportCLIError(stderr, "hire", "saved answer unreadable", err)

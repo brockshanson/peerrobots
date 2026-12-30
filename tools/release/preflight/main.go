@@ -114,8 +114,21 @@ func repoRoot() string {
 	return root
 }
 
-// checkCIRehearsal stays nil in a source export, which omits cirehearsal.go.
-var checkCIRehearsal func(allow bool, root string) int
+// These stay unset in a source export, which omits the files that set them.
+var (
+	checkCIRehearsal   func(allow bool, root string) int
+	checkReleaseChecks func(allowed []string, root string) int
+	releaseCheckNames  []string
+)
+
+func contains(list []string, want string) bool {
+	for _, v := range list {
+		if v == want {
+			return true
+		}
+	}
+	return false
+}
 
 func run(args []string, probeInstalled func() string, root string) int {
 	return runWith(args, probeInstalled, root, runDemosVerify)
@@ -137,6 +150,16 @@ func runWith(args []string, probeInstalled func() string, root string, checkDemo
 	if checkCIRehearsal != nil {
 		fs.BoolVar(&allowNoCIRehearsal, "allow-no-ci-rehearsal", false, "the ONLY override for a missing or red CI rehearsal of HEAD (loud; recorded)")
 	}
+	var allowMissing []string
+	if checkReleaseChecks != nil {
+		fs.Func("allow-missing-check", "the ONLY override for one missing or failed pre-tag check of HEAD; repeat it per check (loud; recorded)", func(name string) error {
+			if !contains(releaseCheckNames, name) {
+				return fmt.Errorf("unknown check, want one of %v", releaseCheckNames)
+			}
+			allowMissing = append(allowMissing, name)
+			return nil
+		})
+	}
 	fs.BoolVar(&live, "live", false, "with --check-demos, a demos-verify failure REFUSES instead of only warning — use post-tag, against the candidate, never pre-tag")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -151,6 +174,12 @@ func runWith(args []string, probeInstalled func() string, root string, checkDemo
 	}
 	if checkCIRehearsal != nil {
 		if crc := checkCIRehearsal(allowNoCIRehearsal, root); crc != 0 {
+			rc = crc
+		}
+	}
+
+	if checkReleaseChecks != nil {
+		if crc := checkReleaseChecks(allowMissing, root); crc != 0 {
 			rc = crc
 		}
 	}

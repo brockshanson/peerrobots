@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/peerrobots/peerrobots/internal/peer/driver"
 )
 
 const (
@@ -49,6 +51,41 @@ func TestFailureDetail_DistinguishesFaultsThatShareStderr(t *testing.T) {
 	badModel := failureDetail(err, parseJSONLEvents([]byte(badModelStdout)), bytes.NewBufferString(sharedStderr))
 	if quota == badModel {
 		t.Fatalf("two unrelated faults produced identical caller-facing detail: %s", quota)
+	}
+}
+
+func TestAModelThatCodexRefusesComesWithAWayOut(t *testing.T) {
+	refused := "The 'no-such-model-9x' model is not supported when using Codex with a ChatGPT account."
+	const choose, startAgain = "Choose another model with `--model` or PEER_MODEL_CODEX. `codex debug models`", "so start a new job. peer's default model is " + DefaultModel
+	id := "t2"
+	for name, c := range map[string]struct {
+		stdout, stderr string
+		exit           error
+		want           bool
+	}{
+		"refused":           {badModelStdout, "", errors.New("exit status 1"), true},
+		"refused, exit 0":   {badModelStdout, "", nil, true},
+		"quota":             {quotaStdout, "", errors.New("exit status 1"), false},
+		"only on stderr":    {quotaStdout, refused, errors.New("exit status 1"), false},
+		"stderr, no reason": {"", refused, errors.New("exit status 1"), false},
+	} {
+		d := New(Config{Runner: &fakeRunner{stdout: []byte(c.stdout), stderr: []byte(c.stderr), err: c.exit}, BlobRoot: t.TempDir()})
+		e := &driver.Engagement{EngagementID: "refused-model", Turn: 1, ModelRequested: "no-such-model-9x"}
+		first, err := d.Invoke(t.Context(), e, "hi")
+		if err != nil || first.Error == nil {
+			t.Fatalf("%s: %v %+v", name, err, first)
+		}
+		e.Turn, e.Continuation = 2, &driver.EngagementContinuation{Kind: "thread", ID: &id}
+		next, err := d.Resume(t.Context(), e, "hi")
+		if err != nil || next.Error == nil {
+			t.Fatalf("%s: %v %+v", name, err, next)
+		}
+		if strings.Contains(first.Error.Message, choose) != c.want || strings.Contains(first.Error.Message, startAgain) {
+			t.Errorf("%s, new job: %s", name, first.Error.Message)
+		}
+		if strings.Contains(next.Error.Message, startAgain) != c.want || strings.Contains(next.Error.Message, choose) {
+			t.Errorf("%s, follow-up: %s", name, next.Error.Message)
+		}
 	}
 }
 

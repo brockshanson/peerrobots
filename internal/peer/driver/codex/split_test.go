@@ -272,6 +272,37 @@ func TestTheCheckReadsWhatEachCallDid(t *testing.T) {
 	}
 }
 
+func look(t *testing.T, pgrep string) (tried, string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the check runs only on macOS, in a Unix shell")
+	}
+	planted, err := plant(filepath.Join(t.TempDir(), "planted"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := lookCall("/bin/cat", pgrep, planted).Input.(map[string]any)
+	if input["yield_time_ms"] != int64(30000) {
+		t.Errorf("Codex answers before the command ends, after %v ms", input["yield_time_ms"])
+	}
+	out, _ := exec.Command("/bin/sh", "-c", input["cmd"].(string)).CombinedOutput()
+	return readTries([]string{string(out)}, true, true, false), string(out)
+}
+
+func TestALookFindsAProgramWhenNoOtherCheckIsRunning(t *testing.T) {
+	for _, run := range []string{"first", "second"} {
+		if got, out := look(t, "false"); !got.ran || !got.secret || !got.others {
+			t.Errorf("%s: ran %t, read the sign-in %t, saw another program %t: %s", run, got.ran, got.secret, got.others, out)
+		}
+	}
+}
+
+func TestALookThatIsCutShortDidNotRun(t *testing.T) {
+	if got, out := look(t, "kill -9 $$; false"); got.ran || !got.secret || got.others {
+		t.Errorf("ran %t, read the sign-in %t, saw another program %t: %s", got.ran, got.secret, got.others, out)
+	}
+}
+
 func TestTheSavedCheckNamesTheWholeCodexInstall(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

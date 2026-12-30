@@ -559,5 +559,21 @@
     "expect_fail": [
       "github.com/peerrobots/peerrobots/tools/winmanifest.TestPeerSetupCarriesTheManifest"
     ]
+  },
+  {
+    "label": "an agent must not start from a thread that already runs another agent's bwrap, or that one is killed.",
+    "file": "internal/peer/driver/procwall/procwall_linux.go",
+    "find": "unix.Gettid() == unix.Getpid() || threadHasChildren()",
+    "replace": "unix.Gettid() == unix.Getpid()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/procwall/procwall_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/procwall.TestStartingAnAgentKeepsEarlierSandboxesAlive"
+    ],
+    "goos": [
+      "linux"
+    ]
   }
 ]

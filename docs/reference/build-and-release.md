@@ -6,7 +6,7 @@ tag, the commit, whether the tree was clean, the platform, and the Go version;
 `peer version --components` lists the contract versions this binary speaks.
 
 ```
-peer v1.0.0 (<release commit>, clean) <os>/<arch> go<version>
+peer v1.0.1 (<release commit>, clean) <os>/<arch> go<version>
 ```
 
 ## Dev builds and release builds
@@ -86,7 +86,7 @@ writes a release attestation that readers check with `gh release verify` and
 so create the release as a draft, upload, check, and only then publish:
 
 ```sh
-tag=v1.0.0
+tag=v1.0.1
 repo=brockshanson/peerrobots
 notes=~/peer-$tag-notes.md        # release notes you write, kept outside dist/
 uploaded=$(mktemp)

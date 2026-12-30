@@ -33,24 +33,7 @@ func RecordWorkerStopped(dir, engagementID string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	path := workerStoppedPath(dir, engagementID)
-	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsutil.WriteFile(workerStoppedPath(dir, engagementID), data, 0o644)
 }
 
 // LoadWorkerStopped returns the recorded stop fact, or nil when none exists.

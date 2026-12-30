@@ -18,13 +18,36 @@ npx jest --ci                 # roots at tests/; config in jest.config.js
 ```
 
 `GOOS=darwin|linux|windows go build ./...` checks the cross-builds. Windows is
-compile-only, and native Windows isn't supported in v1.0.0.
+compile-only, and native Windows isn't supported in v1.0.1.
 
 These gates need no `codex`, `agy`, `claude`, or `copilot` on `PATH` and no provider keys.
 Every test that would start a real seat or spend quota is gated on an explicit
 `PEER_TEST_*` opt-in (below) and skips without it, so the seat drivers are
 exercised against fakes. A green run therefore says nothing about live fence
 behaviour; that is measured separately.
+
+### Guards against bugs that came back
+
+`make guard` runs the cheap checks alone: `go vet` for macOS, Linux and Windows, and
+the tests that read the repository instead of running it. `go test ./...` runs those
+tests too, so nothing has to remember them.
+
+- `tools/guard` refuses code shapes that have broken peer before, such as a command
+  with no time limit or a whole-second timestamp. `go run ./tools/guard -explain`
+  lists the rules. Old findings are counted in `tools/guard/baseline.json`. The counts
+  only go down: after a fix, run `go run ./tools/guard -write`.
+
+`TestPromisesHoldForGeneratedJobs` in `cmd/peer` runs peer with stand-in seats that
+answer, fail, stop or get killed at random, and holds every reply to its schema. A
+failure prints its steps. `PEER_PROMISE_SEEDS=100+50` picks other jobs.
+- `tools/snapshot` builds the public copy and scans it for private names.
+- `TestSeatMatrix` in `cmd/peer` (Linux) takes every seat through an ask, a follow-up,
+  a hire and a landing, with loose and strict limits. Its stand-ins refuse an option
+  that the vendor's recorded help does not list, and lose a session when peer loses
+  its files. A new seat or kind of job belongs in that table. It skips without
+  bubblewrap or as root, unless `PEER_SEAT_MATRIX=required` is set, as CI does.
+- `tools/floor/rough.sh go test ./...` runs tests on a computer unlike yours: an empty
+  home with no Git identity, a temporary folder behind a link, another time zone.
 
 ## The floor gate (maintainers)
 
@@ -33,7 +56,7 @@ landing work. It runs the same build, vet, cross-build, Go and Jest steps and
 adds:
 
 - pass/skip counts checked against a committed baseline (`--expect-min`);
-- mutation proofs for changed code (`--require-mutation-proof`, needs git);
+- mutation proofs for changed tests (`--require-mutation-proof`, needs git);
 - mutation-anchor checks (`tools/floor/check_mutation_anchors.py`);
 - the agy pin-drift check: the installed `agy` against `agyVersionMeasured`
   in `internal/peer/driver/gemini/ceiling.go`.
@@ -61,6 +84,12 @@ tools/floor/live-seats.sh <path to peer> [--asks-only] [seat ...]
 
 It has to end with `LIVE ok` on the exact release commit, on macOS and on Linux.
 
+The mutation proof compiles the Go mutants into one shared build and rebuilds only
+those that build cannot settle
+([ADR 0028](docs/adr/0028-mutants-share-one-build.md)). `FLOOR_MUTATION_REBUILD=1`
+rebuilds every mutant instead. The verdicts are the same; it takes far longer. Each
+floor run ends with a `floor: seconds` line that says where its time went.
+
 floor needs a pinned `agy` for its pin-drift item; without one that item
 reads "unmeasured". `floor.sh --help` documents every
 flag.
@@ -71,6 +100,21 @@ the entire cache with `go clean -cache` before a run when it exceeds
 `FLOOR_GOCACHE_MAX_GB` (plain decimal 0..1024, 10 GiB by default). It refuses
 the caller's default Go cache unless `FLOOR_GOCACHE_ALLOW_SHARED=1` makes that
 destructive choice explicit.
+
+## Recorded breaks
+
+Each entry in `tools/floor/mutations/` is a deliberate break and the tests that
+must catch it. Prove the ones your change touches:
+
+```bash
+tools/floor/breaks.py --since main          # add --list to see them first
+```
+
+It picks a break when you changed the lines it sits on, the entry itself, or a
+test it expects to fail. `--all` proves every one (about 3,000; 23 minutes for
+2,540 of them on 4 CPUs). A test weakened through a helper in another file shows
+up only there, which is why the maintainer runs `--all` every night. It runs on
+macOS and Linux; Windows breaks are proved by hand (docs/release/release-runbook.md).
 
 ## Lane certification
 
@@ -91,8 +135,8 @@ TMPDIR="$PWD/.peer-tmp/tmp" tools/floor/lane-certify.sh \
   HEAD <base-ref> --mutants-only --out mutation-receipt.json
 ```
 
-`--mutants-only` runs only the changed-entry mutant compile check and
-red/green proof. It is evidence about mutation coverage, not certification;
+`--mutants-only` runs only the mutant compile check and the red/green proof of
+the recorded breaks the change touches. It is evidence about mutation coverage, not certification;
 the coordinator still runs the full command after capture.
 
 ## Fenced hire certification

@@ -18,7 +18,7 @@ import (
 
 func TestModelProvenanceNamesTheSeatsOwnRecord(t *testing.T) {
 	t.Setenv("COLUMNS", "")
-	obs := "gpt-5.6-terra"
+	obs := "gpt-6.1-terra"
 	for source, want := range modelSources {
 		s := source
 		var b bytes.Buffer

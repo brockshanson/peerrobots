@@ -3,10 +3,13 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 )
 
@@ -21,6 +24,9 @@ func runAck(args []string, stdout, stderr *os.File) int {
 		return exitOK
 	}
 	switch {
+	case parsed.turn != nil && (parsed.all || len(parsed.positional) != 1 || parsed.undo):
+		fmt.Fprintln(stderr, "peer ack: --turn takes one id and cannot undo")
+		return exitUsage
 	case parsed.all && len(parsed.positional) > 0:
 		fmt.Fprintln(stderr, "peer ack: --all takes no <id>")
 		return exitUsage
@@ -42,7 +48,7 @@ func runAck(args []string, stdout, stderr *os.File) int {
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	var changed, already, skipped, failed int
+	var changed, already, skipped, newer, failed int
 	for _, id := range ids {
 		resolved, _, ok := resolveCLIDelegationID(stdout, stderr, "ack", root, id, false)
 		if !ok {
@@ -50,12 +56,30 @@ func runAck(args []string, stdout, stderr *os.File) int {
 			continue
 		}
 		id = resolved
-		if _, err := loadCLIEngagement(root, id); err != nil {
+		row, err := loadCLIEngagement(root, id)
+		if err != nil {
 			reportIDCLIError(stdout, stderr, "ack", "engagement unavailable", id, err, false)
 			failed++
 			continue
 		}
-		outcome, err := ackOne(root, id, now, parsed.undo, parsed.all)
+		var turn int
+		if err := row.RefuseChange(); err != nil {
+			if parsed.all {
+				newer++
+				continue
+			}
+			reportIDCLIError(stdout, stderr, "ack", "could not acknowledge engagement", id, err, false)
+			failed++
+			continue
+		}
+		if parsed.turn != nil {
+			turn = *parsed.turn
+		} else if turn, err = latestTurn(row); err != nil {
+			reportCLIError(stderr, "ack", "could not acknowledge engagement", err)
+			failed++
+			continue
+		}
+		outcome, err := ackOne(root, id, now, turn, parsed.undo, parsed.all)
 		if err != nil {
 			reportCLIError(stderr, "ack", "could not acknowledge engagement", err)
 			failed++
@@ -64,9 +88,12 @@ func runAck(args []string, stdout, stderr *os.File) int {
 		switch outcome {
 		case ackChanged:
 			changed++
-			if parsed.undo {
+			switch {
+			case parsed.undo:
 				fmt.Fprintf(stdout, "%s back on the list\n", id)
-			} else {
+			case turn > 0:
+				fmt.Fprintf(stdout, "%s turn %d marked as seen\n", id, turn)
+			default:
 				fmt.Fprintf(stdout, "%s marked as seen\n", id)
 			}
 		case ackNoop:
@@ -81,6 +108,9 @@ func runAck(args []string, stdout, stderr *os.File) int {
 	}
 	if skipped > 0 {
 		fmt.Fprintf(stderr, "peer ack: %d still running, skipped\n", skipped)
+	}
+	if newer > 0 {
+		fmt.Fprintf(stderr, "peer ack: %d saved by a newer peer, skipped\n", newer)
 	}
 	if changed == 0 && failed == 0 {
 		fmt.Fprintln(stderr, "peer ack: nothing changed")
@@ -99,9 +129,36 @@ const (
 	ackSkipped
 )
 
-func ackOne(root, id, now string, undo, bulk bool) (ackOutcome, error) {
+func latestTurn(row *registry.Row) (int, error) {
+	turns, err := envelope.Turns(envelopeRootFromEnv(os.Getenv), row.EngagementID)
+	if err != nil {
+		return 0, fmt.Errorf("saved turns unreadable: %w", err)
+	}
+	latest := slices.Max(append(turns, row.Turns))
+	if latest == 0 {
+		return latest, nil
+	}
+	if env, err := envelope.ReadTurn(envelopeRootFromEnv(os.Getenv), row.EngagementID, latest); err == nil && followUpDied(row.State, env) {
+		latest++
+	}
+	return latest, nil
+}
+
+// A failed job whose newest saved turn succeeded lost a later turn that left no record.
+func followUpDied(state registry.State, env *envelope.Envelope) bool {
+	return state == registry.StateError && env != nil && env.Status == envelope.StatusSuccess
+}
+
+func ackOne(root, id, now string, reviewed int, undo, bulk bool) (ackOutcome, error) {
 	outcome := ackChanged
 	_, err := registry.Update(root, id, func(r *registry.Row) error {
+		latest, err := latestTurn(r)
+		if err != nil {
+			return err
+		}
+		if latest != reviewed {
+			return fmt.Errorf("job changed: reviewed turn %d, now turn %d. See it with peer status %s", reviewed, latest, id)
+		}
 		acked := r.HarvestedAt != nil && *r.HarvestedAt != ""
 		if undo {
 			if !acked {
@@ -158,6 +215,7 @@ func ackListRegistry(root string) ([]string, error) {
 }
 
 type ackArgs struct {
+	turn       *int
 	help       bool
 	all        bool
 	undo       bool
@@ -165,22 +223,39 @@ type ackArgs struct {
 }
 
 const ackUsage = `usage: peer ack <id>... [--undo]
+       peer ack <id> --turn <n>
        peer ack --all [--undo]
 
 Mark finished work as seen. It leaves peer status, peer watch and the session
 start line. peer status --all still lists it.
 
   <id>...     one or more engagements. A running one is refused
+  --turn <n>  mark only the turn you reviewed. A newer turn stays unseen
   --all       every finished engagement; running ones are skipped
   --undo      put it back on the list; --unack does the same
   -h, --help  show this message
 
-Repeating it is harmless and keeps the first time.
+Use the turn that peer result showed you. Without --turn, ack marks the newest
+turn and prints its number. Repeating an acknowledgement keeps its first time.
 `
 
 func ackFlags(args []string) (ackArgs, error) {
 	var out ackArgs
-	for _, arg := range args {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		key, value, eq := strings.Cut(arg, "=")
+		if key == "--turn" {
+			if !eq && i+1 < len(args) {
+				i++
+				value = args[i]
+			}
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 || out.turn != nil {
+				return ackArgs{}, fmt.Errorf("--turn needs one non-negative turn number")
+			}
+			out.turn = &n
+			continue
+		}
 		switch arg {
 		case "--all":
 			out.all = true

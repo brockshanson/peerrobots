@@ -29,6 +29,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/procwall"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/signin"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/standins"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
@@ -94,6 +95,7 @@ type Driver struct {
 	lastSeatIdentity  driver.SeatIdentity
 	lastSeatVersion   string
 	untested          string
+	openTurn          bool
 	lastSeatPath      string
 	lastFenceSeatSHA  string
 	homes             map[string]*scopedHome
@@ -140,7 +142,7 @@ func New(cfg Config) *Driver {
 		cfg.SessionRoot = stateroot.Path("copilot-sessions")
 	}
 	d := &Driver{cfg: cfg, homes: map[string]*scopedHome{}, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startJob: startJob}
-	if _, real := cfg.Runner.(ExecRunner); real {
+	if _, real := cfg.Runner.(ExecRunner); real && !standins.Only {
 		d.checkSandbox = checkSandbox
 	}
 	return d
@@ -362,7 +364,7 @@ func (d *Driver) PreflightSignIn(ctx context.Context, e *driver.Engagement) (ref
 		return &driver.SignInError{Seat: d.Seat(), Code: driver.SignInNotSignedIn, Message: "copilot is not signed in; run `copilot login` before retrying"}
 	}
 	if err != nil || (!strings.Contains(lower, "signed in") && !strings.Contains(lower, "logged in")) {
-		return unfinished(err, "copilot sign-in status was unavailable or unrecognised; refusing to start a provider leg")
+		return unfinished(err, driver.StatusUnreadable("copilot sign-in status", err))
 	}
 	return nil
 }
@@ -758,6 +760,9 @@ func (d *Driver) Resume(ctx context.Context, e *driver.Engagement, msg string) (
 	return d.invoke(ctx, e, msg, "--resume="+id, continuation)
 }
 
+const noSandbox = "peer did not find bubblewrap, so this Copilot ask runs with no sandbox and peer is not closing known credential files to it. " +
+	"Install bubblewrap to turn the sandbox on."
+
 func (d *Driver) UntestedVersionWarning() string { return d.untested }
 
 // LimitAdvice implements driver.LimitAdvisor.
@@ -776,7 +781,11 @@ func (d *Driver) invoke(ctx context.Context, e *driver.Engagement, brief, sessio
 	if d.untested != "" {
 		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", d.untested)
 	}
+	d.openTurn = false
 	env, err := d.runTurn(ctx, e, brief, sessionArg, fallback)
+	if env != nil && d.openTurn {
+		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeNoSandbox, Message: noSandbox})
+	}
 	if env != nil && d.untested != "" {
 		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeSeatVersionUntested, Message: d.untested})
 	}
@@ -952,6 +961,9 @@ func (d *Driver) runTurn(ctx context.Context, e *driver.Engagement, brief, sessi
 		failed := d.failure(e, started, time.Now().UTC(), "seat_unavailable", "copilot: "+outerfence.ErrBwrapBack.Error(), fallback)
 		failed.Error.ProviderNotStarted = true
 		return failed, nil
+	} else if d.cfg.Platform == "linux" && d.wantsSandbox() {
+		d.openTurn = true
+		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", noSandbox)
 	}
 	stdout, runErr := d.cfg.Runner.Run(ctx, name, args, dir, env, &stderr, tap, d.cfg.ProviderPidCallback)
 	ended := time.Now().UTC()
@@ -1616,16 +1628,25 @@ func (d *Driver) resolveBinary() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return nativeCopilot(d.cfg.Platform, resolved, runtime.GOARCH)
+		return d.realCopilot(binary, resolved)
 	}
 	path, err := exec.LookPath(binary)
 	if err != nil {
 		return "", fmt.Errorf("copilot: resolve binary: %w", err)
 	}
+	found := path
 	if path, err = filepath.EvalSymlinks(path); err != nil {
 		return "", err
 	}
-	return nativeCopilot(d.cfg.Platform, path, runtime.GOARCH)
+	return d.realCopilot(found, path)
+}
+
+func (d *Driver) realCopilot(command, resolved string) (string, error) {
+	real := driver.RealProgram(command, resolved)
+	if real == "" {
+		return "", &driver.SeatBinaryError{Seat: "copilot", Path: command, Reason: driver.SeatBinaryShim}
+	}
+	return nativeCopilot(d.cfg.Platform, real, runtime.GOARCH)
 }
 
 func linkScriptInterpreter(platform, binary, storedNode, binDir string) (string, error) {
@@ -1646,8 +1667,12 @@ func linkScriptInterpreter(platform, binary, storedNode, binDir string) (string,
 			return "", fmt.Errorf("copilot: %s is a node script but node is not on PATH: %w", binary, err)
 		}
 	}
+	found := node
 	if node, err = filepath.EvalSymlinks(node); err != nil {
 		return "", fmt.Errorf("copilot: resolve node: %w", err)
+	}
+	if node = driver.RealProgram(found, node); node == "" {
+		return "", &driver.SeatBinaryError{Seat: "copilot node", Path: found, Reason: driver.SeatBinaryShim}
 	}
 	if err := linkOrCopy(platform, node, filepath.Join(binDir, "node")); err != nil {
 		return "", fmt.Errorf("copilot: link node into private PATH: %w", err)

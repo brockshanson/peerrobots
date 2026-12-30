@@ -77,6 +77,54 @@ func TestAPassedProgramIsKeptForTheNextFailure(t *testing.T) {
 	}
 }
 
+func TestPeerSaysOnceThatCodexIsSavedElsewhere(t *testing.T) {
+	home, data := t.TempDir(), t.TempDir()
+	env := map[string]string{"HOME": home}
+	getenv := func(name string) string { return env[name] }
+	t.Cleanup(func() {
+		for _, root := range []string{home, data} {
+			if err := agyfreeze.TeardownTree(agyfreeze.TreePin{Root: root}); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(install string) string {
+		t.Helper()
+		store, err := seatstore.Open(getenv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stderr bytes.Buffer
+		var k KeptCopy
+		p := CheckedProgram{Install: install, Version: "1.0.0", Program: self, Results: filepath.Join(filepath.Dir(store.Root), "checks"), Getenv: getenv, Stderr: &stderr}
+		if err := k.Checked("codex", p, func() error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		k.FinishKeeping()
+		return stderr.String()
+	}
+	if got := run("one"); got != "" {
+		t.Fatalf("in the usual place: %s", got)
+	}
+	usual, err := seatstore.Open(getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env["XDG_DATA_HOME"] = data
+	want := fmt.Sprintf("peer: Codex's saved copy is now in %s, because XDG_DATA_HOME is set. `peer seat gc` deletes older ones in %s once they aren't needed\n",
+		filepath.Join(data, "peerrobots", "seats", "codex"), filepath.Join(usual.Root, "codex"))
+	if got := run("one"); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if got := run("two"); got != "" {
+		t.Errorf("said again: %s", got)
+	}
+}
+
 func TestAStoppedCheckHasOneCode(t *testing.T) {
 	for verdict, retry := range map[selfcheck.Verdict]bool{selfcheck.Fail: false, selfcheck.CantFinish: true} {
 		env := MarkCheckFailed(&envelope.Envelope{Error: &envelope.Error{Code: "other"}}, errors.Join(&selfcheck.Problem{Verdict: verdict}))

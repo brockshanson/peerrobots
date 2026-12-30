@@ -10,12 +10,13 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/copilot"
 )
 
-// TestMain keeps the agy tests off this host's codex and CI record.
+// TestMain keeps the agy tests off this host's codex, CI and check records.
 func TestMain(m *testing.M) {
 	probeCodex = probe("codex-cli " + codex.CodexVersionMeasured())
 	copilotVersion, _, _ := copilot.Measurement()
 	probeCopilot = probe("GitHub Copilot CLI " + copilotVersion + ".")
 	checkCIRehearsal = func(bool, string) int { return 0 }
+	checkReleaseChecks = func([]string, string) int { return 0 }
 	os.Exit(m.Run())
 }
 

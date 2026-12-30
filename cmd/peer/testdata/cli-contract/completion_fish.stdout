@@ -25,6 +25,7 @@ complete -c peer -n __fish_use_subcommand -a 'wait' -d 'block until one finishes
 complete -c peer -n __fish_use_subcommand -a 'watch' -d 'stream state changes'
 complete -c peer -n '__fish_seen_subcommand_from ack' -a '--all'
 complete -c peer -n '__fish_seen_subcommand_from ack' -a '--help'
+complete -c peer -n '__fish_seen_subcommand_from ack' -a '--turn'
 complete -c peer -n '__fish_seen_subcommand_from ack' -a '--unack'
 complete -c peer -n '__fish_seen_subcommand_from ack' -a '--undo'
 complete -c peer -n '__fish_seen_subcommand_from ask' -a '--answer-format'

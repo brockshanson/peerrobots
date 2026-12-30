@@ -17,10 +17,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/buildinfo"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/setup"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
 // Exit codes mirror cmd/peer's, so a script driving both reads one
@@ -440,6 +445,36 @@ func resolveReceiptPath(explicit string, stderr *os.File) (string, bool) {
 	return p, true
 }
 
+func lockReceipts(paths ...string) (func(), error) {
+	var names []string
+	for _, path := range paths {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return nil, err
+		}
+		if err := stateroot.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+			return nil, err
+		}
+		names = append(names, abs+".lock")
+	}
+	slices.Sort(names)
+	var locks []func()
+	release := func() {
+		for _, unlock := range locks {
+			unlock()
+		}
+	}
+	for _, name := range slices.Compact(names) {
+		unlock, err := lockfile.Acquire(name, 2*time.Minute)
+		if err != nil {
+			release()
+			return nil, err
+		}
+		locks = append(locks, unlock)
+	}
+	return release, nil
+}
+
 func runApply(args []string, stdout, stderr *os.File) int {
 	f, ok := parseLifecycleFlags("apply", args, stderr)
 	if !ok {
@@ -465,6 +500,11 @@ func runApply(args []string, stdout, stderr *os.File) int {
 		return exitTransactionError
 	}
 
+	unlock, err := lockReceipts(receiptPath)
+	if err != nil {
+		fmt.Fprintln(stderr, "peer-setup: apply: lock receipt:", err)
+		return exitTransactionError
+	}
 	var prior *setup.Receipt
 	if p, err := setup.ReadReceipt(receiptPath); err == nil {
 		prior = &p
@@ -482,6 +522,7 @@ func runApply(args []string, stdout, stderr *os.File) int {
 			fmt.Fprintln(stderr, "peer-setup: apply: writing receipt:", werr)
 		}
 	}
+	unlock()
 
 	if applyErr != nil {
 		if f.asJSON {
@@ -530,10 +571,16 @@ func runVerify(args []string, stdout, stderr *os.File) int {
 		fmt.Fprintln(stderr, "peer-setup: verify:", err)
 		return exitTransactionError
 	}
+	unlock, lockErr := lockReceipts(receiptPath)
 	if prior, err := setup.ReadReceipt(receiptPath); err == nil && prior.Verb == "apply" {
 		receiptPath = keptReceiptLabel(receiptPath)
+	} else if lockErr != nil {
+		fmt.Fprintln(stderr, "peer-setup: verify: writing receipt:", lockErr)
 	} else if werr := setup.WriteReceipt(receiptPath, r); werr != nil {
 		fmt.Fprintln(stderr, "peer-setup: verify: writing receipt:", werr)
+	}
+	if lockErr == nil {
+		unlock()
 	}
 
 	if f.asJSON {

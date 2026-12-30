@@ -463,6 +463,14 @@ func LoadHidden(dir string) (Hidden, string, error) {
 	return hidden, filepath.Join(dir, policyFile), err
 }
 
+func StrayPolicy(dir string) string {
+	stray := filepath.Join(dir, "roles", policyFile)
+	if _, err := os.Lstat(stray); dir == "" || err != nil {
+		return ""
+	}
+	return fmt.Sprintf("warning: %s is ignored; peer reads the policy only from %s", stray, filepath.Join(dir, policyFile))
+}
+
 func loadPolicy(dir string) (Limits, Hidden, error) {
 	if dir == "" {
 		return nil, Hidden{}, nil

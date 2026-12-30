@@ -35,7 +35,7 @@ func runReceipt(args []string, stdout, stderr *os.File) int {
 	}
 	snap, err := reader.ReadMetadata(resultread.Selection{ID: id})
 	if err != nil {
-		if row, loadErr := registry.Load(registryRootFromEnv(os.Getenv), id); loadErr == nil {
+		if row, loadErr := registry.LoadForReading(registryRootFromEnv(os.Getenv), id); loadErr == nil {
 			if hint := panelVoicesHint(registryRootFromEnv(os.Getenv), row, "receipt"); hint != nil {
 				reportIDCLIError(stdout, stderr, "receipt", "this is a panel", id, hint, jsonOut)
 				return exitUsage

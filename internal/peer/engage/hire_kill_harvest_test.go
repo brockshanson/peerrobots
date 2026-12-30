@@ -1317,3 +1317,29 @@ func TestHarvestBase_ARefThatIsAFlagIsRefused(t *testing.T) {
 		t.Fatalf("a flag was taken for a commit: %+v", got)
 	}
 }
+
+func TestArchiveTimeCompatibility(t *testing.T) {
+	const id = "eng_archive"
+	repo := gitTestRepo(t)
+	opts := HireOptions{RepoRoot: repo, ArchiveRoot: t.TempDir()}
+	branch := worktree.BranchName("codex", id)
+	path, err := worktree.Create(t.Context(), repo, t.TempDir(), id, branch, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, err := worktree.DoIn(t.Context(), repo, path, branch, opts.ArchiveRoot, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := archiveTimestamp(archive)
+	if err != nil || want == "" {
+		t.Fatalf("new timestamp: %q, %v", want, err)
+	}
+	if got, found, err := existingKillArchive(t.Context(), opts, id); err != nil || !found || got != want {
+		t.Fatalf("recovery: %q %v %v, want %q", got, found, err, want)
+	}
+	legacy := worktree.Archive{TarPath: id + "-20261201T020304Z.tar.gz"}
+	if got, err := archiveTimestamp(legacy); err != nil || got != "2026-12-01T02:03:04Z" {
+		t.Fatalf("legacy timestamp: %q %v", got, err)
+	}
+}

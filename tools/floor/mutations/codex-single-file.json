@@ -1,0 +1,54 @@
+[
+  {
+    "label": "only a Codex without its package gets the advice",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "errors.Is(err, fs.ErrNotExist) {\n\t\t\tr.Settled",
+    "replace": "!errors.Is(err, fs.ErrInvalid) {\n\t\t\tr.Settled",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/single_file_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestASingleFileCodexIsToldHowToGetItsHelpers"
+    ]
+  },
+  {
+    "label": "only the missing JavaScript tool gets the advice",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "\tif errors.Is(r.Stopped, errNoScript) {\n",
+    "replace": "\tif true { // MUTATION: advise on any problem\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/single_file_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestASingleFileCodexIsToldHowToGetItsHelpers"
+    ]
+  },
+  {
+    "label": "the advice reaches the message",
+    "file": "internal/peer/selfcheck/problem.go",
+    "find": "\tif p.Fix != \"\" {\n",
+    "replace": "\tif false { // MUTATION: drop the advice\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/single_file_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestASingleFileCodexIsToldHowToGetItsHelpers"
+    ]
+  },
+  {
+    "label": "a finding keeps the advice",
+    "file": "internal/peer/selfcheck/verdict.go",
+    "find": "Problem: r.Stopped.Error(), Fix: r.Fix}",
+    "replace": "Problem: r.Stopped.Error()}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/single_file_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestASingleFileCodexIsToldHowToGetItsHelpers"
+    ]
+  }
+]

@@ -620,7 +620,7 @@ func terminalizeVoice(opts HireOptions, events *pevent.Writer, voiceID, reason s
 		}
 		return fmt.Errorf("engage: terminalize voice %s: registry write: %w", voiceID, uerr)
 	}
-	_ = os.Remove(filepath.Join(opts.RegistryRoot, voiceID+".lease.json"))
+	supervisor.ReleaseLease(opts.RegistryRoot, voiceID)
 	return nil
 }
 
@@ -1053,6 +1053,10 @@ func resolveHireFamilyForKill(registryRoot, id string) (*registry.Row, []*regist
 	missing := make([]killMissingVoice, 0)
 	for _, voiceID := range parent.VoiceEngagementIDs {
 		voice, loadErr := registry.Load(registryRoot, voiceID)
+		var newer *registry.NewerRecordError
+		if errors.As(loadErr, &newer) {
+			return nil, nil, nil, fmt.Errorf("engage: hire family: voice %s: %w", voiceID, loadErr)
+		}
 		if loadErr != nil {
 			missing = append(missing, killMissingVoice{EngagementID: voiceID, Err: loadErr})
 			continue
@@ -1281,7 +1285,8 @@ func existingKillArchive(ctx context.Context, opts HireOptions, voiceID string) 
 			continue
 		}
 		stem := strings.TrimSuffix(name, ".tar.gz")
-		at, parseErr := time.Parse("20060102T150405Z", strings.TrimPrefix(stem, prefix))
+		stamp := strings.TrimPrefix(stem, prefix)
+		at, parseErr := time.Parse("20060102T150405Z", stamp)
 		if parseErr != nil {
 			continue
 		}
@@ -1290,6 +1295,8 @@ func existingKillArchive(ctx context.Context, opts HireOptions, voiceID string) 
 			if _, verifyErr := worktree.VerifyArchiveManifest(ctx, opts.RepoRoot, manifest); verifyErr != nil {
 				continue
 			}
+		} else if !os.IsNotExist(statErr) || stamp != at.UTC().Format("20060102T150405Z") {
+			continue
 		} else if _, bundleErr := os.Stat(filepath.Join(archiveRoot, stem+".bundle")); bundleErr != nil {
 			continue
 		}
@@ -1392,7 +1399,7 @@ func HarvestParentHire(ctx context.Context, opts HireOptions, parentID string) (
 }
 
 func ResolveHireFamily(registryRoot, id string) (*registry.Row, []*registry.Row, error) {
-	row, err := registry.Load(registryRoot, id)
+	row, err := registry.LoadForReading(registryRoot, id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("engage: hire family: load %s: %w", id, err)
 	}
@@ -1400,7 +1407,7 @@ func ResolveHireFamily(registryRoot, id string) (*registry.Row, []*registry.Row,
 		return nil, nil, fmt.Errorf("engage: hire family: engagement %s has verb %q, not hire", id, row.Verb)
 	}
 	if row.ParentEngagementID != nil {
-		parent, err := registry.Load(registryRoot, *row.ParentEngagementID)
+		parent, err := registry.LoadForReading(registryRoot, *row.ParentEngagementID)
 		if err != nil {
 			return nil, nil, fmt.Errorf("engage: hire family: load parent %s: %w", *row.ParentEngagementID, err)
 		}
@@ -1421,7 +1428,7 @@ func loadHireFamilyVoices(registryRoot string, parent *registry.Row) (*registry.
 	}
 	voices := make([]*registry.Row, 0, len(parent.VoiceEngagementIDs))
 	for _, id := range parent.VoiceEngagementIDs {
-		voice, err := registry.Load(registryRoot, id)
+		voice, err := registry.LoadForReading(registryRoot, id)
 		if err != nil {
 			return nil, nil, fmt.Errorf("engage: hire family: load voice %s: %w", id, err)
 		}

@@ -6,7 +6,7 @@ package codex
 // aliases, the --model flag) lives in the one shared resolver,
 // internal/peer/askseat; this driver package does not implement its own
 // ResolveModel.
-const DefaultModel = "gpt-5.6-terra"
+const DefaultModel = "gpt-6.1-terra"
 
 // DefaultEffort is the driver-owned default reasoning effort, used by
 // internal/peer/askseat.ResolveEffort when neither --effort nor

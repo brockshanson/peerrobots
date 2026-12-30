@@ -57,7 +57,7 @@
   {
     "label": "H1I canonical stored decoder required",
     "file": "internal/peer/askbudget/store.go",
-    "find": "registry.DecodeStoredRow(data)",
+    "find": "registry.DecodeStoredRowForReading(data)",
     "replace": "func() (*registry.Row,error) { var row registry.Row; e := json.Unmarshal(data, &row); return &row,e }()",
     "runner": "go",
     "specs": [

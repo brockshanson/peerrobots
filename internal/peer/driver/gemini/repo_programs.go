@@ -13,6 +13,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
 // agy runs the hooks it finds up to the first .git outside its sandbox: ADR 0016, "Repository hooks".
@@ -59,22 +60,14 @@ func writeSearchBoundary(scratch string) error {
 	if err == nil && (info.IsDir() || info.Mode().IsRegular() && isSearchBoundary(scratch)) {
 		return nil
 	}
-	if err == nil {
-		err = os.Remove(path)
-	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = f.WriteString(searchBoundary)
-	return errors.Join(err, f.Close())
+	return fsutil.WriteFile(path, []byte(searchBoundary), 0o600)
 }
 
 func isSearchBoundary(workspace string) bool {
-	blob, err := os.ReadFile(filepath.Join(workspace, ".git"))
+	blob, err := fsutil.ReadFile(filepath.Join(workspace, ".git"))
 	return err == nil && string(blob) == searchBoundary
 }
 

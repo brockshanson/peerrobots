@@ -51,6 +51,9 @@ func (s *Store) Once(ctx context.Context, key Key, run func(context.Context) Rep
 	if err != nil && r.Verdict != Fail {
 		r = Result{Finding: Finding{Problem: err.Error()}}
 	}
+	if r.Finding.Note != "" && s.Note != nil {
+		s.Note(r.Finding.Note)
+	}
 	err = explain(r.Finding)
 	if p, ok := err.(*Problem); ok {
 		p.Seat = key.Seat

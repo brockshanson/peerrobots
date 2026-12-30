@@ -28,7 +28,7 @@
   {
     "label": "a check that stopped early cannot pass",
     "file": "internal/peer/selfcheck/verdict.go",
-    "find": "return Finding{Problem: r.Stopped.Error()}",
+    "find": "return Finding{Problem: r.Stopped.Error(), Fix: r.Fix}",
     "replace": "return Finding{Verdict: Pass}",
     "runner": "go",
     "specs": [
@@ -2409,9 +2409,9 @@
   },
   {
     "label": "an ordinary build of peer checks Codex",
-    "file": "internal/peer/driver/codex/standins_off.go",
-    "find": "const standInsOnly = false",
-    "replace": "const standInsOnly = true",
+    "file": "internal/peer/driver/standins/off.go",
+    "find": "const Only = false",
+    "replace": "const Only = true",
     "runner": "go",
     "specs": [
       "internal/peer/driver/codex/jobcheck_test.go"

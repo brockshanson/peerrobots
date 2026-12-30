@@ -63,15 +63,27 @@ func (s Service) getLimits() limits {
 	}
 	return defaultLimits
 }
-func (s Service) context(ctx context.Context) (context.Context, context.CancelFunc) {
-	d := 5 * time.Second
+
+const admissionLimit = 30 * time.Second
+
+var slowAfter = 3 * time.Second
+
+func (s Service) limit() time.Duration {
 	if s.duration > 0 {
-		d = s.duration
+		return s.duration
 	}
-	return context.WithTimeout(ctx, d)
+	return admissionLimit
+}
+func (s Service) context(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, s.limit())
+}
+func (s Service) tellIfSlow(message string) (stop func() bool) {
+	return time.AfterFunc(slowAfter, func() { s.tell(message) }).Stop
 }
 func (s Service) ignoredNonEvidence(name string) {
-	message := fmt.Sprintf("ask admission: ignored non-evidence JSON file %q (not a canonical engagement row)", name)
+	s.tell(fmt.Sprintf("ask admission: ignored non-evidence JSON file %q (not a canonical engagement row)", name))
+}
+func (s Service) tell(message string) {
 	if s.diagnostic != nil {
 		s.diagnostic(message)
 		return
@@ -130,11 +142,10 @@ func regular(root *os.Root, name string, flags int) (*os.File, error) {
 	}
 	return f, nil
 }
-func acquire(ctx context.Context, r *os.Root) (*os.File, error) {
-	// Exclusive first creation avoids a measured Darwin concurrent O_CREATE
-	// openat ENOENT race. Existing callers open the same inode without create;
-	// a transient absent-path result is retried only within the lock deadline.
-	deadline := time.Now().Add(2 * time.Second)
+func acquire(ctx context.Context, r *os.Root, wait time.Duration) (*os.File, error) {
+	// Exclusive first creation avoids a measured Darwin concurrent O_CREATE openat
+	// ENOENT race. A transient absent-path result is retried within the lock deadline.
+	deadline := time.Now().Add(wait)
 	var f *os.File
 	var err error
 	for {
@@ -403,7 +414,7 @@ func (s Service) loadRows(ctx context.Context, r *os.Root, b *scanBudget) ([]Row
 				if e != nil {
 					return e
 				}
-				row, e = registry.DecodeStoredRow(data)
+				row, e = registry.DecodeStoredRowForReading(data)
 				if e != nil || row.EngagementID != id {
 					return fail("budget_evidence_invalid")
 				}
@@ -413,7 +424,7 @@ func (s Service) loadRows(ctx context.Context, r *os.Root, b *scanBudget) ([]Row
 				return nil, nil, e
 			}
 			if errors.Is(err, registry.ErrLocked) {
-				return nil, nil, fail("budget_locked")
+				return nil, nil, &Error{Code: "budget_locked", Job: id}
 			}
 			if err != nil {
 				return nil, nil, safeError(err)
@@ -539,10 +550,16 @@ func (s Service) admit(ctx context.Context, root string, q Request, plan *PlanRe
 		return Decision{}, safeError(err)
 	}
 	defer r.Close()
-	lock, err := acquire(ctx, r)
+	stop := s.tellIfSlow("peer: waiting for another ask in this project to be counted against the hourly limit")
+	lock, err := acquire(ctx, r, s.limit())
+	stop()
 	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			err = fail("budget_locked")
+		}
 		return Decision{}, err
 	}
+	defer s.tellIfSlow("peer: still counting this ask against the hourly limit; the disk may be slow")()
 	defer lock.Close()
 	defer unlock(lock)
 	b := scanBudget{bounds: s.getLimits(), afterReadChunk: s.afterReadChunk}

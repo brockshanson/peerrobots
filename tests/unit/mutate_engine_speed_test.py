@@ -42,6 +42,13 @@ def load_engine_symbols(*names, assignments=()):
         wanted_assignments.update((
             "_live_runner_lock", "_live_runner_pgroups", "_runner_interrupted", "_runner_signal_kinds",
         ))
+    if "run_go" in wanted:
+        wanted.add("go_test_env")
+    if "run_jest" in wanted:
+        wanted.update(("_run_jest", "jest_name_pattern", "_go_re_escape"))
+        wanted_assignments.add("_GO_RE_META")
+    if wanted & {"run_jest", "baseline_key"}:
+        wanted.add("whole_packages")
     body = []
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name in wanted:
@@ -355,6 +362,66 @@ class MutationEngineSpeedTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][3]["FLOOR_GOCACHE"], str(cache))
         self.assertEqual(calls[0][3]["FLOOR_GOCACHE_ALLOW_SHARED"], "1")
+        self.assertEqual(calls[0][3]["FLOOR_GOCACHE_MAX_GB"], "1024")
+
+    def run_jest_with(self, statuses_by_call, expect_fail):
+        """Drive run_jest over a fake runner; return its result and the calls."""
+        root, _repo, _workdir = self.make_repo({"tracked.txt": "clean\n"})
+        engine = load_engine_symbols("run_jest", "sanitized_runner_env")
+        engine["mutate_jest_cmd"] = "jest"
+        engine["repo_root"] = str(root)
+        calls = []
+
+        def run_runner(cmd, cwd, timeout, env):
+            statuses = statuses_by_call[len(calls)]
+            calls.append(cmd)
+            out = next(a for a in cmd if a.startswith("--outputFile=")).removeprefix("--outputFile=")
+            Path(out).write_text(json.dumps({"testResults": [{"assertionResults": [
+                {"fullName": name, "status": status} for name, status in statuses]}]}))
+            return subprocess.CompletedProcess(cmd, 1 if any(s == "failed" for _, s in statuses) else 0, "", "")
+
+        engine["run_runner"] = run_runner
+        out = str(root / "out.json")
+        rc, failing, *_ = engine["run_jest"](["a.test.js"], out, str(root), str(root), expect_fail=expect_fail)
+        return rc, failing, calls
+
+    def test_jest_runs_only_the_registered_test_by_its_exact_name(self):
+        name = "suite (a) refuses a+b"
+        rc, failing, calls = self.run_jest_with([[(name, "failed"), ("suite other", "pending")]], [name])
+        self.assertEqual((rc, failing), (1, [name]))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][calls[0].index("-t") + 1], r"^(suite \(a\) refuses a\+b)$")
+
+    def test_jest_runs_the_whole_file_when_the_registered_test_did_not_run(self):
+        rc, failing, calls = self.run_jest_with(
+            [[("suite wanted", "pending")], [("suite wanted", "failed")]], ["suite wanted"])
+        self.assertEqual((rc, failing), (1, ["suite wanted"]))
+        self.assertIn("-t", calls[0])
+        self.assertNotIn("-t", calls[1])
+
+    def test_parallel_baselines_never_overlap_on_one_target(self):
+        engine = load_engine_symbols("run_baselines")
+        engine["concurrent"] = __import__("concurrent.futures")
+        busy, overlaps, peak = set(), [], [0]
+        guard = threading.Lock()
+
+        def run_baseline(index, group):
+            targets = set(group["key"][1])
+            with guard:
+                overlaps.extend(targets & busy)
+                busy.update(targets)
+                peak[0] = max(peak[0], len(busy))
+            time.sleep(0.05)
+            with guard:
+                busy.difference_update(targets)
+            return index
+
+        engine["run_baseline"] = run_baseline
+        targets = [("a",), ("a", "b"), ("b",), ("c",), ("c", "a"), ("d",)]
+        groups = [(i, {"key": ("go", t)}) for i, t in enumerate(targets)]
+        self.assertEqual(engine["run_baselines"](groups, {0: "done"}, 6), {0: "done", 1: 1, 2: 2, 3: 3, 4: 4, 5: 5})
+        self.assertEqual(overlaps, [])
+        self.assertGreater(peak[0], 2, "independent baselines should run together")
 
     def test_runner_timeout_kills_the_entire_process_group(self):
         root, _repo, _workdir = self.make_repo({"tracked.txt": "clean\n"})

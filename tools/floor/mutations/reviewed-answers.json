@@ -1,0 +1,148 @@
+[
+  {
+    "label": "a stopped follow-up is hidden behind the earlier turn",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "slices.Max(append(turns, row.Turns))",
+    "replace": "slices.Max(append(turns[:0], row.Turns))",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckCountsAStoppedFollowUp"
+    ]
+  },
+  {
+    "label": "a later turn is acknowledged without review",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "if latest != reviewed {",
+    "replace": "if false && latest != reviewed {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckRequiresTheReviewedTurn",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultAckRechecksAfterDisplay"
+    ]
+  },
+  {
+    "label": "a readable report hides a failed hire",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "if code == exitOK && resultread.CaptureFailed(env) {",
+    "replace": "if false && code == exitOK && resultread.CaptureFailed(env) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultFailedHireLinksSavedReportWithoutPickingAWinner"
+    ]
+  },
+  {
+    "label": "a failed hire's saved answer looks successful in chat",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "IsError: captureFailed}, resultLinks(structured))",
+    "replace": "IsError: false}, resultLinks(structured))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_object_test.go",
+      "cmd/peer/failed_hire_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCaptureFailureKeepsTheVerifiedAnswer",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestFailedHireReportAgainstRealCLI"
+    ]
+  },
+  {
+    "label": "a failed hire's unverified answer reaches chat",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "return hasText && record[\"digest_verified\"] == true && failedCaptureRecord(record)",
+    "replace": "return hasText && failedCaptureRecord(record)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_object_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCaptureFailureDoesNotBypassTheDigest"
+    ]
+  },
+  {
+    "label": "a nudge drops a failed hire's saved answer",
+    "file": "cmd/peer/main.go",
+    "find": "env.Status == envelope.StatusSuccess || (resultread.CaptureFailed(env) && env.Response != nil)",
+    "replace": "env.Status == envelope.StatusSuccess",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/nudge_json_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeFailedCaptureKeepsOnlyTheReport"
+    ]
+  },
+  {
+    "label": "a follow-up that died without a record is newer than the answered turn",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "return state == registry.StateError && env",
+    "replace": "return false && env",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckCountsAFollowUpThatDiedWithoutARecord"
+    ]
+  },
+  {
+    "label": "peer status must offer to mark the follow-up that died, not the answered turn",
+    "file": "cmd/peer/status_human.go",
+    "find": "\t\t\t\tl.turn++\n",
+    "replace": "\t\t\t\t_ = l.turn\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ack_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckCountsAFollowUpThatDiedWithoutARecord"
+    ]
+  },
+  {
+    "label": "the findings of a hire whose files weren't saved must not exit 0",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\t\tif resultread.CaptureFailed(env) {\n\t\t\treturn exitProviderFailed\n\t\t}\n\t\treturn code\n\t}\n\tbudget",
+    "replace": "\t\treturn code\n\t}\n\tbudget",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_findings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultFindingsOfAHireWhoseFilesWereNotSavedIsAFailure"
+    ]
+  },
+  {
+    "label": "peer_result with findings must say that a hire's files weren't saved",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\t\t\tif exitCode(err) == exitCLIProviderFailed {\n\t\t\t\treturn &toolResult{Content",
+    "replace": "\t\t\tif false {\n\t\t\t\treturn &toolResult{Content",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/findings_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerResultFindingsSaysWhenTheHiresFilesWereNotSaved"
+    ]
+  },
+  {
+    "label": "a failed hire with no answer must say over MCP why its files weren't saved",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "reason, _ := detail[\"message\"].(string); reason != \"\"",
+    "replace": "reason, _ := detail[\"message\"].(string); false && reason != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/findings_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAFailedHireWithoutAnAnswerSaysWhyItsFilesWereNotSaved"
+    ]
+  }
+]

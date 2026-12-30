@@ -97,6 +97,10 @@ func projectAsk(t *testing.T, kind string) (d *Driver, e *driver.Engagement, top
 	return d, &driver.Engagement{EngagementID: "ask", Seat: "gemini", Turn: 1, Workdir: &own, OwnScratch: kind != "ask --at", Project: &view}, top
 }
 
+func withSystemPath(env []string) []string {
+	return append(env, "PATH="+os.Getenv("PATH")+":/usr/bin:/bin")
+}
+
 func TestCommandsInAGeminiAskReadTheProjectAndNothingElse(t *testing.T) {
 	if runtime.GOOS == "darwin" && outerfence.IsNestedSeatbeltRefusal(outerfence.DefaultNestProber()) {
 		t.Skip("already inside a sandbox")
@@ -161,7 +165,7 @@ func TestCommandsInAGeminiAskReadTheProjectAndNothingElse(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := exec.Command(spawn.Path, spawn.Args...)
-			cmd.Dir, cmd.Env = own, d.finalizeFenceEnv(sh, runtime.GOOS)
+			cmd.Dir, cmd.Env = own, withSystemPath(d.finalizeFenceEnv(sh, runtime.GOOS))
 			out, err := cmd.CombinedOutput()
 			if stop := spawn.close(); stop != nil {
 				t.Error(stop)

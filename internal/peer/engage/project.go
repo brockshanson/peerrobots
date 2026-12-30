@@ -36,10 +36,18 @@ func (r *launchRules) startWithProject(launcher driver.Launcher, request fence.R
 		r.limit = ""
 	}
 	if own, ok := launcher.(interface{ ReadsOnlyOwnFolder() bool }); ok && own.ReadsOnlyOwnFolder() {
+		if _, _ = launcher.Fence(request); runsUntested(launcher) {
+			r.notes = append(r.notes, "peer cannot open your project to it on this system, and has not tested on this version that it reads only this ask's own folder and what you attach, so it may read more")
+			return
+		}
 		r.notes = append(r.notes, "it can read only this ask's own folder and what you attach, because peer cannot open your project to it on this system")
 		return
 	}
-	r.notes = append(r.notes, "peer cannot keep this seat's reads inside your project here, so it can read files outside it")
+	note := "peer cannot keep this seat's reads inside your project here, so it can read files outside it"
+	if r.workdir == "" {
+		note += "; it starts in this ask's own folder and is not shown your project, so attach the files it needs"
+	}
+	r.notes = append(r.notes, note)
 }
 
 func (r *launchRules) openProject(opts AskOptions, launcher driver.Launcher) {

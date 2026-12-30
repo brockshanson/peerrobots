@@ -52,7 +52,7 @@ func runHireRedispatch(args []string, stdout, stderr *os.File) int {
 	if !ok {
 		return code
 	}
-	old, err := loadCLIEngagement(registryRoot, oldParentID)
+	old, err := loadCLIEngagementToChange(registryRoot, oldParentID)
 	if err != nil {
 		reportIDCLIError(stdout, stderr, "hire redispatch", "engagement unavailable", oldParentID, err, asJSON)
 		return exitTransactionError

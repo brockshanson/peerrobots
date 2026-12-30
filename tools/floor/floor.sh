@@ -135,6 +135,10 @@ Environment:
                                  baselines when two or more groups qualify.
   FLOOR_MUTATION_SERIAL_BASELINES=1
                                  disable compatible Go baseline unions.
+  FLOOR_MUTATION_REBUILD=1        prove every mutant by its own rebuild, as
+                                 before the shared mutation build
+                                 (tools/floor/shared_build.py). Verdicts are
+                                 the same; it takes many times longer.
   FLOOR_MUTATION_CACHE=<dir>      reuse clean mutation kills from this dir
                                  when FLOOR_MUTATION_CACHE_INPUTS declares
                                  hermetic semantic inputs.
@@ -598,6 +602,7 @@ run_child() {
   spawn_child "$stdout_path" "$stderr_path" "$@"
   local pid="$ACTIVE_CHILD_PID"
   local rc=0
+  local started="$SECONDS"
   if wait "$pid"; then
     rc=0
   else
@@ -606,6 +611,7 @@ run_child() {
   if [ "$ACTIVE_CHILD_PID" = "$pid" ]; then
     ACTIVE_CHILD_PID=""
   fi
+  PHASE_SECONDS="${PHASE_SECONDS:-}${PHASE_SECONDS:+ }$(basename -- "${stdout_path%.*}")=$((SECONDS - started))"
   return "$rc"
 }
 
@@ -1473,6 +1479,7 @@ if [ "$WRITE_STAMP" -eq 1 ]; then
   echo "$STAMP_JSON" >"$STAMP_PATH"
 fi
 
+echo "floor: seconds ${PHASE_SECONDS:-none}" >&2
 if [ "$JSON_MODE" -eq 1 ]; then
   echo "$STAMP_JSON"
 else

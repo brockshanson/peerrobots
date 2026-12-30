@@ -25,7 +25,8 @@ const (
 	closeoutLegacyProtocol = "2025-11-25"
 )
 
-func TestMCPHireCloseoutE2E(t *testing.T) {
+func buildFixturePeer(t *testing.T) string {
+	t.Helper()
 	buildRoot := t.TempDir()
 	binary := filepath.Join(buildRoot, "peer")
 	stamp := strings.Join([]string{
@@ -37,6 +38,11 @@ func TestMCPHireCloseoutE2E(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build actual CLI: %v\n%s", err, out)
 	}
+	return binary
+}
+
+func TestMCPHireCloseoutE2E(t *testing.T) {
+	binary := buildFixturePeer(t)
 	sourceRoot, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -311,6 +317,16 @@ type closeoutE2EFixture struct {
 
 func newCloseoutE2EFixture(t *testing.T, binary string, landEnabled bool) *closeoutE2EFixture {
 	t.Helper()
+	fx := newCommandFixture(t, binary, nil)
+	if landEnabled {
+		fx.env = append(fx.env, "PEER_MCP_HIRE_LAND=1")
+	}
+	fx.client = newCloseoutMCPClient(t, binary, fx.repo, fx.env)
+	return fx
+}
+
+func newCommandFixture(t *testing.T, binary string, seat *nativeSeatConfig) *closeoutE2EFixture {
+	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -348,13 +364,16 @@ func newCloseoutE2EFixture(t *testing.T, binary string, landEnabled bool) *close
 	if err := os.WriteFile(fx.beadLogPath, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	buildNativeSeat(t, filepath.Join(bin, "codex"), nativeSeatConfig{
-		ArtifactText:  "fixture hired voice response",
-		ResponseText:  "fixture hired voice response",
-		WorktreeFile:  "hire-closeout.txt",
-		WorktreeText:  "voice branch: $BRANCH\n$BRANCH fixture payload 00\n$BRANCH fixture payload 01\n$BRANCH fixture payload 02\n$BRANCH fixture payload 03\n$BRANCH fixture payload 04\n$BRANCH fixture payload 05\n$BRANCH fixture payload 06\n$BRANCH fixture payload 07\n",
-		CommitMessage: "test: fake hired voice",
-	})
+	if seat == nil {
+		seat = &nativeSeatConfig{
+			ArtifactText:  "fixture hired voice response",
+			ResponseText:  "fixture hired voice response",
+			WorktreeFile:  "hire-closeout.txt",
+			WorktreeText:  "voice branch: $BRANCH\n$BRANCH fixture payload 00\n$BRANCH fixture payload 01\n$BRANCH fixture payload 02\n$BRANCH fixture payload 03\n$BRANCH fixture payload 04\n$BRANCH fixture payload 05\n$BRANCH fixture payload 06\n$BRANCH fixture payload 07\n",
+			CommitMessage: "test: fake hired voice",
+		}
+	}
+	buildNativeSeat(t, filepath.Join(bin, "codex"), *seat)
 	buildNativeSeat(t, filepath.Join(bin, "claude"), nativeSeatConfig{
 		RawStdout: `{"result":"{\"winner_index\":0,\"reasoning\":\"fixture judgment\"}"}`,
 	})
@@ -396,12 +415,8 @@ esac
 		"PEER_MCP_HIRE_BASE=refs/heads/main",
 		"PEER_MCP_EXPERIMENTAL=1",
 		"PEER_HIRE_ACTOR=fixture/peer-hire",
-		"PEER_MODEL_CODEX=gpt-5.6-terra",
+		"PEER_MODEL_CODEX=gpt-6.1-terra",
 	}
-	if landEnabled {
-		fx.env = append(fx.env, "PEER_MCP_HIRE_LAND=1")
-	}
-	fx.client = newCloseoutMCPClient(t, binary, repo, fx.env)
 	return fx
 }
 

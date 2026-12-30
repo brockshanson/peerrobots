@@ -105,7 +105,7 @@ func runHireLand(args []string, stdout, stderr *os.File) int {
 			return code
 		}
 	}
-	row, err := loadCLIEngagement(registryRootFromEnv(getenv), id)
+	row, err := loadCLIEngagementToChange(registryRootFromEnv(getenv), id)
 	if err != nil {
 		reportIDCLIError(stdout, stderr, "hire land", "engagement unavailable", id, err, parsed.JSON)
 		return exitTransactionError

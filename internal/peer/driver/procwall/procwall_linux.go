@@ -60,10 +60,10 @@ func check() error {
 // Start starts cmd behind the wall, or plainly when the host has none; Check
 // tells the caller which. A command that is already bwrap brings its own PID
 // namespace, and Landlock would stop it from mounting. The thread that takes
-// the restriction is never unlocked, because it cannot be lifted: the thread
-// ends with its goroutine. It is never the main thread: the kernel judges a
-// process by its main thread, so restricting that one would put peer in the
-// seat's domain and let the seat read peer's own environment.
+// the restriction cannot lift it, so it ends with its goroutine: the seat could
+// read peer's environment through a thread that stayed. So it is never the main
+// thread, nor one that has started a program: a bwrap dies with the thread that
+// started it, not with the process.
 func Start(cmd *exec.Cmd) error {
 	if filepath.Base(cmd.Path) == "bwrap" {
 		return cmd.Start()
@@ -109,7 +109,7 @@ func startLandlocked(cmd *exec.Cmd) error {
 	done := make(chan error)
 	go func() {
 		runtime.LockOSThread()
-		if unix.Gettid() == unix.Getpid() {
+		if unix.Gettid() == unix.Getpid() || threadHasChildren() {
 			done <- startLandlocked(cmd)
 			runtime.UnlockOSThread()
 			return
@@ -121,6 +121,15 @@ func startLandlocked(cmd *exec.Cmd) error {
 		done <- cmd.Start()
 	}()
 	return <-done
+}
+
+func threadHasChildren() bool {
+	for {
+		err := unix.Waitid(unix.P_ALL, 0, nil, unix.WEXITED|unix.WNOHANG|unix.WNOWAIT|unix.WNOTHREAD|unix.WALL, nil)
+		if err != unix.EINTR {
+			return err != unix.ECHILD
+		}
+	}
 }
 
 func restrictThread() error {

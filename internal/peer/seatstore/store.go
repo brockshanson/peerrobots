@@ -200,6 +200,7 @@ func (s Source) path() string {
 // Store is one user's seat store and the seat-paths.json that selects from it.
 type Store struct {
 	Root      string
+	OldCodex  string
 	PathsFile string
 	Now       func() time.Time
 }
@@ -214,7 +215,7 @@ func Open(getenv func(string) string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{Root: root, PathsFile: paths}, nil
+	return &Store{Root: root, OldCodex: OldCodexRoot(getenv), PathsFile: paths}, nil
 }
 
 func (s *Store) now() time.Time {
@@ -578,42 +579,56 @@ func (s *Store) GC(dryRun bool) (removed []Garbage, err error) {
 		if err != nil {
 			return removed, err
 		}
-		dirs, err := os.ReadDir(s.seatDir(seat))
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
+		swept, err := s.sweep(seat, keep, dryRun)
+		removed = append(removed, swept...)
 		if err != nil {
 			return removed, err
 		}
-		for _, d := range dirs {
-			if !d.IsDir() || keep[d.Name()] {
+	}
+	swept, err := s.sweepOldCodex(paths, dryRun)
+	return append(removed, swept...), err
+}
+
+func (s *Store) sweep(seat string, keep map[string]bool, dryRun bool) (removed []Garbage, err error) {
+	dirs, err := os.ReadDir(s.seatDir(seat))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range dirs {
+		if !d.IsDir() || keep[d.Name()] {
+			continue
+		}
+		dir := filepath.Join(s.seatDir(seat), d.Name())
+		if strings.HasPrefix(d.Name(), stagingPrefix) {
+			if info, err := d.Info(); err != nil || s.now().Sub(info.ModTime()) < keepUnselected {
 				continue
 			}
-			dir := filepath.Join(s.seatDir(seat), d.Name())
-			if strings.HasPrefix(d.Name(), stagingPrefix) {
-				if info, err := d.Info(); err != nil || s.now().Sub(info.ModTime()) < keepUnselected {
-					continue
-				}
-			}
-			e, _ := Load(dir)
-			g := Garbage{Seat: seat, Dir: dir, Version: e.Version, Bytes: treeBytes(dir)}
-			if !dryRun {
-				if err := removeEntry(dir); err != nil {
-					return removed, err
-				}
-			}
-			removed = append(removed, g)
 		}
+		e, _ := Load(dir)
+		g := Garbage{Seat: seat, Dir: dir, Version: e.Version, Bytes: treeBytes(dir)}
+		if !dryRun {
+			if err := removeEntry(dir); err != nil {
+				return removed, err
+			}
+		}
+		removed = append(removed, g)
 	}
 	return removed, nil
 }
 
 func (s *Store) wanted(seat string, paths map[string]string) (map[string]bool, error) {
-	h, err := s.history(seat)
+	copies, err := s.kept(seat)
 	if err != nil {
 		return nil, err
 	}
-	copies, err := s.kept(seat)
+	return s.wantedWith(copies, seat, paths)
+}
+
+func (s *Store) wantedWith(copies []keptCopy, seat string, paths map[string]string) (map[string]bool, error) {
+	h, err := s.history(seat)
 	if err != nil {
 		return nil, err
 	}

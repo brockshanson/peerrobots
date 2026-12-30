@@ -98,8 +98,6 @@ type Options struct {
 type supervisor struct {
 	opts Options
 
-	// mu guards every field below, which the renewal goroutine and a
-	// caller's Handle.SetProviderPid touch concurrently.
 	mu                sync.Mutex
 	renewalCount      int
 	providerPid       *int
@@ -109,7 +107,8 @@ type supervisor struct {
 	stopped           bool
 	// writeMu serializes sidecar writes so the periodic renewal and an
 	// out-of-cycle SetProviderPid rewrite cannot publish out of order.
-	writeMu sync.Mutex
+	writeMu   sync.Mutex
+	published bool
 
 	stop func()
 }
@@ -257,7 +256,7 @@ func Start(opts Options) (handle *Handle, lease *Lease, err error) {
 			s.mu.Unlock()
 			close(done)
 			<-exited
-			ReleaseLease(opts.LeaseDir, opts.EngagementID)
+			s.releaseSidecar()
 		})
 	}
 	s.stop = stopFn
@@ -287,6 +286,11 @@ func (s *supervisor) writeSidecar(n int) (*Lease, error) {
 	now := s.opts.Now()
 
 	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return nil, fmt.Errorf("supervisor: already stopped")
+	}
+	n = max(n, s.renewalCount)
 	var providerPid *int
 	if s.providerPid != nil {
 		pid := *s.providerPid
@@ -315,7 +319,7 @@ func (s *supervisor) writeSidecar(n int) (*Lease, error) {
 		ProviderChildSeenAt: childSeenAt,
 		FirstOutputAt:       firstOutputAt,
 	}
-	if err := writeLease(s.opts.LeaseDir, l); err != nil {
+	if err := s.publishSidecar(l); err != nil {
 		return nil, err
 	}
 	return l, nil

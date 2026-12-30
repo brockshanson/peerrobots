@@ -13,17 +13,17 @@ provider was called. Running the command yourself calls the seat for real.
 There is no offline or demo mode. In a terminal it looks like this:
 
 ```
-codex  gpt-5.6-terra  12s                             unreviewed  4jk1sg
+codex  gpt-6.1-terra  12s                             unreviewed  4jk1sg
 ────────────────────────────────────────────────────────────────────────
 1. High: the loop returns nil on the first error, so a failed call looks
    like a success.
 2. Low: there is no delay between attempts, so a brief outage uses up
    every retry at once.
 ────────────────────────────────────────────────────────────────────────
-4,875 tokens  $0.0104 list  ask 1/24 this hour
+4,875 tokens  $0.0051 list  ask 1/24 this hour
 
 reply  peer nudge 4jk1sg '<message>'
-done   peer ack 4jk1sg
+done   peer ack 4jk1sg --turn=1
 ```
 
 The first line names the seat, the model, the time taken, the state and a short
@@ -44,7 +44,7 @@ platform.
 peer result <id>                        # the answer again, plus token usage
 peer status --all                       # timestamped candidates when the id is unknown
 peer result <id> --json                 # usage and answer for scripts
-peer ack <id>                           # mark a finished result as seen
+peer ack <id> --turn=<n>                # mark only the turn you reviewed as seen
 ```
 
 When the engagement id is unknown, use the timestamped `peer status --all`

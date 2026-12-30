@@ -33,6 +33,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 	"github.com/peerrobots/peerrobots/internal/peer/wsl"
 	"github.com/peerrobots/peerrobots/internal/testutil/fakecli"
+	"github.com/peerrobots/peerrobots/internal/testutil/realtemp"
 )
 
 type fakeRunner struct {
@@ -190,7 +191,7 @@ func testDriver(t *testing.T, runner Runner) *Driver {
 	t.Helper()
 	binary := testBinary(t)
 	return New(Config{
-		Runner: runner, BlobRoot: filepath.Join(t.TempDir(), "blobs"), RealHome: testHome(t), SessionRoot: t.TempDir(),
+		Runner: runner, BlobRoot: filepath.Join(t.TempDir(), "blobs"), RealHome: testHome(t), SessionRoot: realtemp.Dir(t),
 		Binary: binary, Platform: "other", Environ: func() []string {
 			return []string{"PATH=/usr/bin:/bin", "HOME=/ambient", "USER=octo", "TMPDIR=/tmp", "GOCACHE=/parent/go-build", "GOTMPDIR=/parent/go-tmp", "TERM=xterm", "LANG=en_US.UTF-8", "LC_ALL=C", "LC_TIME=C", "COPILOT_GITHUB_TOKEN=leak", "GH_TOKEN=leak", "GITHUB_TOKEN=leak", "COPILOT_ALLOW_ALL=true", "COPILOT_PROVIDER_X=leak", "COPILOT_OFFLINE=1", "SSH_AUTH_SOCK=/secret"}
 		},

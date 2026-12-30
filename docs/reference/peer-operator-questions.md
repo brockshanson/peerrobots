@@ -28,17 +28,36 @@ record, but `peer result` is the supported recovery path.
 
 ## Can a seat read files from my repository?
 
-Do not treat a pathname in a brief as a file transfer. An `ask` starts in a
-disposable per-engagement scratch directory, not the caller's conversation or
-terminal. A seat receives the brief and any explicit `--attach` copies. To
-give it the bytes of one regular file, attach that file:
+Yes. By default an `ask` can read the project that holds the current folder,
+except [credential files](roles.md#limit-reads) that peer hides, and what it
+reads goes to its provider. It cannot change the project: it can write only in a
+scratch folder of its own. On Windows, `claude`, `copilot` and `gemini` are not
+shown the project. To limit an ask to what you attach, set `read: worktree` in
+`policy.yaml` or in a role. If peer cannot hold a seat to the project, or cannot
+show it the project, the answer carries a warning.
+
+To make sure the seat has one file, attach it:
 
 ```sh
 peer ask codex "Review the attached retry logic." --attach internal/fetch/retry.go
 ```
 
-Attachments are copied to `attached/` in that scratch directory, and the brief
+Attachments are copied to `attached/` in the scratch folder, and the brief
 names each copy by its full path. They are capped at 64 files, 1 MiB per file, and 8 MiB in total.
+
+To send a change instead, name a Git revision or a range:
+
+```sh
+peer ask codex "Review this change for bugs." --review HEAD~1
+```
+
+`--review` attaches the diff and the full text of each changed file. A single revision
+means everything committed since then, and changes that you haven't committed are left
+out. Deleted and binary files appear only in the diff. The diff counts as one file, and
+the limits above apply to the diff, the changed files and your `--attach` files together.
+If they don't fit, peer refuses the ask and says which limit was passed.
+`--review-diff-only` leaves the changed files out and attaches only the diff.
+
 For the live, per-seat filesystem boundary on this machine, run:
 
 ```sh
@@ -54,8 +73,8 @@ Use `--attach` whenever the answer needs particular file contents.
 No. A seat does not inherit your conversation, shell, environment, editor
 state, or the files you happen to have open. Put the task, relevant constraints,
 exact path names, and the precise question in one self-contained brief. Attach
-the exact files whose contents matter. This is true even if the seat's current
-filesystem boundary later permits other reads.
+the exact files whose contents matter. It can read the project's files, but it does
+not know which ones you mean.
 
 ## Where does token usage land?
 
@@ -100,7 +119,7 @@ independent usability study.
 | Fresh-user question | Natural answer path | Answer available |
 | --- | --- | --- |
 | Full answer after lost stdout? | `peer ask --help`, then `peer result <id>` | Yes: replayed answer and recorded usage. |
-| Can a seat read my repository files? | `peer ask --help`, `peer help seats --why` | Yes: path text is not a transfer; attach required bytes and inspect the live per-seat fence. |
+| Can a seat read my repository files? | `peer ask --help`, `peer help seats --why` | Yes: by default an ask reads the project, and what it reads goes to the provider. `read: worktree` limits it to what you attach. |
 | Does it inherit caller context? | `peer ask --help` | Yes: no chat, shell, or open files; write a self-contained brief. |
 | Where is usage recorded? | `peer ask --help`, `peer result --help` | Yes: result total or JSON `.usage`; envelope is the durable record. |
 | Stop or cancel a detached ask? | `peer ask kill --help` | Run `peer ask kill <id>` on the worker's host and check its recorded outcome. |

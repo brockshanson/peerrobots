@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, jest, test } from '@jest/globals';
+import { afterAll, afterEach, beforeAll, describe, expect, jest, test } from '@jest/globals';
 import { execFileSync, spawn, spawnSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -17,6 +17,7 @@ const jestBin = execFileSync('node', ['-p', "require.resolve('jest/bin/jest')"],
 const jestNodeModules = path.dirname(path.dirname(path.dirname(jestBin)));
 const fixtureRoots = new Set();
 const temporaryRoots = new Set();
+let sharedGoCache;
 const CERTIFY_TIMEOUT_MS = 120_000;
 jest.setTimeout(CERTIFY_TIMEOUT_MS + 10_000);
 
@@ -50,6 +51,7 @@ afterEach(() => {
 });
 
 beforeAll(() => {
+  sharedGoCache = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-certify-test-gocache-'));
   const result = sweepLaneCertifyTemps();
   if (result.status !== 0) {
     throw new Error(`lane-certify stale-root sweep failed: ${result.stderr}`);
@@ -114,13 +116,12 @@ function certify(fixture, extra = [], { onScratch } = {}) {
   onScratch?.(scratch);
   const env = {
     ...process.env,
-    GOCACHE: path.join(scratch, 'cache'),
+    GOCACHE: sharedGoCache,
     GOTMPDIR: path.join(scratch, 'tmp'),
     TMPDIR: path.join(scratch, 'tmp'),
     FLOOR_MUTATION_WORKERS: '1',
   };
   try {
-    fs.mkdirSync(env.GOCACHE, { recursive: true });
     fs.mkdirSync(env.GOTMPDIR, { recursive: true });
     const result = spawnSync(laneCertify, [fixture.headSha, fixture.baseSha, '--out', receiptPath, ...extra], {
       cwd: fixture.repoRoot,
@@ -296,7 +297,7 @@ const fixtureSecretBoundary = true
         find: 'return 1',
         replace: 'return 2',
         runner: 'go',
-        specs: ['guard/guard_test.go'],
+        specs: [kind === 'host-inapplicable' ? 'guard/mutation_test.go' : 'guard/guard_test.go'],
         expect_fail: [`lanecertifyfixture/guard.${kind === 'host-inapplicable' ? 'TestMutationValueStillHeld' : kind === 'deleted' ? 'TestValueStillHeld' : 'TestProtectedSecretGuard'}`],
       },
     ], null, 2),
@@ -310,7 +311,13 @@ ${candidateComment}const fixtureSecretBoundary = true
   if (kind === 'updated-manifest' || kind === 'candidate-override' || kind === 'valid-override') {
     headFiles['tools/floor/protected-tests.json'] = protectedManifest(candidateTest, protectedTestPath);
   }
+  if (kind.startsWith('scan-')) baseFiles['tools/release/candidate/main.go'] = 'package main\n\nfunc main() {}\n';
+  if (kind === 'scan-fails') headFiles['tools/release/candidate/main.go'] = 'package main\n\nfunc main() { panic("private text") }\n';
   const fixture = buildFixtureRepo({ baseFiles, headFiles });
+  if (kind === 'scan-removed') {
+    execFileSync('git', ['-C', fixture.repoRoot, 'rm', '-q', 'tools/release/candidate/main.go']);
+    execFileSync('git', ['-C', fixture.repoRoot, 'commit', '-qm', 'remove the privacy scan']);
+  }
   if (kind === 'candidate-override') {
     headFiles['tools/floor/protected-overrides.json'] = JSON.stringify({
       schema: 'peerrobots/protected-overrides/v1',
@@ -420,6 +427,8 @@ function verifyProtection(fixture) {
   return { result, receipt: JSON.parse(result.stdout) };
 }
 
+afterAll(() => fs.rmSync(sharedGoCache, { recursive: true, force: true }));
+
 describeGit('lane certification receipt', () => {
   test('sweeps only old lane temporary roots and prunes their missing worktrees', () => {
     const tempParent = temporaryRoot('sweep-');
@@ -498,7 +507,7 @@ describeGit('lane certification receipt', () => {
     const fakeBinRoot = temporaryRoot('interrupted-bin-');
     const fakeGo = path.join(fakeBinRoot, 'go');
     const phaseStarted = path.join(fakeBinRoot, 'go-phase-started');
-    fs.writeFileSync(fakeGo, '#!/usr/bin/env bash\ntouch "$LANE_CERTIFY_GO_MARKER"\nwhile :; do sleep 1; done\n');
+    fs.writeFileSync(fakeGo, '#!/usr/bin/env bash\ntouch "$LANE_CERTIFY_GO_MARKER"\nfor _ in {1..60}; do [ -e "$LANE_CERTIFY_GO_MARKER" ] || exit 1; sleep 1; done\nexit 1\n');
     fs.chmodSync(fakeGo, 0o755);
     const child = spawn(laneCertify, [fixture.headSha, fixture.baseSha], {
       cwd: fixture.repoRoot,
@@ -539,7 +548,7 @@ describeGit('lane certification receipt', () => {
     const scratchParent = temporaryRoot('gocache-parent-');
     const fakeBinRoot = temporaryRoot('gocache-bin-');
     const seen = path.join(fakeBinRoot, 'go-saw-gocache');
-    fs.writeFileSync(path.join(fakeBinRoot, 'go'), '#!/usr/bin/env bash\nprintf %s "$GOCACHE" > "$LANE_CERTIFY_GO_MARKER"\nexit 3\n');
+    fs.writeFileSync(path.join(fakeBinRoot, 'go'), '#!/usr/bin/env bash\n[ "$1" != env ] || { printenv "$2"; exit 0; }\nprintf %s "$GOCACHE" > "$LANE_CERTIFY_GO_MARKER"\nexit 3\n');
     fs.chmodSync(path.join(fakeBinRoot, 'go'), 0o755);
     const env = {
       ...process.env,
@@ -784,6 +793,19 @@ describeGit('lane certification receipt', () => {
         checked: 1,
         not_applicable_on_host: [],
       });
+      expect(receipt.counts.phases).not.toHaveProperty('privacy_scan');
+    } finally {
+      cleanupFixtureRepo(fixture.cleanupRoot);
+    }
+  });
+
+  test.each(['scan-fails', 'scan-removed'])('full certification rejects a lane whose privacy scan does not pass: %s', (kind) => {
+    const fixture = protectedFixture(kind);
+    try {
+      const { result, receipt } = certify(fixture);
+      expect(result.status).toBe(1);
+      expect(receipt.counts.phases.privacy_scan).toMatchObject({ ok: false });
+      expect(receipt.counts.phases.go_test).toMatchObject({ ok: true });
     } finally {
       cleanupFixtureRepo(fixture.cleanupRoot);
     }

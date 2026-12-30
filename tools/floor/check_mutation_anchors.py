@@ -6,6 +6,7 @@ anchor only for entries selected by a changed test file; this checker scans the
 whole table on every floor run, so a dormant entry cannot rot invisibly.
 """
 import argparse
+import concurrent.futures
 import json
 import os
 import re
@@ -158,6 +159,50 @@ def compile_go(repo_root, entry, mutated=None, goos=None):
     return None
 
 
+MIN_TYPE_CHECKED = 8
+
+
+def type_checked(repo_root, entries, goos):
+    """Indexes of the entries whose mutant the Go type checker accepts.
+
+    Linking a test binary for every entry took most of an hour on a release's
+    table. tools/floor/schemata type-checks a mutant in milliseconds, with the
+    package, export data and rules the compiler uses, and refuses to answer
+    unless it first rejects a deliberately broken file. Only an acceptance is
+    used: an entry it rejects, or cannot judge, is compiled as before, which
+    also supplies the diagnostic. A mutant this host runs is compiled again by
+    the mutation proof itself.
+    """
+    if len(entries) < MIN_TYPE_CHECKED or os.environ.get("FLOOR_MUTATION_REBUILD") == "1":
+        return set()
+    root = os.path.realpath(repo_root)
+    tool_root = os.path.dirname(os.path.dirname(script_dir))
+    go_bin = configured_go_bin()
+    with tempfile.TemporaryDirectory(prefix="floor-type-check-") as temp_dir:
+        tool = os.path.join(temp_dir, "schemata")
+        env = dict(os.environ)
+        if goos:
+            env["GOOS"] = goos
+        try:
+            built = subprocess.run([go_bin, "build", "-o", tool, "./tools/floor/schemata"],
+                                   cwd=tool_root, capture_output=True, timeout=600)
+            if built.returncode != 0:
+                return set()
+            request = {
+                "root": root, "build_root": root, "out": temp_dir, "go": go_bin,
+                "entries": [{"id": i, "file": e["file"], "find": e["find"], "replace": e["replace"]}
+                            for i, e in enumerate(entries)],
+            }
+            checked = subprocess.run([tool], input=json.dumps(request), cwd=root, env=env,
+                                     capture_output=True, text=True, timeout=1200)
+            if checked.returncode != 0:
+                return set()
+            verdicts = json.loads(checked.stdout)["entries"]
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            return set()
+    return {v["id"] for v in verdicts if not v.get("reason")}
+
+
 def compile_javascript(repo_root, entry, mutated):
     suffix = os.path.splitext(entry.get("file", ""))[1].lower()
     if entry.get("runner", "jest") != "jest" or suffix not in (".js", ".mjs", ".cjs"):
@@ -264,6 +309,51 @@ def changed_paths(repo_root, base_ref):
         detail = first_line(result, "git")
         raise ValueError(f"cannot determine paths changed since {base_ref}: {detail}")
     return {path for path in result.stdout.splitlines() if path}
+
+
+BREAK_SYSTEMS = ("darwin", "linux")
+KNOWN_SYSTEMS = "darwin|linux|windows"
+
+
+def builds_on(relpath, text, system, tags):
+    """Whether Go builds this file on system, on any processor."""
+    suffix = re.search(rf"_({KNOWN_SYSTEMS})(_(amd64|arm64))?(_test)?\.go$", relpath)
+    if suffix and suffix[1] != system:
+        return False
+    rule = re.search(r"^//go:build (.+)$", text.partition("\npackage ")[0], re.M)
+    if not rule:
+        return True
+    holds = {system, "amd64", "arm64", "cgo", *tags}
+    if system != "windows":
+        holds.add("unix")
+    words = {"&&": " and ", "||": " or ", "!": " not ", "(": "(", ")": ")"}
+    tokens = re.findall(r"&&|\|\||[!()]|[\w.]+", rule[1])
+    expression = "".join(words.get(token, str(token in holds)) for token in tokens)
+    return bool(eval(expression, {"__builtins__": {}}))
+
+
+def unprovable_systems(repo_root, entry):
+    """Systems where the entry runs but an expected Go test isn't built."""
+    if entry.get("runner") != "go":
+        return []
+    systems = entry.get("goos") or BREAK_SYSTEMS
+    if isinstance(systems, str):
+        systems = [systems]
+    sources = {}
+    for spec in entry.get("specs") or []:
+        try:
+            with open(os.path.join(repo_root, spec), encoding="utf-8") as spec_file:
+                sources[spec] = spec_file.read()
+        except (OSError, TypeError, UnicodeError):
+            continue
+    unbuilt = set()
+    for expected in entry.get("expect_fail") or []:
+        name = re.search(r"\.(Test\w+)", expected)
+        homes = {spec: text for spec, text in sources.items() if name and f"func {name[1]}(" in text}
+        for system in systems if homes else []:
+            if not any(builds_on(spec, text, system, entry.get("tags") or ()) for spec, text in homes.items()):
+                unbuilt.add(system)
+    return sorted(unbuilt)
 
 
 def entry_changed(entry, paths):
@@ -380,6 +470,15 @@ def check(repo_root, compile_mutants=False, changed_since=None):
                 failures.append(failure)
                 continue
 
+            unbuilt = unprovable_systems(repo_root, entry)
+            if unbuilt:
+                failures.append({
+                    "table": filename,
+                    "label": label,
+                    "error": "its test is not built on " + " or ".join(unbuilt) + "; name the systems that build it in goos",
+                })
+                continue
+
             should_compile_entry = compile_mutants and (changed is None or entry_changed(entry, changed))
             if not should_compile_entry:
                 continue
@@ -464,9 +563,20 @@ def check(repo_root, compile_mutants=False, changed_since=None):
                         "detail": detail,
                     })
 
-    for (entry_cwd, compile_goos, _, _), entries in go_groups.items():
-        if "go" in failed_toolchains:
-            continue
+    accepted = set()
+    by_goos = {}
+    for (entry_cwd, compile_goos, _, tags), entries in go_groups.items():
+        if entry_cwd == os.path.realpath(repo_root) and not tags:
+            by_goos.setdefault(compile_goos, []).extend(e for _, _, e, _ in entries if is_go_source(e))
+    for compile_goos, entries in by_goos.items():
+        accepted.update(id(entries[i]) for i in type_checked(repo_root, entries, compile_goos))
+
+    def check_group(item):
+        (entry_cwd, compile_goos, _, _), entries = item
+        found, broken = [], []
+        entries = [e for e in entries if id(e[2]) not in accepted]
+        if not entries:
+            return found, broken
         baseline_entry = dict(entries[0][2])
         baseline_entry["specs"] = list(dict.fromkeys(
             spec for _, _, entry, _ in entries for spec in entry.get("specs", [])
@@ -474,35 +584,35 @@ def check(repo_root, compile_mutants=False, changed_since=None):
         try:
             baseline = compile_go(repo_root, baseline_entry, goos=compile_goos)
         except ToolchainFailure as exc:
-            record_toolchain_failure(exc)
-            continue
+            broken.append(exc)
+            return found, broken
         if baseline:
             for filename, label, _, _ in entries:
-                failures.append({
+                found.append({
                     "table": filename,
                     "label": label,
                     "error": "baseline does not compile",
                     "detail": baseline,
                 })
-            continue
+            return found, broken
         source_entry = next(((entry, original) for _, _, entry, original in entries if is_go_source(entry)), None)
         if source_entry:
             entry, original = source_entry
             try:
                 control = compile_go(repo_root, entry, original + "\nconst mutationOverlayPositiveControl =\n", goos=compile_goos)
             except ToolchainFailure as exc:
-                record_toolchain_failure(exc)
-                continue
+                broken.append(exc)
+                return found, broken
             if control is None:
                 for filename, label, candidate, _ in entries:
                     if is_go_source(candidate):
-                        failures.append({
+                        found.append({
                             "table": filename,
                             "label": label,
                             "error": "overlay positive control did not fail",
                             "detail": "Go did not reject a deliberately invalid overlay; mutation compilation is untrustworthy",
                         })
-                continue
+                return found, broken
         for filename, label, entry, original in entries:
             if not is_go_source(entry):
                 continue
@@ -510,15 +620,23 @@ def check(repo_root, compile_mutants=False, changed_since=None):
             try:
                 detail = compile_go(repo_root, entry, mutated, goos=compile_goos)
             except ToolchainFailure as exc:
-                record_toolchain_failure(exc)
+                broken.append(exc)
                 break
             if detail:
-                failures.append({
+                found.append({
                     "table": filename,
                     "label": label,
                     "error": "mutant does not compile",
                     "detail": detail,
                 })
+        return found, broken
+
+    if "go" not in failed_toolchains and go_groups:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
+            for found, broken in pool.map(check_group, go_groups.items()):
+                failures.extend(found)
+                for failure in broken:
+                    record_toolchain_failure(failure)
 
     result = {
         "ok": not failures,

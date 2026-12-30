@@ -391,6 +391,45 @@
     ]
   },
   {
+    "label": "the check's look at other programs doesn't need the other run to be going",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": " + \"$(\" + selfcheck.LookAt(os.Getpid()) + \")\" +\n",
+    "replace": " +\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestALookFindsAProgramWhenNoOtherCheckIsRunning"
+    ]
+  },
+  {
+    "label": "a look that was cut short counts as one that ran",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "cmd := cat + \" \" +",
+    "replace": "cmd := \"echo \" + ranText + \"$((6*7)); \" + cat + \" \" +",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestALookThatIsCutShortDidNotRun"
+    ]
+  },
+  {
+    "label": "Codex answers a slow look after 10 seconds, before it ends",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": ", \"yield_time_ms\": longestYield.Milliseconds()",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestALookFindsAProgramWhenNoOtherCheckIsRunning"
+    ]
+  },
+  {
     "label": "a background job with no role or policy still checks the seat's version",
     "file": "internal/peer/engage/role.go",
     "find": "granted, err := grantWriteLimited(launcher, row.Seat, row.FenceRequest, true)",

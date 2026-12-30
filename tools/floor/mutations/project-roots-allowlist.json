@@ -266,6 +266,19 @@
     ]
   },
   {
+    "label": "peer_ask: its description hides that the agent can read the project",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "By default the seat can read your project, except",
+    "replace": "By default the seat can read only the attached files, except",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/description_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskAndDoctorDescriptionsRepeatQuotaAndDetachRules"
+    ]
+  },
+  {
     "label": "peer_doctor description also directs long work to detach",
     "file": "internal/peer/mcpserver/read_tools.go",
     "find": "call peer_ask with detach=true, then",

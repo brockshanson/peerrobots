@@ -70,7 +70,7 @@ func ResolveExecutable(path string) string {
 	if err != nil {
 		return ""
 	}
-	return resolved
+	return RealProgram(path, resolved)
 }
 
 func IdentityForResolvedExecutable(path, version, authSource string, tier Tier) SeatIdentity {

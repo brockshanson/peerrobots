@@ -3,7 +3,7 @@
 FROM fedora:41
 
 ARG GO_VERSION=1.26.12
-RUN dnf install -y bash ca-certificates curl git make nodejs npm python3 tar gzip shadow-utils \
+RUN dnf install -y bash ca-certificates curl git make nodejs npm openssh-clients python3 tar gzip shadow-utils \
  && dnf clean all \
  && case "$(uname -m)" in x86_64) go_arch=amd64;; aarch64) go_arch=arm64;; *) echo 'unsupported container architecture' >&2; exit 1;; esac \
  && curl --fail --location --silent --show-error "https://go.dev/dl/go${GO_VERSION}.linux-${go_arch}.tar.gz" -o /tmp/go.tgz \

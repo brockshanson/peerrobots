@@ -1,0 +1,171 @@
+[
+  {
+    "label": "a Copilot ask that starts with no sandbox says so on the screen",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\t\tfmt.Fprintf(d.cfg.Stderr, \"peer: warning: %s\\n\", noSandbox)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskSaysWhenItHasNoSandbox"
+    ]
+  },
+  {
+    "label": "a saved Copilot answer carries the no-sandbox warning, so a background ask has it",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tif env != nil && d.openTurn {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskSaysWhenItHasNoSandbox"
+    ]
+  },
+  {
+    "label": "only a Linux ask that peer wanted in a sandbox is said to have none",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "} else if d.cfg.Platform == \"linux\" && d.wantsSandbox() {\n\t\td.openTurn",
+    "replace": "} else {\n\t\td.openTurn",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskSaysWhenItHasNoSandbox"
+    ]
+  },
+  {
+    "label": "the answer page shows the no-sandbox warning",
+    "file": "cmd/peer/layout.go",
+    "find": " || w.Code == envelope.WarningCodeNoSandbox",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestASavedAnswerSaysItHadNoSandbox"
+    ]
+  },
+  {
+    "label": "result JSON gives the no-sandbox warning as peer's own words",
+    "file": "internal/peer/resultread/locator.go",
+    "find": "if w.Code == envelope.WarningCodeNoSandbox {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestASavedAnswerSaysItHadNoSandbox"
+    ]
+  },
+  {
+    "label": "MCP text shows the no-sandbox warning",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": " || strings.HasPrefix(text, resultread.NoSandboxPrefix)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMCPTextSaysAnAnswerHadNoSandbox"
+    ]
+  },
+  {
+    "label": "MCP text shows warnings when every limit is enforced",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": "a hire only by a role or policy\" + f.warningText()\n\t}\n\tnames",
+    "replace": "a hire only by a role or policy\"\n\t}\n\tnames",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMCPTextSaysAnAnswerHadNoSandbox"
+    ]
+  },
+  {
+    "label": "an untested seat is not said to read only its own folder",
+    "file": "internal/peer/engage/project.go",
+    "find": "if _, _ = launcher.Fence(request); runsUntested(launcher) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnUntestedSeatIsNotSaidToStayInItsFolder"
+    ]
+  },
+  {
+    "label": "peer asks for the seat's version before it describes the read limit",
+    "file": "internal/peer/engage/project.go",
+    "find": "if _, _ = launcher.Fence(request); runsUntested(launcher) {",
+    "replace": "if runsUntested(launcher) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnUntestedSeatIsNotSaidToStayInItsFolder"
+    ]
+  },
+  {
+    "label": "a stored answer read over MCP shows warnings when every limit is enforced",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "len(facts.honor)+len(facts.warnings) > 0",
+    "replace": "len(facts.honor) > 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMCPTextSaysAnAnswerHadNoSandbox"
+    ]
+  },
+  {
+    "label": "a panel read over MCP shows a voice's warnings when every limit is enforced",
+    "file": "internal/peer/mcpserver/panel.go",
+    "find": "len(facts.honor)+len(facts.warnings) > 0",
+    "replace": "len(facts.honor) > 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAPanelShowsEachVoicesWarnings"
+    ]
+  },
+  {
+    "label": "an ask that is not shown the project does not say so",
+    "file": "internal/peer/engage/project.go",
+    "find": "if r.workdir == \"\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead/seat_cannot"
+    ]
+  },
+  {
+    "label": "an ask that starts in a checkout is said not to be shown the project",
+    "file": "internal/peer/engage/project.go",
+    "find": "if r.workdir == \"\" {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskThatStartsInACheckoutIsNotSaidToLackTheProject"
+    ]
+  }
+]

@@ -26,8 +26,9 @@ peer ask <seat> - <<'PEER_BRIEF'
 PEER_BRIEF
 ```
 
-The seat is given only the request and the files attached to it. It does not
-know this repository or this conversation. When the request names a file, or cannot be
+By default the seat can read this project, except credential files that peer
+hides, and what it reads goes to its provider. It cannot change the project, and
+it does not know this conversation. When the request names a file, or cannot be
 answered without one, add `--attach <path>` for each before the heredoc, such
 as `peer ask <seat> - --attach internal/fetch/retry.go <<'PEER_BRIEF'`. Attach
 files inside this project, not folders, and only what the request needs.

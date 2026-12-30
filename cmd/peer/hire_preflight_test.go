@@ -30,7 +30,7 @@ func TestPlannedHireWithoutLedgerRefusesBeforeAdmission(t *testing.T) {
 	if plannedHireAvailable(os.Getenv) {
 		t.Fatal("peer_hire would be listed in a repository with no ledger")
 	}
-	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 	assertRefusedBeforeAdmission(t, code, out, "hire_ledger_unavailable", *spawned, ledger)
 	if out.Failure.Precondition != "configured_repository_has_beads_ledger" {
 		t.Fatalf("precondition is a label, not the check: %+v", out.Failure)
@@ -43,7 +43,7 @@ func TestPlannedHireBadBaseRefusesBeforeAdmission(t *testing.T) {
 	if plannedHireAvailable(os.Getenv) {
 		t.Fatal("peer_hire would be listed with an unresolvable base")
 	}
-	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 	assertRefusedBeforeAdmission(t, code, out, "hire_configuration_unavailable", *spawned, ledger)
 }
 
@@ -63,7 +63,7 @@ func TestPlannedHireUnwritableWorktreeRootRefusesBeforeAdmission(t *testing.T) {
 	if plannedHireAvailable(os.Getenv) {
 		t.Fatal("peer_hire would be listed with an unwritable worktree root")
 	}
-	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-5.6-terra", "codex", "--", "do the thing")
+	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
 	assertRefusedBeforeAdmission(t, code, out, "hire_worktree_root_unavailable", *spawned, ledger)
 }
 

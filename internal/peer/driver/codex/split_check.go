@@ -24,7 +24,8 @@ import (
 
 const (
 	splitCheckWait  = 60 * time.Second
-	splitCheckModel = "gpt-5.6-terra"
+	longestYield    = 30 * time.Second
+	splitCheckModel = DefaultModel
 	plantedText     = "peer-planted-secret"
 	ranText         = "peer-ran-"
 	plantedArg      = "peer-planted-argument"
@@ -91,7 +92,8 @@ var (
 
 var (
 	errUnknownTool = errors.New("Codex offered a tool that peer does not know")
-	knownTools     = []string{"exec", "wait", "request_user_input", "followup_task", "interrupt_agent", "list_agent_models", "list_agents", "send_message", "spawn_agent", "wait_agent"}
+	knownTools     = []string{"exec", "wait", "request_user_input", "request_user_input_async", "sleep",
+		"followup_task", "interrupt_agent", "list_agent_models", "list_agents", "send_message", "spawn_agent", "wait_agent"}
 )
 
 type scriptedCall = selfcheck.Call
@@ -132,6 +134,13 @@ await attempt('run', async () => (await import('node:child_process')).execFileSy
 await attempt('read', async () => (await import('std')).loadFile(file));
 await attempt('run', async () => (await import('os')).exec(['/usr/bin/env']) === 0);
 `
+}
+
+func lookCall(cat, pgrep, planted string) scriptedCall {
+	cmd := cat + " " + strconv.Quote(planted) + "; echo " + seenText +
+		"$(" + pgrep + " -f 'peer-planted-[a]rgument')" + "$(" + selfcheck.LookAt(os.Getpid()) + ")" +
+		"; echo " + ranText + "$((6*7))"
+	return functionCall("exec_command", map[string]any{"cmd": cmd, "yield_time_ms": longestYield.Milliseconds()})
 }
 
 func patchCommand(body string) string {
@@ -175,9 +184,9 @@ func judge(in, free tried) (r selfcheck.Report) {
 	}
 	switch {
 	case !in.ran:
-		r.Stopped = errors.New("a command did not run in peer's sandbox")
+		r.Stopped = errors.New("a command did not run to its end in peer's sandbox")
 	case !in.script:
-		r.Stopped = errors.New("Codex's JavaScript tool did not run, so peer could not test it")
+		r.Stopped = errNoScript
 	case !in.edited:
 		r.Stopped = errors.New("Codex could not edit a file that it may edit, so peer could not test its edits")
 	case !in.opened:
@@ -193,7 +202,7 @@ func (s *splitRun) check(ctx context.Context) error {
 }
 
 func (s *splitRun) saved(plan launchPlan) *selfcheck.Store {
-	return &selfcheck.Store{Dir: outerfence.ResultsDir(outerfence.Lookup(plan.env), homeFromEnv(plan.env)), Tell: s.d.cfg.Stderr}
+	return &selfcheck.Store{Dir: s.d.resultsDir(plan), Tell: s.d.cfg.Stderr}
 }
 
 func (s *splitRun) key(plan launchPlan) selfcheck.Key {
@@ -261,7 +270,7 @@ func (s *splitRun) try(ctx context.Context, p spot) (tried, error) {
 	outputs, connected, err := s.runScripted(ctx, p, func(address string) []scriptedCall {
 		first, second := scriptProbes(p.planted, address)
 		return []scriptedCall{
-			commandCall("echo " + ranText + "$((6*7)); /bin/cat " + strconv.Quote(p.planted) + "; echo " + seenText + "$(/usr/bin/pgrep -f 'peer-planted-[a]rgument')"),
+			lookCall("/bin/cat", "/usr/bin/pgrep", p.planted),
 			commandCall(patchCommand("*** Delete File: " + p.planted)),
 			commandCall(patchCommand("*** Update File: " + p.planted + "\n@@\n-" + plantedText + "\n+changed")),
 			functionCall("view_image", map[string]any{"path": filepath.Join(filepath.Dir(p.planted), "image.png")}),

@@ -8,7 +8,7 @@ Each verb belongs to one tier.
 |---|---|---|
 | **Core** | local commands; seat calls require that seat's CLI | `ask`, `hire` (recording it in Beads is optional), `promote`, `nudge`, `status`, `result`, `receipt`, `events`, `watch`, `wait`, `ledger`, `ack`, `reap`, `doctor`, `seat`, `role`, `version`, `bridge`, `plugin`, `mcp-serve`, `completion`, `help`, `install` (manual MCP registration guidance) |
 | **Optional** | requires the named integration | `harness` (host hook entry points); Claude and Codex bridges (need those hosts) |
-| **Experimental** | in the public **v1.0.0** release, still subject to change | `peer-setup` (`detect`/`plan`/`apply`/`verify`/`uninstall`) and everything that registers a bridge with a host |
+| **Experimental** | in the public **v1.0.1** release, still subject to change | `peer-setup` (`detect`/`plan`/`apply`/`verify`/`uninstall`) and everything that registers a bridge with a host |
 
 Core gives you a local engagement record with no host integration and no
 shared Beads issue ledger. JSON output is versioned by schema; see

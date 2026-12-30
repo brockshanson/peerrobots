@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 )
 
@@ -42,7 +43,7 @@ func NewScopedHomeAt(tempDir, prefix string, alive PIDProbe) (*ScopedHome, error
 }
 
 func ClaimHome(root string) error {
-	return os.WriteFile(filepath.Join(root, ownerPIDFile), []byte(strconv.Itoa(os.Getpid())), 0o600)
+	return fsutil.WriteFile(filepath.Join(root, ownerPIDFile), []byte(strconv.Itoa(os.Getpid())), 0o600)
 }
 
 // Close removes the scoped HOME and its driver-authored contents.
@@ -58,9 +59,6 @@ func SweepStaleHomes(tempDir, prefix string, alive PIDProbe) {
 }
 
 func EachStaleHome(tempDir, prefix string, alive PIDProbe, stale func(dir string)) {
-	if alive == nil {
-		alive = supervisor.DefaultPidProbe
-	}
 	entries, err := os.ReadDir(tempDir)
 	if err != nil {
 		return
@@ -70,16 +68,20 @@ func EachStaleHome(tempDir, prefix string, alive PIDProbe, stale func(dir string
 			continue
 		}
 		dir := filepath.Join(tempDir, entry.Name())
-		if blob, err := os.ReadFile(filepath.Join(dir, ownerPIDFile)); err == nil {
-			pid, parseErr := strconv.Atoi(strings.TrimSpace(string(blob)))
-			if parseErr == nil && pid > 0 && (pid == os.Getpid() || alive(pid)) {
-				continue
-			}
-			stale(dir)
-			continue
-		}
-		if info, err := entry.Info(); err == nil && time.Since(info.ModTime()) > unownedStaleAfter {
+		if HomeStale(dir, alive) {
 			stale(dir)
 		}
 	}
+}
+
+func HomeStale(dir string, alive PIDProbe) bool {
+	if alive == nil {
+		alive = supervisor.DefaultPidProbe
+	}
+	if blob, err := fsutil.ReadFile(filepath.Join(dir, ownerPIDFile)); err == nil {
+		pid, parseErr := strconv.Atoi(strings.TrimSpace(string(blob)))
+		return parseErr != nil || pid <= 0 || (pid != os.Getpid() && !alive(pid))
+	}
+	info, err := os.Lstat(dir)
+	return err == nil && info.IsDir() && time.Since(info.ModTime()) > unownedStaleAfter
 }

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
@@ -87,17 +88,20 @@ func linkHireBuildTools(dir string) error {
 	optional := []string{"bash", "go", "gofmt", "make", "node", "npm", "python3", "rg"}
 	for _, name := range append(required, optional...) {
 		path, err := exec.LookPath(name)
+		if err == nil {
+			found := path
+			if path, err = filepath.EvalSymlinks(path); err != nil {
+				return fmt.Errorf("copilot: resolve hire build tool %q: %w", name, err)
+			}
+			if path = driver.RealProgram(found, path); path == "" {
+				err = &driver.SeatBinaryError{Seat: "copilot", Path: found, Reason: driver.SeatBinaryShim}
+			}
+		}
 		if err != nil {
-			for _, need := range required {
-				if name == need {
-					return fmt.Errorf("copilot: resolve required hire build tool %q: %w", name, err)
-				}
+			if slices.Contains(required, name) {
+				return fmt.Errorf("copilot: resolve required hire build tool %q: %w", name, err)
 			}
 			continue
-		}
-		path, err = filepath.EvalSymlinks(path)
-		if err != nil {
-			return fmt.Errorf("copilot: resolve hire build tool %q: %w", name, err)
 		}
 		if err := linkOrCopy(runtime.GOOS, path, filepath.Join(dir, name)); err != nil {
 			return fmt.Errorf("copilot: link hire build tool %q: %w", name, err)

@@ -118,7 +118,7 @@ afterEach(() => {
   }
 });
 
-describe('jest collection is anchored to this checkout (sample-ref0114)', () => {
+describe('jest collection is anchored to this checkout', () => {
   gitTest(test, repoRoot, 'collects every real test file in the checkout — nothing silently skipped', () => {
     const resolved = resolvedTestFiles();
     const expected = checkoutTestFiles().filter((abs) => !SCRATCH_RE.test(abs));

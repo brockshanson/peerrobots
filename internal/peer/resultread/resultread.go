@@ -95,7 +95,7 @@ func LatestCapturedID(registryRoot, envelopeRoot string) (string, error) {
 		if err != nil || len(turns) == 0 {
 			continue
 		}
-		row, err := registry.Load(root, id)
+		row, err := registry.LoadForReading(root, id)
 		if err != nil {
 			continue
 		}
@@ -200,7 +200,7 @@ func (r Reader) Read(q Selection) (*Snapshot, error) {
 		}
 	}
 	out := &Snapshot{RequestedID: id, EngagementID: id}
-	row, err := registry.Load(r.RegistryRoot, id)
+	row, err := registry.LoadForReading(r.RegistryRoot, id)
 	if err != nil {
 		return out, err
 	}
@@ -213,7 +213,7 @@ func (r Reader) Read(q Selection) (*Snapshot, error) {
 		}
 		id = resolved
 		out.EngagementID = id
-		row, err = registry.Load(r.RegistryRoot, id)
+		row, err = registry.LoadForReading(r.RegistryRoot, id)
 		if err != nil {
 			return out, err
 		}

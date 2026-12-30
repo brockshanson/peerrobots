@@ -85,6 +85,10 @@ func (s *Server) progressWhile(ctx context.Context, id string, started time.Time
 				return
 			case <-t.C:
 				elapsed := time.Since(started).Round(time.Second)
+				if id == "" {
+					s.progress(ctx, fmt.Sprintf("Still starting the ask after %s; the disk may be slow, or another ask is being counted.", elapsed))
+					continue
+				}
 				s.progress(ctx, fmt.Sprintf("Still working after %s (engagement %s, %s).", elapsed, id, s.statusState(ctx, id)))
 			}
 		}

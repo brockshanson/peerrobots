@@ -6,7 +6,7 @@ Node launcher that runs the `peer` you already installed as `peer mcp-serve`.
 No binary ships inside it, so the extension and the CLI can't drift apart.
 
 Status: **experimental** and **unsigned**. Windows is listed,
-but native Windows isn't supported in v1.0.0 ([what works there](../../docs/windows/support.md)).
+but native Windows isn't supported in v1.0.1 ([what works there](../../docs/windows/support.md)).
 
 ## Install
 
@@ -57,12 +57,17 @@ or a single configured folder. Clients on MCP revision 2026-07-28 or later never
 consult Roots: with several folders and no `workdir`, the call is refused with
 the list of choices.
 
-`peer_ask` runs the seat in a disposable scratch folder, not your project: it
-is given only the request and whatever `attach` names, paths relative to the
-chosen project folder (or absolute inside it). A path outside that folder is
-refused before anything is admitted or charged. The fence limits writes, not
-reads: a seat can usually still open other files your account can read, apart
-from the credential files peer hides.
+`peer_ask` lets the seat read your project, apart from the credential files
+that peer hides. When the chosen project folder is inside a Git checkout, that
+is the whole checkout, not only the folder. What the seat reads goes to its
+provider. It can't change your project: it can write only in a scratch folder of
+its own. A role, or `read: worktree` in `policy.yaml`, limits it to what you
+attach. If peer can't hold a seat to the project, or can't show it the project,
+the answer carries a warning.
+
+`attach` copies files into the scratch folder. Paths are relative to the chosen
+project folder (or absolute inside it), and a path outside that folder is
+refused before anything is admitted or charged.
 
 ## Each answer's receipt
 

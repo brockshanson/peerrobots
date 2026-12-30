@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/envallow"
 	"github.com/peerrobots/peerrobots/internal/peer/winshim"
 )
 
@@ -43,8 +45,8 @@ func execStatusProbe(ctx context.Context, name string, args []string, dir string
 		killProcess(cmd)
 		return nil
 	}
-	var stdout boundedStatusOutput
-	cmd.Stdout = &stdout
+	var stdout, stderr boundedStatusOutput
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := startProcess(cmd); err != nil {
 		return nil, err
 	}
@@ -53,6 +55,9 @@ func execStatusProbe(ctx context.Context, name string, args []string, dir string
 	if stdout.overflow {
 		return nil, fmt.Errorf("claude auth status output too large")
 	}
+	if said, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n"); err != nil && said != "" {
+		err = fmt.Errorf("%w: %.200s", err, said)
+	}
 	return stdout.Bytes(), err
 }
 
@@ -60,9 +65,17 @@ func (d *Driver) PreflightSignIn(ctx context.Context, e *driver.Engagement) erro
 	if d.cfg.SignInProbe != nil {
 		return d.cfg.SignInProbe(ctx, e)
 	}
+	program := driver.RealCommand(d.Command("claude", d.cfg.Getenv))
+	if program == "" {
+		return nil // The job is refused next, with the way out.
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, driver.SignInCheckTimeout)
 	defer cancel()
-	raw, err := d.cfg.StatusProbe(probeCtx, d.Command("claude", d.cfg.Getenv), []string{"auth", "status"}, resolveDir(e), d.spawnEnv())
+	dir := envallow.ProbeDir(program)
+	if dir == "" {
+		dir = resolveDir(e)
+	}
+	raw, err := d.cfg.StatusProbe(probeCtx, program, []string{"auth", "status"}, dir, d.spawnEnv())
 	var status struct {
 		LoggedIn   *bool  `json:"loggedIn"`
 		AuthMethod string `json:"authMethod"`
@@ -75,5 +88,5 @@ func (d *Driver) PreflightSignIn(ctx context.Context, e *driver.Engagement) erro
 			return nil
 		}
 	}
-	return driver.SignInCheckFailure(probeCtx, d.Seat(), err, &driver.SignInError{Seat: d.Seat(), Code: driver.SignInContract, Message: "claude auth status was unavailable or unrecognised; refusing to start a provider leg"})
+	return driver.SignInCheckFailure(probeCtx, d.Seat(), err, &driver.SignInError{Seat: d.Seat(), Code: driver.SignInContract, Message: driver.StatusUnreadable("claude auth status", err)})
 }

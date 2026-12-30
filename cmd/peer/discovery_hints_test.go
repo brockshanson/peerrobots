@@ -62,7 +62,7 @@ func TestOldFailureFooterThresholdAndEligibility(t *testing.T) {
 			if !strings.Contains(text, row.EngagementID) {
 				t.Fatalf("row positive control missing: %s", text)
 			}
-			want := "1 failure older than a day  peer ack <id>\n"
+			want := "1 failure older than a day  peer ack <id> --turn=<n>\n"
 			if tc.want {
 				if strings.Count(text, want) != 1 || !strings.HasSuffix(text, want) {
 					t.Fatalf("missing/duplicated footer: %s", text)
@@ -105,7 +105,7 @@ func TestOldFailureFooterOnlyHumanListingAndClearsAfterAck(t *testing.T) {
 			t.Fatalf("a reminder about two failures would acknowledge unrelated runs: %s", text)
 		}
 		if listing {
-			if !strings.Contains(text, "2 failures older than a day  peer ack <id>") {
+			if !strings.Contains(text, "2 failures older than a day  peer ack <id> --turn=<n>") {
 				t.Fatalf("listing missing count: %s", text)
 			}
 		} else if strings.Contains(text, "older than a day") {
@@ -163,7 +163,7 @@ func TestAskSuccessFollowupExactlyOnceAndStdoutUnchanged(t *testing.T) {
 			if err != nil || !strings.HasPrefix(row.DelegationID, "dlg_") {
 				t.Fatalf("fixture row has no delegation id: %+v err=%v", row, err)
 			}
-			hint := "peer ask: read again: peer result " + row.DelegationID + "\npeer ask: when done: peer ack " + row.DelegationID + "\n"
+			hint := "peer ask: read again: peer result " + row.DelegationID + "\npeer ask: when done: peer ack " + row.DelegationID + " --turn=1\n"
 			if text := readFile(t, errout.Name()); strings.Count(text, hint) != 1 || strings.Count(text, "read again: peer result") != 1 || !strings.HasSuffix(text, hint) {
 				t.Fatalf("missing or duplicated followup: %s", text)
 			}

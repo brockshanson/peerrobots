@@ -46,7 +46,7 @@ var verbFlags = map[string][]string{
 	"status":     {"--all", "--json", "--verbose", "--since", "--if-version", "--limit", "--cursor", "--reconcile-line", "--now", "--session-hook", "--help"},
 	"result":     {"--latest", "--turn", "--raw", "--json", "--ack", "--wait", "--offset", "--max-bytes", "--expected-sha256", "--metadata-only", "--findings", "--help"},
 	"receipt":    {"--json", "--help"},
-	"ack":        {"--all", "--undo", "--unack", "--help"},
+	"ack":        {"--all", "--undo", "--unack", "--turn", "--help"},
 	"reap":       {"--dry-run", "--force", "--json", "-h", "--help"},
 	"watch":      {"--control-only", "--once", "--replay", "--interval", "--max-polls", "--help"},
 	"wait":       {"--timeout", "--json"},

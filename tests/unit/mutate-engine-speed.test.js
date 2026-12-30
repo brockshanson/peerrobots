@@ -133,4 +133,16 @@ describe('mutation speed mechanisms', () => {
   test('union baselines fail closed when their evidence is incomplete', () => {
     proves('test_union_baseline_fails_closed_for_missing_events_build_failure_dirty_tree_and_import_mismatch');
   });
+
+  test('jest runs only the registered test, by its exact name', () => {
+    proves('test_jest_runs_only_the_registered_test_by_its_exact_name');
+  });
+
+  test('jest runs the whole file when the registered test did not run', () => {
+    proves('test_jest_runs_the_whole_file_when_the_registered_test_did_not_run');
+  });
+
+  test('parallel baselines never overlap on one package or spec file', () => {
+    proves('test_parallel_baselines_never_overlap_on_one_target');
+  });
 });

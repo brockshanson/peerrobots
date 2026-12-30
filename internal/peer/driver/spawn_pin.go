@@ -42,6 +42,7 @@ const (
 	SeatBinaryChanged             SeatBinaryReason = "changed_since_fence"
 	SeatBinaryStoredChanged       SeatBinaryReason = "stored_copy_changed"
 	SeatBinaryWindowsSide         SeatBinaryReason = "seat_binary_windows_side"
+	SeatBinaryNodeLibrary         SeatBinaryReason = "node_library_missing"
 	frozenSeatPrefix                               = "peer-seat-frozen-"
 )
 
@@ -67,7 +68,7 @@ func (e *SeatBinaryError) Error() string {
 	case SeatBinaryUnresolved:
 		return fmt.Sprintf("%s: refusing to spawn %s because it could not be resolved to an executable file", e.Seat, where)
 	case SeatBinaryShim:
-		return fmt.Sprintf("%s: refusing to spawn shim %s as a seat binary", e.Seat, where)
+		return fmt.Sprintf("%s: refusing to spawn shim %s as a seat binary, because peer can't tell which program it starts. If a version manager installed it, set a default version outside every project, because peer ignores a project's choice. Or install the agent with npm or its own installer, and put that folder before this one on PATH", e.Seat, where)
 	case SeatBinaryNotNative:
 		return fmt.Sprintf("%s: refusing to spawn non-native executable %s as a seat binary", e.Seat, where)
 	case SeatBinaryCodexPackageMissing:
@@ -80,6 +81,8 @@ func (e *SeatBinaryError) Error() string {
 		return fmt.Sprintf("%s: could not prepare verified executable %s: %v", e.Seat, where, e.Err)
 	case SeatBinaryChanged:
 		return fmt.Sprintf("%s: refusing to spawn %s because its SHA-256 changed since Fence: %v", e.Seat, where, e.Err)
+	case SeatBinaryNodeLibrary:
+		return fmt.Sprintf("%s: peer runs a private copy of Node, and a copy of %s can't start without its folder (%v). Run `npm uninstall -g @github/copilot`, then `curl -fsSL https://gh.io/copilot-install | bash`, which needs no Node", e.Seat, where, e.Err)
 	case SeatBinaryStoredChanged:
 		return fmt.Sprintf("%s: refusing to run %s: %v; run `peer seat list`", e.Seat, where, e.Err)
 	case SeatBinaryWindowsSide:
@@ -304,7 +307,11 @@ func StoredSeat(seat, command, resolved string) (*seatstore.Entry, string, error
 func resolveSeatBinary(seat, command string, resolver any, wslInfo wsl.Info) (string, error) {
 	resolved := ResolveSeatExecutable(command, resolver)
 	if resolved == "" {
-		return "", &SeatBinaryError{Seat: seat, Path: command, Reason: SeatBinaryUnresolved}
+		reason := SeatBinaryUnresolved
+		if RealCommand(command) == "" {
+			reason = SeatBinaryShim
+		}
+		return "", &SeatBinaryError{Seat: seat, Path: command, Reason: reason}
 	}
 	if err := RefuseWindowsSideSeatBinary(seat, resolved, wslInfo); err != nil {
 		return "", err
@@ -887,6 +894,9 @@ func PinCopilotExecutable(command, nodeCommand string, resolver any) (PinnedCopi
 	node, err := PinNativeSeatExecutable("copilot node", nodeCommand, resolver)
 	if err != nil {
 		return PinnedCopilotExecutable{}, err
+	}
+	if missing := missingLibrary(node.Path()); missing != nil {
+		return PinnedCopilotExecutable{}, errors.Join(&SeatBinaryError{Seat: "copilot", Path: node.Source(), Reason: SeatBinaryNodeLibrary, Err: missing}, node.Close())
 	}
 	pinned := PinnedCopilotExecutable{entryPath: resolved, entrySHA: entrySHA, node: &node}
 	if err := pinned.Verify(); err != nil {

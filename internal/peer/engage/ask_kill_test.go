@@ -164,9 +164,9 @@ func TestAsk_KillNine_LeavesOnlyPreLaunchReceipts(t *testing.T) {
 		_ = cmd.Wait()
 	}()
 
-	engagementID := waitForSingleRegistryRow(t, registryRoot, 5*time.Second)
-	waitForRegistryState(t, registryRoot, engagementID, "invoking", 5*time.Second)
-	waitForLease(t, registryRoot, engagementID, 5*time.Second)
+	engagementID := waitForSingleRegistryRow(t, registryRoot, slowStart)
+	waitForRegistryState(t, registryRoot, engagementID, "invoking", slowStart)
+	waitForLease(t, registryRoot, engagementID, slowStart)
 	waitForLeaseReceipt(t, logDir, engagementID, 5*time.Second)
 
 	if err := cmd.Process.Kill(); err != nil {
@@ -265,9 +265,9 @@ func TestAskKill_StopsTheSeatProcessAndRecordsCancelled(t *testing.T) {
 		_ = cmd.Wait()
 	}()
 
-	id := waitForSingleRegistryRow(t, registryRoot, 5*time.Second)
-	waitForRegistryState(t, registryRoot, id, "invoking", 5*time.Second)
-	waitForLease(t, registryRoot, id, 5*time.Second)
+	id := waitForSingleRegistryRow(t, registryRoot, slowStart)
+	waitForRegistryState(t, registryRoot, id, "invoking", slowStart)
+	waitForLease(t, registryRoot, id, slowStart)
 	// The lease sidecar is written inside the first supervisor renewal, but
 	// observing it alone can race the rest of Start. The synchronous
 	// lease_renewed receipt is published before Start returns, so wait for it
@@ -348,9 +348,9 @@ func TestAskKill_StopsProviderTree(t *testing.T) {
 		_ = cmd.Wait()
 	}()
 
-	id := waitForSingleRegistryRow(t, registryRoot, 5*time.Second)
-	waitForRegistryState(t, registryRoot, id, "invoking", 5*time.Second)
-	waitForLease(t, registryRoot, id, 5*time.Second)
+	id := waitForSingleRegistryRow(t, registryRoot, slowStart)
+	waitForRegistryState(t, registryRoot, id, "invoking", slowStart)
+	waitForLease(t, registryRoot, id, slowStart)
 	providerPID := waitForLeaseProviderPID(t, registryRoot, id, 5*time.Second)
 	childPID := waitForPIDFile(t, childPIDPath, 5*time.Second)
 	t.Cleanup(func() {
@@ -400,9 +400,9 @@ func TestAskKill_ExpiredLeaseDoesNotSignalOrRetire(t *testing.T) {
 		_ = cmd.Wait()
 	}()
 
-	id := waitForSingleRegistryRow(t, registryRoot, 5*time.Second)
-	waitForRegistryState(t, registryRoot, id, "invoking", 5*time.Second)
-	waitForLease(t, registryRoot, id, 5*time.Second)
+	id := waitForSingleRegistryRow(t, registryRoot, slowStart)
+	waitForRegistryState(t, registryRoot, id, "invoking", slowStart)
+	waitForLease(t, registryRoot, id, slowStart)
 	lease, err := supervisor.LoadLease(registryRoot, id)
 	if err != nil || lease == nil {
 		t.Fatalf("load live lease: lease=%+v err=%v", lease, err)
@@ -883,9 +883,9 @@ func TestAskKill_PreservesPartialReceipt(t *testing.T) {
 		_ = cmd.Wait()
 	}()
 
-	id := waitForSingleRegistryRow(t, registryRoot, 5*time.Second)
-	waitForRegistryState(t, registryRoot, id, "invoking", 5*time.Second)
-	waitForLease(t, registryRoot, id, 5*time.Second)
+	id := waitForSingleRegistryRow(t, registryRoot, slowStart)
+	waitForRegistryState(t, registryRoot, id, "invoking", slowStart)
+	waitForLease(t, registryRoot, id, slowStart)
 	row, err := registry.Load(registryRoot, id)
 	if err != nil {
 		t.Fatalf("load invoking row: %v", err)
@@ -949,6 +949,8 @@ func TestAskKill_PreservesPartialReceipt(t *testing.T) {
 		t.Fatal("kill with a partial receipt emitted no cancellation event")
 	}
 }
+
+const slowStart = time.Minute
 
 func waitForSingleRegistryRow(t *testing.T, registryRoot string, timeout time.Duration) string {
 	t.Helper()

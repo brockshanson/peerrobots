@@ -26,12 +26,20 @@ func (e *missingEngagementError) Error() string {
 func (e *missingEngagementError) Unwrap() error { return e.Cause }
 
 func loadCLIEngagement(root, id string) (*registry.Row, error) {
-	row, err := registry.Load(root, id)
+	row, err := registry.LoadForReading(root, id)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, &missingEngagementError{ID: id, Cause: err}
 	}
 	if err == nil {
 		row.PanelSynthesis, err = findPanelSynthesis(root, id)
+	}
+	return row, err
+}
+
+func loadCLIEngagementToChange(root, id string) (*registry.Row, error) {
+	row, err := loadCLIEngagement(root, id)
+	if err == nil {
+		err = row.RefuseChange()
 	}
 	return row, err
 }
@@ -74,6 +82,13 @@ func cliErrorMessage(context string, err error) string {
 			return context + ": " + ledger.Public()
 		}
 		return ledger.Public()
+	}
+	var newer *registry.NewerRecordError
+	if errors.As(err, &newer) {
+		if context != "" {
+			return context + ": " + newer.Error()
+		}
+		return newer.Error()
 	}
 	var pathError *os.PathError
 	if cliPrivateCause(err) || errors.As(err, &pathError) {

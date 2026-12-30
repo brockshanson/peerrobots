@@ -1,0 +1,146 @@
+[
+ {
+  "label": "a change to the lines a break sits on does not pick it.",
+  "file": "tools/floor/breaks.py",
+  "find": "if at < 0 or changed[entry['file']] & set(",
+  "replace": "if at < 0 or False and set(",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change picks the breaks whose lines, test or entry changed and no others",
+   "recorded breaks for a change proves exactly the picked breaks and leaves the checkout alone"
+  ]
+ },
+ {
+  "label": "an edited break is not proved again.",
+  "file": "tools/floor/breaks.py",
+  "find": "if json.dumps(entry, sort_keys=True) not in old:",
+  "replace": "if False:  # MUTATION",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change picks the breaks whose lines, test or entry changed and no others"
+  ]
+ },
+ {
+  "label": "a change to one test picks every break in its file.",
+  "file": "tools/floor/breaks.py",
+  "find": "        names.add(owner)\n",
+  "replace": "        return None  # MUTATION\n",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change picks the breaks whose lines, test or entry changed and no others"
+  ]
+ },
+ {
+  "label": "a change to a shared test helper picks nothing.",
+  "file": "tools/floor/breaks.py",
+  "find": "        if owner is None or not owner.startswith('Test'):\n            return None",
+  "replace": "        if owner is None or not owner.startswith('Test'):\n            continue  # MUTATION",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change picks the breaks whose lines, test or entry changed and no others"
+  ]
+ },
+ {
+  "label": "a changed test that no entry names passes.",
+  "file": "tools/floor/breaks.py",
+  "find": "    if missing:\n        return report(",
+  "replace": "    if False:  # MUTATION\n        return report(",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change refuses a changed test that no entry names"
+  ]
+ },
+ {
+  "label": "a change with no test and no break passes.",
+  "file": "tools/floor/breaks.py",
+  "find": "ok = args.allow_no_new_tests or bool(changed_tests)",
+  "replace": "ok = True  # MUTATION",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change refuses a change with no test and no break unless told to allow it"
+  ]
+ },
+ {
+  "label": "a break that no test catches is reported as proved.",
+  "file": "tools/floor/breaks.py",
+  "find": "}, done.returncode)\n",
+  "replace": "}, 0)  # MUTATION\n",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change proves them all, and names one that no test catches"
+  ]
+ },
+ {
+  "label": "the engine is given every break instead of the picked ones.",
+  "file": "tools/floor/breaks.py",
+  "find": "            json.dump(table, f, indent=1)",
+  "replace": "            f.write(git(root, 'show', f'{rev}:{name}'))  # MUTATION",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change proves exactly the picked breaks and leaves the checkout alone"
+  ]
+ },
+ {
+  "label": "the breaks run in the owner's home, where the seats are signed in.",
+  "file": "tools/floor/breaks.py",
+  "find": "[os.path.join(SCRIPT_DIR, 'signed-out.sh'), '--report-only', os.path.join(workdir, 'home'), sys.executable,",
+  "replace": "[sys.executable,",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change proves the breaks signed out"
+  ]
+ },
+ {
+  "label": "a per-change run hides the breaks it did not pick from the tests.",
+  "file": "tools/floor/breaks.py",
+  "find": "    git(clone, 'add', '-f', '--', *specs)\n",
+  "replace": "    for name, table in picked.items():\n        with open(os.path.join(clone, name), 'w') as f:\n            json.dump(table, f, indent=1)\n    git(clone, 'add', '-f', '--', TABLES, *specs)\n",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change shows the tests every recorded break, not only the picked ones"
+  ]
+ },
+ {
+  "label": "breaks.py starts on Windows, where its engine can't finish.",
+  "file": "tools/floor/breaks.py",
+  "find": "if os.name == 'nt':",
+  "replace": "if False:",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change stops on Windows before it does anything"
+  ]
+ }
+]

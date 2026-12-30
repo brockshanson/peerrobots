@@ -151,5 +151,8 @@ func (s *Store) Kept(seat, failed string) (Entry, error) {
 			return e, nil
 		}
 	}
+	if old := s.oldCodex(seat); old != nil {
+		return old.Kept(seat, failed)
+	}
 	return Entry{}, ErrNoKept
 }

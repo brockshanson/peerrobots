@@ -19,7 +19,7 @@ import (
 func TestASecondCodexJobReusesTheSavedCheck(t *testing.T) {
 	l := newSplitLab(t, true, false)
 	l.run(commandCall("echo one"))
-	dir := outerfence.ResultsDir(os.Getenv, l.home)
+	dir := outerfence.ResultsDir(l.d.cfg.Getenv, l.home)
 	saved := func() (string, string) {
 		t.Helper()
 		found, _ := filepath.Glob(filepath.Join(dir, "*.json"))
@@ -63,7 +63,7 @@ func TestASecondCodexAskInTheProjectReusesTheSavedCheck(t *testing.T) {
 		}
 		l.run(commandCall("echo " + name))
 	}
-	if found, _ := filepath.Glob(filepath.Join(outerfence.ResultsDir(os.Getenv, l.home), "*.json")); len(found) != 1 {
+	if found, _ := filepath.Glob(filepath.Join(outerfence.ResultsDir(l.d.cfg.Getenv, l.home), "*.json")); len(found) != 1 {
 		t.Errorf("%d saved results after two asks, want 1", len(found))
 	}
 }
@@ -100,7 +100,7 @@ func TestAMadeUpCodexVersionRunsOnceItsCheckPasses(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(l.work, "made")); err != nil {
 		t.Errorf("the job did no work: %v", err)
 	}
-	if saved, _ := filepath.Glob(filepath.Join(outerfence.ResultsDir(os.Getenv, l.home), "*.json")); len(saved) != 1 {
+	if saved, _ := filepath.Glob(filepath.Join(outerfence.ResultsDir(l.d.cfg.Getenv, l.home), "*.json")); len(saved) != 1 {
 		t.Errorf("%d saved checks", len(saved))
 	}
 }

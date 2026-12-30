@@ -221,7 +221,7 @@ const gatesNotRun = "not run; run them before you land this"
 func turnNotes(env *envelope.Envelope, verb string) []labelled {
 	var rows []labelled
 	for _, w := range env.Warnings {
-		if w.Code == envelope.WarningCodeSeatVersionUntested || w.Code == envelope.WarningCodeNamedSitesMissing || w.Code == envelope.WarningCodeKeptCopyUsed {
+		if w.Code == envelope.WarningCodeSeatVersionUntested || w.Code == envelope.WarningCodeNamedSitesMissing || w.Code == envelope.WarningCodeKeptCopyUsed || w.Code == envelope.WarningCodeNoSandbox || w.Code == envelope.WarningCodeNoComparison {
 			rows = append(rows, labelled{label: "warning", text: w.Message})
 		}
 		if w.Code == envelope.WarningCodeSearchedThroughPeer {

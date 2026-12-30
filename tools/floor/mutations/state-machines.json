@@ -176,7 +176,7 @@
     "label": "SM-6: a provider-pid callback after Stop rewrites the released lease, naming another engagement's provider for peer hire kill to signal",
     "file": "internal/peer/supervisor/supervisor.go",
     "find": "\ts.mu.Lock()\n\tif s.stopped {\n\t\ts.mu.Unlock()\n\t\treturn\n\t}\n\tp := pid",
-    "replace": "\ts.mu.Lock()\n\tif false && s.stopped {\n\t\ts.mu.Unlock()\n\t\treturn\n\t}\n\tp := pid",
+    "replace": "\ts.mu.Lock()\n\tif s.stopped {\n\t\ts.stopped, s.published = false, false // MUTATION: start over as a new owner\n\t}\n\tp := pid",
     "runner": "go",
     "specs": [
       "internal/peer/supervisor/stop_lifecycle_test.go"

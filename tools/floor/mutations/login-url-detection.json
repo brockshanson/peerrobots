@@ -36,7 +36,7 @@
   {
     "label": "Codex's real runner must surface the watched login URL instead of the generic killed-process error.",
     "file": "internal/peer/driver/codex/runner.go",
-    "find": "\t\terr := cmd.Wait()\n\t\treturn stdout.Bytes(), watcher.Result(err)\n\t}\n\n\tstdoutPipe, err := cmd.StdoutPipe()",
+    "find": "\t\terr := cmd.Wait()\n\t\treturn stdout.Bytes(), limits.result(watcher.Result(err))\n\t}\n\n\tstdoutPipe, err := cmd.StdoutPipe()",
     "replace": "\t\terr := cmd.Wait()\n\t\treturn stdout.Bytes(), err // MUTATION: discard watched login URL\n\t}\n\n\tstdoutPipe, err := cmd.StdoutPipe()",
     "runner": "go",
     "specs": [

@@ -4,8 +4,7 @@ Stranger Lab is a clean-container proof for the public installation path. It
 starts with Ubuntu 24.04, Debian 12, or Fedora 41 base images that have no Go;
 the Docker build adds the documented source-build prerequisites, copies this
 checkout, and then executes only the documentation fences that can be replayed
-without an account, a release artifact, a privileged host change, or a model
-call.
+without an account, a privileged host change, or a model call.
 
 ```bash
 tools/stranger-lab/run.sh ubuntu-24.04
@@ -16,13 +15,17 @@ tools/stranger-lab/run.sh fedora-41
 The Docker build needs network access for distribution packages, the pinned Go
 toolchain, and the source tree's Go module cache. The container *run* uses
 `--network none`; the build cache is deliberately warmed before that boundary.
-It exposes only an
-offline Codex stub while running documentation fences, so `peer doctor` proves
-the documented offline check without accidentally making Gemini's deliberately
-unmeasured Linux status a failure. A lab-owned smoke then verifies all three
-seat stub contracts and runs `peer ask codex` against the Codex stub. The stubs
-answer version/auth probes and canned JSON envelopes only; none can contact a
-provider or use an account.
+
+`run.sh` builds and signs a release from the commit under test, with a throwaway
+key, under the version the README names. The container has no network, so
+`release-curl.sh` answers the README's downloads from that release and refuses
+every other address. The README's install step therefore runs as written,
+signature check included.
+
+No AI tool is installed. After the install the lab checks that `peer doctor` and
+`peer ask` say what is missing and how to get it. A real first ask needs a
+signed-in account and a sandbox the container cannot offer:
+`tools/floor/live-seats.sh` covers that.
 
 The Dockerfiles select Go's amd64 or arm64 archive from the container
 architecture and fail explicitly on other architectures.

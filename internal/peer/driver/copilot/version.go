@@ -34,6 +34,7 @@ func probeVersion(binary string) string {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, "--version")
 	cmd.Env = envallow.VersionProbe(os.Environ())
+	cmd.Dir = envallow.ProbeDir(cmd.Path)
 	out, err := cmd.Output()
 	if err != nil {
 		return ""

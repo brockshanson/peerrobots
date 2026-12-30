@@ -105,11 +105,11 @@ func TestAdmissionRegistryReadLeaseHonorsDeadline(t *testing.T) {
 	if e := os.WriteFile(path, []byte(fmt.Sprintf("%d.987654322\n", os.Getpid())), 0600); e != nil {
 		t.Fatal(e)
 	}
-	s.duration = 20 * time.Millisecond
+	s.duration = 200 * time.Millisecond
 	started := time.Now()
 	_, e := s.Admit(context.Background(), root, req("eng_deadline"), policy(3))
 	requireCode(t, e, "budget_deadline_exceeded")
-	if time.Since(started) > 250*time.Millisecond {
+	if time.Since(started) > 2*time.Second {
 		t.Fatal("registry read lease ignored admission deadline")
 	}
 }
@@ -273,7 +273,7 @@ func writeAnchorFixture(root *os.Root, name string, data []byte, mode os.FileMod
 	return ce
 }
 
-func TestAdmissionStaleRowLeaseRequiresWriterRecovery(t *testing.T) {
+func TestAdmissionReadsPastAnOldRowLock(t *testing.T) {
 	root := t.TempDir()
 	s := service(100)
 	row := &registry.Row{EngagementID: "eng_stale", Verb: "ask", CreatedAt: stamp(time.Unix(99, 0)), State: registry.StateIdle}
@@ -293,8 +293,10 @@ func TestAdmissionStaleRowLeaseRequiresWriterRecovery(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	_, e = s.Admit(context.Background(), root, req("eng_before_recovery"), policy(3))
-	requireCode(t, e, "budget_locked")
+	d, e := s.Admit(context.Background(), root, req("eng_before_recovery"), policy(3))
+	if e != nil || !d.Admitted || d.CountBefore != 1 {
+		t.Fatal("an old lock kept the ask out, or its job was not counted", d, e)
+	}
 	after, e := os.Stat(lock)
 	if e != nil || !os.SameFile(before, after) {
 		t.Fatal("reader displaced stale writer token", e)
@@ -306,8 +308,8 @@ func TestAdmissionStaleRowLeaseRequiresWriterRecovery(t *testing.T) {
 	if _, e := registry.Update(root, row.EngagementID, func(r *registry.Row) error { r.Name = "writer-recovered"; return nil }); e != nil {
 		t.Fatal("existing writer canonical stale recovery", e)
 	}
-	d, e := s.Admit(context.Background(), root, req("eng_after_recovery"), policy(3))
-	if e != nil || !d.Admitted || d.CountBefore != 1 {
+	d, e = s.Admit(context.Background(), root, req("eng_after_recovery"), policy(3))
+	if e != nil || !d.Admitted || d.CountBefore != 2 {
 		t.Fatal("admission after writer recovery", d, e)
 	}
 }

@@ -13,6 +13,7 @@ type Problem struct {
 	Why     string
 	Seat    string
 	Version string
+	Fix     string
 }
 
 var keptWords = map[Limit]string{
@@ -69,6 +70,9 @@ func (p *Problem) Error() string {
 	}
 	if p.Verdict == Fail {
 		return fmt.Sprintf("peer did not start this job because, in a test just before it, %s %s (%s). Use another seat, or update peer", who, p.failure(), p.Why)
+	}
+	if p.Fix != "" {
+		return fmt.Sprintf("peer did not start this job because it couldn't finish checking %s (%s). %s", who, p.Why, p.Fix)
 	}
 	return fmt.Sprintf("peer did not start this job because it couldn't finish checking %s (%s). Run it again, and use another seat if it keeps happening", who, p.Why)
 }

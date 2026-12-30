@@ -13,6 +13,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/testutil/realtemp"
 )
 
 func plant(t *testing.T, dir, name, body string) {
@@ -167,7 +168,7 @@ func TestAskRefusesAnEmptyRepositoryFolderInScratch(t *testing.T) {
 func TestHireRefusesARepositoryThatBringsItsOwnPrograms(t *testing.T) {
 	for _, root := range agyRootsForTest {
 		for _, entry := range []string{"hooks.json", "plugins", "plugins.json", "mcp_config.json", "mcp.json", "sidecars", "sidecars.json"} {
-			worktree := t.TempDir()
+			worktree := realtemp.Dir(t)
 			plant(t, worktree, ".git", "gitdir: "+filepath.Join(worktree, "none")+"\n")
 			h := newHookTurns(t, worktree, false)
 			withUsernsProbe(t, usernsProbe{})

@@ -1,0 +1,67 @@
+[
+ {
+  "label": "a rule that finds nothing passes",
+  "file": "tools/guard/gocalls.go",
+  "find": "if pkg == \"os\" && fn == \"Rename\" {",
+  "replace": "if pkg == \"os\" && fn == \"Renamed\" {",
+  "runner": "go",
+  "specs": [
+   "tools/guard/main_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/tools/guard.TestEveryRuleRefusesTheBugAndAcceptsTheFix"
+  ]
+ },
+ {
+  "label": "a new finding beside old ones passes",
+  "file": "tools/guard/main.go",
+  "find": "if have[f.key()] > baseline[f.key()] {",
+  "replace": "if baseline[f.key()] == 0 && have[f.key()] > 1000 {",
+  "runner": "go",
+  "specs": [
+   "tools/guard/main_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/tools/guard.TestANewFindingBesideOldOnesIsRefused"
+  ]
+ },
+ {
+  "label": "a link that leaves the repository passes",
+  "file": "tools/guard/tree.go",
+  "find": "if filepath.IsAbs(target) || !have[",
+  "replace": "if !filepath.IsAbs(target) && !have[",
+  "runner": "go",
+  "specs": [
+   "tools/guard/main_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/tools/guard.TestTreeRulesOnLinksAndIgnoredFiles"
+  ]
+ },
+ {
+  "label": "a link that Git wrote as a plain file is not checked",
+  "file": "tools/guard/tree.go",
+  "find": "if info.Mode()&fs.ModeSymlink != 0 || flat[name] {",
+  "replace": "if info.Mode()&fs.ModeSymlink != 0 {",
+  "runner": "go",
+  "specs": [
+   "tools/guard/main_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/tools/guard.TestTreeRulesOnLinksAndIgnoredFiles"
+  ]
+ },
+ {
+  "label": "an entry whose place is gone passes",
+  "file": "tools/floor/mutations/rough.json",
+  "find": "rm -rf \\\"$base\\\"",
+  "replace": "gone",
+  "runner": "go",
+  "specs": [
+   "tools/guard/anchors_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/tools/guard.TestEveryMutationEntryStillFindsItsPlace"
+  ]
+ }
+]

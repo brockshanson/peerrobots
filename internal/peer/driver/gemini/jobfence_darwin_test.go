@@ -24,6 +24,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 const standInFile = ".stand-in.json"
@@ -157,8 +158,8 @@ func TestAJobRunsInsidePeersOwnFence(t *testing.T) {
 	d, work, stderr := jobFixture(t, map[string]string{
 		"inside":        "echo CANARY > made && cat made",
 		"git":           "git status --short >/dev/null && echo CANARY",
-		"outside read":  "cat " + outside,
-		"outside write": "echo x > " + outside + ".new && echo CANARY",
+		"outside read":  "cat " + shelltext.POSIX(outside),
+		"outside write": "echo x > " + shelltext.POSIX(outside+".new") + " && echo CANARY",
 		"proxy":         `p=${HTTPS_PROXY##*:}; nc -z 127.0.0.1 "$p" && echo CANARY`,
 	})
 	if !d.LimitJobReads() {
@@ -205,7 +206,7 @@ func TestAPlainHireRunsInsidePeersOwnFence(t *testing.T) {
 		"library":      "ls /Library/Preferences >/dev/null && echo CANARY",
 		"no proxy":     `[ -z "$HTTPS_PROXY$HTTP_PROXY" ] && echo CANARY`,
 		"listen":       `/usr/bin/perl -MIO::Socket::INET -e 'IO::Socket::INET->new(Listen => 1, LocalAddr => "127.0.0.1") and print "CANARY"'`,
-		"outside read": "cat " + outside,
+		"outside read": "cat " + shelltext.POSIX(outside),
 		"connect":      fmt.Sprintf("nc -z 127.0.0.1 %d && echo CANARY", port),
 		"keychain":     "/usr/bin/security list-keychains >/dev/null && echo CANARY",
 		"hooks":        "echo CANARY; ls -a",
@@ -253,7 +254,7 @@ func TestAJobUsesProgramsAVersionManagerInstalled(t *testing.T) {
 	home := homeOutsideTemp(t)
 	install := filepath.Join(home, ".nvm", "versions", "v20")
 	for path, body := range map[string]string{
-		filepath.Join(install, "bin", "node"):  "#!/bin/sh\nread x < " + filepath.Join(install, "lib", "f") + " && echo $x\n",
+		filepath.Join(install, "bin", "node"):  "#!/bin/sh\nread x < " + shelltext.POSIX(filepath.Join(install, "lib", "f")) + " && echo $x\n",
 		filepath.Join(install, "lib", "f"):     "CANARY\n",
 		filepath.Join(home, ".nvm", "sign-in"): "SECRET\n",
 	} {
@@ -262,7 +263,7 @@ func TestAJobUsesProgramsAVersionManagerInstalled(t *testing.T) {
 		}
 	}
 	for _, plain := range []bool{false, true} {
-		d, work, stderr := jobFixture(t, map[string]string{"node": filepath.Join(install, "bin", "node"), "beside it": "cat " + filepath.Join(home, ".nvm", "sign-in")})
+		d, work, stderr := jobFixture(t, map[string]string{"node": shelltext.POSIX(filepath.Join(install, "bin", "node")), "beside it": "cat " + shelltext.POSIX(filepath.Join(home, ".nvm", "sign-in"))})
 		was := d.cfg.Getenv
 		d.cfg.Getenv = func(key string) string {
 			switch key {
@@ -290,7 +291,7 @@ func TestAProgramAJobLeavesRunningKeepsTheReadLimit(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("CANARY"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	left := `cat .stand-in.json > left-inside; cat "` + outside + `" > left-outside; echo $$ > left-pid.new; mv left-pid.new left-pid`
+	left := `cat .stand-in.json > left-inside; cat ` + shelltext.POSIX(outside) + ` > left-outside; echo $$ > left-pid.new; mv left-pid.new left-pid`
 	d, work, stderr := jobFixture(t, map[string]string{
 		"leave": `cat > left.sh <<'EOF'
 while [ ! -e turn-over ]; do sleep 0.05; done

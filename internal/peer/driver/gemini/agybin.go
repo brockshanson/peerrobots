@@ -243,6 +243,10 @@ func freezeAgyBinary(source agyBinary) (frozenAgy, error) {
 		return frozenAgy{}, fmt.Errorf("gemini: frozen agy copy is not executable; refusing to spawn: %w", err)
 	}
 	frozen := frozenAgy{binary: staged, pin: pin}
+	if copied, err := filepath.EvalSymlinks(pin.Path); err != nil || staged.Path != copied {
+		_ = frozen.close()
+		return frozenAgy{}, errors.New("gemini: agy became a script that starts another program while peer copied it; refusing to spawn")
+	}
 	if err := source.checkUnchanged(); err != nil {
 		_ = frozen.close()
 		return frozenAgy{}, fmt.Errorf("gemini: agy source changed while its frozen copy was staged; refusing to spawn: %w", err)
@@ -318,6 +322,7 @@ func probeBoundAgyVersion(b agyBinary) string {
 	defer cancel()
 	cmd := winshim.CommandContext(ctx, b.Path, "--version")
 	cmd.Env = envallow.VersionProbe(os.Environ())
+	cmd.Dir = envallow.ProbeDir(cmd.Path)
 	out, err := cmd.Output()
 	if err != nil {
 		return ""

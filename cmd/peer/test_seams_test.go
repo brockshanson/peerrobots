@@ -97,7 +97,7 @@ func TestStatusClockSeamReachesTableFooter(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("table status exit = %d, want %d; output=%s", code, exitOK, human)
 	}
-	if !strings.Contains(human, "1 failure older than a day  peer ack <id>") {
+	if !strings.Contains(human, "1 failure older than a day  peer ack <id> --turn=<n>") {
 		t.Fatalf("table footer ignored PEER_NOW=%q:\n%s", footerNow, human)
 	}
 }

@@ -98,7 +98,7 @@ func collectAskPanel(parent *registry.Row, registryRoot, envelopeRoot string) (a
 		out.Warnings = append(out.Warnings, fmt.Sprintf("roles and shared inputs unavailable: %v", err))
 		manifest = make([]engage.AskPlanManifestEntry, len(parent.VoiceEngagementIDs))
 		for i, id := range parent.VoiceEngagementIDs {
-			if row, loadErr := registry.Load(registryRoot, id); loadErr == nil {
+			if row, loadErr := registry.LoadForReading(registryRoot, id); loadErr == nil {
 				manifest[i].Seat = row.Seat
 			}
 		}
@@ -150,7 +150,7 @@ func loadPanelVoice(index int, id string, planned engage.AskPlanManifestEntry, r
 		persona := planned.Voice.Persona
 		v.Persona = &persona
 	}
-	row, err := registry.Load(registryRoot, id)
+	row, err := registry.LoadForReading(registryRoot, id)
 	if err != nil {
 		v.Status, v.Error = "error", &envelope.Error{Code: "row_unreadable", Message: err.Error()}
 		return v
@@ -202,7 +202,7 @@ func loadPanelSynthesis(stored *registry.PanelSynthesis, registryRoot, envelopeR
 	if stored.EngagementID == "" {
 		return out
 	}
-	row, err := registry.Load(registryRoot, stored.EngagementID)
+	row, err := registry.LoadForReading(registryRoot, stored.EngagementID)
 	if err != nil {
 		out.Error = err.Error()
 		return out
@@ -354,7 +354,7 @@ func sumUsageCounter(usages []envelope.Usage, counter func(envelope.Usage) *int6
 }
 
 func printAskChildren(stdout, stderr *os.File, jsonOut bool, parentID, registryRoot, envelopeRoot string, reviewSkipped ...string) int {
-	parent, err := registry.Load(registryRoot, parentID)
+	parent, err := registry.LoadForReading(registryRoot, parentID)
 	if err != nil {
 		reportCLIError(stderr, "result", "parent unavailable", err)
 		return exitTransactionError

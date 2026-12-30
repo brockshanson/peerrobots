@@ -162,20 +162,32 @@ func runResult(args []string, stdout, stderr *os.File) int {
 		reportIDCLIError(stdout, stderr, "result", "result unavailable", id, err, parsed.jsonOut)
 		return exitTransactionError
 	}
+	reportCaptureFailure(stderr, env)
+	finish := func(code int) int {
+		code = resultAck(code, stderr, registryRoot, id, turn, parsed.ack)
+		if code == exitOK && resultread.CaptureFailed(env) {
+			return exitProviderFailed
+		}
+		return code
+	}
 	if parsed.findings {
-		return printFindings(stdout, stderr, id, turn, env)
+		code := printFindings(stdout, stderr, id, turn, env)
+		if resultread.CaptureFailed(env) {
+			return exitProviderFailed
+		}
+		return code
 	}
 	budget := resultAskBudget(registryRoot, id, row, turn, parsed.jsonOut, nil)
 
 	if parsed.metadataOnly {
 		code := resultMetadataJSON(stdout, stderr, id, row, env, turn, turns, parsed.latest, budget)
-		return resultAck(code, stderr, registryRoot, id, parsed.ack)
+		return finish(code)
 	}
 
 	if parsed.paged() {
 		writeRawWarning(stderr)
 		code := resultPagedJSON(stdout, stderr, registryRoot, envelopeRoot, id, row, turn, parsed, budget)
-		return resultAck(code, stderr, registryRoot, id, parsed.ack)
+		return finish(code)
 	}
 
 	body, digestOK, readErr := readResponseBlob(env)
@@ -186,17 +198,17 @@ func runResult(args []string, stdout, stderr *os.File) int {
 
 	if !parsed.jsonOut && !parsed.raw {
 		code := writeResultHuman(stdout, stderr, id, row, env, turn, body, digestOK, readErr, siblings)
-		return resultAck(code, stderr, registryRoot, id, parsed.ack)
+		return finish(code)
 	}
 
 	writeRawWarning(stderr)
 	if parsed.jsonOut {
 		code := resultJSON(stdout, stderr, id, row, env, turn, body, digestOK, readErr, siblings, parsed.latest, budget)
-		return resultAck(code, stderr, registryRoot, id, parsed.ack)
+		return finish(code)
 	}
 
 	code := writeResultRaw(stdout, stderr, id, env, turn, body, digestOK, readErr, siblings)
-	return resultAck(code, stderr, registryRoot, id, parsed.ack)
+	return finish(code)
 }
 
 func awaitResult(registryRoot, logDir, id string, timeout time.Duration) (ready bool, nextCheck int, err error) {
@@ -463,14 +475,14 @@ func reportResultWaitTimeout(stdout, stderr *os.File, jsonOut bool, id string, t
 	return exitWaitTimeout
 }
 
-func resultAck(code int, stderr *os.File, registryRoot, id string, ack bool) int {
+func resultAck(code int, stderr *os.File, registryRoot, id string, turn int, ack bool) int {
 	if !ack || code != exitOK {
 		if ack && code != exitOK {
 			fmt.Fprintln(stderr, "peer result: not marked seen; there was no answer to read")
 		}
 		return code
 	}
-	outcome, err := ackOne(registryRoot, id, nowUTC(), false, false)
+	outcome, err := ackOne(registryRoot, id, nowUTC(), turn, false, false)
 	if err != nil {
 		reportCLIError(stderr, "result", "could not acknowledge engagement", err)
 		return exitTransactionError
@@ -569,6 +581,9 @@ const resultUsage = `usage: peer result <id> [--turn <n>] [--wait <duration>] [-
 
 Print a saved answer. The answer goes to stdout, everything else to stderr. To
 find an id: peer status --all.
+
+If a hire answered but its files weren't saved, you can still read the
+answer. The hire failed. Reading that turn exits 4.
 
   --latest          newest saved answer; it may not be the run you mean
   --turn <n>        read turn n. Default: the last turn, even if it failed
@@ -723,5 +738,11 @@ func noCopyFinished(envelopeRoot string, parent *registry.Row) (code int, messag
 	if len(ids) == 0 {
 		return 0, "", false
 	}
-	return code, engage.NoneFinished(ids, envs).Error() + "\nTheir files are kept. To archive and remove them, run peer hire kill " + parent.EngagementID + " --remove-worktrees", true
+	message = engage.NoneFinished(ids, envs).Error()
+	for i, env := range envs {
+		if resultread.CaptureFailed(env) && env.Response != nil {
+			message += fmt.Sprintf("\n%s Read the answer with peer result %s --turn %d", resultread.CaptureFailureNotice, ids[i], env.Turn)
+		}
+	}
+	return code, message + "\nThe worktrees are kept. Check them before cleanup. To archive and remove them, run peer hire kill " + parent.EngagementID + " --remove-worktrees", true
 }

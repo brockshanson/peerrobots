@@ -107,7 +107,7 @@ func SweepParentedHires(opts ParentSweepOptions) (*ParentSweepResult, error) {
 		opts.BeadActor = "peer-hire"
 	}
 	if opts.loadRow == nil {
-		opts.loadRow = registry.Load
+		opts.loadRow = registry.LoadForReading
 	}
 	if opts.Host == "" {
 		h, err := os.Hostname()
@@ -148,6 +148,12 @@ func SweepParentedHires(opts ParentSweepOptions) (*ParentSweepResult, error) {
 			continue
 		}
 		if row.State != registry.StateInvoking {
+			continue
+		}
+		if err := newerFamily(opts.RegistryRoot, row); err != nil {
+			result.Visited++
+			result.Entries = append(result.Entries, ParentSweepEntry{ParentEngagementID: id, Outcome: ParentSweepSkipped, Detail: err.Error()})
+			fmt.Fprintf(opts.Stderr, "peer hire reap: kept %s: %v\n", id, err)
 			continue
 		}
 		if preserveMCPCustody(opts.RegistryRoot, row) {

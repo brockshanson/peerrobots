@@ -88,7 +88,7 @@ describe('Claude Desktop Extension manifest', () => {
     expect(dirs).toMatchObject({ type: 'directory', multiple: true });
   });
 
-  test('project folders is optional (sample-ref0175.14.30.2): Desktop may start the server with none chosen', () => {
+  test('project folders is optional: Desktop may start the server with none chosen', () => {
     expect(manifest.user_config.project_dirs.required).not.toBe(true);
   });
 

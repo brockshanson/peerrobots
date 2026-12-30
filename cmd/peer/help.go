@@ -225,6 +225,10 @@ NO LIMITS
                     Both flags are required
 
 AFTERWARDS
+  If the seat answered but peer couldn't save its files, the hire failed.
+  Read the report with peer result <id> (exit 4). Check the worktree
+  before removing it.
+
   peer hire harvest <id>
       Show every voice and its outcome. --diff-voice pages through one voice's
       diff. Changes nothing. Exits 0, 2 for usage, 5 on read error.
@@ -402,8 +406,9 @@ FILE
   change a run or its follow-ups.
 
 POLICY
-  policy.yaml in the same folder caps every ask, hire and nudge, with or without
-  a role, from the command line or MCP. It lists the limits at the top level:
+  policy.yaml in the config folder, not in roles/, caps every ask, hire and
+  nudge, with or without a role, from the command line or MCP. It lists the
+  limits at the top level:
 
     read: worktree
     write: worktree
@@ -614,7 +619,7 @@ $PEER_ASK_AT_WORKTREE_ROOT moves ask --at when PEERROBOTS_DIR is not set.
   quiet        invoking  running, with no recent output
   lost         invoking  its process is gone
   done, seen   idle      ended with an answer; can be resumed
-  failed       error     ended without a usable answer
+  failed       error     failed, sometimes with a saved report
   removed      retired   closed
 
   idle, error and retired are terminal. Only idle means success. peer result
@@ -956,6 +961,9 @@ func helpSeats(w io.Writer, why bool) error {
 	fmt.Fprintln(w, "These are the limits of an ask. A hire starts with no read limit: peer help role")
 	fmt.Fprintln(w, `"not enforced" means the seat is asked to comply and nothing stops it.`)
 	if dir, err := role.Dir(getenv); err == nil {
+		if warning := role.StrayPolicy(dir); warning != "" {
+			fmt.Fprintln(w, warning)
+		}
 		if policy, err := role.LoadPolicy(dir); err != nil {
 			fmt.Fprintf(w, "Nothing starts until policy.yaml is fixed: %v\n", err)
 		} else if policy != nil {

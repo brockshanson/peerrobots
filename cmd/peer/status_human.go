@@ -12,6 +12,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/pricing"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/resultjson"
+	"github.com/peerrobots/peerrobots/internal/peer/resultread"
 	"github.com/peerrobots/peerrobots/internal/peer/status"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 )
@@ -27,15 +28,21 @@ const (
 type statusLine struct {
 	section, state, tone, age, took, tokens, note string
 	snap                                          *status.Snapshot
+	turn                                          int
 }
 
 func statusLineOf(s *status.Snapshot, registryRoot, envelopeRoot string, now time.Time) statusLine {
-	l := statusLine{snap: s, section: sectionFinished, state: string(s.State), tokens: "-", took: "-"}
-	row, _ := registry.Load(registryRoot, s.EngagementID)
+	l := statusLine{snap: s, section: sectionFinished, state: string(s.State), tokens: "-", took: "-", turn: s.Turns}
+	row, _ := registry.LoadForReading(registryRoot, s.EngagementID)
 	var env *envelope.Envelope
 	if s.State.Terminal() {
 		if env, _, _, _ = loadEnvelopeTurn(envelopeRoot, s.EngagementID, 0); env == nil {
 			env = refusalEnvelope(envelopeRoot, s.EngagementID)
+		} else {
+			l.turn = max(l.turn, env.Turn)
+			if followUpDied(s.State, env) {
+				l.turn++
+			}
 		}
 	}
 	last := parseStamp(s.CreatedAt)
@@ -72,6 +79,9 @@ func statusLineOf(s *status.Snapshot, registryRoot, envelopeRoot string, now tim
 		}
 		if everyCopyFailed(s.HireParent) {
 			l.note = "every copy failed"
+		}
+		if resultread.CaptureFailed(env) {
+			l.note = resultread.CaptureFailureNotice
 		}
 		if !s.Harvested {
 			l.section = sectionNeedsYou
@@ -345,7 +355,7 @@ func statusNext(s *status.Snapshot, l statusLine, id string) []labelled {
 	case s.State.Terminal():
 		next := []labelled{{label: "read", text: "peer result " + id, command: true}}
 		if !s.Harvested && s.State != registry.StateRetired {
-			next = append(next, labelled{label: "done", text: "peer ack " + id, command: true})
+			next = append(next, labelled{label: "done", text: resultjson.AckCommand(id, l.turn), command: true})
 		}
 		return next
 	}

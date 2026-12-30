@@ -90,16 +90,16 @@ const humanAnswer = "I found two correctness bugs in internal/fetch/retry.go.\n"
 func strptr(s string) *string { return &s }
 
 func TestAskHumanTerminalLayout(t *testing.T) {
-	stdout, stderr := runHumanAsk(t, true, humanAskLauncher{answer: humanAnswer, observed: strptr("gpt-5.6-terra"), elapsed: 38 * time.Second, thread: "thr_1"}, "review retry.go")
+	stdout, stderr := runHumanAsk(t, true, humanAskLauncher{answer: humanAnswer, observed: strptr("gpt-6.1-terra"), elapsed: 38 * time.Second, thread: "thr_1"}, "review retry.go")
 	if stdout != humanAnswer {
 		t.Fatalf("stdout must stay the answer: %q", stdout)
 	}
 	lines := strings.Split(strings.TrimRight(stderr, "\n"), "\n")
-	if !strings.HasPrefix(lines[0], "codex  gpt-5.6-terra  38s  ") || !strings.Contains(lines[0], "unreviewed") || !strings.Contains(lines[1], strings.Repeat("─", layoutWidth)) {
+	if !strings.HasPrefix(lines[0], "codex  gpt-6.1-terra  38s  ") || !strings.Contains(lines[0], "unreviewed") || !strings.Contains(lines[1], strings.Repeat("─", layoutWidth)) {
 		t.Fatalf("headline: %q", stderr)
 	}
 	tail := lines[len(lines)-4:]
-	if tail[0] != "1,204 tokens  $0.0034 list  ask 1/24 this hour" || tail[1] != "" || !strings.Contains(tail[2], "peer nudge ") || !strings.HasSuffix(tail[2], ` '<message>'`) || !strings.Contains(tail[3], "peer ack ") {
+	if tail[0] != "1,204 tokens  $0.0016 list  ask 1/24 this hour" || tail[1] != "" || !strings.Contains(tail[2], "peer nudge ") || !strings.HasSuffix(tail[2], ` '<message>'`) || !strings.Contains(tail[3], "peer ack ") {
 		t.Fatalf("footer: %q", tail)
 	}
 	for _, jargon := range []string{"admission", "verification=", "eng_", "turn 1", "delegation"} {
@@ -114,8 +114,8 @@ func TestAskHumanModelHeadlines(t *testing.T) {
 		observed *string
 		want     string
 	}{
-		"mismatch":   {strptr("gpt-5.4"), "codex gpt-5.4, asked gpt-5.6-terra <1s "},
-		"unverified": {nil, "codex gpt-5.6-terra (unconfirmed) <1s "},
+		"mismatch":   {strptr("gpt-5.4"), "codex gpt-5.4, asked gpt-6.1-terra <1s "},
+		"unverified": {nil, "codex gpt-6.1-terra (unconfirmed) <1s "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, stderr := runHumanAsk(t, true, humanAskLauncher{answer: humanAnswer, observed: tc.observed}, "review")
@@ -129,7 +129,7 @@ func TestAskHumanModelHeadlines(t *testing.T) {
 
 func TestAskHumanFindingsReplaceRawBlock(t *testing.T) {
 	answer := "Two bugs.\n\n```json\n{\"findings\": [{\"severity\": \"high\", \"file\": \"internal/fetch/retry.go\", \"line\": 42, \"claim\": \"The retry loop never checks ctx.Done().\", \"confidence\": \"high\"}]}\n```\n"
-	stdout, stderr := runHumanAsk(t, true, humanAskLauncher{answer: answer, observed: strptr("gpt-5.6-terra")}, "review", "--findings")
+	stdout, stderr := runHumanAsk(t, true, humanAskLauncher{answer: answer, observed: strptr("gpt-6.1-terra")}, "review", "--findings")
 	if strings.Contains(stdout, "```json") || !strings.Contains(stdout, "1 finding\n  high  internal/fetch/retry.go:42\n") {
 		t.Fatalf("findings view:\n%s", stdout)
 	}
@@ -139,14 +139,14 @@ func TestAskHumanFindingsReplaceRawBlock(t *testing.T) {
 }
 
 func TestAskHumanOffTerminalKeepsStableLines(t *testing.T) {
-	stdout, stderr := runHumanAsk(t, false, humanAskLauncher{answer: humanAnswer, observed: strptr("gpt-5.6-terra")}, "review")
+	stdout, stderr := runHumanAsk(t, false, humanAskLauncher{answer: humanAnswer, observed: strptr("gpt-6.1-terra")}, "review")
 	if stdout != humanAnswer || !strings.HasPrefix(stderr, "peer: codex success, turn 1") || !strings.Contains(stderr, "\npeer: ask admission enforced: 1 of 24 this hour") || !strings.Contains(stderr, "peer ask: read again: peer result dlg_") {
 		t.Fatalf("piped output changed:\nstdout=%q\nstderr=%s", stdout, stderr)
 	}
 }
 
 func TestAskHumanFollowUpWithoutSessionIsAFreshAsk(t *testing.T) {
-	_, stderr := runHumanAsk(t, true, humanAskLauncher{answer: humanAnswer, observed: strptr("gpt-5.6-terra")}, "review")
+	_, stderr := runHumanAsk(t, true, humanAskLauncher{answer: humanAnswer, observed: strptr("gpt-6.1-terra")}, "review")
 	if !strings.Contains(stderr, `peer ask codex '<message>'`) || strings.Contains(stderr, "peer nudge") {
 		t.Fatalf("a seat with no session must not be offered nudge:\n%s", stderr)
 	}
@@ -154,7 +154,7 @@ func TestAskHumanFollowUpWithoutSessionIsAFreshAsk(t *testing.T) {
 
 func TestAskJSONCarriesNextStepsAndFindings(t *testing.T) {
 	answer := "ok\n```json\n{\"findings\": [{\"severity\": \"low\", \"file\": null, \"line\": null, \"claim\": \"c\"}]}\n```\n"
-	stdout, _ := runHumanAsk(t, false, humanAskLauncher{answer: answer, observed: strptr("gpt-5.6-terra"), thread: "thr_1"}, "review", "--findings", "--json")
+	stdout, _ := runHumanAsk(t, false, humanAskLauncher{answer: answer, observed: strptr("gpt-6.1-terra"), thread: "thr_1"}, "review", "--findings", "--json")
 	var got struct {
 		EngagementID string `json:"engagement_id"`
 		Findings     *struct {

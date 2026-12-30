@@ -117,6 +117,9 @@ func TestHireCommand_CaptureLockFailsVoice(t *testing.T) {
 	if !strings.Contains(stderrText, "peer: delegation dlg_") || !strings.Contains(stderrText, "seat=codex voices=1") {
 		t.Fatalf("peer hire stderr has no delegation receipt line:\n%s", stderrText)
 	}
+	if !strings.Contains(stderrText, "Hire failed. The files weren't saved.") {
+		t.Errorf("unclear failure: %s", stderrText)
+	}
 	var voiceLine string
 	for _, line := range strings.Split(readFile(t, stderr.Name()), "\n") {
 		if strings.Contains(line, "refused=false failed=true") {

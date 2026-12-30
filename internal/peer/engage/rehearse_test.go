@@ -15,6 +15,7 @@ import (
 type checkingLauncher struct {
 	driver.Launcher
 	fails, startsAnyway bool
+	note                string
 }
 
 func (*checkingLauncher) Seat() driver.SeatID { return "codex" }
@@ -26,7 +27,7 @@ func (l *checkingLauncher) Invoke(ctx context.Context, _ *driver.Engagement, _ s
 		if l.fails {
 			return selfcheck.Report{Stopped: errors.New("a company policy"), Settled: true}
 		}
-		return selfcheck.Report{Attempts: []selfcheck.Attempt{selfcheck.Trial{Limit: selfcheck.Writes, Owner: selfcheck.Peer, What: "a write", Reached: true, Free: true, Allowed: true}.Attempt()}}
+		return selfcheck.Report{Note: l.note, Attempts: []selfcheck.Attempt{selfcheck.Trial{Limit: selfcheck.Writes, Owner: selfcheck.Peer, What: "a write", Reached: true, Free: true, Allowed: true}.Attempt()}}
 	}, selfcheck.Writes)
 	if err != nil && !l.startsAnyway {
 		return nil, err
@@ -43,13 +44,14 @@ func TestDoctorReportsAProblemOnlyWhenTheJobWouldStop(t *testing.T) {
 		stops    bool
 	}{
 		"passed":                          {held: []selfcheck.Limit{selfcheck.Writes}},
+		"passed with a note":              {launcher: checkingLauncher{note: "no comparison"}, held: []selfcheck.Limit{selfcheck.Writes}},
 		"stopped":                         {launcher: checkingLauncher{fails: true}, stops: true},
 		"a policy that the job gets past": {launcher: checkingLauncher{fails: true, startsAnyway: true}},
 	} {
-		held, err := RehearseChecks(context.Background(), getenv, "ask", &c.launcher, "")
+		held, note, err := RehearseChecks(context.Background(), getenv, "ask", &c.launcher, "")
 		var problem *selfcheck.Problem
-		if errors.As(err, &problem) != c.stops || err != nil && !c.stops || !slices.Equal(held, c.held) {
-			t.Errorf("%s: held %q, err %v", name, held, err)
+		if errors.As(err, &problem) != c.stops || err != nil && !c.stops || !slices.Equal(held, c.held) || note != c.launcher.note {
+			t.Errorf("%s: held %q, note %q, err %v", name, held, note, err)
 		}
 	}
 }

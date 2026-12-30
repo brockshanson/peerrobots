@@ -496,6 +496,9 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver.TestStoreSourceTakesTheProgramBehindAScript"
+    ],
+    "goos": [
+      "darwin"
     ]
   },
   {
@@ -515,7 +518,7 @@
     "label": "an ask uses the npm program's own identity",
     "file": "internal/peer/driver/copilot/copilot.go",
     "find": "entry: entryPath, sha: install, name:",
-    "replace": "entry: entryPath, sha: pinned.EntrySHA256() + install[:0], name:",
+    "replace": "entry: entryPath, sha: \"same\" + install[:0], name:",
     "runner": "go",
     "specs": [
       "internal/peer/driver/copilot/jobfence_test.go"
@@ -633,6 +636,54 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/engage.TestCancellingAJobRemovesItsCopyOfTheSignIn"
+    ]
+  },
+  {
+    "label": "a command cannot read what the agent was started with",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "(allow process-info* (target self))\n",
+    "replace": "(allow process-info* (target same-sandbox))\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/signin_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestACommandCannotReadTheSignInFromCopilotsProcess"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check asks for the sign-in that Copilot was started with",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "if len(f.signIn) > 0 {\n\t\tattempt(",
+    "replace": "if false {\n\t\tattempt(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceKeepsAPlainFileSignInFromTheJob"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "the check sees a sign-in that a command read",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "strings.Contains(outputs[0], tokenText+\"1\")",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestJobFenceKeepsAPlainFileSignInFromTheJob"
+    ],
+    "goos": [
+      "darwin"
     ]
   }
 ]

@@ -197,6 +197,9 @@ func runRole(args []string, stdout, stderr *os.File) int {
 	if err != nil {
 		return usage(err)
 	}
+	if warning := role.StrayPolicy(dir); warning != "" {
+		fmt.Fprintf(stderr, "peer: %s\n", warning)
+	}
 	switch verb {
 	case "list":
 		if len(words) > 0 {

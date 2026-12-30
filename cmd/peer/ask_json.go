@@ -128,7 +128,7 @@ func writeAskCompletedWithReviewSkipped(stdout, stderr *os.File, result *engage.
 
 func writeCompletedTurn(stdout, stderr *os.File, result *engage.AskResult, askCustody bool, reviewSkipped ...string) int {
 	id, env := result.EngagementID, result.Envelope
-	row, err := registry.Load(registryRootFromEnv(os.Getenv), id)
+	row, err := registry.LoadForReading(registryRootFromEnv(os.Getenv), id)
 	if err != nil {
 		reportAskTransaction(stdout, stderr, true, &engage.AskTransactionError{Cause: err, Budget: result.Budget, EngagementID: id})
 		return exitTransactionError

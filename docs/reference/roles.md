@@ -121,6 +121,11 @@ hold that one line. A role can narrow the default, but `read: anything` in a rol
 does not widen it, and peer says so when a role of yours has that line. A role that says `read: project` is refused where the seat
 cannot hold it.
 
+**Where peer cannot limit the reads,** such as a Copilot ask on Linux without
+`bubblewrap`, the ask can read files outside the project. It is still not shown the
+project, and one line says both, so attach the files it needs. With `--at`, the ask
+starts in a checkout of the project instead.
+
 A hire works in its own worktree, so for a hire `project` means `worktree`, and
 without a limit its reads stay open.
 
@@ -297,7 +302,8 @@ The built-in `critic` and `builder` run under this policy. To use `researcher`,
 set `web: on`. That lets a role search the web and turns nothing on by itself.
 
 `write: scratch` or `write: none` turns off every hire. If the file does not
-load, peer starts nothing until it is fixed or removed. Don't make `policy.yaml`
+load, peer starts nothing until it is fixed or removed. A `policy.yaml` saved in
+`roles/` limits nothing; peer warns about it and goes on. Don't make `policy.yaml`
 or a role file a link to a file that a seat can edit.
 
 ### Keep other programs' secrets out
@@ -398,6 +404,9 @@ hidden:
 | Copilot | hidden | hidden where `bwrap` works | hidden (asks only) |
 | Gemini | hidden | hidden | hidden |
 
+On Linux without `bubblewrap`, a Copilot ask runs with no sandbox. The files are then not
+hidden from it, and peer says so on the screen and with the saved answer.
+
 A seat that is not marked hidden refuses to start if you use `also`. So does, on
 Windows, any seat except Claude whose version peer has not measured. There, Claude and
 Gemini also refuse to start if a hidden path has a character their rules could misread,
@@ -409,6 +418,29 @@ in an ask that may read `anything`, or on
 Linux a file created after the peer started, or replaced while a Codex or Copilot
 command is running. What a peer can read still goes to
 its provider.
+
+## Company settings for Codex on Linux
+
+An administrator can limit Codex in `/etc/codex/requirements.toml`. peer's limits still
+apply, and Codex adds the administrator's. These settings were tested with Codex 0.175.0
+and 0.180.0:
+
+| Setting | With peer |
+|---|---|
+| `deny_read` under `[permissions.filesystem]` | Works, with or without `allowed_approval_policies = ["never"]` |
+| `allowed_sandbox_modes` with `read-only` and `workspace-write` | Works |
+| `allowed_sandbox_modes` with `read-only` alone | Asks work, hires stop |
+| `[allowed_permission_profiles]` | Every Codex job stops, because Codex drops peer's limits. Adding `peer` to the list doesn't help |
+
+- A read list must leave `~/.local/share/peerrobots` open. peer puts the test files for
+  its check there. It must also leave open the system's temporary folder and the job's
+  own project, or Codex refuses to start.
+- Patterns such as `**/.env` work in a read list.
+- With the first two rows, Codex refuses the run without limits that peer compares with.
+  peer then checks the limits without it, and says so with each answer and in `peer doctor`.
+- If peer or Codex can't read the file, the job stops and names it.
+- peer's limits don't cover MCP servers that an administrator adds in
+  `/etc/codex/config.toml`. Codex starts them outside its sandbox, and peer doesn't warn.
 
 ## Refusals
 

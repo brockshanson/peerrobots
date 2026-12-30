@@ -121,8 +121,10 @@ Print what was recorded about a run: model, usage, source and attachments. The
 answer is not opened.
 `,
 	"ack": `usage: peer ack <id>... [--undo]
+       peer ack <id> --turn <n>
        peer ack --all [--undo]
 
+  --turn <n>  mark only the turn you reviewed. A newer turn stays unseen
   --all       every finished engagement; running ones are skipped
   --undo      put it back on the list; --unack does the same
   -h, --help  show this message

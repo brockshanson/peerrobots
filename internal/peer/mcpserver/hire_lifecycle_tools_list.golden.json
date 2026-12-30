@@ -7,7 +7,7 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Ask Codex, Gemini, Claude, or Copilot for a bounded second opinion. peer_ask spends the chosen provider's quota; peer_status, peer_result and peer_doctor spend none. For anything that may run longer than a minute, call peer_ask with detach=true, then check peer_status and read the answer with peer_result; the work continues if the chat closes. For seat=codex, this asks OpenAI's Codex agent using the account Codex is signed in with, usually your company ChatGPT account; it cannot see or change your ChatGPT chats, memory, Projects, or custom GPTs. The seat works in its own scratch folder and is given only the request and any attached files, not your project, so attach the files it should read. The answer is saved with a durable engagement id. A refusal or a seat failure is returned as a tool error.",
+      "description": "Ask Codex, Gemini, Claude, or Copilot for a bounded second opinion. peer_ask spends the chosen provider's quota; peer_status, peer_result and peer_doctor spend none. For anything that may run longer than a minute, call peer_ask with detach=true, then check peer_status and read the answer with peer_result; the work continues if the chat closes. For seat=codex, this asks OpenAI's Codex agent using the account Codex is signed in with, usually your company ChatGPT account; it cannot see or change your ChatGPT chats, memory, Projects, or custom GPTs. By default the seat can read your project, except credential files peer hides, and what it reads goes to its provider. It can't change the project. The answer is saved with a durable engagement id. A refusal or a seat failure is returned as a tool error.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -11140,6 +11140,9 @@
                           },
                           "type": "array",
                           "uniqueItems": true
+                        },
+                        "note": {
+                          "type": "string"
                         },
                         "problem": {
                           "type": "string"

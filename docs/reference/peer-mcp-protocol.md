@@ -138,6 +138,10 @@ Codex's documented 60 s tool timeout, and may be 1 to 600.
   then by the CLI, whose workspace is the chosen folder's git repository.
   A file allowed by the first but outside that repository is now refused,
   as it always was for a detached ask.
+- An ask that has no engagement id 10 s after `wait_seconds` ran out is still
+  starting, which only a very slow disk should cause: the call answers with an
+  error that says it may still run and to check `peer_status`. A client that
+  asked for progress hears about a slow start every 10 s.
 - The 45 s budget counts from the CLI's start of waiting, after admission
   and worker spawn; the measured overhead around a 5 s wait was 0.4 to
   0.7 s with a fixture seat.

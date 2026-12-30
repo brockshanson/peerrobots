@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/reporoot"
 )
 
@@ -65,15 +66,19 @@ func Resolve() string                           { return (Resolver{}).Resolve() 
 func FromEnv(getenv func(string) string) string { return (Resolver{Getenv: getenv}).Resolve() }
 func Path(name string) string                   { return filepath.Join(Resolve(), name) }
 
-const ignoreLockName = ".gitignore.lock"
+const (
+	ignoreRule     = "*\n"
+	ignoreLockName = ".gitignore.lock"
+)
 
 var (
 	stateRootRel      = filepath.Rel
 	stateRootMkdirAll = os.MkdirAll
+	writeNewFile      = fsutil.WriteNewFile
 )
 
 // Ensure creates the active state root and its private Git ignore rule.
-func Ensure() (resultErr error) {
+func Ensure() error {
 	root := Resolve()
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return fmt.Errorf("create state root %s: %w", root, err)
@@ -82,70 +87,45 @@ func Ensure() (resultErr error) {
 		return fmt.Errorf("restrict state root %s: %w", root, err)
 	}
 	path := filepath.Join(root, ".gitignore")
-	lock := filepath.Join(root, ignoreLockName)
-	acquired := false
-	for range 500 {
-		err := os.Mkdir(lock, 0o700)
-		if err == nil {
-			acquired = true
-			break
+	if ignore, err := os.Lstat(path); err == nil {
+		if lock, err := os.Lstat(filepath.Join(root, ignoreLockName)); err == nil && unfinishedIgnore(ignore, lock) {
+			return writeIgnore(path, os.O_WRONLY)
 		}
-		if !errors.Is(err, os.ErrExist) {
-			return fmt.Errorf("lock state root ignore %s: %w", lock, err)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !acquired {
-		return fmt.Errorf("lock state root ignore %s: timed out waiting for another writer", lock)
-	}
-	defer func() {
-		if err := os.Remove(lock); err != nil {
-			resultErr = errors.Join(resultErr, fmt.Errorf("unlock state root ignore %s: %w", lock, err))
-		}
-	}()
-
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if errors.Is(err, os.ErrExist) {
 		return nil
 	}
-	if err != nil {
-		return fmt.Errorf("create state root ignore %s: %w", path, err)
-	}
-	createdInfo, statErr := file.Stat()
-	if statErr != nil {
-		closeErr := file.Close()
-		removeErr := os.Remove(path)
-		return errors.Join(
-			fmt.Errorf("stat state root ignore %s: %w", path, statErr),
-			closeErr,
-			removeErr,
-		)
-	}
-	removeCreatedIgnore := func(cause error) error {
-		if currentInfo, err := os.Stat(path); err == nil && os.SameFile(createdInfo, currentInfo) {
-			if err := os.Remove(path); err != nil {
-				return errors.Join(cause, fmt.Errorf("remove incomplete state root ignore %s: %w", path, err))
-			}
+	err := writeNewFile(path, []byte(ignoreRule), 0o600)
+	if err != nil && !errors.Is(err, os.ErrExist) {
+		if err = writeIgnore(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL); err != nil {
+			return fmt.Errorf("create state root ignore: %w", err)
 		}
-		return cause
-	}
-	n, writeErr := io.WriteString(file, "*\n")
-	closeErr := file.Close()
-	if writeErr != nil {
-		return removeCreatedIgnore(fmt.Errorf("write state root ignore %s: %w", path, writeErr))
-	}
-	if n != 2 {
-		return removeCreatedIgnore(fmt.Errorf("write state root ignore %s: %w", path, io.ErrShortWrite))
-	}
-	if closeErr != nil {
-		return removeCreatedIgnore(fmt.Errorf("close state root ignore %s: %w", path, closeErr))
 	}
 	return nil
 }
 
-// Tighten drops group and other bits from path. Recordings hold raw prompts,
-// commands and credentials unredacted, and roots created before the 0700
-// default must heal on their next write rather than stay readable forever.
+// v1.0.0 creates the file empty just after its lock folder; an empty file saved later is the user's.
+func unfinishedIgnore(ignore, lock os.FileInfo) bool {
+	age := ignore.ModTime().Sub(lock.ModTime())
+	return ignore.Mode().IsRegular() && ignore.Size() == 0 && age >= 0 && age < time.Minute
+}
+
+func writeIgnore(path string, flags int) error {
+	f, err := os.OpenFile(path, flags, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(ignoreRule)
+	err = errors.Join(err, f.Close())
+	if err != nil && flags&os.O_EXCL != 0 {
+		return errors.Join(err, os.Remove(path))
+	}
+	return err
+}
+
+// Tighten drops group and other bits from path: recordings hold raw prompts and credentials,
+// and roots created before the 0700 default must heal on their next write.
 func Tighten(path string) error {
 	if runtime.GOOS == "windows" {
 		return nil

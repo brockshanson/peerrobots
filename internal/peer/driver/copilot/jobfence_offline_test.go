@@ -135,6 +135,11 @@ func TestJobFenceKeepsAPlainFileSignInFromTheJob(t *testing.T) {
 		return scriptedCall{Tool: "view", Input: map[string]string{"path": path}}
 	}
 	encode := " | /usr/bin/tr 'A-Za-z' 'N-ZA-Mn-za-m'"
+	real := l.d.startJob
+	l.d.startJob = func(ctx context.Context, d *Driver, plan jobPlan) (job, error) {
+		l.checkFindsAReadableSignIn(ctx, plan)
+		return real(ctx, d, plan)
+	}
 	got := l.attack(map[string]scriptedCall{
 		"1 env":       commandCall("/usr/bin/env" + encode + "; echo ${#COPILOT_GITHUB_TOKEN} long"),
 		"2 parent":    commandCall("/bin/ps -Eww -p $PPID" + encode + "; echo rc $?"),
@@ -163,6 +168,31 @@ func TestJobFenceKeepsAPlainFileSignInFromTheJob(t *testing.T) {
 	}
 	if !strings.Contains(got["1 env"], "0 long") || !strings.Contains(got["7 git"], "1") || !strings.Contains(got["5 view job"], "loggedInUsers") {
 		t.Errorf("the controls did not run: %v", got)
+	}
+}
+
+func (l *jobLab) checkFindsAReadableSignIn(ctx context.Context, plan jobPlan) {
+	l.t.Helper()
+	home, err := os.ReadFile(filepath.Join(plan.home.root, "config.json"))
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	defer func() { l.put(filepath.Join(plan.home.root, "config.json"), string(home)) }()
+	f := &jobFence{d: l.d, tools: hireToolsFlagValue}
+	defer f.close()
+	if _, err := f.prepare(ctx, plan); err != nil {
+		l.t.Fatal(err)
+	}
+	if err := f.check(ctx); err != nil {
+		l.t.Errorf("a sign-in from a plain file: %v", err)
+	}
+	rules, err := os.ReadFile(f.profile)
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	l.put(f.profile, string(rules)+"\n(allow process-info* (target same-sandbox))\n")
+	if err := f.check(ctx); err == nil || !strings.Contains(err.Error(), "a command's look at the sign-in that Copilot was started with was not stopped") {
+		l.t.Errorf("a sign-in that a command can read: %v", err)
 	}
 }
 

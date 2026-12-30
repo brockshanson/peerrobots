@@ -80,8 +80,8 @@
   {
     "label": "F3 root-relative metadata read blocks symlink escapes",
     "file": "internal/peer/resultread/page.go",
-    "find": "f, err := dir.Open(name)",
-    "replace": "f, err := os.Open(filepath.Join(root,name))",
+    "find": "return dir.Open(name)",
+    "replace": "return os.Open(filepath.Join(root, name))",
     "runner": "go",
     "specs": [
       "internal/peer/resultread/page_test.go"

@@ -129,12 +129,19 @@ rm -f "$bindir/peer" "$bindir/peer-setup" "$bindir/peer.prev" "$bindir/peer-setu
 For native Windows, remove `peer.exe` and `peer-setup.exe` from the install
 directory or run the previous release's installer to roll back.
 
+Jobs that a newer peer saved stay readable after you go back: `peer status` and
+`peer result` show them. Commands that would change one, such as `peer nudge`,
+`peer ack` or `peer hire land`, stop and say that a newer peer saved it. v1.0.0
+can't read those jobs and refuses new asks beside them, so go back to v1.0.1 or
+later.
+
 Removing the binaries leaves per-repository records in place:
 `.peerrobots/` (and `.agents/events/` from older releases) holds what you asked
 and what it cost. It also leaves the per-user config and state locations.
 Delete those yourself if you mean to.
 
-Stored seat CLIs are locked, so unlock them before you delete them:
+Stored seat CLIs are locked, so unlock them before you delete them. If you set
+`XDG_DATA_HOME`, do the same for `$XDG_DATA_HOME/peerrobots/seats`:
 
 ```sh
 # macOS

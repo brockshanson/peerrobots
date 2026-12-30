@@ -88,6 +88,9 @@ func newSplitLab(t *testing.T, write, expired bool) *splitLab {
 		if name == "HOME" {
 			return l.home
 		}
+		if name == "XDG_DATA_HOME" {
+			return ""
+		}
 		return os.Getenv(name)
 	}
 	l.d = New(Config{Runner: l, CodexHome: l.codexHome, BlobRoot: t.TempDir(), WorkspaceWrite: write, Getenv: getenv,

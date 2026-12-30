@@ -10,6 +10,34 @@ import (
 	"time"
 )
 
+func TestASavedPassKeepsItsNote(t *testing.T) {
+	l, runs, noted := newStoreLab(t), 0, ""
+	l.Note = func(note string) { noted += note + ";" }
+	report := func(context.Context) Report {
+		runs++
+		return Report{Note: "no comparison", Attempts: []Attempt{Trial{Limit: Files, Owner: Peer, What: "a read", Reached: true, Free: true, Allowed: true}.Attempt()}}
+	}
+	for range 2 {
+		if err := l.Once(context.Background(), testKey(), report, Files); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if noted != "no comparison;no comparison;" || runs != 1 {
+		t.Errorf("noted %q after %d runs", noted, runs)
+	}
+	l.Note, noted = func(string) { noted = "said" }, ""
+	other := testKey()
+	other.Launch = "other"
+	stuck := func(ctx context.Context) Report { r := report(ctx); r.Stopped = errors.New("no"); return r }
+	if err := l.Once(context.Background(), other, stuck, Files); err == nil || noted != "" {
+		t.Errorf("a check that stopped: %v, noted %q", err, noted)
+	}
+	l.Note = nil
+	if err := l.Once(context.Background(), testKey(), report, Files); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestOnlyASavedPassIsReused(t *testing.T) {
 	pass := Report{Attempts: []Attempt{Trial{Limit: Files, Owner: Peer, What: "a read", Reached: true, Free: true, Allowed: true}.Attempt()}}
 	fail := Report{Attempts: []Attempt{Trial{Limit: Files, Owner: Peer, What: "a read", Reached: true, Free: true, In: true, Allowed: true}.Attempt()}}

@@ -95,7 +95,7 @@ func TestRunNudge_UnsupportedResumeDriverHasNoEffects(t *testing.T) {
 	continuation := "thread-before"
 	row, err := registry.Update(registryRoot, id, func(row *registry.Row) error {
 		row.Turns = 1
-		row.ModelRequested = "gpt-5.6-terra"
+		row.ModelRequested = "gpt-6.1-terra"
 		row.Continuation = &registry.ContinuationRef{Kind: "thread", ID: &continuation, Scope: envelope.ScopeAnySession}
 		return nil
 	})

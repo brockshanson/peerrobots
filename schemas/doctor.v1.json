@@ -38,7 +38,8 @@
               "jobs": {"type": "array", "uniqueItems": true, "items": {"enum": ["ask", "hire"]}},
               "not_covered": {"type": "array", "uniqueItems": true, "items": {"enum": ["ask", "hire"]}, "description": "Kinds of job that this seat accepts and peer does not check on this system."},
               "checked_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$"},
-              "problem": {"type": "string", "description": "Why a check failed or could not finish; empty when each one passed."}
+              "problem": {"type": "string", "description": "Why a check failed or could not finish; empty when each one passed."},
+              "note": {"type": "string", "description": "What a passed check could not show. Absent when there is nothing to add."}
             }
           }
         },

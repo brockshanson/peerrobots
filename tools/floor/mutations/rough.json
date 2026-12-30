@@ -1,0 +1,28 @@
+[
+  {
+    "label": "the temporary folder is an ordinary one",
+    "file": "tools/floor/rough.sh",
+    "find": "export TMPDIR=\"$base/t\"",
+    "replace": "export TMPDIR=\"$base/home\"",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-rough.test.js"
+    ],
+    "expect_fail": [
+      "tests on a computer unlike this one the temporary folder is a link to a name with a space"
+    ]
+  },
+  {
+    "label": "files are left behind",
+    "file": "tools/floor/rough.sh",
+    "find": "rm -rf \"$base\"",
+    "replace": "true",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-rough.test.js"
+    ],
+    "expect_fail": [
+      "tests on a computer unlike this one the exit status is kept and nothing is left behind"
+    ]
+  }
+]

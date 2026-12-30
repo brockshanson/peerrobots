@@ -400,6 +400,10 @@ const WarningCodeNamedSitesMissing = "named_sites_missing"
 
 const WarningCodeNoGitIdentity = "no_git_identity"
 
+const WarningCodeNoSandbox = "no_sandbox"
+
+const WarningCodeNoComparison = "limits_not_compared"
+
 // WarningCodeCompanyPolicy marks a turn that a company policy kept out of peer's own sandbox.
 const WarningCodeCompanyPolicy = "company_policy"
 
@@ -670,12 +674,8 @@ func Store(root string, e *Envelope) (path string, sha256hex string, err error) 
 		return "", "", fmt.Errorf("envelope: marshal: %w", err)
 	}
 	data = append(data, '\n')
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return "", "", fmt.Errorf("envelope: write %s: %w", tmp, err)
-	}
-	if err := fsutil.RenameReplace(tmp, path); err != nil {
-		return "", "", fmt.Errorf("envelope: rename %s -> %s: %w", tmp, path, err)
+	if err := fsutil.WriteFile(path, data, 0o644); err != nil {
+		return "", "", fmt.Errorf("envelope: write %s: %w", path, err)
 	}
 	return path, hashutil.SHA256Hex(data), nil
 }

@@ -398,6 +398,50 @@ func TestRedispatchKeepsTheRecordedRoleAndMeetsTodaysPolicy(t *testing.T) {
 	}
 }
 
+func TestAHireAndANudgeReportAPolicySavedWithTheRoles(t *testing.T) {
+	home := t.TempDir()
+	getenv := func(string) string { return home }
+	dir, err := role.Dir(getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "roles"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "roles", "policy.yaml"), []byte("read: worktree\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	launcher := newRoleLauncher(t)
+	var hire, nudge strings.Builder
+	hireOpts := testHireOpts(t, gitTestRepo(t))
+	hireOpts.Getenv, hireOpts.Stderr = getenv, &hire
+	if _, err := checkHireLaunch(hireOpts, launcher); err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	opts := testNudgeOptions(root)
+	opts.Getenv, opts.Stderr = getenv, &nudge
+	opts.ResolveLauncher = func(_, model, effort string, _ func(string) string, _ io.Writer) (driver.Launcher, string, string, error) {
+		return launcher, model, effort, nil
+	}
+	id := "before"
+	workdir := filepath.Join(root, "scratch")
+	row := nudgeTestRow("eng_nudge_stray", "codex", &registry.ContinuationRef{Kind: "conversation", ID: &id, Scope: envelope.ScopeAnySession}, &workdir)
+	row.FenceRequest = DefaultAskRequest()
+	if err := registry.Create(opts.RegistryRoot, row); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Nudge(t.Context(), row.EngagementID, "follow up", opts); err != nil {
+		t.Fatal(err)
+	}
+	for verb, said := range map[string]string{"hire": hire.String(), "nudge": nudge.String()} {
+		if strings.Count(said, "policy.yaml is ignored") != 1 {
+			t.Errorf("a %s must warn once: %q", verb, said)
+		}
+	}
+}
+
 func TestNudgeUsesTheRecordedRoleAndTodaysPolicy(t *testing.T) {
 	root := t.TempDir()
 	opts := testNudgeOptions(root)

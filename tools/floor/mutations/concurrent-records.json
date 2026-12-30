@@ -1,0 +1,248 @@
+[
+  {
+    "label": "two peer commands hold the same lock at once",
+    "file": "internal/peer/lockfile/acquire.go",
+    "find": "ok, err := TryLock(f)",
+    "replace": "ok, err := true, error(nil) // MUTATION: never wait",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/concurrent_trust_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustRestoreWaitsForAnotherRun"
+    ]
+  },
+  {
+    "label": "a saved file is rewritten in place, so another command can read half of it",
+    "file": "internal/peer/fsutil/write.go",
+    "find": "return writeFile(path, data, perm, RenameReplace)",
+    "replace": "return os.WriteFile(path, data, perm) // MUTATION: no staged copy",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/concurrent_workspace_test.go",
+      "internal/peer/driver/outerfence/concurrent_home_test.go",
+      "internal/peer/envelope/concurrent_test.go",
+      "internal/peer/worktree/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestConcurrentWorkspaceAgents",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/outerfence.TestConcurrentHomeClaims",
+      "github.com/peerrobots/peerrobots/internal/peer/envelope.TestConcurrentEnvelopeReplacement",
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestConcurrentRepositoryRecord"
+    ]
+  },
+  {
+    "label": "a file that only one command may create is overwritten by the next",
+    "file": "internal/peer/fsutil/write.go",
+    "find": "return writeFile(path, data, perm, os.Link)",
+    "replace": "return os.WriteFile(path, data, perm) // MUTATION: replace an existing file",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestConcurrentStateRoot"
+    ]
+  },
+  {
+    "label": "two kills of one hire write the same archive",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "if err := os.Mkdir(stem+\".partial\", 0o700); os.IsExist(err) {",
+    "replace": "if err := os.Mkdir(stem+\".partial\", 0o700); false { // MUTATION: share the reservation",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestArchiveReservationAtSameInstant"
+    ]
+  },
+  {
+    "label": "an archive can be read before its tarball is complete",
+    "file": "internal/peer/worktree/worktree.go",
+    "find": "stagedTar := filepath.Join(stem+\".partial\", \"worktree\")",
+    "replace": "stagedTar := tarPath // MUTATION: write it in place",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestConcurrentArchivePublication"
+    ]
+  },
+  {
+    "label": "an unfinished archive counts as a finished one",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "} else if !os.IsNotExist(statErr) || stamp != at.UTC().Format(\"20060102T150405Z\") {",
+    "replace": "} else if !os.IsNotExist(statErr) { // MUTATION: accept new names with no manifest",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/concurrent_land_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConcurrentArchiveRecovery"
+    ]
+  },
+  {
+    "label": "a finished turn removes the lease of the next turn",
+    "file": "internal/peer/supervisor/lease.go",
+    "find": "\tif s.ownsSidecar() {\n",
+    "replace": "\tif true { // MUTATION: remove whatever is there\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/concurrent_nudge_test.go",
+      "internal/peer/supervisor/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConcurrentNudgeLeaseHandoff",
+      "github.com/peerrobots/peerrobots/internal/peer/supervisor.TestConcurrentLeaseHandoff",
+      "github.com/peerrobots/peerrobots/internal/peer/supervisor.TestSameProcessLeaseHandoff"
+    ]
+  },
+  {
+    "label": "a running worker never writes its lease again once an older peer removes it",
+    "file": "internal/peer/supervisor/lease.go",
+    "find": "(l == nil || l.Pid",
+    "replace": "(l != nil && l.Pid",
+    "runner": "go",
+    "specs": [
+      "internal/peer/supervisor/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/supervisor.TestLeaseRemovedByOlderPeerComesBack"
+    ]
+  },
+  {
+    "label": "a late callback takes a lease back to an earlier renewal",
+    "file": "internal/peer/supervisor/supervisor.go",
+    "find": "\tn = max(n, s.renewalCount)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/supervisor/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/supervisor.TestConcurrentLeaseProgress"
+    ]
+  },
+  {
+    "label": "a Gemini job deletes the project's own .antigravitycli folder",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "_ = root.Remove(filepath.Join(markerRelDir, s.markerName))",
+    "replace": "_ = root.RemoveAll(markerRelDir) // MUTATION: delete the whole folder",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/concurrent_workspace_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestConcurrentProjectMarkers"
+    ]
+  },
+  {
+    "label": "a Codex run restores trust from a config it read before another run changed it",
+    "file": "internal/peer/driver/codex/trust_guard.go",
+    "find": "\tdefer unlock()\n\tafter, err = fsutil.ReadFile(g.path)\n",
+    "replace": "\tdefer unlock()\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/concurrent_trust_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTrustRestoreWaitsForAnotherRun"
+    ]
+  },
+  {
+    "label": "verify prints nothing when its receipt is locked",
+    "file": "cmd/peer-setup/main.go",
+    "find": "\tunlock, lockErr := lockReceipts(receiptPath)\n",
+    "replace": "\tunlock, lockErr := lockReceipts(receiptPath)\n\tif lockErr != nil {\n\t\treturn exitTransactionError // MUTATION: stop here\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/concurrent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestVerifyReportsWithoutReceiptLock"
+    ]
+  },
+  {
+    "label": "on Windows a file counts as missing while another peer replaces it",
+    "file": "internal/peer/fsutil/replaced.go",
+    "find": "try == 20 {",
+    "replace": "try == 1 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatfile/replaced_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatfile.TestReadSurvivesAnotherPeerReplacingTheFile"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "a file whose name is gone for a moment counts as missing",
+    "file": "internal/peer/fsutil/replaced.go",
+    "find": "missing == 4",
+    "replace": "missing == 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fsutil/replaced_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fsutil.TestOpenTriesAgainWhileAFileIsReplaced"
+    ]
+  },
+  {
+    "label": "a file that is really missing is looked up 20 times",
+    "file": "internal/peer/fsutil/replaced.go",
+    "find": "missing == 4 || try == 20",
+    "replace": "try == 20",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fsutil/replaced_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fsutil.TestOpenTriesAgainWhileAFileIsReplaced"
+    ]
+  },
+  {
+    "label": "a file that is being replaced is not opened again",
+    "file": "internal/peer/fsutil/replaced.go",
+    "find": "!gone && !errors.Is(err, ErrReplaced)",
+    "replace": "!gone",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fsutil/replaced_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fsutil.TestOpenTriesAgainWhileAFileIsReplaced"
+    ]
+  },
+  {
+    "label": "status --all waits for the lease of every finished job",
+    "file": "internal/peer/status/query.go",
+    "find": "if finishedWithoutLease {",
+    "replace": "if false && finishedWithoutLease {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/query_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestQuerySkipsTheLeaseAFinishedJobNoLongerHas"
+    ]
+  },
+  {
+    "label": "status skips the lease of a job that is still running",
+    "file": "internal/peer/status/query.go",
+    "find": "if finishedWithoutLease {",
+    "replace": "if finishedWithoutLease || !supervisor.HasLease(o.LeaseDir, id) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/query_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestQuerySkipsTheLeaseAFinishedJobNoLongerHas"
+    ]
+  }
+]

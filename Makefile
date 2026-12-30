@@ -17,7 +17,7 @@ endif
 
 PEER_MARK := github.com/peerrobots/peerrobots/cmd/peer
 
-.PHONY: build install uninstall-rollback uninstall preflight peer-tui demos-verify demos-hero-verify lint-comments
+.PHONY: build install uninstall-rollback uninstall preflight peer-tui demos-verify demos-hero-verify lint-comments guard
 
 preflight:
 	@test -n "$(GO_LOCAL)" || { \
@@ -122,6 +122,14 @@ demos-hero-verify:
 
 lint-comments:
 	go run ./tools/commentlint -check
+
+GUARD_PACKAGES := ./tools/guard ./tools/commentlint ./tools/snapshot ./internal/snapshot
+guard:
+	@$(MAKE) --no-print-directory -j4 guard-vet-linux guard-vet-darwin guard-vet-windows guard-tests
+guard-vet-%:
+	GOOS=$* go vet ./...
+guard-tests:
+	go test -count=1 $(GUARD_PACKAGES)
 
 PRODUCT ?= peer
 DISTDIR ?= dist/$(TAG)

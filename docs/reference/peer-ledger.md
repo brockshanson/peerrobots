@@ -25,7 +25,8 @@ three distinct kinds of signal separate:
   `input + output`, applies a model's cache weights where their relationship is
   established, and never adds `thinking`.
 - `bu` is an intra-Codex-pool comparison only. One `bu` is one million weighted
-  tokens at `gpt-5.6-luna`; Sol, Terra, and Luna use 5, 2.5, and 1 respectively.
+  tokens at `gpt-5.6-luna`; `gpt-6.2-sol` uses 10, `gpt-6.1-terra` 5,
+  `gpt-5.6-sol` 5, and `gpt-5.6-terra` 2.5.
   Gemini and Claude show `n/a` because no public intra-pool ratio is available.
 - `pool fill` and `resets` are live, measured provider data from
   `codexbar usage --json`. They are not derived from tokens. If CodexBar is

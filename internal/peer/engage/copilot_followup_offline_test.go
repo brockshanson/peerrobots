@@ -5,7 +5,9 @@ package engage
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -20,9 +22,67 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
 )
 
-type offlineCopilot struct{ url string }
+type offlineCopilot struct{ url, unpacked string }
+
+var copilotUnpacksInto = []string{".cache/copilot/pkg", "Library/Caches/copilot/pkg"}
+
+func unpackCopilot(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	cmd := exec.CommandContext(t.Context(), "copilot", "--version")
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "TERM=dumb", "HOME=" + home, "COPILOT_HOME=" + home, "COPILOT_AUTO_UPDATE=false"}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("unpack Copilot: %v: %s", err, out)
+	}
+	for _, dir := range copilotUnpacksInto {
+		if _, err := os.Stat(filepath.Join(home, dir)); err == nil {
+			return home
+		}
+	}
+	t.Fatalf("Copilot unpacked itself into none of %v, so every turn would unpack it again", copilotUnpacksInto)
+	return ""
+}
+
+func linkTree(from, to string) error {
+	return filepath.WalkDir(from, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		inside, err := filepath.Rel(from, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(to, inside)
+		switch {
+		case entry.IsDir():
+			return os.MkdirAll(target, 0o700)
+		case entry.Type()&fs.ModeSymlink != 0:
+			link, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(link, target)
+		}
+		return os.Link(path, target)
+	})
+}
 
 func (r offlineCopilot) Run(ctx context.Context, name string, args []string, dir string, env []string, stderr *bytes.Buffer, _ *provstream.Tap, _ func(int)) ([]byte, error) {
+	at := slices.IndexFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "HOME=") })
+	if at < 0 {
+		return nil, errors.New("Copilot was given no home")
+	}
+	for _, dir := range copilotUnpacksInto {
+		from, to := filepath.Join(r.unpacked, dir), filepath.Join(strings.TrimPrefix(env[at], "HOME="), dir)
+		if _, err := os.Stat(from); err != nil {
+			continue
+		}
+		if _, err := os.Lstat(to); errors.Is(err, fs.ErrNotExist) {
+			if err := linkTree(from, to); err != nil {
+				return nil, err
+			}
+		}
+	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir, cmd.Stderr = dir, stderr
 	cmd.Env = append(slices.Clone(env), "COPILOT_OFFLINE=true", "COPILOT_PROVIDER_API_KEY=none", "COPILOT_PROVIDER_BASE_URL="+r.url+"/v1")
@@ -52,14 +112,16 @@ func TestACopilotFollowUpReadsTheProjectToo(t *testing.T) {
 	model := selfcheck.NewModel(selfcheck.Chat{Model: "gpt-5.5"})
 	server := httptest.NewServer(model)
 	defer server.Close()
+	unpacked := ""
 	launcher := func() *copilot.Driver {
-		return copilot.New(copilot.Config{Runner: offlineCopilot{server.URL}, RealHome: home, SessionRoot: sessions, BlobRoot: t.TempDir(), Stderr: io.Discard,
+		return copilot.New(copilot.Config{Runner: offlineCopilot{server.URL, unpacked}, RealHome: home, SessionRoot: sessions, BlobRoot: t.TempDir(), Stderr: io.Discard,
 			Environ:           func() []string { return []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "TERM=dumb"} },
 			KeychainItemProbe: func(context.Context, []string, string) error { return nil }})
 	}
 	if !launcher().CanReadProject() {
 		t.Skip("Copilot's sandbox does not start here")
 	}
+	unpacked = unpackCopilot(t)
 	read := func(turn string) {
 		t.Helper()
 		out := model.Outputs()

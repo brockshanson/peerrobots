@@ -1,0 +1,34 @@
+[
+  {
+    "label": "a temporary folder behind a link loses the follow-up",
+    "file": "internal/peer/hidden/homes_linux.go",
+    "find": "return filepath.EvalSymlinks(dir)",
+    "replace": "return dir, nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/seat_matrix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSeatMatrix/open/gemini/ask"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Gemini starts a job when bubblewrap is broken",
+    "file": "internal/peer/driver/gemini/ceiling.go",
+    "find": "\tcase !verified.Verified:\n",
+    "replace": "\tcase !verified.Verified && platform != \"linux\":\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/seat_matrix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestSeatMatrix/broken-bubblewrap"
+    ],
+    "goos": [
+      "linux"
+    ]
+  }
+]

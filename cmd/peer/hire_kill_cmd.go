@@ -72,7 +72,7 @@ func runHireKill(args []string, stdout, stderr *os.File) int {
 		return code
 	}
 	args = []string{id}
-	row, loadErr := loadCLIEngagement(registryRootFromEnv(getenv), args[0])
+	row, loadErr := loadCLIEngagementToChange(registryRootFromEnv(getenv), args[0])
 	if loadErr != nil {
 		err = loadErr
 		reportIDCLIError(stdout, stderr, "hire kill", "engagement unavailable", args[0], err, jsonOut)

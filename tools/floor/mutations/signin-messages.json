@@ -1,0 +1,28 @@
+[
+  {
+    "label": "a missing helper reads as a missing seat",
+    "file": "internal/peer/driver/signin.go",
+    "find": "return base == string(seat) ||",
+    "replace": "return base != \"\" ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/signin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSignInCheckFailureNamesMissingAndUnfinishedChecks"
+    ]
+  },
+  {
+    "label": "an unreadable sign-in check hides its cause",
+    "file": "internal/peer/driver/signin.go",
+    "find": "if cause != nil {\n\t\ttext +=",
+    "replace": "if false {\n\t\ttext +=",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/signin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAnUnreadableStatusSaysWhatTheSeatSaid"
+    ]
+  }
+]

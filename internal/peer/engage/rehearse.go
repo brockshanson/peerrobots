@@ -16,10 +16,10 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
-func RehearseChecks(ctx context.Context, getenv func(string) string, verb string, launcher driver.Launcher, model string) (held []selfcheck.Limit, err error) {
+func RehearseChecks(ctx context.Context, getenv func(string) string, verb string, launcher driver.Launcher, model string) (held []selfcheck.Limit, note string, err error) {
 	rules, err := loadLaunchRules(getenv, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	rules.startInOwnFence(launcher)
 	if verb == "ask" {
@@ -28,30 +28,30 @@ func RehearseChecks(ctx context.Context, getenv func(string) string, verb string
 	rules.apply(verb, launcher)
 	granted, err := launcher.Fence(launchRequest(verb))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	base := filepath.Join(stateroot.FromEnv(getenv), "fence-rehearsal")
 	if err := stateroot.MkdirAll(base, 0o700); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	root, err := os.MkdirTemp(base, "doctor-")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer func() { _ = os.RemoveAll(root) }()
 	if root, err = filepath.EvalSymlinks(root); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	work, read := filepath.Join(root, "work"), filepath.Join(root, "project")
 	for _, dir := range []string{work, read} {
 		if err := os.Mkdir(dir, 0o700); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	e := &driver.Engagement{EngagementID: "eng_" + filepath.Base(root), Turn: 1, Workdir: &work, ModelRequested: model, Fence: granted, OwnScratch: verb == "ask"}
 	if verb == "hire" {
 		if out, err := seatfile.GitAt(ctx, filepath.Join(work, ".git"), "--work-tree="+work, "init", "-q").CombinedOutput(); err != nil {
-			return nil, fmt.Errorf("make a test folder: %w: %s", err, out)
+			return nil, "", fmt.Errorf("make a test folder: %w: %s", err, out)
 		}
 	} else if rules.readLimit(verb) == role.ReadProject {
 		place := project.Place{Dir: read}
@@ -66,18 +66,18 @@ func RehearseChecks(ctx context.Context, getenv func(string) string, verb string
 		if who, ok := launcher.(driver.SeatIdentityProvider); ok && who.SeatIdentity().Version != nil {
 			problem.Version = *who.SeatIdentity().Version
 		}
-		return nil, problem
+		return nil, "", problem
 	case reached:
 		if rules.readLimit(verb) == "" && !ownFolderOnly(launcher) {
 			held = slices.DeleteFunc(held, func(l selfcheck.Limit) bool { return l == selfcheck.Files })
 		}
-		return held, nil
+		return held, rehearsal.Note(), nil
 	case err != nil:
-		return nil, err
+		return nil, "", err
 	case env != nil && env.Error != nil:
-		return nil, errors.New(env.Error.Message)
+		return nil, "", errors.New(env.Error.Message)
 	}
-	return nil, errors.New("the seat ended before peer could check it")
+	return nil, "", errors.New("the seat ended before peer could check it")
 }
 
 func ownFolderOnly(launcher driver.Launcher) bool {

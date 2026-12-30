@@ -14,7 +14,7 @@ var toolsListBudgets = []struct {
 	measured     int
 }{
 	{"default", false, false, false, 110932},
-	{"experimental with Apps", true, false, true, 152623},
+	{"experimental with Apps", true, false, true, 152650},
 	{"experimental hire lifecycle with Apps", true, true, true, 182617},
 }
 

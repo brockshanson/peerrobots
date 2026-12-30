@@ -29,6 +29,7 @@ type Store struct {
 	Dir  string
 	Now  func() time.Time
 	Tell io.Writer
+	Note func(string)
 }
 
 type Result struct {
@@ -44,6 +45,7 @@ type saved struct {
 	Verdict   Verdict   `json:"verdict"`
 	Limit     Limit     `json:"limit,omitempty"`
 	Problem   string    `json:"problem,omitempty"`
+	Note      string    `json:"note,omitempty"`
 	CheckedAt time.Time `json:"checked_at"`
 }
 
@@ -126,7 +128,7 @@ func (s *Store) load(name string) (Result, bool) {
 	if age := s.now().Sub(r.CheckedAt); age < 0 || age >= limit {
 		return Result{}, false
 	}
-	return Result{Finding: Finding{r.Verdict, r.Limit, r.Problem}, CheckedAt: r.CheckedAt, Reused: true}, true
+	return Result{Finding: Finding{Verdict: r.Verdict, Limit: r.Limit, Problem: r.Problem, Note: r.Note}, CheckedAt: r.CheckedAt, Reused: true}, true
 }
 
 func private(path string) bool {
@@ -140,7 +142,7 @@ func (s *Store) save(name string, key Key, r Result) (err error) {
 			err = fmt.Errorf("save a check's result: %w", err)
 		}
 	}()
-	raw, err := json.MarshalIndent(saved{savedSchema, key, r.Verdict, r.Limit, r.Problem, r.CheckedAt}, "", "  ")
+	raw, err := json.MarshalIndent(saved{savedSchema, key, r.Verdict, r.Limit, r.Problem, r.Note, r.CheckedAt}, "", "  ")
 	if err != nil {
 		return err
 	}

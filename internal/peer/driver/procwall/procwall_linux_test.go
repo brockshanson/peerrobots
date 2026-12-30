@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -190,4 +191,27 @@ func BenchmarkQuickCheck(b *testing.B) {
 	slices.Sort(took)
 	b.ReportMetric(float64(took[len(took)/2].Microseconds())/1000, "median-ms")
 	b.ReportMetric(float64(took[len(took)*95/100].Microseconds())/1000, "p95-ms")
+}
+
+func TestStartingAnAgentKeepsEarlierSandboxesAlive(t *testing.T) {
+	if landlockABI() < 2 {
+		t.Skip("this kernel starts no agent through Landlock")
+	}
+	for i := range 40 {
+		sandbox := exec.Command("sleep", "60")
+		sandbox.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+		if err := sandbox.Start(); err != nil {
+			t.Fatal(err)
+		}
+		ended := make(chan error, 1)
+		go func() { ended <- sandbox.Wait() }()
+		shell(t, landlock, "", "true")
+		select {
+		case err := <-ended:
+			t.Fatalf("start %d ended a sandbox that was running: %v", i, err)
+		case <-time.After(20 * time.Millisecond):
+		}
+		_ = sandbox.Process.Kill()
+		<-ended
+	}
 }

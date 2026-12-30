@@ -105,12 +105,12 @@ def skip_reason(block: Block) -> str | None:
     if re.search(r"\b(?:codex|copilot)\s+login\b|\bauth\s+login\b", text):
         return "requires_real_credentials"
     if re.search(
-        r"\bpeer\s+(?:ask|hire)\b|\bcodex\s+exec\b|\bagy\s+-p\b|"
+        r"\bpeer\s+(?:ask|hire|judge|nudge)\b|\bcodex\s+exec\b|\bagy\s+-p\b|"
         r"\bclaude\s+-p\b|\./scripts/(?:peer-consult|gemini-consult)\.sh",
         text,
     ):
         return "would_make_a_real_provider_call"
-    if re.search(r"\bsudo\b|peer-setup\s+apparmor", text):
+    if re.search(r"\bsudo\b|peer-setup\s+(?:apparmor|ubuntu)", text):
         return "requires_privileged_host_change"
     if re.search(r"\b(?:rm\s+-[a-z]*f|uninstall)\b", text):
         return "destructive_or_removal_instruction"
@@ -130,8 +130,8 @@ def skip_reason(block: Block) -> str | None:
         return "destructive_or_removal_instruction"
     if "nvm install" in text:
         return "interactive_runtime_manager_instruction"
-    if "releases/download/" in text:
-        return "requires_the_published_release_not_in_the_lab"
+    if re.search(r"\bpeer\s+doctor\b", text):
+        return "requires_an_installed_and_signed_in_seat"
     if "sha256sum" in text or "shasum" in text or "tar -xzf" in text:
         return "requires_release_or_source_artifact_not_in_the_lab"
     if "make install" in text or "git clone" in text or "git checkout" in text:
@@ -145,15 +145,15 @@ def stand_in_reason(block: Block) -> str | None:
     """Flag a replayed ("run") block whose success depends on an artifact
     run.sh stages rather than one the block's own commands produce or fetch.
 
-    The installer invocation is the one case today: the README tells a
-    stranger to download it, SHA256SUMS, and a platform archive from the
-    Releases page first, and that browser step cannot run in the container.
+    The installer is the one case today: the README downloads it, and it
+    downloads SHA256SUMS and a platform archive. The container has no network,
+    so release-curl.sh answers those downloads from the staged release.
     Recording the substitution keeps the manifest honest about why a "run"
     block is not quite a verbatim replay, instead of only the lab's run.sh
     knowing about it.
     """
 
-    if re.search(r"\bbash\s+\./install\.sh\b", block.content):
+    if re.search(r"\bbash\s+(?:\./)?install\.sh\b", block.content):
         return "lab_stages_a_locally_built_release_in_place_of_the_releases_page_download"
     return None
 

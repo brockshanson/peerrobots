@@ -1,9 +1,9 @@
 == hire, one voice
-codex  gpt-5.6-terra  4m12s                           unreviewed  OICEA2
+codex  gpt-6.1-terra  4m12s                           unreviewed  OICEA2
 ────────────────────────────────────────────────────────────────────────
 Added a retry cap.
 ────────────────────────────────────────────────────────────────────────
-3,401 tokens  $0.0096 list
+3,401 tokens  $0.0045 list
 gates     not run; run them before you land this
 worktree  /work/shop-voice-a
 
@@ -12,7 +12,7 @@ land    peer hire land ARENT1 --preview
 review  peer hire harvest ARENT1
 
 == hire, failed voice
-codex  gpt-5.6-terra  4m12s                               failed  OICEA2
+codex  gpt-6.1-terra  4m12s                               failed  OICEA2
 error     provider_exit: codex exited with status 1
 worktree  /work/shop-voice-a
 
@@ -79,7 +79,7 @@ would remove 1 (48.0 MiB)  kept 1  skipped 0
 == panel with synthesis
 panel  2 voices  1 failed                                   done  ARENT1
 
-codex  skeptic  gpt-5.6-terra  12s                          done  OICEA2
+codex  skeptic  gpt-6.1-terra  12s                          done  OICEA2
 ────────────────────────────────────────────────────────────────────────
 Yes. fetchAll retries a cancelled request.
 ────────────────────────────────────────────────────────────────────────
@@ -98,7 +98,7 @@ again  peer result ARENT1
 codex  hire  turn 1                                   unreviewed  OICEA2
 
 id          eng_01KVAA0000000000000VOICEA2
-model       gpt-5.6-terra
+model       gpt-6.1-terra
 time        4m12s
 usage       3,120 in, 281 out
 total       3,401 tokens

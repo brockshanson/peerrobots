@@ -288,6 +288,10 @@ run_go_test_cassette() {
 if [ "$MUTANTS_ONLY" -eq 0 ]; then
   record_phase go_build "$SCRATCH/go-build.log" go build ./...
   record_phase go_vet "$SCRATCH/go-vet.log" go vet ./...
+  # Base decides too, so a lane that deletes the scan fails it.
+  if [ -f "$CHECKOUT/tools/release/candidate/main.go" ] || git -C "$CALLER_ROOT" cat-file -e "$BASE_SHA:tools/release/candidate/main.go" 2>/dev/null; then
+    record_phase privacy_scan "$SCRATCH/privacy-scan.log" go run ./tools/release/candidate scan
+  fi
   record_phase go_test "$GO_OUTPUT" go test -json -count=1 -timeout 40m ./...
   record_json_phase protected_test_runs "$PROTECTED_RUNS_JSON" python3 -I "$SCRIPT_DIR/protect.py" runs --base "$BASE_SHA" --go-test-output "$GO_OUTPUT" "$CHECKOUT"
   record_phase jest "$SCRATCH/jest.log" node "$JEST_RUNNER" --ci --json "--outputFile=$JEST_JSON"
@@ -296,7 +300,7 @@ fi
 
 record_json_phase mutation_anchors "$ANCHORS_JSON" python3 -I "$SCRIPT_DIR/check_mutation_anchors.py" --compile --changed-since "$BASE_SHA" --json "$CHECKOUT"
 mkdir -p "$SCRATCH/mutation-work"
-record_json_phase mutation_engine "$ENGINE_JSON" python3 -I "$SCRIPT_DIR/mutate_engine.py" "$BASE_SHA" "$CHECKOUT" "$SCRATCH/mutation-work" "$MUTATE_JEST" 0 go
+record_json_phase mutation_engine "$ENGINE_JSON" python3 -I "$SCRIPT_DIR/breaks.py" --since "$BASE_SHA" --root "$CHECKOUT" --workdir "$SCRATCH/mutation-work" --jest "$MUTATE_JEST" --go go
 
 if [ ! -s "$JEST_JSON" ]; then
   printf '%s' '{}' >"$JEST_JSON"

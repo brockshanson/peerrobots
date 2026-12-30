@@ -30,6 +30,9 @@ func DefaultGitRunner(dir string) (string, error) {
 	cmd := exec.Command("git", "rev-parse", "--show-toplevel")
 	cmd.Dir = dir
 	out, err := cmd.Output()
+	if errors.Is(err, exec.ErrNotFound) {
+		return "", errors.New("Git is not installed, or peer cannot find it on PATH")
+	}
 	if err != nil {
 		return "", err
 	}

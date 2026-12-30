@@ -37,6 +37,9 @@ func resultFixtureAtRoot(t *testing.T, root, id string, state registry.State, tu
 	blobRoot = filepath.Join(root, "blobs")
 
 	row := statusTestRow(id, state)
+	for _, ft := range turns {
+		row.Turns = max(row.Turns, ft.turn)
+	}
 	if err := registry.Create(registryRoot, row); err != nil {
 		t.Fatalf("create row: %v", err)
 	}
@@ -50,7 +53,7 @@ func resultFixtureAtRoot(t *testing.T, root, id string, state registry.State, tu
 			DriverTier:      "cli",
 			Status:          ft.status,
 			Continuation:    envelope.NoneContinuation(),
-			Model:           envelope.UnverifiedModel("gpt-5.6-terra"),
+			Model:           envelope.UnverifiedModel("gpt-6.1-terra"),
 			Usage:           reportedUsage(1200, 340),
 			Fence:           fence.Profile{},
 			FenceBasis:      fence.BasisApplied,
@@ -133,7 +136,7 @@ func TestResultPrintsTheAnswerAfterTheSessionThatAskedIsGone(t *testing.T) {
 	if stdout != "the answer is 42\n" {
 		t.Errorf("stdout = %q, want the response body verbatim", stdout)
 	}
-	for _, want := range []string{"codex  gpt-5.6-terra (unconfirmed)  1m00s", "unreviewed  eng_done", "1,540 tokens  "} {
+	for _, want := range []string{"codex  gpt-6.1-terra (unconfirmed)  1m00s", "unreviewed  eng_done", "1,540 tokens  "} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("stderr missing %q; got:\n%s", want, stderr)
 		}

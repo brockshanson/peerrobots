@@ -827,7 +827,7 @@ func TestH3OptionalParentReadPrecedesReservation(t *testing.T) {
 }
 
 func TestH3ParentReadFailuresRemainPreAdmission(t *testing.T) {
-	for _, mode := range []string{"not-found", "mismatch", "corrupt", "oversize", "canceled", "timeout"} {
+	for _, mode := range []string{"not-found", "mismatch", "corrupt", "oversize", "canceled", "canceled during the read"} {
 		t.Run(mode, func(t *testing.T) {
 			opts, req := plannedFixture(t, 1)
 			root := t.TempDir()
@@ -840,7 +840,7 @@ func TestH3ParentReadFailuresRemainPreAdmission(t *testing.T) {
 				cfg = fakecli.Config{Stdout: "{invalid", Record: cfg.Record}
 			case "oversize":
 				cfg = fakecli.Config{StdoutBytes: 65537, Record: cfg.Record}
-			case "timeout":
+			case "canceled during the read":
 				cfg = fakecli.Config{Sleep: true, Record: cfg.Record}
 			}
 			exe := fakecli.Install(t, root, "bd", cfg)
@@ -848,17 +848,21 @@ func TestH3ParentReadFailuresRemainPreAdmission(t *testing.T) {
 			req.PrepareRuntime = func(ctx context.Context, c PlannedHireContext) (*hireauth.Runtime, error) {
 				return hireauth.Prepare(ctx, hireauth.Config{RepositoryRoot: c.Execution.RepositoryRoot, RegistryRoot: c.RegistryRoot, WorktreeRoot: c.WorktreeRoot, ArchiveRoot: c.Execution.ArchiveRoot, BlobRoot: c.BlobRoot, EnvelopeRoot: c.EnvelopeRoot, LogDir: c.LogDir, Dependencies: &hireauth.Dependencies{CleanRelease: func() bool { return true }, LookPath: func(string) (string, error) { return exe, nil }}}, c.Execution)
 			}
-			ctx := context.Background()
-			cancel := func() {}
-			if mode == "timeout" {
-				ctx, cancel = context.WithTimeout(ctx, time.Second)
-			}
-			if mode == "canceled" {
-				var c context.CancelFunc
-				ctx, c = context.WithCancel(ctx)
-				c()
-			}
+			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
+			switch mode {
+			case "canceled":
+				cancel()
+			case "canceled during the read":
+				go func() {
+					for ctx.Err() == nil {
+						if b, _ := os.ReadFile(log); strings.HasSuffix(string(b), "\n") {
+							cancel()
+						}
+						time.Sleep(10 * time.Millisecond)
+					}
+				}()
+			}
 			launch := &mintFenceProbe{fakeLauncher: &fakeLauncher{seat: "codex"}}
 			res, e := MintPlannedHire(ctx, opts, launch, req)
 			if e == nil || res != nil || launch.calls != 0 {

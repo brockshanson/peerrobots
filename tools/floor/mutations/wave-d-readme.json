@@ -2,8 +2,8 @@
   {
     "label": "D1: README panel sample must match actual offline output",
     "file": "README.md",
-    "find": "   again  peer result v2f5bx",
-    "replace": "   warning  fence unavailable\n   again  peer result v2f5bx",
+    "find": "   again  peer result 7gh4bw",
+    "replace": "   warning  fence unavailable\n   again  peer result 7gh4bw",
     "runner": "go",
     "goos": [
       "darwin"
@@ -18,7 +18,7 @@
   {
     "label": "D2: stranger install does not pin a stale v0 release",
     "file": "README.md",
-    "find": "git checkout v1.0.0\nexport PATH=\"$HOME/.local/bin:$PATH\"\nmake install",
+    "find": "git checkout v1.0.1\nexport PATH=\"$HOME/.local/bin:$PATH\"\nmake install",
     "replace": "git checkout v0.31.0\nexport PATH=\"$HOME/.local/bin:$PATH\"\nmake install",
     "runner": "go",
     "specs": [

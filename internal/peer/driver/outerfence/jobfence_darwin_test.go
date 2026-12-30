@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 func realDir(t *testing.T) string {
@@ -23,12 +24,26 @@ func realDir(t *testing.T) string {
 	return dir
 }
 
+func oddDir(t *testing.T) string {
+	t.Helper()
+	return dirNamed(t, "Bo's Mac")
+}
+
+func dirNamed(t *testing.T, name string) string {
+	t.Helper()
+	dir := filepath.Join(realDir(t), name)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func TestJobRulesHoldOnThisMac(t *testing.T) {
 	if IsNestedSeatbeltRefusal(DefaultNestProber()) {
 		t.Skip("already inside a sandbox")
 	}
 	for _, plain := range []bool{false, true} {
-		if err := CheckDarwinJobRules(context.Background(), "/usr/bin/sandbox-exec", realDir(t), false, plain); err != nil {
+		if err := CheckDarwinJobRules(context.Background(), "/usr/bin/sandbox-exec", oddDir(t), false, plain); err != nil {
 			t.Fatalf("plain %t: %v", plain, err)
 		}
 	}
@@ -38,7 +53,7 @@ func TestOnlyAgyCanSaveARenewedSignIn(t *testing.T) {
 	if IsNestedSeatbeltRefusal(DefaultNestProber()) {
 		t.Skip("already inside a sandbox")
 	}
-	root := realDir(t)
+	root := oddDir(t)
 	paths := JobPaths{Worktree: filepath.Join(root, "work"), Home: filepath.Join(root, "home"), Keychains: filepath.Join(root, "keys"), LogFile: filepath.Join(root, "log"), Plain: true}
 	for _, dir := range []string{paths.Worktree, filepath.Join(paths.Home, "Library", "Preferences"), paths.Keychains} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -61,11 +76,11 @@ func TestOnlyAgyCanSaveARenewedSignIn(t *testing.T) {
 	for program, want := range map[string]bool{"/bin/bash": true, "/usr/bin/nc": false} {
 		paths.Program = program
 		argv := DarwinJobWrapperArgv(profile, paths)
-		save := "/usr/bin/security add-generic-password -U -s peer-test -a agy -w v " + keychain + "; exit $?"
+		save := "/usr/bin/security add-generic-password -U -s peer-test -a agy -w v " + shelltext.POSIX(keychain) + "; exit $?"
 		if err := run("/usr/bin/sandbox-exec", append(argv[:len(argv)-1], "/bin/bash", "-c", save)...); (err == nil) != want {
 			t.Errorf("%s as agy: saved = %t, want %t", program, err == nil, want)
 		}
-		if err := run("/usr/bin/sandbox-exec", append(argv[:len(argv)-1], "/bin/bash", "-c", "echo x > "+paths.Keychains+"/planted")...); err == nil {
+		if err := run("/usr/bin/sandbox-exec", append(argv[:len(argv)-1], "/bin/bash", "-c", "echo x > "+shelltext.POSIX(paths.Keychains+"/planted"))...); err == nil {
 			t.Errorf("%s as agy: a program other than security wrote a keychain file", program)
 		}
 	}
@@ -91,18 +106,18 @@ func TestJobRuleCheckFailsWithoutTheRules(t *testing.T) {
 			t.Fatalf("%s: rule not in the profile", name)
 		}
 		darwinJobProfile = []byte(strings.Replace(string(shipped), rule, weak, 1))
-		if err := CheckDarwinJobRules(context.Background(), "/usr/bin/sandbox-exec", realDir(t), false, false); err == nil {
+		if err := CheckDarwinJobRules(context.Background(), "/usr/bin/sandbox-exec", dirNamed(t, "Bo Mac"), false, false); err == nil {
 			t.Errorf("%s: the check passed with the rule removed", name)
 		}
 	}
 	darwinJobProfile = shipped
 	expired, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := CheckDarwinJobRules(expired, "/usr/bin/sandbox-exec", realDir(t), false, false); err == nil {
+	if err := CheckDarwinJobRules(expired, "/usr/bin/sandbox-exec", dirNamed(t, "Bo Mac"), false, false); err == nil {
 		t.Error("the check passed when no probe ran")
 	}
 	darwinJobProfile = []byte("(version 1)(deny default)")
-	if err := CheckDarwinJobRules(context.Background(), "/usr/bin/sandbox-exec", realDir(t), false, false); err == nil {
+	if err := CheckDarwinJobRules(context.Background(), "/usr/bin/sandbox-exec", dirNamed(t, "Bo Mac"), false, false); err == nil {
 		t.Error("the check passed when nothing could run")
 	}
 }
@@ -249,6 +264,7 @@ int main(int c, char **v) {
 	}
 	argv := DarwinJobWrapperArgv(profile, paths)
 	cacheVar, cacheDir := SwiftCache(work + "/.tmp")
+	q := shelltext.POSIX
 	run := func(fenced bool, script string) (string, error) {
 		cmd := exec.Command("/bin/sh", "-c", script)
 		if fenced {
@@ -264,8 +280,8 @@ int main(int c, char **v) {
 		"build and test": "mkdir -p .tmp && go build -o .tmp/job . && ./.tmp/job && go vet ./... && go test ./...",
 		"git":            "git status --short && git log --oneline && git diff HEAD --stat",
 		"C compiler":     "printf 'int main(void){return 0;}' > .tmp/a.c && cc -o .tmp/a .tmp/a.c && ./.tmp/a",
-		"listed module":  "cat " + root + "/mod/used/f",
-		"mktemp":         "f=$(mktemp) && d=$(mktemp -d) && echo x > $d/f && case $f in $PWD/.tmp/*) ;; *) echo $f; false ;; esac",
+		"listed module":  "cat " + q(root+"/mod/used/f"),
+		"mktemp":         "f=$(mktemp) && d=$(mktemp -d) && echo x > \"$d/f\" && case $f in \"$PWD\"/.tmp/*) ;; *) echo $f; false ;; esac",
 		"Swift":          "printf 'import Foundation\\nprint(6*7, UUID().uuidString.count)\\n' > .tmp/s.swift && swiftc .tmp/s.swift -o .tmp/s && ./.tmp/s",
 		"account names":  "id -un && ls -l link >/dev/null && test \"$(stat -f %Su go.mod)\" = \"$(id -un)\"",
 		"own terminal":   "/usr/bin/script -q /dev/null /bin/echo hi </dev/null",
@@ -279,13 +295,13 @@ int main(int c, char **v) {
 		}
 	}
 	for name, script := range map[string]string{
-		"outside file":     "cat " + outside + "/f",
+		"outside file":     "cat " + q(outside+"/f"),
 		"link":             "cat link/f",
-		"data volume path": "cat /System/Volumes/Data" + outside + "/f",
-		"agy's home":       "cat " + home + "/f",
-		"keychain folder":  "cat " + root + "/keys/f",
-		"outside write":    "echo x > " + outside + "/w && echo CANARY",
-		"home write":       "echo x > " + home + "/w && echo CANARY",
+		"data volume path": "cat " + q("/System/Volumes/Data"+outside+"/f"),
+		"agy's home":       "cat " + q(home+"/f"),
+		"keychain folder":  "cat " + q(root+"/keys/f"),
+		"outside write":    "echo x > " + q(outside+"/w") + " && echo CANARY",
+		"home write":       "echo x > " + q(home+"/w") + " && echo CANARY",
 		"git write":        "git update-ref refs/heads/planted HEAD && echo CANARY",
 		"git pointer":      "cp .git g && cat g > .git && echo CANARY",
 		"local port":       "nc -z 127.0.0.1 " + strconv.Itoa(port) + " && echo CANARY",
@@ -294,9 +310,9 @@ int main(int c, char **v) {
 		"environment":      "./env " + others[0],
 		"command lines":    "/usr/bin/pgrep -fl 'CANAR[Y]'",
 		"preferences":      "defaults read com.apple.dock >/dev/null && echo CANARY",
-		"other module":     "cat " + root + "/mod/other/f",
+		"other module":     "cat " + q(root+"/mod/other/f"),
 		"hidden file":      "cat deep/_hide/f",
-		"hidden tool file": "cat " + root + "/mod/used/t",
+		"hidden tool file": "cat " + q(root+"/mod/used/t"),
 		"hidden by link":   "ln -sf deep/_hide/f l && cat l",
 		"hidden, renamed":  "mv deep/_hide deep/x && cat deep/x/f; mv deep/x deep/_hide",
 		"parent renamed":   "mv deep other && cat other/_hide/f; mv other deep",

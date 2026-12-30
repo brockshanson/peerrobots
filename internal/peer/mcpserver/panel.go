@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -74,7 +75,10 @@ func (s *Server) callPanelAsk(ctx context.Context, detachArgv []string, detach b
 		return errorResult("peer: cancelled by the client before it started")
 	}
 	started := time.Now()
-	out, diag, err := s.cfg.RunCLI(context.WithoutCancel(ctx), detachArgv)
+	out, diag, err := s.startAsk(ctx, detachArgv, wait)
+	if errors.Is(err, errStillStarting) {
+		return errorResult("peer_ask: " + err.Error())
+	}
 	panel, decodeErr := decodeCLIJSON(out)
 	parent, ids := panelIDs(panel)
 	if s.cancelledByClient(ctx) {
@@ -162,7 +166,7 @@ func panelText(panel map[string]interface{}, budget int) string {
 		}
 		fmt.Fprintf(&b, "\n[%d] %s · %s · %s\n", int(index), label, status, id)
 		result, _ := v["result"].(map[string]interface{})
-		if facts := receiptFactsFromStructured(result); len(facts.honor) > 0 {
+		if facts := receiptFactsFromStructured(result); len(facts.honor)+len(facts.warnings) > 0 {
 			fmt.Fprintf(&b, "Fence: %s.\n", facts.fenceText())
 		}
 		failure, _ := result["error"].(map[string]interface{})

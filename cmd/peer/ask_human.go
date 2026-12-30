@@ -56,7 +56,7 @@ func writeAskHuman(stdout, stderr *os.File, result *engage.AskResult, verb strin
 	if shown {
 		next = append(next, labelled{label: "answer", text: "peer result " + id, command: true})
 	}
-	writeLabelled(stderr, append(next, labelled{label: "done", text: "peer ack " + id, command: true})...)
+	writeLabelled(stderr, append(next, labelled{label: "done", text: resultjson.AckCommand(id, env.Turn), command: true})...)
 	if env.Status != envelope.StatusSuccess {
 		return askExitCode(result)
 	}
@@ -77,7 +77,7 @@ func writeAskNoAnswer(stderr *os.File, result *engage.AskResult, verb string) in
 }
 
 func rowVerb(id string) string {
-	row, err := registry.Load(registryRootFromEnv(os.Getenv), id)
+	row, err := registry.LoadForReading(registryRootFromEnv(os.Getenv), id)
 	if err != nil {
 		return ""
 	}
@@ -118,7 +118,7 @@ func askSpendLine(env *envelope.Envelope, b *engage.AskBudget) string {
 }
 
 func followUpRow(result *engage.AskResult, id string) labelled {
-	row, _ := registry.Load(registryRootFromEnv(os.Getenv), result.EngagementID)
+	row, _ := registry.LoadForReading(registryRootFromEnv(os.Getenv), result.EngagementID)
 	if resultjson.Resumable(row) {
 		return labelled{label: "reply", text: "peer nudge " + id + " '" + resultjson.FollowUpPlaceholder + "'", command: true}
 	}
@@ -127,7 +127,7 @@ func followUpRow(result *engage.AskResult, id string) labelled {
 
 // Documented as stable: scripts match the piped wording below.
 func writeAskFollowUpHint(stderr *os.File, result *engage.AskResult) {
-	row, _ := registry.Load(registryRootFromEnv(os.Getenv), result.EngagementID)
+	row, _ := registry.LoadForReading(registryRootFromEnv(os.Getenv), result.EngagementID)
 	text := "new ask: peer ask " + result.Envelope.Seat + " -- '" + resultjson.FollowUpPlaceholder + "' (won't see this answer)"
 	if resultjson.Resumable(row) {
 		text = "reply: peer nudge " + followupID(result) + " -- '" + resultjson.FollowUpPlaceholder + "'"

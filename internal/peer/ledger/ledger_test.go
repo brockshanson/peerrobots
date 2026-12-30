@@ -185,10 +185,10 @@ func TestAggregateResolvesAliasAndUsesConservativeFallback(t *testing.T) {
 		t.Fatalf("Gemini display alias did not resolve: %q", flags)
 	}
 	got := summaryFor(t, summaries, "codex")
-	if !closeEnough(got.BurnUnits.Value, 1062826) {
-		t.Fatalf("unknown model bu = %v, want most-expensive Sol fallback", got.BurnUnits.Value)
+	if !closeEnough(got.BurnUnits.Value, 1752276) {
+		t.Fatalf("unknown model bu = %v, want the most expensive model as fallback", got.BurnUnits.Value)
 	}
-	if !containsPrefix(got.Flags, "model gpt-5.6-unknown missing pricebook: fallback gpt-5.6-sol") {
+	if !containsPrefix(got.Flags, "model gpt-5.6-unknown missing pricebook: fallback gpt-6.2-sol") {
 		t.Fatalf("unknown-model flags = %q", got.Flags)
 	}
 
@@ -198,7 +198,7 @@ func TestAggregateResolvesAliasAndUsesConservativeFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !closeEnough(summaryFor(t, summaries, "codex").BurnUnits.Value, 1062826) {
+	if !closeEnough(summaryFor(t, summaries, "codex").BurnUnits.Value, 1752276) {
 		t.Fatal("unverified model must use the most-expensive pool multiplier")
 	}
 }

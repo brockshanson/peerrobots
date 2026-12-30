@@ -1,0 +1,147 @@
+[
+  {
+    "label": "the shared build must hand back a mutant whose registered test stayed green, never report it killed",
+    "file": "tools/floor/shared_build.py",
+    "find": "        if r['rc'] == 0:\n            return 'survived in the shared build'\n",
+    "replace": "        # MUTATION: a green run is not checked\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build credits only a clean kill"
+    ]
+  },
+  {
+    "label": "the shared build must see every registered test fail before it credits a kill",
+    "file": "tools/floor/shared_build.py",
+    "find": "        if r['build_failed'] or not set(key[1]) <= set(r['failing']):\n",
+    "replace": "        if r['build_failed'] or not r['failing']:  # MUTATION: any failure will do\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build credits only a clean kill",
+      "shared mutation build gives every mutant the verdict a rebuild gives it"
+    ]
+  },
+  {
+    "label": "a kill needs a baseline that is green in the same shared build",
+    "file": "tools/floor/shared_build.py",
+    "find": "                        elif r is None or r['rc'] != 0 or not set(key[1]) <= r['ran']:\n",
+    "replace": "                        elif r is None:  # MUTATION: a red baseline still counts\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build gives every mutant the verdict a rebuild gives it"
+    ]
+  },
+  {
+    "label": "a test that edits a file already in its checkout must cost the shared build that checkout",
+    "file": "tools/floor/shared_build.py",
+    "find": "            elif clean[path] is None or os.lstat(path).st_mode != clean[path]:\n                return False\n",
+    "replace": "            # MUTATION: an edited file or a changed mode is repaired in place\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build repairs a checkout only when a test just added to it"
+    ]
+  },
+  {
+    "label": "a change to the tree the shared build came from must throw its kills away",
+    "file": "tools/floor/shared_build.py",
+    "find": "        return changed == [git_dir] and self._listing(self.tree) == self.tree_listing\n",
+    "replace": "        return bool(changed)  # MUTATION: any change passes for a git lock\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build keeps its kills only while git merely locked the build tree"
+    ]
+  },
+  {
+    "label": "a mutant's file must be in the checkout its tests stand in, or a test that compares code with source fails for the wrong reason",
+    "file": "tools/floor/shared_build.py",
+    "find": "            f.write(self._mutated(job.context))\n",
+    "replace": "            f.write(job.context['original'])  # MUTATION: leave the tree as it was\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build gives every mutant the verdict a rebuild gives it"
+    ]
+  },
+  {
+    "label": "an embedded file must be built into the binary, not only changed on disk",
+    "file": "tools/floor/shared_build.py",
+    "find": "            self.solo.update(c['idx'] for c in contexts if self._path(c) in self.embedded)\n",
+    "replace": "            # MUTATION: an embedded file is only changed on disk\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build gives every mutant the verdict a rebuild gives it"
+    ]
+  },
+  {
+    "label": "a mutated function must dispatch to its own mutant, or every shared-build run tests the original",
+    "file": "tools/floor/schemata/rewrite.go",
+    "find": "\t\t\tcases[i] = append(cases[i], fmt.Sprintf(\"case %d: %s\", e.ID, body))\n",
+    "replace": "\t\t\tcases[i] = append(cases[i], fmt.Sprintf(\"case -%d: %s\", e.ID+2, body)) // MUTATION: never chosen\n",
+    "runner": "go",
+    "specs": [
+      "tools/floor/schemata/schemata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/floor/schemata.TestOneBuildBehavesLikeEachMutantBuiltAlone",
+      "github.com/peerrobots/peerrobots/tools/floor/schemata.TestTheGoShimBuildsThisModulesCommandsAsTheMutant"
+    ]
+  },
+  {
+    "label": "the type checker must report a mutant's error, or a mutant that cannot compile looks proven",
+    "file": "tools/floor/schemata/check.go",
+    "find": "\t\t\t\tfirst = err.Error()\n",
+    "replace": "\t\t\t\tfirst = \"\" // MUTATION: drop the error\n",
+    "runner": "go",
+    "specs": [
+      "tools/floor/schemata/schemata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/floor/schemata.TestOneBuildBehavesLikeEachMutantBuiltAlone"
+    ]
+  },
+  {
+    "label": "a command built by a test must be the mutant under test, not the original",
+    "file": "tools/floor/schemata/goshim.go",
+    "find": "\t\tif m := runName.FindStringSubmatch(filepath.Base(run)); m != nil {\n",
+    "replace": "\t\tif m := runName.FindStringSubmatch(\"\"); m != nil { // MUTATION: forget the mutant\n",
+    "runner": "go",
+    "specs": [
+      "tools/floor/schemata/schemata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/floor/schemata.TestTheGoShimBuildsThisModulesCommandsAsTheMutant"
+    ]
+  },
+  {
+    "label": "the compile check must compile every mutant the type checker did not accept",
+    "file": "tools/floor/check_mutation_anchors.py",
+    "find": "    return {v[\"id\"] for v in verdicts if not v.get(\"reason\")}\n",
+    "replace": "    return {v[\"id\"] for v in verdicts}  # MUTATION: accept everything\n",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation-anchors.test.js"
+    ],
+    "expect_fail": [
+      "whole-table mutation anchors type-checks a large table in one pass and still reports the mutant that does not build"
+    ]
+  }
+]

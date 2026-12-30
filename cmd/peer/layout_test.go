@@ -34,7 +34,7 @@ func layoutPage(t *testing.T, draw func(*os.File)) string {
 }
 
 func layoutEnvelope(status envelope.Status, answer string, blobRoot string) *envelope.Envelope {
-	model := "gpt-5.6-terra"
+	model := "gpt-6.1-terra"
 	in, out := int64(3120), int64(281)
 	env := &envelope.Envelope{Seat: "codex", Turn: 1, Status: status, StartedAt: "2026-12-22T09:00:00Z", EndedAt: "2026-12-22T09:04:12Z",
 		Model: envelope.Model{Requested: model, Observed: &model, Verification: envelope.Observed},
@@ -67,7 +67,7 @@ func TestLayoutPages(t *testing.T) {
 	refused.Error = &envelope.Error{Code: "provider_exit", Message: "codex exited with status 1"}
 	stat := engage.HarvestDiffstat{Files: 2, Insertions: 41, Deletions: 3}
 	answered := &resultjson.Output{Seat: "codex", Status: "success", ResponseText: strp("Yes. fetchAll retries a cancelled request.\n"), ElapsedMS: i64p(12000),
-		Model: envelope.Model{Requested: "gpt-5.6-terra", Observed: strp("gpt-5.6-terra"), Verification: envelope.Observed}}
+		Model: envelope.Model{Requested: "gpt-6.1-terra", Observed: strp("gpt-6.1-terra"), Verification: envelope.Observed}}
 	answered.Cost.Tokens, answered.Cost.ListEquivalentMicros = i64p(3401), i64p(15300)
 
 	pages := []struct {

@@ -279,7 +279,7 @@ func settleAskPanel(root, parentID string, ignoreMissing bool) []string {
 	success := false
 	var open []string
 	for _, id := range parent.VoiceEngagementIDs {
-		row, e := registry.Load(root, id)
+		row, e := registry.LoadForReading(root, id)
 		if ignoreMissing && errors.Is(e, fs.ErrNotExist) {
 			continue
 		}

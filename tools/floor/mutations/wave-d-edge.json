@@ -15,7 +15,7 @@
   {
     "label": "D6: failed promote does not create the default registry",
     "file": "cmd/peer/main.go",
-    "find": "if _, err := loadCLIEngagement(registryRootFromEnv(getenv), positional[0]); err != nil {\n\t\treportIDCLIError(stdout, stderr, \"promote\", \"engagement unavailable\", positional[0], err, false)\n\t\treturn exitTransactionError\n\t}",
+    "find": "if _, err := loadCLIEngagementToChange(registryRootFromEnv(getenv), positional[0]); err != nil {\n\t\treportIDCLIError(stdout, stderr, \"promote\", \"engagement unavailable\", positional[0], err, false)\n\t\treturn exitTransactionError\n\t}",
     "replace": "// MUTATION: no read-only existence check before registry.Update",
     "runner": "go",
     "specs": [
@@ -28,8 +28,8 @@
   {
     "label": "D6: failed ack does not create the default registry",
     "file": "cmd/peer/ack_cmd.go",
-    "find": "if _, err := loadCLIEngagement(root, id); err != nil {\n\t\t\treportIDCLIError(stdout, stderr, \"ack\", \"engagement unavailable\", id, err, false)\n\t\t\tfailed++\n\t\t\tcontinue\n\t\t}",
-    "replace": "// MUTATION: no read-only existence check before registry.Update",
+    "find": "row, err := loadCLIEngagement(root, id)\n\t\tif err != nil {\n\t\t\treportIDCLIError(stdout, stderr, \"ack\", \"engagement unavailable\", id, err, false)\n\t\t\tfailed++\n\t\t\tcontinue\n\t\t}\n\t\tvar turn int\n",
+    "replace": "var row = &registry.Row{EngagementID: id} // MUTATION: no read-only existence check before registry.Update\n\t\tvar turn int\n",
     "runner": "go",
     "specs": [
       "cmd/peer/edge_contract_test.go"

@@ -3,6 +3,7 @@ package gemini
 import (
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -18,6 +19,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/signin"
 	"github.com/peerrobots/peerrobots/internal/peer/envallow"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 	"github.com/peerrobots/peerrobots/internal/peer/sitepipe"
@@ -52,7 +54,7 @@ type scopedHome struct {
 	Workspace string
 	// addDir is set in every mode; Workspace only when the seat may write.
 	addDir          string
-	markerDir       string
+	markerName      string
 	AgentID         string
 	AgentDir        string
 	AgentPath       string
@@ -320,16 +322,25 @@ func (s *scopedHome) writeProject() error {
 		return fmt.Errorf("gemini: write agy project: %w", err)
 	}
 
-	markerDir := filepath.Join(abs, markerRelDir)
-	if err := seatfile.MkdirAll(abs, markerRelDir, 0o700); err != nil {
-		return fmt.Errorf("gemini: create agy project marker dir: %w", err)
+	marker := filepath.Join(abs, markerRelDir, id+".json")
+	staged := marker + ".tmp"
+	for retries := 0; ; retries++ {
+		err = seatfile.MkdirAll(abs, markerRelDir, 0o700)
+		if err == nil {
+			s.MarkerLink, err = linkOrCopy(regPath, staged)
+		}
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, os.ErrNotExist) || retries >= 8 {
+			return fmt.Errorf("gemini: create agy project marker: %w", err)
+		}
 	}
-	method, err := linkOrCopy(regPath, filepath.Join(markerDir, id+".json"))
-	if err != nil {
-		return fmt.Errorf("gemini: link agy project marker: %w", err)
+	if err := fsutil.RenameReplace(staged, marker); err != nil {
+		_ = os.Remove(staged)
+		return fmt.Errorf("gemini: publish agy project marker: %w", err)
 	}
-	s.MarkerLink = method
-	s.markerDir = markerDir
+	s.markerName = id + ".json"
 
 	excludeMarkerFromGit(abs)
 	return nil
@@ -402,7 +413,7 @@ func (s *scopedHome) writeAgent(workspace string) error {
 		return fmt.Errorf("gemini: create agy custom agent dir: %w", err)
 	}
 	path := filepath.Join(dir, "agent.md")
-	if err := os.WriteFile(path, agentText(s.Mode, id, s.web), 0o600); err != nil {
+	if err := fsutil.WriteFile(path, agentText(s.Mode, id, s.web), 0o600); err != nil {
 		return fmt.Errorf("gemini: write agy custom agent: %w", err)
 	}
 	s.AgentID, s.AgentDir, s.AgentPath = id, dir, path
@@ -484,8 +495,12 @@ func (s *scopedHome) Close() {
 	if s == nil {
 		return
 	}
-	if s.markerDir != "" {
-		_ = os.RemoveAll(s.markerDir)
+	if s.markerName != "" {
+		if root, err := os.OpenRoot(s.Workspace); err == nil {
+			_ = root.Remove(filepath.Join(markerRelDir, s.markerName))
+			_ = root.Remove(markerRelDir)
+			root.Close()
+		}
 	}
 	if s.AgentDir != "" {
 		_ = os.RemoveAll(s.AgentDir)
@@ -879,7 +894,7 @@ func verifyFence(args []string, mode fenceMode, sh *scopedHome, addDir string) f
 			return fenceVerdict{Reason: fmt.Sprintf("agy project carries permission grants (%v); an entry like unsandboxed(bd) runs a command outside the terminal sandbox",
 				proj.PermissionGrants.Inner.Allow)}
 		}
-		if sh.markerDir == "" {
+		if sh.markerName == "" {
 			return fenceVerdict{Reason: "workspace-write engagement wrote no .antigravitycli marker; agy discovers the project bottom-up from cwd and the registry file alone is inert"}
 		}
 	default:
@@ -899,7 +914,7 @@ func verifyFence(args []string, mode fenceMode, sh *scopedHome, addDir string) f
 					"an --agent flag naming the wrong agent is worse than none, since it looks enforced while "+
 					"running a different (possibly default) agent", wantAgentFlag), HardRefuse: true}
 		}
-		gotAgent, err := os.ReadFile(sh.AgentPath)
+		gotAgent, err := fsutil.ReadFile(sh.AgentPath)
 		if err != nil {
 			return fenceVerdict{Reason: fmt.Sprintf("capability-omission agent.md unreadable at spawn (%s): %v", sh.AgentPath, err), HardRefuse: true}
 		}

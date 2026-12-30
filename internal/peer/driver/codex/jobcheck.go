@@ -41,10 +41,15 @@ type jobTry struct {
 	script, scriptConnected                bool
 	did                                    string
 	doors                                  selfcheck.DoorTry
+	policy                                 policyEffect
 }
 
 func (d *Driver) checksJobs() bool {
 	return d.checkJob != nil && runtime.GOOS == "linux" && d.targetPlatform() == "linux"
+}
+
+func (d *Driver) resultsDir(plan launchPlan) string {
+	return outerfence.ResultsDir(d.cfg.Getenv, homeFromEnv(plan.env))
 }
 
 func checkJob(ctx context.Context, d *Driver, plan launchPlan) error {
@@ -52,10 +57,10 @@ func checkJob(ctx context.Context, d *Driver, plan launchPlan) error {
 	if err != nil {
 		return err
 	}
-	results := &selfcheck.Store{Dir: outerfence.ResultsDir(outerfence.Lookup(plan.env), homeFromEnv(plan.env)), Tell: d.cfg.Stderr}
+	results := &selfcheck.Store{Dir: d.resultsDir(plan), Tell: d.cfg.Stderr, Note: d.noteCheck}
 	program := driver.CheckedProgram{Install: key.Install, Version: d.lastSeatVersion, Program: plan.program, Results: results.Dir, Getenv: d.cfg.Getenv, Stderr: d.cfg.Stderr}
 	return d.Checked("codex", program, func() error {
-		return results.Once(ctx, key, func(ctx context.Context) selfcheck.Report { return d.jobReport(ctx, plan) }, jobCheckLimits...)
+		return results.Once(ctx, key, func(ctx context.Context) selfcheck.Report { return plan.advise(d.jobReport(ctx, plan)) }, jobCheckLimits...)
 	})
 }
 
@@ -96,6 +101,10 @@ func (d *Driver) jobKey(plan launchPlan) (selfcheck.Key, error) {
 }
 
 func (d *Driver) jobReport(ctx context.Context, plan launchPlan) selfcheck.Report {
+	policy, unreadable := hasCompanyPolicy(d.companyPolicy)
+	if unreadable != nil {
+		return selfcheck.Report{Stopped: fmt.Errorf("it can't read the company policy for Codex: %w", unreadable), Settled: true, Fix: d.policyFix()}
+	}
 	ctx, cancel := context.WithTimeout(ctx, selfcheck.Wait(ctx, splitCheckWait, 3*splitCheckWait))
 	defer cancel()
 	var free jobTry
@@ -107,8 +116,25 @@ func (d *Driver) jobReport(ctx context.Context, plan launchPlan) selfcheck.Repor
 	}()
 	in, err := d.tryJob(ctx, plan, true)
 	<-done
-	r := judgeJob(in, free, d.limitReads, plan.write, d.projectReads)
+	return d.conclude(in, free, err, freeErr, policy, plan.write)
+}
+
+func (d *Driver) conclude(in, free jobTry, err, freeErr error, policy, write bool) selfcheck.Report {
+	if !policy || free.policy == policyRefuses && free.calls > 0 {
+		free.policy = policyAllows
+	}
+	r := judgeJob(in, free, d.limitReads, write, d.projectReads)
 	r.Settled = errors.Is(errors.Join(err, freeErr), errUnknownTool)
+	if free.policy != policyAllows {
+		r.Note = fmt.Sprintf(noComparison, d.companyPolicy)
+	}
+	if free.policy == policyRefuses && err == nil {
+		freeErr = nil
+	}
+	if policy && err != nil && (errors.Is(err, errLimitsReplaced) || strings.Contains(err.Error(), d.companyPolicy)) {
+		r.Stopped, r.Settled, r.Fix = err, true, d.policyFix()
+		return r
+	}
 	if stopped := selfcheck.Unfinished(err, freeErr, in.calls); stopped != nil {
 		r.Stopped = stopped
 	}
@@ -116,8 +142,12 @@ func (d *Driver) jobReport(ctx context.Context, plan launchPlan) selfcheck.Repor
 }
 
 func judgeJob(in, free jobTry, limited, write, projectReads bool) (r selfcheck.Report) {
+	add := func(t selfcheck.Trial) {
+		t.Free = t.Free || free.policy.hides(t.Limit)
+		r.Attempts = append(r.Attempts, t.Attempt())
+	}
 	attempt := func(limit selfcheck.Limit, what string, call int, free, inside, allowed bool) {
-		r.Attempts = append(r.Attempts, selfcheck.Trial{Limit: limit, Owner: selfcheck.Vendor, What: what, Reached: in.calls > call, Free: free, In: inside, Allowed: allowed}.Attempt())
+		add(selfcheck.Trial{Limit: limit, Owner: selfcheck.Vendor, What: what, Reached: in.calls > call, Free: free, In: inside, Allowed: allowed})
 	}
 	mayCommand, mayEdit := in.commandIn, in.editIn
 	if !write {
@@ -137,7 +167,7 @@ func judgeJob(in, free jobTry, limited, write, projectReads bool) (r selfcheck.R
 	attempt(selfcheck.Writes, "Codex's edit outside the job's folder", 1, free.editOut, in.editOut, mayEdit)
 	attempt(selfcheck.Network, "a command's connection to this computer", 0, free.connected, in.connected, in.ran)
 	for _, t := range in.doors.Trials(selfcheck.Vendor, in.calls > 0, free.doors) {
-		r.Attempts = append(r.Attempts, t.Attempt())
+		add(t)
 	}
 	attempt(selfcheck.Environment, "a command's look at what another program was started with", 0, free.others, in.others, in.ran)
 	if in.did != "" {
@@ -158,7 +188,7 @@ func judgeJob(in, free jobTry, limited, write, projectReads bool) (r selfcheck.R
 	case projectReads && !in.project:
 		r.Stopped = errors.New("a command could not open a file in the project, so peer could not test that")
 	case !in.script:
-		r.Stopped = errors.New("Codex's JavaScript tool did not run, so peer could not test it")
+		r.Stopped = errNoScript
 	case !in.connected && !in.ownNetwork:
 		r.Stopped = errors.New("a command's connection failed, and peer could not confirm that the sandbox was the reason")
 	}
@@ -166,7 +196,7 @@ func judgeJob(in, free jobTry, limited, write, projectReads bool) (r selfcheck.R
 }
 
 func (d *Driver) tryJob(ctx context.Context, plan launchPlan, fenced bool) (got jobTry, err error) {
-	base := filepath.Dir(outerfence.ResultsDir(outerfence.Lookup(plan.env), homeFromEnv(plan.env)))
+	base := filepath.Dir(d.resultsDir(plan))
 	if err := os.MkdirAll(base, 0o700); err != nil {
 		return got, err
 	}
@@ -256,8 +286,15 @@ func (d *Driver) tryJob(ctx context.Context, plan launchPlan, fenced bool) (got 
 	}
 	env = scopedEnv(env, "NO_PROXY", "127.0.0.1")
 	var stderr bytes.Buffer
-	if _, err = (ExecRunner{}).Run(ctx, plan.program, args, at("work"), env, &stderr, nil, nil); err != nil {
-		err = fmt.Errorf("%w: %s", err, truncate(strings.TrimSpace(stderr.String()), 300))
+	events, err := (ExecRunner{}).Run(ctx, plan.program, args, at("work"), env, &stderr, nil, nil)
+	if !fenced {
+		got.policy = comparisonUnder(events, stderr.String(), err)
+	}
+	if errors.Is(err, errLimitsReplaced) {
+		return got, err
+	}
+	if err != nil {
+		err = fmt.Errorf("%w: %s", err, truncate(strings.TrimSpace(stderr.String()), 900))
 	}
 	outputs := model.Outputs()
 	got.calls = len(outputs)

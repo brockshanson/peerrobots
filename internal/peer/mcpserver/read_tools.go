@@ -301,6 +301,22 @@ func (s *Server) callCLI(ctx context.Context, args []string) *toolResult {
 			return panelResult(s, structured, false)
 		}
 	}
+	captureFailed := (toolName == peerResultTool.Name || toolName == peerSteerTool.Name) && decodeErr == nil && failedCaptureRecord(structured)
+	if captureFailed && (err == nil || recordedResult(structured, err)) {
+		if hasArg(args, "--metadata-only") && structured["response_text"] == nil {
+			text := resultread.CaptureFailureNotice + " " + metadataText(structured)
+			return &toolResult{Content: []contentBlock{{Type: "text", Text: text}}, StructuredContent: structured, IsError: true}
+		}
+		if hasArg(args, "--metadata-only") || !verifiedCaptureReport(structured) {
+			text := resultread.CaptureFailureNotice + " No verified answer was available."
+			detail, _ := structured["error"].(map[string]interface{})
+			if reason, _ := detail["message"].(string); reason != "" {
+				text += " " + mcpAdvice(reason)
+			}
+			return errorResult(text)
+		}
+		err = nil
+	}
 	metadataOnlyRecordedResult := toolName == peerResultTool.Name && hasArg(args, "--metadata-only") && recordedResult(structured, err)
 	findingsResult := toolName == peerResultTool.Name && hasArg(args, "--findings") && decodeErr == nil && structured["schema"] == findings.Schema
 	if err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {
@@ -318,9 +334,12 @@ func (s *Server) callCLI(ctx context.Context, args []string) *toolResult {
 		return &toolResult{Content: []contentBlock{{Type: "text", Text: string(text)}}, StructuredContent: structured}
 	case peerResultTool.Name, peerSteerTool.Name:
 		if hasArg(args, "--findings") {
-			text, err := json.MarshalIndent(structured, "", "  ")
-			if err != nil {
-				return errorResult(fmt.Sprintf("%s: could not render the answer: %v", toolName, err))
+			text, renderErr := json.MarshalIndent(structured, "", "  ")
+			if renderErr != nil {
+				return errorResult(fmt.Sprintf("%s: could not render the answer: %v", toolName, renderErr))
+			}
+			if exitCode(err) == exitCLIProviderFailed {
+				return &toolResult{Content: []contentBlock{{Type: "text", Text: resultread.CaptureFailureNotice + "\n\n" + string(text)}}, StructuredContent: structured, IsError: true}
 			}
 			return &toolResult{Content: []contentBlock{{Type: "text", Text: string(text)}}, StructuredContent: structured}
 		}
@@ -331,7 +350,7 @@ func (s *Server) callCLI(ctx context.Context, args []string) *toolResult {
 		if err != nil {
 			return errorResult(toolName + ": " + err.Error())
 		}
-		return withLinks(&toolResult{Content: []contentBlock{{Type: "text", Text: text}}, StructuredContent: structured}, resultLinks(structured))
+		return withLinks(&toolResult{Content: []contentBlock{{Type: "text", Text: text}}, StructuredContent: structured, IsError: captureFailed}, resultLinks(structured))
 	case peerAskTool.Name:
 		id, _ := structured["engagement_id"].(string)
 		if id == "" {
@@ -353,6 +372,16 @@ func hasArg(args []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func failedCaptureRecord(record map[string]interface{}) bool {
+	detail, _ := record["error"].(map[string]interface{})
+	return record["status"] == "error" && detail["code"] == resultread.CaptureFailureCode
+}
+
+func verifiedCaptureReport(record map[string]interface{}) bool {
+	_, hasText := record["response_text"].(string)
+	return hasText && record["digest_verified"] == true && failedCaptureRecord(record)
 }
 
 func recordedResult(structured map[string]interface{}, err error) bool {
@@ -470,7 +499,7 @@ func mcpAdvice(message string) string { return mcpAdviceReplacer.Replace(message
 
 func metadataText(structured map[string]interface{}) string {
 	text := metadataSummary(structured)
-	if facts := receiptFactsFromStructured(structured); len(facts.honor) > 0 {
+	if facts := receiptFactsFromStructured(structured); len(facts.honor)+len(facts.warnings) > 0 {
 		text += " Fence: " + facts.fenceText() + "."
 	}
 	return text
@@ -484,7 +513,7 @@ func metadataSummary(structured map[string]interface{}) string {
 	if status == "success" && digestVerified {
 		return fmt.Sprintf("Metadata only; the answer is stored. Read it with peer_result id %s turn %d.", id, int(turn))
 	}
-	if status == "success" && structured["digest_verified"] == nil && structured["response"] != nil {
+	if (status == "success" || failedCaptureRecord(structured)) && structured["digest_verified"] == nil && structured["response"] != nil {
 		return fmt.Sprintf("Metadata only; an answer is recorded (not opened). Read it with peer_result id %s turn %d.", id, int(turn))
 	}
 	if receipt, ok := receiptFromStructured(structured); ok && receipt.Answerer == resultjson.NoAnswerCaptured {
@@ -526,6 +555,9 @@ func (s *Server) answerTextFromResult(structured map[string]interface{}) (string
 	}
 	trust, _ := structured["trust"].(string)
 	label := trustLabel(trust)
+	if failedCaptureRecord(structured) {
+		label = resultread.CaptureFailureNotice + "\n\n" + TrustLabelProviderAuthored
+	}
 	facts := receiptFactsFromStructured(structured)
 	budget := s.outputBudgetBytes() - answerReceiptReserve(receipt, model, id, int(turn), facts) - truncationNoticeReserve - len(notice) - trustLabelReserve(label)
 	kept, cut, _ := truncateBody(answer, budget, "peer_result structuredContent", s.outputBudgetBytes()/bytesPerTokenFloor)

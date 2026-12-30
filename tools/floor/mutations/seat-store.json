@@ -158,8 +158,8 @@
   {
     "label": "only a link at the top of the package is left out",
     "file": "internal/agyfreeze/freeze_tree.go",
-    "find": "if path != filepath.Join(root, \"codex\") {",
-    "replace": "if filepath.Base(path) != \"codex\" {",
+    "find": "err != nil || rel != \"codex\" {",
+    "replace": "err != nil || filepath.Base(rel) != \"codex\" {",
     "runner": "go",
     "specs": [
       "internal/agyfreeze/codex_alias_test.go"
@@ -179,6 +179,201 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/agyfreeze.TestOnlyTheLinkOfOpenAIsInstallerIsLeftOut"
+    ]
+  },
+  {
+    "label": "agy behind several scripts is pinned as its program",
+    "file": "internal/peer/driver/installforms.go",
+    "find": "for range 4 {",
+    "replace": "for range 1 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/homebrew_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyBehindSeveralScriptsIsPinnedAsItsProgram"
+    ]
+  },
+  {
+    "label": "peer never pins an agy script and runs what it starts",
+    "file": "internal/peer/driver/gemini/agybin.go",
+    "find": "err != nil || staged.Path != copied {",
+    "replace": "err != nil || copied == \"MUTATION\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/homebrew_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAgyBehindSeveralScriptsIsPinnedAsItsProgram"
+    ]
+  },
+  {
+    "label": "Ubuntu's copy of Homebrew's agy is its program",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "driver.AgyProgram(from)",
+    "replace": "func(p string) (string, error) { _, err := driver.AgyProgram(p); return p, err }(from)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestUbuntuPlansOnlyWhatIsMissing"
+    ]
+  },
+  {
+    "label": "Codex's saved copy ignores XDG_DATA_HOME",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "outerfence.ResultsDir(d.cfg.Getenv, homeFromEnv(plan.env))",
+    "replace": "outerfence.ResultsDir(outerfence.Lookup(plan.env), homeFromEnv(plan.env))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/results_dir_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexIsSavedInPeersOwnDataFolder"
+    ]
+  },
+  {
+    "label": "a Codex copy in the old place is forgotten",
+    "file": "internal/peer/seatstore/kept.go",
+    "find": "if old := s.oldCodex(seat); old != nil {",
+    "replace": "if old := s.oldCodex(seat); old != nil && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestACodexCopyInTheOldPlaceIsStillTheFallback"
+    ]
+  },
+  {
+    "label": "collecting never clears Codex's old place",
+    "file": "internal/peer/seatstore/store.go",
+    "find": "swept, err := s.sweepOldCodex(paths, dryRun)",
+    "replace": "swept, err := s.sweepOldCodex(paths, true)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestCollectingClearsTheOldPlaceOnceItIsNotNeeded"
+    ]
+  },
+  {
+    "label": "a damaged new Codex copy counts as saved",
+    "file": "internal/peer/seatstore/old_codex.go",
+    "find": "if err != nil || e.Verify() != nil {",
+    "replace": "if err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestADamagedNewCopyKeepsTheOldOne"
+    ]
+  },
+  {
+    "label": "a Codex copy left in the old place stays for good",
+    "file": "internal/peer/seatstore/old_codex.go",
+    "find": "copies[i].ReplacedAt = since",
+    "replace": "copies[i].ReplacedAt = c.ReplacedAt",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestAReplacementDateMissingInTheOldPlaceIsTheMove"
+    ]
+  },
+  {
+    "label": "the same Codex copy stays in both places",
+    "file": "internal/peer/seatstore/old_codex.go",
+    "find": "return now.ID == c.ID })",
+    "replace": "return now.ID == c.ID && false })",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestCollectingClearsTheOldPlaceOnceItIsNotNeeded"
+    ]
+  },
+  {
+    "label": "collecting deletes a chosen Codex copy in the old place",
+    "file": "internal/peer/seatstore/old_codex.go",
+    "find": "old.wantedWith(copies, oldCodexSeat, paths)",
+    "replace": "old.wantedWith(copies, oldCodexSeat, nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestCollectingLeavesAChosenCopyAndOtherAgentsInTheOldPlace"
+    ]
+  },
+  {
+    "label": "another agent uses Codex's old place",
+    "file": "internal/peer/seatstore/old_codex.go",
+    "find": "if seat != oldCodexSeat || s.OldCodex",
+    "replace": "if s.OldCodex",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestTheOldPlaceIsNamedOnce"
+    ]
+  },
+  {
+    "label": "peer names Codex's old place after every job",
+    "file": "internal/peer/seatstore/old_codex.go",
+    "find": "if _, err := os.Stat(filepath.Join(s.seatDir(seat), keptFile)); !errors.Is(err, fs.ErrNotExist) {",
+    "replace": "if _, err := os.Stat(filepath.Join(s.seatDir(seat), keptFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestTheOldPlaceIsNamedOnce"
+    ]
+  },
+  {
+    "label": "the usual data folder is taken for Codex's old place",
+    "file": "internal/peer/seatstore/old_codex.go",
+    "find": "if !filepath.IsAbs(getenv(\"XDG_DATA_HOME\")) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestOnlyADataFolderOfYourOwnHasAnOldPlace"
+    ]
+  },
+  {
+    "label": "peer moves Codex's saved copy without saying so",
+    "file": "internal/peer/driver/kept.go",
+    "find": "if err == nil && k.left != \"\" && k.stderr != nil {",
+    "replace": "if err == nil && k.left != \"\" && k.stderr == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/kept_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestPeerSaysOnceThatCodexIsSavedElsewhere"
+    ]
+  },
+  {
+    "label": "the usual place reached through a link is taken for Codex's old place",
+    "file": "internal/peer/seatstore/old_codex.go",
+    "find": "err == nil && os.SameFile(here, there) ||",
+    "replace": "err == nil && here == nil && there == nil ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/seatstore/old_codex_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/seatstore.TestTheUsualPlaceReachedAnotherWayIsNotAnOldPlace"
     ]
   }
 ]

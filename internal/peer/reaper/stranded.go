@@ -83,7 +83,7 @@ func SweepStrandedInvocations(opts StrandedInvocationSweepOptions) (*StrandedInv
 		opts.Stderr = os.Stderr
 	}
 	if opts.loadRow == nil {
-		opts.loadRow = registry.Load
+		opts.loadRow = registry.LoadForReading
 	}
 	if opts.Host == "" {
 		host, err := os.Hostname()
@@ -123,6 +123,10 @@ func SweepStrandedInvocations(opts StrandedInvocationSweepOptions) (*StrandedInv
 			continue
 		}
 		result.Visited++
+		if err := row.RefuseChange(); err != nil {
+			fmt.Fprintf(opts.Stderr, "peer reap: kept %s: %v\n", id, err)
+			continue
+		}
 
 		lease, err := supervisor.LoadLease(opts.LeaseDir, id)
 		if err != nil {

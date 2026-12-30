@@ -69,6 +69,7 @@ type SelfCheck struct {
 	NotCovered []string  `json:"not_covered"`
 	CheckedAt  time.Time `json:"checked_at"`
 	Problem    string    `json:"problem"`
+	Note       string    `json:"note,omitempty"`
 }
 type Report struct {
 	Schema        string          `json:"schema"`

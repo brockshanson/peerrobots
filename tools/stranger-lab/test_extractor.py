@@ -66,7 +66,7 @@ class ExtractorTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (root / "SETUP.md").write_text(
-                "# Example\n```sh\npeer ask codex 'hello'\n```\n",
+                "# Example\n```sh\npeer ask codex 'hello'\n```\n```sh\npeer nudge natg0y 'more'\n```\n```sh\npeer judge natg0y\n```\n",
                 encoding="utf-8",
             )
             record = extractor.extract(root, root / "steps.sh", root / "manifest.json", ["README.md", "SETUP.md"])
@@ -76,6 +76,8 @@ class ExtractorTests(unittest.TestCase):
                 [
                     ("run", None),
                     ("skip", "requires_real_credentials"),
+                    ("skip", "would_make_a_real_provider_call"),
+                    ("skip", "would_make_a_real_provider_call"),
                     ("skip", "would_make_a_real_provider_call"),
                 ],
             )
@@ -144,21 +146,11 @@ class ExtractorTests(unittest.TestCase):
 
 
 class PinnedReleaseInstallTests(unittest.TestCase):
-    def test_a_releases_download_block_is_skipped_with_its_reason(self) -> None:
-        """The README's pinned install fetches from the published release, which a clean offline container has no way to reach."""
-        block = extractor.Block(
-            id="b1",
-            document="README.md",
-            start_line=1,
-            end_line=3,
-            heading="Install",
-            language="sh",
-            content="curl -fsSLO https://github.com/brockshanson/peerrobots/releases/download/v1.0.0/install.sh\n",
-        )
-        self.assertEqual(
-            extractor.skip_reason(block),
-            "requires_the_published_release_not_in_the_lab",
-        )
+    def test_the_readme_install_runs_against_the_staged_release(self) -> None:
+        """Skipping it left the lab green while it never installed anything."""
+        entries = extractor.build_manifest(extractor.read_blocks(REPO, ["README.md"]))[1]["blocks"]
+        installs = [entry for entry in entries if entry["stand_in"]]
+        self.assertEqual([(entry["heading"], entry["action"]) for entry in installs], [("Quick start", "run")])
 
     def test_the_directory_install_still_runs(self) -> None:
         block = extractor.Block(

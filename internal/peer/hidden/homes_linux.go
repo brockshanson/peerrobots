@@ -25,5 +25,5 @@ func PrivateHomes() (string, error) {
 	if !ok || !info.IsDir() || info.Mode().Perm()&0o077 != 0 || int(owner.Uid) != os.Getuid() {
 		return "", fmt.Errorf("%s is not a private folder of yours, so peer cannot keep sign-ins there; remove it, or set TMPDIR to another folder", dir)
 	}
-	return dir, nil
+	return filepath.EvalSymlinks(dir)
 }

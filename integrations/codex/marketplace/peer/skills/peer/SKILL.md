@@ -54,8 +54,9 @@ never with an unannounced fallback (bridge-contract.md §4).
 
 ## Attach the files a question is about
 
-A seat asked with `peer ask` is given only the question and the attached files.
-It does not know this repository or this conversation. When the question names a
+By default a seat asked with `peer ask` can read this project, except credential
+files that peer hides, and what it reads goes to its provider. It cannot change
+the project, and it does not know this conversation. When the question names a
 file, or needs one to be answered, pass each with its own `--attach`:
 
 ```bash

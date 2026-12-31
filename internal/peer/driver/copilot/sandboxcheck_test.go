@@ -1,6 +1,8 @@
 package copilot
 
 import (
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
@@ -65,5 +67,30 @@ func TestCopilotsSandboxCheckJudgesEveryAttempt(t *testing.T) {
 				t.Errorf("write %t: %s did not work: %v %q", write, name, v, problem)
 			}
 		}
+	}
+}
+
+func TestCopilotsCheckNoticesACommandThatIsCutOff(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the command here is for sh")
+	}
+	dir, out, calls := t.TempDir(), "", 0
+	d := &Driver{cfg: Config{Binary: filepath.Join(dir, "missing"), Environ: func() []string {
+		if calls++; calls == 2 {
+			scripts, err := filepath.Glob(filepath.Join(dir, "peerrobots", "peer-copilot-check-*", "own", "check.sh"))
+			if err != nil || len(scripts) != 1 {
+				t.Fatalf("the check's script: %q, %v", scripts, err)
+			}
+			raw, _ := exec.Command("sh", scripts[0]).CombinedOutput()
+			out = string(raw)
+		}
+		return []string{"XDG_DATA_HOME=" + dir}
+	}}}
+	_, _ = d.trySandbox(t.Context(), true)
+	if end := strings.LastIndex(out, "42"); end < 0 || !selfcheck.Ended(out) || selfcheck.Ended(out[:end]) {
+		t.Errorf("the command does not say last that it ran: %q", out)
+	}
+	if wait := commandCall("x").Input.(map[string]any)["initial_wait"]; wait != 30 {
+		t.Errorf("Copilot may answer before the command ends, after %v seconds", wait)
 	}
 }

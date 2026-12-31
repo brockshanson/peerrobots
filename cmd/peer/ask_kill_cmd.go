@@ -141,7 +141,7 @@ func askKillUsageError(stdout, stderr *os.File, jsonOut bool, message string) in
 const askKillUsage = `usage: peer ask kill <id> [--json] [--confirm-stranded]
 
 Stop a detached ask and record it as cancelled. Run it on the machine that
-started the ask. ask --timeout only stops waiting; this stops the seat.
+started the ask. ask --timeout only stops waiting; this stops the agent.
 
   --confirm-stranded  close the record without signalling anything, for an ask
                       whose process cannot be found. A saved answer is kept

@@ -2,8 +2,8 @@
   {
     "label": "a newer job can be changed",
     "file": "internal/peer/registry/newer.go",
-    "find": "if r == nil || r.newerVersion == \"\" {",
-    "replace": "if r == nil || r.newerVersion != \"later\" {",
+    "find": "case r.newerVersion != \"\":",
+    "replace": "case r.newerVersion == \"later\":",
     "runner": "go",
     "specs": [
       "internal/peer/registry/newer_test.go"
@@ -132,8 +132,8 @@
   {
     "label": "kill closes a hire around its newer copy",
     "file": "internal/peer/engage/hire_parent.go",
-    "find": "if errors.As(loadErr, &newer) {",
-    "replace": "if false && errors.As(loadErr, &newer) {",
+    "find": "if errors.As(loadErr, &newer) || errors.As(loadErr, &foreign) {",
+    "replace": "if false && errors.As(loadErr, &newer) || errors.As(loadErr, &foreign) {",
     "runner": "go",
     "specs": [
       "internal/peer/engage/newer_test.go"

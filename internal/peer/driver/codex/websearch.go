@@ -46,7 +46,7 @@ func (d *Driver) claimShellOff(ceiling fence.Ceiling) {
 	}
 	secrets := codexSecretsSlat(d.envRehearsal(), d.cfg.WorkspaceWrite)
 	if secrets.Enforcement == fence.Enforced {
-		secrets.How += "; " + shellOmitFlag + " leaves the seat no way to run a command that reads variables peer did not pass"
+		secrets.How += "; " + shellOmitFlag + " leaves the agent no way to run a command that reads variables peer did not pass"
 		secrets.Detail = fence.Detail(*secrets.Detail + ". MEASURED 2026-12-24, codex-cli 0.177.3, windows/amd64, against a scripted local model: " +
 			"exec_command ran with the shell on, and under " + shellOmitFlag + " it was not a function and a spawned agent was not offered it")
 	}

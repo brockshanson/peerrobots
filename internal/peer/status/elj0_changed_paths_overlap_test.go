@@ -515,3 +515,30 @@ func elj0Git(t *testing.T, dir string, args ...string) string {
 	}
 	return string(out)
 }
+
+func TestStatusNeverOpensTheFolderOfAJobFromElsewhere(t *testing.T) {
+	root, workdir := t.TempDir(), "somewhere"
+	row := &registry.Row{EngagementSchemaVersion: "3.0.0", EngagementID: "eng_elj0_other", Name: "other", Verb: "hire", Seat: "codex", DriverTier: "cli",
+		Tenure: "bounded", Integration: "none", State: registry.StateInvoking, Workdir: &workdir, BaseCommit: "base", CreatedAt: "2026-12-12T10:00:00Z"}
+	if err := registry.Create(root, row); err != nil {
+		t.Fatal(err)
+	}
+	opened := 0
+	look := func() {
+		t.Helper()
+		report, err := status.Query(status.Options{RegistryRoot: root, ChangedPaths: func(string, string) ([]string, error) { opened++; return nil, nil }})
+		if err != nil || len(report.Snapshots) != 1 {
+			t.Fatalf("%+v %v", report, err)
+		}
+	}
+	if look(); opened == 0 {
+		t.Fatal("status didn't look at the user's own job")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("APPDATA", home)
+	opened = 0
+	if look(); opened != 0 {
+		t.Error("status opened a folder that a record from elsewhere names")
+	}
+}

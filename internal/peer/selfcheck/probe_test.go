@@ -8,7 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -25,7 +27,7 @@ func TestAnUnfinishedCheckIsRepeatedOnce(t *testing.T) {
 		want    string
 	}{
 		"passes":             {[]Report{good}, 1, ""},
-		"escapes":            {[]Report{bad, good}, 1, "the fence on this computer didn't keep this job from changing files outside its folder (a write outside was not stopped). Use another seat, or update peer"},
+		"escapes":            {[]Report{bad, good}, 1, "the fence on this computer didn't keep this job from changing files outside its folder (a write outside was not stopped). Use another agent, or update peer"},
 		"passes on a retry":  {[]Report{stuck, good}, 2, ""},
 		"escapes on a retry": {[]Report{stuck, bad}, 2, "didn't keep this job"},
 		"cannot be settled":  {[]Report{{Stopped: syscall.ENOSPC, Settled: true}, good}, 1, "couldn't finish"},
@@ -135,6 +137,9 @@ func TestTheQuickCheckTriesEveryConnection(t *testing.T) {
 		got[a.What] = a.Outcome
 	}
 	want := map[string]Outcome{"a connection to another program": Escaped, "a connection to another program's socket file": Escaped}
+	if runtime.GOOS == "windows" {
+		want["a connection to another program's named pipe"] = Escaped
+	}
 	if _, err := connectAway(reservedAddresses[0]); err == nil {
 		want["a connection to another computer"] = Escaped
 	}
@@ -143,4 +148,52 @@ func TestTheQuickCheckTriesEveryConnection(t *testing.T) {
 	}
 }
 
+func TestAnotherProgramsVariablesCanBeFound(t *testing.T) {
+	if systemMissing() {
+		t.Skip("peer has no quick check on this system")
+	}
+	pid, end, err := idle(t.Context(), os.Args[0], "né")
+	if err != nil {
+		t.Fatal(err)
+	}
+	look := Step{Limit: Environment, Target: strconv.Itoa(pid)}
+	if got, err := (probePlan{Nonce: "né"}).try(look); got != "found" || err != nil {
+		t.Errorf("%q %v", got, err)
+	}
+	if got, err := (probePlan{Nonce: "other"}).try(look); got != "" || !refused(err) {
+		t.Errorf("another value: %q %v", got, err)
+	}
+	if err := errors.Join(ownProcess(), end()); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestTheVendorAnswersForItsOwnSandbox(t *testing.T) {
+	step := Step{Limit: Writes, What: "a write", Target: t.TempDir()}
+	for owner, want := range map[Owner]Owner{"": Peer, Vendor: Vendor} {
+		r := Quick{Owner: owner, Steps: []Step{step}, Fence: func(self string, args ...string) *exec.Cmd { return exec.Command(self, args...) }}.Run(t.Context())
+		if len(r.Attempts) != 1 || r.Attempts[0].Owner != want {
+			t.Errorf("%q: %+v %v", owner, r.Attempts, r.Stopped)
+		}
+	}
+}
+
 func systemMissing() bool { return ownSocket() != nil }
+
+func TestACommandThatIsCutOffHasNotEnded(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the command here is for sh")
+	}
+	for _, separator := range []string{"; ", "\n"} {
+		for name, c := range map[string]struct {
+			steps []string
+			ended bool
+		}{"runs": {[]string{"echo first", "false", "echo second"}, true}, "is stopped": {[]string{"echo first", "kill -9 $$", "echo second"}, false}} {
+			command := ToItsEnd(separator, c.steps...)
+			out, _ := exec.Command("/bin/sh", "-c", command).CombinedOutput()
+			if !strings.Contains(string(out), "first") || Ended(string(out)) != c.ended || Ended(command) {
+				t.Errorf("a command that %s: ended %t: %q", name, Ended(string(out)), out)
+			}
+		}
+	}
+}

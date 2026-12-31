@@ -9,8 +9,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const pipePrefix = `\\.\pipe\`
-
 func openPipe(opened *atomic.Bool) (name string, closePipe func() error, err error) {
 	name = "peer-door-" + rand.Text()
 	path, err := windows.UTF16PtrFromString(pipePrefix + name)

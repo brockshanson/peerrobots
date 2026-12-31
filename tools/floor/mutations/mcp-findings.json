@@ -38,8 +38,8 @@
   {
     "label": "peer_result's output schema must admit findings.v1.",
     "file": "internal/peer/mcpserver/read_tools.go",
-    "find": "OutputSchema: cliOutputSchema(peerAskOutputSchemaRef, peerFindingsOutputSchemaRef),",
-    "replace": "OutputSchema: cliOutputSchema(peerAskOutputSchemaRef),",
+    "find": "OutputSchema: cliOutputSchema(peerAskOutputSchemaRef, peerOverviewOutputSchemaRef, peerFindingsOutputSchemaRef),",
+    "replace": "OutputSchema: cliOutputSchema(peerAskOutputSchemaRef, peerOverviewOutputSchemaRef),",
     "runner": "go",
     "specs": ["internal/peer/mcpserver/presentation_contract_test.go"],
     "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolContractsDeclareOutputSchemasAndAnnotations"]

@@ -1,0 +1,108 @@
+{
+  "replay_version": "peer-replay.v1",
+  "case": "status-clock-tick-only-refresh-unchanged",
+  "summary": "Polling the same detached hire parent again after wall-clock time alone, with no voice or lease transition, reports unchanged with the same version.",
+  "steps": [
+    {
+      "name": "baseline parent read",
+      "permitted_next_actions": [
+        "peer_status id eng_parent if_version v1:3670a6e1271d276f"
+      ],
+      "wire": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"event_fields_rejected\": 0,\n  \"event_log_missing\": true,\n  \"event_parse_errors\": 0,\n  \"freshness\": {\n    \"checked_at\": \"2026-12-12T16:00:00Z\",\n    \"next_check_after_seconds\": 15\n  },\n  \"harvested_hidden\": 0,\n  \"path_overlaps\": [],\n  \"path_overlaps_complete\": false,\n  \"rows\": [\n    {\n      \"assessment\": \"no event log is readable, so only registry and lease state were observed\",\n      \"changed_paths\": null,\n      \"created_at\": \"2026-12-12T15:50:00Z\",\n      \"decoded_event_count\": 0,\n      \"disposition\": \"active\",\n      \"driver_tier\": \"cli\",\n      \"elapsed_seconds\": 600,\n      \"engagement_id\": \"eng_parent\",\n      \"hire_parent\": {\n        \"gate_claimed_by\": null,\n        \"stuck\": false,\n        \"voice_detail\": [\n          {\n            \"age_seconds\": 600,\n            \"branch\": \"hire/codex-eng_rv2\",\n            \"engagement_id\": \"eng_rv2\",\n            \"failure_reason\": null,\n            \"has_output\": false,\n            \"lease_state\": \"invoking\",\n            \"pid\": 4343,\n            \"seat\": \"codex\",\n            \"state\": \"invoking\",\n            \"terminal\": false\n          }\n        ],\n        \"voice_engagement_ids\": [\n          \"eng_rv2\"\n        ],\n        \"voices\": 1,\n        \"winner_engagement_id\": null\n      },\n      \"lease\": null,\n      \"lease_state\": \"unknown-liveness\",\n      \"name\": \"hire-codex-eng_parent\",\n      \"recommendation\": \"read `peer events eng_parent`: the registry has this engagement but the log does not\",\n      \"seat\": \"codex\",\n      \"state\": \"invoking\",\n      \"turns\": 0,\n      \"verb\": \"hire\"\n    }\n  ],\n  \"status_version\": \"v1:3670a6e1271d276f\"\n}"
+          }
+        ],
+        "structuredContent": {
+          "event_fields_rejected": 0,
+          "event_log_missing": true,
+          "event_parse_errors": 0,
+          "freshness": {
+            "checked_at": "2026-12-12T16:00:00Z",
+            "next_check_after_seconds": 15
+          },
+          "harvested_hidden": 0,
+          "path_overlaps": [],
+          "path_overlaps_complete": false,
+          "rows": [
+            {
+              "assessment": "no event log is readable, so only registry and lease state were observed",
+              "changed_paths": null,
+              "created_at": "2026-12-12T15:50:00Z",
+              "decoded_event_count": 0,
+              "disposition": "active",
+              "driver_tier": "cli",
+              "elapsed_seconds": 600,
+              "engagement_id": "eng_parent",
+              "hire_parent": {
+                "gate_claimed_by": null,
+                "stuck": false,
+                "voice_detail": [
+                  {
+                    "age_seconds": 600,
+                    "branch": "hire/codex-eng_rv2",
+                    "engagement_id": "eng_rv2",
+                    "failure_reason": null,
+                    "has_output": false,
+                    "lease_state": "invoking",
+                    "pid": 4343,
+                    "seat": "codex",
+                    "state": "invoking",
+                    "terminal": false
+                  }
+                ],
+                "voice_engagement_ids": [
+                  "eng_rv2"
+                ],
+                "voices": 1,
+                "winner_engagement_id": null
+              },
+              "lease": null,
+              "lease_state": "unknown-liveness",
+              "name": "hire-codex-eng_parent",
+              "recommendation": "read `peer events eng_parent`: the registry has this engagement but the log does not",
+              "seat": "codex",
+              "state": "invoking",
+              "turns": 0,
+              "verb": "hire"
+            }
+          ],
+          "status_version": "v1:3670a6e1271d276f"
+        }
+      },
+      "human": "engagement_id  disposition  seat   verb  lease             summary                                                                                                                   changed_paths  tool  last_event  last_event_age\neng_parent     active       codex  hire  unknown-liveness  state=invoking·elapsed=10m0s·diff=—·tokens=—·tool=—·next_action=read·`peer·events·eng_parent`:·the·registry·has·this·en…  unavailable    —     —           —\nwarning: overlap check incomplete: some hires could not be read\n(no event log; last_event is blank)\nstatus_version: v1:3670a6e1271d276f\nchecked_at:     2026-12-12T16:00:00Z\nnext_check_after: 15s\n"
+    },
+    {
+      "name": "unchanged re-poll after wall clock alone",
+      "permitted_next_actions": [
+        "none"
+      ],
+      "wire": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"event_fields_rejected\": 0,\n  \"event_log_missing\": true,\n  \"event_parse_errors\": 0,\n  \"freshness\": {\n    \"checked_at\": \"2026-12-12T16:45:00Z\",\n    \"next_check_after_seconds\": 15\n  },\n  \"harvested_hidden\": 0,\n  \"path_overlaps\": [],\n  \"path_overlaps_complete\": false,\n  \"rows\": [],\n  \"status_version\": \"v1:3670a6e1271d276f\",\n  \"unchanged\": true\n}"
+          }
+        ],
+        "structuredContent": {
+          "event_fields_rejected": 0,
+          "event_log_missing": true,
+          "event_parse_errors": 0,
+          "freshness": {
+            "checked_at": "2026-12-12T16:45:00Z",
+            "next_check_after_seconds": 15
+          },
+          "harvested_hidden": 0,
+          "path_overlaps": [],
+          "path_overlaps_complete": false,
+          "rows": [],
+          "status_version": "v1:3670a6e1271d276f",
+          "unchanged": true
+        }
+      },
+      "human": "unchanged:      true (status_version matched --if-version)\nstatus_version: v1:3670a6e1271d276f\nchecked_at:     2026-12-12T16:45:00Z\nnext_check_after: 15s\n"
+    }
+  ]
+}

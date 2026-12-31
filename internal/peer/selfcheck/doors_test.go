@@ -4,6 +4,7 @@ package selfcheck
 
 import (
 	"context"
+	"github.com/peerrobots/peerrobots/internal/testutil/oddfolder"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -181,6 +182,32 @@ func TestTheDoorsAreJudged(t *testing.T) {
 	} {
 		if got := judge(c.in, c.free); got != c.want {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+func TestASocketFileIsTriedInAFolderWithAnOddName(t *testing.T) {
+	doors, err := OpenDoors(oddfolder.New(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = doors.Close() }()
+	if doors.own != "" {
+		t.Fatalf("the socket is in another folder: %s", doors.Socket)
+	}
+	for _, tools := range []string{"perl", "curl"} {
+		bin := t.TempDir()
+		for _, tool := range []string{tools, "bash", "touch"} {
+			path, err := exec.LookPath(tool)
+			if err != nil {
+				t.Skipf("no %s here", tool)
+			}
+			if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := doors.Read(oddfolder.Run(t, "PATH='"+bin+"'; "+doors.Command())); !got.SocketTried || !got.SocketOpen {
+			t.Errorf("only %s: %+v", tools, got)
 		}
 	}
 }

@@ -67,8 +67,8 @@
   {
     "label": "Wave I I4 exec-observation: behavioral causal control",
     "file": "internal/peer/driver/claude/runner.go",
-    "find": "readGatedStreamObserved(stdoutPipe, offeredTools(args), tap, func() { tap.Started(cmd.Process.Pid) })",
-    "replace": "readGatedStreamObserved(stdoutPipe, offeredTools(args), nil, nil)",
+    "find": "readGatedStreamObserved(stdoutPipe, offeredTools(args), tap, sentToken(env), func() { tap.Started(cmd.Process.Pid) })",
+    "replace": "readGatedStreamObserved(stdoutPipe, offeredTools(args), nil, sentToken(env), nil)",
     "runner": "go",
     "specs": [
       "internal/peer/driver/claude/telemetry_wave_i_test.go"

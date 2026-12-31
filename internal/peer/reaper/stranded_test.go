@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,15 @@ import (
 )
 
 func TestSweepStrandedInvocations_TerminalizesOnlyProvenDeadLeaf(t *testing.T) {
+	checkStrandedLeaf(t, nil)
+}
+
+func TestReapingKeepsOnlyObservedProviderTimes(t *testing.T) {
+	checkStrandedLeaf(t, &registry.TurnTiming{Turn: 1, StartedAt: "2026-12-13T00:00:00.000Z", FirstOutputAt: "2026-12-13T00:00:01.000Z"})
+}
+
+func checkStrandedLeaf(t *testing.T, timing *registry.TurnTiming) {
+	t.Helper()
 	root := t.TempDir()
 	registryRoot := filepath.Join(root, "registry")
 	envelopeRoot := filepath.Join(root, "envelopes")
@@ -25,7 +35,7 @@ func TestSweepStrandedInvocations_TerminalizesOnlyProvenDeadLeaf(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dead := &registry.Row{EngagementID: "eng_stranded_dead", Seat: "codex", State: registry.StateInvoking}
+	dead := &registry.Row{EngagementID: "eng_stranded_dead", Seat: "codex", State: registry.StateInvoking, Timing: timing}
 	unknown := &registry.Row{EngagementID: "eng_stranded_unknown", Seat: "codex", State: registry.StateInvoking}
 	if err := registry.Create(registryRoot, dead); err != nil {
 		t.Fatal(err)
@@ -83,6 +93,13 @@ func TestSweepStrandedInvocations_TerminalizesOnlyProvenDeadLeaf(t *testing.T) {
 		if row.State != want {
 			t.Fatalf("row %s state = %s, want %s", id, row.State, want)
 		}
+	}
+	reaped, err := registry.Load(registryRoot, dead.EngagementID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(reaped.Timing, timing) {
+		t.Fatalf("reaped timing = %+v, want unchanged observations %+v", reaped.Timing, timing)
 	}
 	stored, err := envelope.ReadTurn(envelopeRoot, dead.EngagementID, 1)
 	if err != nil {

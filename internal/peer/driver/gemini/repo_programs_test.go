@@ -86,6 +86,11 @@ func newHookTurns(t *testing.T, workspace string, ownScratch bool) *hookTurns {
 		t.Fatal(err)
 	}
 	t.Setenv(agyBinEnv, exe)
+	if !ownScratch {
+		if workspace, err = filepath.EvalSymlinks(workspace); err != nil {
+			t.Fatal(err)
+		}
+	}
 	h := &hookTurns{t: t, e: resumeEngagement()}
 	h.e.Workdir, h.e.OwnScratch = &workspace, ownScratch
 	h.runner = &fakeRunner{stdout: []byte(`{"conversation_id":"conv-1","status":"SUCCESS","response":"DONE","usage":{"input_tokens":1,"output_tokens":1}}`)}
@@ -312,8 +317,8 @@ func TestRefusedHireKeepsALinkedCustomizationFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 		h := newHookTurns(t, worktree, false)
-		if env := h.turn(resume); env.Error == nil || h.runs != 0 {
-			t.Fatalf("resume=%t: agy ran with a linked hooks folder: %+v", resume, env.Error)
+		if env := h.turn(resume); env.Error == nil || h.runs != 0 || !strings.Contains(env.Error.Message, "hooks.json behind a link") {
+			t.Fatalf("resume=%t: want a refusal that names the linked hooks file, with 0 runs, got %d: %+v", resume, h.runs, env.Error)
 		}
 		if info, err := os.Stat(shared); err != nil || !info.ModTime().Equal(long) {
 			t.Errorf("resume=%t: the refused turn wrote in the user's folder (err=%v)", resume, err)

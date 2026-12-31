@@ -18,6 +18,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 func viewFixture(t *testing.T) (d *Driver, sh *scopedHome, work, outside, logPath string) {
@@ -129,6 +130,7 @@ func TestAnAskStopsWhenBubblewrapComesBackDuringItsStart(t *testing.T) {
 func TestTheLinuxViewHoldsOnlyTheJob(t *testing.T) {
 	d, sh, work, outside, logPath := viewFixture(t)
 	repo := filepath.Join(filepath.Dir(work), "repo")
+	q := shelltext.POSIX
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Fatal(err)
@@ -143,12 +145,12 @@ func TestTheLinuxViewHoldsOnlyTheJob(t *testing.T) {
 		"pointer read-only":  {"echo x > .git", false},
 		"module of the job":  {`grep USED "$GOMODCACHE/example.invalid/used@v1.0.0/f"`, true},
 		"sign-in file":       {"echo NEW > \"" + filepath.Join(sh.Root, filepath.FromSlash(oauthTokenRelPath)) + "\"", true},
-		"outside file":       {"cat " + outside, false},
-		"tool folder":        {"cat " + filepath.Dir(work) + "/tools/node/README", true},
-		"token beside node":  {"grep . " + filepath.Dir(work) + "/tools/node/etc/npmrc", false},
-		"main checkout":      {"cat " + repo + "/private.txt", false},
+		"outside file":       {"cat " + q(outside), false},
+		"tool folder":        {"cat " + q(filepath.Dir(work)+"/tools/node/README"), true},
+		"token beside node":  {"grep . " + q(filepath.Dir(work)+"/tools/node/etc/npmrc"), false},
+		"main checkout":      {"cat " + q(repo+"/private.txt"), false},
 		"another module":     {`find / -path '*other@v1.0.0*' 2>/dev/null | grep .`, false},
-		"through /proc":      {"cat /proc/1/root" + outside, false},
+		"through /proc":      {"cat " + q("/proc/1/root"+outside), false},
 		"write at the root":  {"echo x > /made", false},
 		"names resolve":      {"cat /etc/resolv.conf", true},
 		"write system files": {"echo x > /usr/local/made", false},
@@ -196,7 +198,7 @@ func TestTheLinuxViewHoldsOnlyTheJob(t *testing.T) {
 		}
 	}
 	for _, path := range []string{outside, repo + "/private.txt"} {
-		args := append(outerfence.LinuxBwrapArgv(nil, nil, bash), "-c", "cat "+path)
+		args := append(outerfence.LinuxBwrapArgv(nil, nil, bash), "-c", "cat "+shelltext.POSIX(path))
 		if out, err := exec.Command("bwrap", args...).CombinedOutput(); err != nil || !strings.Contains(string(out), "CANARY") {
 			t.Errorf("control: without the view %s must open: %v %s", path, err, out)
 		}

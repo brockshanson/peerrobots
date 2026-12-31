@@ -101,7 +101,7 @@
   {
     "label": "the row schema version must move with additive ledger provenance and base_commit custody.",
     "file": "internal/peer/registry/registry.go",
-    "find": "const SchemaVersion = \"3.12.0\"",
+    "find": "const SchemaVersion = \"3.14.0\"",
     "replace": "const SchemaVersion = \"3.9.0\" // MUTATION",
     "runner": "go",
     "specs": [
@@ -114,8 +114,8 @@
   {
     "label": "peer hire's token classifier must know --actor takes a value, or the flag is refused as unknown before it is parsed.",
     "file": "cmd/peer/ask_json.go",
-    "find": "\"--voices\", \"--parent\", \"--actor\"}",
-    "replace": "\"--voices\", \"--parent\"}",
+    "find": "\"--voices\", \"--parent\", \"--actor\", \"--judge\"}",
+    "replace": "\"--voices\", \"--parent\", \"--judge\"}",
     "runner": "go",
     "specs": [
       "cmd/peer/hire_actor_test.go"

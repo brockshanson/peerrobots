@@ -127,8 +127,8 @@
   {
     "label": "result completion must offer the parser's wait flag",
     "file": "cmd/peer/completion_cmd.go",
-    "find": "\t\"result\":     {\"--latest\", \"--turn\", \"--raw\", \"--json\", \"--ack\", \"--wait\", \"--offset\", \"--max-bytes\", \"--expected-sha256\", \"--metadata-only\", \"--findings\", \"--help\"},",
-    "replace": "\t\"result\":     {\"--latest\", \"--turn\", \"--raw\", \"--json\", \"--ack\", \"--offset\", \"--max-bytes\", \"--expected-sha256\", \"--metadata-only\", \"--findings\", \"--help\"}, // MUTATION: omit result wait completion",
+    "find": "\t\"result\":     {\"--latest\", \"--turn\", \"--raw\", \"--json\", \"--ack\", \"--wait\", \"--offset\", \"--max-bytes\", \"--expected-sha256\", \"--metadata-only\", \"--overview\", \"--findings\", \"--critique\", \"--help\"},",
+    "replace": "\t\"result\":     {\"--latest\", \"--turn\", \"--raw\", \"--json\", \"--ack\", \"--offset\", \"--max-bytes\", \"--expected-sha256\", \"--metadata-only\", \"--overview\", \"--findings\", \"--critique\", \"--help\"}, // MUTATION: omit result wait completion",
     "runner": "go",
     "specs": [
       "cmd/peer/completion_parity_test.go"

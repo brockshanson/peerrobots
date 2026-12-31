@@ -1,9 +1,10 @@
-ASK       ask         ask a seat a question
+ASK       ask         ask an agent a question
           nudge       reply in the same session
+          judge       have another agent check an answer
           result      print a saved answer
           ack         mark finished work as seen
 
-HIRE      hire        run a seat in its own worktree
+HIRE      hire        have an agent work in its own worktree
           reap        remove finished worktrees
           promote     make a saved session resumable
 
@@ -12,11 +13,14 @@ WATCH     status      list engagements
           watch       stream state changes
           events      print the raw event log
           receipt     print the record without the answer
-          ledger      usage by seat or bead
+          ledger      usage by agent or bead
 
 SETUP     doctor      check installed CLIs and sign-in
-          seat        keep a fixed copy of a seat's CLI
-          role        name a persona and the limits it runs under
+          seat        keep a fixed copy of an agent's CLI
+          role        name a persona and what it may read and reach
+          access      what a job may read, change and reach, before and after it runs
+          team        let a lead agent ask for others, under one budget
+          trust       say that a project's jobs or Beads are yours
           install     print MCP setup for a host
           completion  print a shell completion script
           version     print version and components
@@ -26,8 +30,8 @@ INTERNAL  mcp-serve   serve MCP over stdio
           plugin      build a host plugin
           harness     host hook entry points
 
-TOPICS    seats       models and limits per seat
-          fences      what a seat can reach
+TOPICS    seats       model and sandbox per agent
+          fences      what an agent can reach
           envelopes   where records are stored
           lifecycle   engagement states
           exit-codes  what each exit code means

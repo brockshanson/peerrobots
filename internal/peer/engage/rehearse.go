@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/role"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
@@ -24,6 +25,8 @@ func RehearseChecks(ctx context.Context, getenv func(string) string, verb string
 	rules.startInOwnFence(launcher)
 	if verb == "ask" {
 		rules.startWithProject(launcher, launchRequest(verb))
+	} else {
+		rules.startWithBuild(launcher, launchRequest(verb))
 	}
 	rules.apply(verb, launcher)
 	granted, err := launcher.Fence(launchRequest(verb))
@@ -31,6 +34,9 @@ func RehearseChecks(ctx context.Context, getenv func(string) string, verb string
 		return nil, "", err
 	}
 	base := filepath.Join(stateroot.FromEnv(getenv), "fence-rehearsal")
+	if launcher.Seat() == "gemini" {
+		base = gemini.OutsideTemp(base, getenv)
+	}
 	if err := stateroot.MkdirAll(base, 0o700); err != nil {
 		return nil, "", err
 	}
@@ -53,7 +59,7 @@ func RehearseChecks(ctx context.Context, getenv func(string) string, verb string
 		if out, err := seatfile.GitAt(ctx, filepath.Join(work, ".git"), "--work-tree="+work, "init", "-q").CombinedOutput(); err != nil {
 			return nil, "", fmt.Errorf("make a test folder: %w: %s", err, out)
 		}
-	} else if rules.readLimit(verb) == role.ReadProject {
+	} else if opener, ok := launcher.(driver.ProjectOpener); rules.readLimit(verb) == role.ReadProject || rules.policy["read"] == "anything" && ok && rules.readLimit(verb) == "" && opener.OpenProject() {
 		place := project.Place{Dir: read}
 		e.Project = &project.View{Place: place, Found: place}
 	}
@@ -77,7 +83,7 @@ func RehearseChecks(ctx context.Context, getenv func(string) string, verb string
 	case env != nil && env.Error != nil:
 		return nil, "", errors.New(env.Error.Message)
 	}
-	return nil, "", errors.New("the seat ended before peer could check it")
+	return nil, "", errors.New("the agent ended before peer could check it")
 }
 
 func ownFolderOnly(launcher driver.Launcher) bool {

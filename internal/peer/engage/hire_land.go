@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,6 +31,8 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/hireauth"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"github.com/peerrobots/peerrobots/internal/peer/worktree"
 )
 
@@ -62,8 +65,9 @@ const HireLandActor = "peer-hire-land"
 // HireLandRefusal is a refusal with a stable code; every code but
 // wrong_branch_moved (a detected sibling fast-forward) means nothing changed.
 type HireLandRefusal struct {
-	Code    string
-	Message string
+	Code        string
+	Message     string
+	MergeBranch string
 }
 
 func (r *HireLandRefusal) Error() string { return r.Code + ": " + r.Message }
@@ -209,9 +213,14 @@ func HireLandBinding(p *HireLandPreview) string {
 	return p.PreviewID + ":" + p.EffectsDigest
 }
 
-var landGit = func(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks", "--no-replace-objects", "-c", seatfile.NoHooks, "-C", dir}, args...)...)
+var landGitCommand = func(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	cmd := standin.Git(ctx, append([]string{"--no-optional-locks", "--no-replace-objects", "-c", seatfile.NoHooks, "-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_NO_REPLACE_OBJECTS=1", "GIT_GRAFT_FILE="+os.DevNull)
+	return cmd
+}
+
+var landGit = func(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := landGitCommand(ctx, dir, args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -424,7 +433,8 @@ func landPreflight(ctx context.Context, opts HireOptions, family, parent *regist
 			return nil, err
 		}
 		if !fromBase || !toVoice {
-			return nil, landRefuse(LandBaseMoved, "%s is at %s, not the recorded base %s or an ancestor of the voice", plan.baseRef, tip, plan.recordedBase)
+			return nil, &HireLandRefusal{Code: LandBaseMoved, MergeBranch: worktree.BranchName(plan.voice.Seat, plan.voice.EngagementID),
+				Message: fmt.Sprintf("%s is at %s, not the recorded base %s or an ancestor of the voice", plan.baseRef, tip, plan.recordedBase)}
 		}
 	}
 
@@ -613,7 +623,7 @@ func PreviewHireLand(ctx context.Context, opts HireOptions, id string, lo HireLa
 		return nil, err
 	}
 	dir := landStateDir(opts)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := stateroot.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
 	if err := landWriteFile(filepath.Join(dir, p.PreviewID+".preview.json"), data); err != nil {
@@ -622,8 +632,79 @@ func PreviewHireLand(ctx context.Context, opts HireOptions, id string, lo HireLa
 	return p, nil
 }
 
+const HireLandDiffMaxBytes = 1 << 20
+
+func HireLandDiff(ctx context.Context, p *HireLandPreview) (diff []byte, truncated bool, err error) {
+	return readDiff(ctx, p.RepositoryRoot, p.BaseOID, p.VoiceOID, HireLandDiffMaxBytes)
+}
+
+func readDiff(ctx context.Context, repoRoot, from, to string, limit int) (diff []byte, truncated bool, err error) {
+	cmd := landGitCommand(ctx, repoRoot, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=none", "--unified=3", from, to, "--")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, false, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, false, err
+	}
+	diff, readErr := io.ReadAll(io.LimitReader(out, int64(limit)+1))
+	if readErr == nil && len(diff) > limit {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return diff[:limit], true, nil
+	}
+	if err := errors.Join(readErr, cmd.Wait()); err != nil {
+		return nil, false, gitCommandError(err, stderr.String())
+	}
+	return diff, false, nil
+}
+
+func ClaimedHireLand(opts HireOptions, id string) (previewID string, finished bool, err error) {
+	parent, voices, err := ResolveHireFamily(opts.RegistryRoot, id)
+	if err != nil {
+		return "", false, err
+	}
+	family := parent
+	if family == nil {
+		family = voices[0]
+	}
+	if err := family.RefuseChange(); err != nil {
+		return "", false, fmt.Errorf("engage: hire land: %w", err)
+	}
+	dir := landStateDir(opts)
+	previewID, err = landReadClaim(dir, family.EngagementID)
+	if err != nil || previewID == "" {
+		return "", false, err
+	}
+	_, statErr := os.Stat(filepath.Join(dir, previewID+".receipt.json"))
+	if statErr != nil && !os.IsNotExist(statErr) {
+		return "", false, statErr
+	}
+	return previewID, statErr == nil, nil
+}
+
+func LoadHireLandPreview(opts HireOptions, previewID string) (*HireLandPreview, error) {
+	data, err := fsutil.ReadFile(filepath.Join(landStateDir(opts), previewID+".preview.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, landRefuse(LandPreviewUnknown, "no preview %s", previewID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var preview HireLandPreview
+	if err := json.Unmarshal(data, &preview); err != nil || preview.PreviewID != previewID || preview.EffectsDigest != landDigest(&preview) {
+		return nil, landRefuse(LandPreviewUnknown, "preview %s is unreadable or altered", previewID)
+	}
+	return &preview, nil
+}
+
 func landWriteFile(path string, data []byte) error {
 	tmp := path + ".tmp"
+	if err := stateroot.RefuseLinks(tmp); err != nil {
+		return err
+	}
 	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
 		return err
@@ -672,7 +753,11 @@ func landDropClaim(dir, familyID string) error {
 }
 
 func landAcquire(dir, key string) (func(), error) {
-	f, err := os.OpenFile(filepath.Join(dir, key+".lock"), os.O_RDWR|os.O_CREATE, 0o644)
+	path := filepath.Join(dir, key+".lock")
+	if err := stateroot.RefuseLinks(path); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return nil, err
 	}
@@ -766,6 +851,9 @@ func (j *landJournal) append(e landJournalEntry) error {
 	}
 	_, statErr := os.Stat(j.path)
 	created := os.IsNotExist(statErr)
+	if err := stateroot.RefuseLinks(j.path); err != nil {
+		return err
+	}
 	f, err := os.OpenFile(j.path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
 	if err != nil {
 		return err
@@ -813,17 +901,11 @@ func ApplyHireLand(ctx context.Context, opts HireOptions, id, previewID string, 
 	}
 	dir := landStateDir(opts)
 	base := filepath.Join(dir, previewID)
-	data, err := os.ReadFile(base + ".preview.json")
-	if os.IsNotExist(err) {
-		return nil, landRefuse(LandPreviewUnknown, "no preview %s", previewID)
-	}
+	saved, err := LoadHireLandPreview(opts, previewID)
 	if err != nil {
 		return nil, err
 	}
-	var preview HireLandPreview
-	if err := json.Unmarshal(data, &preview); err != nil || preview.PreviewID != previewID || preview.EffectsDigest != landDigest(&preview) {
-		return nil, landRefuse(LandPreviewUnknown, "preview %s is unreadable or altered", previewID)
-	}
+	preview := *saved
 	if preview.FamilyEngagementID != family.EngagementID {
 		return nil, landRefuse(LandPreviewUnknown, "preview %s belongs to hire %s", previewID, preview.FamilyEngagementID)
 	}
@@ -1322,7 +1404,7 @@ func landReceipt(preview HireLandPreview, journal *landJournal) *HireLandReceipt
 }
 
 func landDeleteContained(ctx context.Context, repoRoot, ref, tip, baseRef, baseOID string) error {
-	cmd := exec.CommandContext(ctx, "git", "--no-optional-locks", "-c", seatfile.NoHooks, "-C", repoRoot, "update-ref", "--stdin")
+	cmd := standin.Git(ctx, "--no-optional-locks", "-c", seatfile.NoHooks, "-C", repoRoot, "update-ref", "--stdin")
 	cmd.Stdin = strings.NewReader("option no-deref\n" + fmt.Sprintf("verify %s %s\n", baseRef, baseOID) + fmt.Sprintf("delete %s %s\n", ref, tip))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("the containing branch or the lane moved, so git refused to delete it: %v: %s", err, strings.TrimSpace(string(out)))

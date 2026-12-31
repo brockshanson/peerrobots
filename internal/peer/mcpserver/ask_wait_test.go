@@ -328,3 +328,28 @@ func TestAskWaitErrorWithIDNamesIt(t *testing.T) {
 		t.Fatalf("an error with an engagement id did not name it: %+v", res)
 	}
 }
+
+func TestAskWaitAdmissionFailureKeepsDetachedFailureReceipt(t *testing.T) {
+	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+	calls := recordingCLI(srv, func([]string) ([]byte, error) {
+		return []byte(`{"kind":"cli_error","budget":{"source":"admission","uncertain":false},"engagement_id":"eng_01m6vq5rb8qv646cmt1g839myg","error":{"code":"worker_spawn_failed","message":"could not start the worker"}}`), cliExit(5)
+	})
+	res := callTool(t, srv, "peer_ask", `{"seat":"codex","request":"hi"}`)
+	if !res.IsError {
+		t.Fatalf("a synchronous admitted launch failure must be a tool error: %+v", res)
+	}
+	structured, ok := res.StructuredContent.(map[string]interface{})
+	if !ok {
+		t.Fatalf("synchronous admitted failure must preserve a structured receipt, got %#v", res.StructuredContent)
+	}
+	assertUniformReceiptFields(t, structured, askDeliveryFailed)
+	if structured["engagement_id"] != "eng_01m6vq5rb8qv646cmt1g839myg" || structured["code"] != "worker_spawn_failed" || structured["budget_state"] != "recorded" {
+		t.Fatalf("synchronous failure lost admitted receipt facts: %+v", structured)
+	}
+	if !strings.Contains(res.Content[0].Text, "never re-dispatch") {
+		t.Fatalf("synchronous failure omitted no-redispatch recovery: %q", res.Content[0].Text)
+	}
+	if len(*calls) != 1 {
+		t.Fatalf("synchronous admitted failure re-dispatched instead of returning its receipt: %q", *calls)
+	}
+}

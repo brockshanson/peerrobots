@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/judge.v1.json",
+  "$comment": "Versioned by schema_version. Stability: within v1 a field is never removed, renamed or narrowed; new optional fields and enum values arrive as MINOR versions, and anything else is a new schema (peer-judge.v2).",
+  "title": "Peer Robots verdict",
+  "description": "What `peer judge <id> --json` prints: one agent's review of another agent's saved answer. Read status first: only parsed carries a verdict. unparseable and no_answer carry verdict null, so neither can be mistaken for an accept. A verdict is an opinion, not a proof.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "judged",
+    "judge",
+    "status",
+    "verdict",
+    "confidence",
+    "checks",
+    "missed",
+    "response_text",
+    "trust"
+  ],
+  "properties": {
+    "schema": {
+      "const": "peer-judge.v1"
+    },
+    "schema_version": {
+      "description": "1.0.0: the first version.",
+      "type": "string",
+      "pattern": "^1\\.\\d+\\.\\d+$",
+      "examples": [
+        "1.0.0"
+      ]
+    },
+    "judged": {
+      "description": "The answer under review.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "turn",
+        "seat",
+        "model",
+        "answer_sha256"
+      ],
+      "properties": {
+        "engagement_id": {
+          "type": "string",
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seat": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The model the agent reported, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "answer_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "judge": {
+      "description": "Who gave the verdict.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "turn",
+        "seat",
+        "model",
+        "same_family"
+      ],
+      "properties": {
+        "engagement_id": {
+          "type": "string",
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+        },
+        "turn": {
+          "description": "0 when the judge recorded no turn.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "seat": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "description": "The model the agent reported, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "same_family": {
+          "description": "Whether both models come from one vendor. Null when either is unknown.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "status": {
+      "description": "parsed: the reply held one valid verdict block. unparseable: it did not; error says why. no_answer: the judge captured no reply.",
+      "enum": [
+        "parsed",
+        "unparseable",
+        "no_answer"
+      ]
+    },
+    "error": {
+      "description": "Present exactly when status is not parsed.",
+      "type": "string",
+      "minLength": 1
+    },
+    "verdict": {
+      "description": "accept: the conclusion holds. revise: specific points must change. reject: the conclusion is wrong or the request was not answered. Null unless status is parsed.",
+      "enum": [
+        "accept",
+        "revise",
+        "reject",
+        null
+      ]
+    },
+    "confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low",
+        null
+      ]
+    },
+    "checks": {
+      "description": "Null unless status is parsed.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        }
+      ]
+    },
+    "missed": {
+      "description": "What the judge says the answer left out. Null unless status is parsed.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/missed"
+          }
+        }
+      ]
+    },
+    "attachments_missing": {
+      "description": "Files the judged agent was given that were no longer on disk for the judge.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "response_text": {
+      "description": "The judge's whole reply. Null when there was none, and in the judge field of peer-result.v1.json, whose own response_text holds it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "trust": {
+      "enum": [
+        "provider_authored",
+        "metadata"
+      ]
+    },
+    "next_steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "why",
+          "cli"
+        ],
+        "properties": {
+          "why": {
+            "type": "string"
+          },
+          "cli": {
+            "type": "string"
+          },
+          "mcp": {
+            "type": "object",
+            "required": [
+              "tool",
+              "arguments"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "parsed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "verdict": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "array"
+          },
+          "missed": {
+            "type": "array"
+          }
+        },
+        "not": {
+          "required": [
+            "error"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "verdict": {
+            "type": "null"
+          },
+          "confidence": {
+            "type": "null"
+          },
+          "checks": {
+            "type": "null"
+          },
+          "missed": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim",
+        "file",
+        "line",
+        "result",
+        "reason"
+      ],
+      "properties": {
+        "claim": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "line": {
+          "description": "1-based. Never set without a file.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "result": {
+          "description": "unverifiable means the judge could not check it, not that it is wrong.",
+          "enum": [
+            "confirmed",
+            "disputed",
+            "unverifiable"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "missed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "severity",
+        "claim"
+      ],
+      "properties": {
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info"
+          ]
+        },
+        "claim": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

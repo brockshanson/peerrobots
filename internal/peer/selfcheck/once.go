@@ -40,7 +40,7 @@ func NewKey(seat, path, install string, job Job, launch Launch, policies ...stri
 func (s *Store) Once(ctx context.Context, key Key, run func(context.Context) Report, want ...Limit) error {
 	check := func(ctx context.Context) Finding {
 		if s.Tell != nil && rehearsing(ctx) == nil {
-			fmt.Fprintf(s.Tell, "peer: checking once that %s's limits work on this computer; this takes a few seconds\n", cmp.Or(key.Seat, "this seat"))
+			fmt.Fprintf(s.Tell, "peer: checking once that %s's sandbox blocks what it should; this takes a few seconds\n", cmp.Or(key.Seat, "this agent"))
 		}
 		return settle(ctx, run, want...)
 	}

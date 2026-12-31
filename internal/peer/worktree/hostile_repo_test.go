@@ -112,7 +112,7 @@ func TestCheckLinkKeepsOnlyTheRepositorysOwnLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := lane.CheckLink(ctx, base, ".agents"); err != nil {
+	if _, err := lane.CheckLink(ctx, base, ".agents"); err != nil {
 		t.Fatalf("the repository's own link: %v", err)
 	}
 	if err := os.Symlink("shared", filepath.Join(path, "made")); err != nil {
@@ -122,7 +122,7 @@ func TestCheckLinkKeepsOnlyTheRepositorysOwnLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{".agents", "made"} {
-		if err := lane.CheckLink(ctx, base, name); err == nil {
+		if _, err := lane.CheckLink(ctx, base, name); err == nil {
 			t.Errorf("%s: a link the hire made was accepted", name)
 		}
 	}

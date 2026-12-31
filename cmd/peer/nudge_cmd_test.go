@@ -109,6 +109,9 @@ func TestRunNudge_UnsupportedResumeDriverHasNoEffects(t *testing.T) {
 	t.Setenv("USERPROFILE", tools)
 	t.Setenv("CODEX_HOME", filepath.Join(tools, "codex-home"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tools, "config"))
+	if _, err := registry.TrustAll(registryRoot); err != nil {
+		t.Fatal(err)
+	}
 	marker := filepath.Join(tools, "unexpected-provider-call")
 	binary := filepath.Join(tools, "offline-codex")
 	if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf called > '"+marker+"'\nexit 97\n"), 0700); err != nil {
@@ -192,7 +195,7 @@ func TestRunNudge_UnsupportedResumeDriverHasNoEffects(t *testing.T) {
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("provider executable entered or marker unreadable: %v", err)
 	}
-	const want = "peer nudge: could not resume engagement: resume unsupported for recorded seat \"codex\"; start a new peer ask that quotes the prior answer (read it with peer result eng_nudge_cli_codex)\n"
+	const want = "peer nudge: could not resume engagement: resume unsupported for recorded agent \"codex\"; start a new peer ask that quotes the prior answer (read it with peer result eng_nudge_cli_codex)\n"
 	if got := readFile(t, stderr.Name()); got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}

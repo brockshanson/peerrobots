@@ -268,7 +268,7 @@ func TestAsk_Codex_RealDriver_NoModifyFilesRequest_ExplainsArtifactException(t *
 		"Writing your answer to this one assigned path is Peer's own delivery channel.",
 		"It is required and permitted even when the request asks you not to modify files or run tools.",
 		"Instructions not to modify files apply to the user's workspace, not to this assigned path.",
-		"the seat answered in chat but did not write its answer file",
+		"the agent answered in chat but did not write its answer file",
 		"Allow that one file in the request and ask again",
 	} {
 		if !strings.Contains(communicated, want) {

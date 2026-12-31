@@ -50,18 +50,5 @@
     "expect_fail": [
       "github.com/peerrobots/peerrobots/cmd/peer.TestAskWaitTimeoutObjectsAreRealForConformance"
     ]
-  },
-  {
-    "label": "an over-broad floor-receipt ignore rule must trip the live-repo collision guard",
-    "file": ".gitignore",
-    "find": ".agents/floor-*.json\n",
-    "replace": ".agents/**/*.json\n",
-    "runner": "go",
-    "specs": [
-      "internal/snapshot/gitignore_guard_test.go"
-    ],
-    "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/snapshot.TestGitignoreCollisions_LiveRepoHasNoUnexplainedCollision"
-    ]
   }
 ]

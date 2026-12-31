@@ -99,7 +99,7 @@ func TestCollectCopilotStatesUseOnlyItsOwnOfflineEvidence(t *testing.T) {
 
 	installed = false
 	r := Collect(context.Background(), d)
-	if len(r.Seats) != 1 || r.Seats[0].Status != "not installed" || r.Seats[0].Fix != copilot.CopilotInstallFix || r.Ready {
+	if len(r.Seats) != 1 || r.Seats[0].Status != "not installed" || r.Seats[0].Fix != "open "+copilot.InstallPage || r.Ready {
 		t.Fatalf("not installed = %+v", r)
 	}
 
@@ -419,5 +419,19 @@ func TestCollectCopilotLinuxDoesNotInspectCredentialConfig(t *testing.T) {
 	r := Collect(context.Background(), d)
 	if len(r.Seats) != 1 || r.Ready || r.Seats[0].Status != "unknown" || !strings.Contains(r.Seats[0].Note, "does not inspect credential config") {
 		t.Fatalf("Linux Copilot credential-free doctor = %+v", r)
+	}
+}
+
+func TestDoctorLinksToTheVendorsInstallPage(t *testing.T) {
+	for _, seat := range []string{"codex", "claude", "gemini", "copilot"} {
+		for platform, start := range map[string]string{"darwin": "open https://", "linux": "see https://"} {
+			if got := InstallCommand(platform, seat); !strings.HasPrefix(got, start) {
+				t.Errorf("%s on %s: %q", seat, platform, got)
+			}
+		}
+	}
+	// On native Windows peer's limits hold only on the version it measured.
+	if got := InstallCommand("windows", "copilot"); got != copilot.CopilotInstallFix {
+		t.Errorf("copilot on windows: %q", got)
 	}
 }

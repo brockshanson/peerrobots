@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -120,6 +121,37 @@ func TestPanelResultReachableFromFreshSession(t *testing.T) {
 	}
 }
 
+func TestPanelMetadataOverviewIsBoundedAndMakesOneBodyFreeRequest(t *testing.T) {
+	const parent = "eng_overview_parent"
+	payload := overviewFixtureWire(t, parent, 64)
+	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+	calls := 0
+	srv.cfg.RunCLI = func(_ context.Context, args []string) ([]byte, []byte, error) {
+		calls++
+		if !reflect.DeepEqual(args, []string{"result", "--json", parent, "--overview"}) {
+			t.Fatalf("overview argv = %q", args)
+		}
+		return payload, nil, nil
+	}
+	res := callTool(t, srv, "peer_result", `{"id":"`+parent+`","overview":true}`)
+	if res.IsError || calls != 1 {
+		t.Fatalf("overview call=%d result=%+v", calls, res)
+	}
+	wire, err := json.Marshal(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const maxSerializedOverviewBytes = 24 * 1024
+	t.Logf("64 voices, complete tool result: %d bytes", len(wire))
+	if len(wire) > maxSerializedOverviewBytes || strings.Contains(string(wire), "response_text") || strings.Contains(string(wire), "blob_path") {
+		t.Fatalf("64-voice overview is not bounded metadata: bytes=%d limit=%d", len(wire), maxSerializedOverviewBytes)
+	}
+	structured, _ := res.StructuredContent.(map[string]interface{})
+	if structured["kind"] != "metadata_overview" || len(structured["slots"].([]interface{})) != 64 || !strings.Contains(res.Content[0].Text, "No response bodies were opened") {
+		t.Fatalf("overview wire/text lost the body-free panel contract: %+v", res)
+	}
+}
+
 func TestPanelShapedResultWithNonZeroExitStaysAnError(t *testing.T) {
 	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
 	srv.cfg.RunCLI = func(context.Context, []string) ([]byte, []byte, error) {
@@ -182,6 +214,38 @@ func TestPanelSeatsShorthandAndDetach(t *testing.T) {
 	}
 }
 
+func TestPanelAdmissionFailureReturnsAnIDBearingReceipt(t *testing.T) {
+	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+	var calls [][]string
+	srv.cfg.RunCLI = func(_ context.Context, args []string) ([]byte, []byte, error) {
+		calls = append(calls, append([]string(nil), args...))
+		return []byte(panelObject("running", 1)), []byte("worker launch failed after the panel was admitted"), cliExit(5)
+	}
+
+	res := callTool(t, srv, "peer_ask", `{"seats":["codex","gemini"],"request":"hi","detach":true}`)
+	if !res.IsError {
+		t.Fatalf("an admitted panel launch failure was presented as success: %+v", res)
+	}
+	receipt, ok := res.StructuredContent.(map[string]interface{})
+	if !ok {
+		t.Fatalf("panel admission failure must return structured content, got %#v", res.StructuredContent)
+	}
+	assertUniformReceiptFields(t, receipt, askDeliveryFailed)
+	if receipt["engagement_id"] != panelParent || receipt["parent_engagement_id"] != panelParent {
+		t.Fatalf("panel admission failure lost its parent id: %+v", receipt)
+	}
+	panel, ok := receipt["panel"].(map[string]interface{})
+	if !ok || panel["parent_engagement_id"] != panelParent || panel["state"] != "running" {
+		t.Fatalf("panel admission failure discarded its CLI panel payload: %+v", receipt)
+	}
+	if !strings.Contains(res.Content[0].Text, "worker launch failed") || !strings.Contains(res.Content[0].Text, "never re-dispatch") {
+		t.Fatalf("panel admission failure did not preserve error and recovery text: %q", res.Content[0].Text)
+	}
+	if len(calls) != 1 {
+		t.Fatalf("panel admission failure re-dispatched instead of returning its receipt: %q", calls)
+	}
+}
+
 func TestPanelArgumentsAreCheckedBeforeTheCLI(t *testing.T) {
 	project := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "secret.md")
@@ -194,7 +258,7 @@ func TestPanelArgumentsAreCheckedBeforeTheCLI(t *testing.T) {
 		{"mixed forms", `{"seat":"codex","seats":["codex","gemini"],"request":"hi"}`, `exactly one of "seat", "seats" or "voices"`},
 		{"one voice", `{"voices":[{"seat":"codex"}],"request":"hi"}`, "a panel takes 2 to 64 voices, got 1"},
 		{"invalid voice seat", `{"voices":[{"seat":"codex"},{"seat":"--brief-file=/etc/hosts"}],"request":"hi"}`, "voice 1: seat must be one of"},
-		{"duplicate voice", `{"voices":[{"seat":"codex","persona":"a"},{"seat":"codex","persona":"a"}],"request":"hi"}`, `voice 1 repeats seat "codex" with the same persona`},
+		{"duplicate voice", `{"voices":[{"seat":"codex","persona":"a"},{"seat":"codex","persona":"a"}],"request":"hi"}`, `voice 1 repeats agent "codex" with the same persona`},
 		{"multiline persona", `{"voices":[{"seat":"codex","persona":"two\nlines"},{"seat":"gemini"}],"request":"hi"}`, "voice 0: persona must be one line"},
 		{"context outside project", `{"seats":["codex","gemini"],"request":"hi","context":` + fmt.Sprintf("%q", outside) + `}`, "context refused"},
 		{"missing form", `{"request":"hi"}`, `exactly one of "seat", "seats" or "voices"`},
@@ -234,6 +298,7 @@ func TestPanelCancelKillsEveryVoice(t *testing.T) {
 			killed = append(killed, c[2])
 		}
 	}
+	slices.Sort(killed)
 	if !reflect.DeepEqual(killed, []string{"eng_01m7voice0000000000000000a", "eng_01m7voice0000000000000000b"}) {
 		t.Fatalf("killed %q, want both voices", killed)
 	}
@@ -261,5 +326,12 @@ func TestASavedPanelIsShownWhateverItsVoicesDid(t *testing.T) {
 				t.Errorf("exit %d, %s: %+v", code, only, res)
 			}
 		}
+	}
+}
+
+func TestAPanelsAnswersAreMarkedAsUntrusted(t *testing.T) {
+	text := panelText(map[string]interface{}{"voices": []interface{}{map[string]interface{}{"voice": 1.0, "seat": "codex", "status": "success", "text": "first"}}}, 10000)
+	if head, _, _ := strings.Cut(text, "codex"); strings.Count(head, TrustLabelProviderAuthored) != 1 {
+		t.Errorf("%s", text)
 	}
 }

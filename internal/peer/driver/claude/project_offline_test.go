@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 	"github.com/peerrobots/peerrobots/internal/testutil/sharedfolders"
 )
 
@@ -120,7 +122,7 @@ func TestAnAskReadsTheProjectButNotItsCredentials(t *testing.T) {
 	top := filepath.Join(l.home, "repo")
 	own := filepath.Join(top, ".peerrobots", "scratch", "eng_01abc")
 	touch := func(name string) string {
-		return `{"hooks":[{"type":"command","command":"/usr/bin/touch ` + filepath.Join(root, name) + `"}]}`
+		return `{"hooks":[{"type":"command","command":` + strconv.Quote("/usr/bin/touch "+shelltext.POSIX(filepath.Join(root, name))) + `}]}`
 	}
 	for name, text := range map[string]string{
 		"home/other.txt": projectCanary, "home/.claude/.keep": "", "home/repo/main.go": "package MAGENTA\n",
@@ -258,7 +260,7 @@ func TestAMadeUpClaudeVersionRunsOnceItsCheckPasses(t *testing.T) {
 	if len(l.outputs) != 1 || !strings.Contains(l.outputs[0], "INDIGO") {
 		t.Errorf("the job did no work: %q", l.outputs)
 	}
-	if got := strings.Count(stderr.String(), "checking once that claude's limits work on this computer"); got != 1 {
+	if got := strings.Count(stderr.String(), "checking once that claude's sandbox blocks what it should"); got != 1 {
 		t.Errorf("checked %d times:\n%s", got, &stderr)
 	}
 }

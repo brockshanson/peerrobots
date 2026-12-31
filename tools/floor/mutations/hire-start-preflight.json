@@ -17,7 +17,7 @@
   {
     "label": "listing goes back to a bd-binary check, so peer_hire is advertised where a call can only be refused.",
     "file": "cmd/peer/hire_planned_cmd.go",
-    "find": "\t_, err := preparePlannedHire(context.Background(), hireAuthorityFromEnv(getenv))\n\treturn err == nil",
+    "find": "\t_, err := readyPlannedHire(context.Background(), hireAuthorityFromEnv(getenv))\n\tvar refusal *hireauth.Refusal\n\treturn err == nil || errors.As(err, &refusal) && refusal.Code == plannedHireTimedOut",
     "replace": "\ta := hireAuthorityFromEnv(getenv)\n\treturn a != nil && hireauth.CheckLocalCapability(context.Background(), a.Config) == nil",
     "runner": "go",
     "specs": [

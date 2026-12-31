@@ -2,7 +2,7 @@
   {
     "label": "quick ask help must answer the four questions that determine how an operator briefs a seat and recovers its output; restoring the prior generic sentence makes context, per-seat file access, recovery, and usage undiscoverable until the reader guesses a deeper help topic",
     "file": "cmd/peer/default_help.go",
-    "find": "Seats do not inherit your chat, shell or open files: put paths and context in\nthe request.",
+    "find": "Agents do not inherit your chat, shell or open files: put paths and context in\nthe request.",
     "replace": "Put paths and context in the request.",
     "runner": "go",
     "specs": [

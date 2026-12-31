@@ -1,0 +1,865 @@
+[
+  {
+    "label": "a repository that Git refuses keeps .git open",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\t\tcase path == p.Git:",
+    "replace": "\t\t\tcase path == filepath.Join(dir, \".git\"):",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseHistoryIsCheckedWhenGitRefuses"
+    ]
+  },
+  {
+    "label": "a .git file opens another repository",
+    "file": "internal/peer/project/project.go",
+    "find": "\tif !belongs(ctx, top, admin, git) {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseGitFileDoesNotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "core.worktree moves the project",
+    "file": "internal/peer/project/project.go",
+    "find": " || !holds(top, dir) || !same(gitNamedIn(top), admin)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseWorktreeSettingDoesNotMoveTheProject"
+    ]
+  },
+  {
+    "label": "a staged credential is readable through Git",
+    "file": "internal/peer/project/project.go",
+    "find": "\treturn stagedSecret(git, repos, closed)",
+    "replace": "\treturn \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseStagedEnvStaysClosed"
+    ]
+  },
+  {
+    "label": "a credential store inside .git is not read",
+    "file": "internal/peer/project/project.go",
+    "find": "if why := noteSecret(repo); why != \"\" {",
+    "replace": "if why := noteSecret(repo); why == \"never\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseGitStaysClosedWhereverACredentialSits"
+    ]
+  },
+  {
+    "label": "a commit that only the reflog names is missed",
+    "file": "internal/peer/project/project.go",
+    "find": "logged(\"--all\", \"--reflog\", \"--diff-filter=AMT\", \"--\",",
+    "replace": "logged(\"--all\", \"--diff-filter=AMT\", \"--\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseGitStaysClosedWhereverACredentialSits"
+    ]
+  },
+  {
+    "label": "Git's checks start in the caller's folder",
+    "file": "internal/peer/project/project.go",
+    "find": "\tcmd.Dir = git\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseGitStaysClosedWhereverACredentialSits"
+    ]
+  },
+  {
+    "label": "the Windows home counts as a project on WSL",
+    "file": "internal/peer/project/project.go",
+    "find": "\tif !windowsHome.MatchString(dir) || !onWSL() {",
+    "replace": "\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseTheWindowsHomeIsNotAProject"
+    ]
+  },
+  {
+    "label": "a moved settings folder stays open",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": "for _, m := range movedFolders {",
+    "replace": "for _, m := range movedFolders[:0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hidden/promise_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hidden.TestPromiseAVariableThatMovesAPlaceHidesIt"
+    ]
+  },
+  {
+    "label": "a company's network list goes unnoticed",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "\tif in.companyNet != \"\" {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/promise_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPromiseACompanysSiteListDoesNotOpenTheNetwork"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a company turns a hosted tool on",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "if why := widenedBy(d.settings, d.web, len(d.sites) > 0); why != \"\" {",
+    "replace": "if why := widenedBy(d.settings, d.web, len(d.sites) > 0); why == \"never\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/promise_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPromiseCompanySettingsDoNotTurnHostedToolsOn"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Codex takes a hidden name for a pattern",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\tout[i] = at\n",
+    "replace": "\t\t_, _ = i, at\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/promise_hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPromiseAnOddNameIsHiddenFromCodex"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Podman's socket stays open to a hire",
+    "file": "internal/peer/driver/outerfence/sockets_linux_masks.go",
+    "find": ", path.Join(dir, \"podman\", \"podman.sock\")}",
+    "replace": "}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/promise_network_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPromisePodmanAndRootlessDockerSocketsAreMasked"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "an ask's commands reach the network",
+    "file": "internal/peer/driver/codex/sites.go",
+    "find": "\t\treturn networkOff, d.hookArgs",
+    "replace": "\t\treturn \"{enabled=true}\", d.hookArgs",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/promise_network_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPromiseCodexCommandsReachNothing"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "Codex reads a history that peer closed",
+    "file": "internal/peer/driver/codex/readlimit.go",
+    "find": "closed = append(slices.Clone(closed), job.project.Hide...)",
+    "replace": "closed = slices.Clone(closed)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/promise_project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPromiseCodexCannotReadUncheckedHistory"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a hostile go.sum opens a folder outside the module cache",
+    "file": "internal/peer/driver/jobplaces/jobplaces.go",
+    "find": "!filepath.IsLocal(module) || strings",
+    "replace": "strings",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/promise_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestPromiseGoSumStaysInTheCache"
+    ]
+  },
+  {
+    "label": "an ask leaves a refused repository open",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\t\tcase path == p.Git:",
+    "replace": "\t\t\tcase path == filepath.Join(dir, \".git\"):",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/promise_project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPromiseAnAskSaysWhenItCannotCheckTheHistory"
+    ]
+  },
+  {
+    "label": "a translated loopback address counts as public",
+    "file": "internal/peer/siteproxy/siteproxy.go",
+    "find": "\"::ffff:0:0:0/96\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/siteproxy/promise_network_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/siteproxy.TestPromiseNoAddressFormHidesAPrivateOne"
+    ]
+  },
+  {
+    "label": "any ZIP named .key counts as a presentation",
+    "file": "internal/peer/project/content.go",
+    "find": "return slices.ContainsFunc(archive.File, func(f *zip.File) bool { return slices.Contains(keynoteParts, f.Name) }) &&",
+    "replace": "return len(archive.File) > 0 &&",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "four bytes make a key a presentation",
+    "file": "internal/peer/project/content.go",
+    "find": "if err != nil || len(archive.File) > maxKeynoteEntries {\n\t\treturn false",
+    "replace": "if err != nil || len(archive.File) > maxKeynoteEntries {\n\t\treturn true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "a key inside a presentation is passed over",
+    "file": "internal/peer/project/content.go",
+    "find": "return bytes.Contains(bytes.ReplaceAll(text, []byte{0}, nil), []byte(\"PRIVATE KEY\"))",
+    "replace": "return false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "a large presentation is closed",
+    "file": "internal/peer/project/content.go",
+    "find": "if keynote(name, file, size) {",
+    "replace": "if size <= maxKeyBytes && keynote(name, file, size) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "a pointer of Git LFS counts as a key",
+    "file": "internal/peer/project/content.go",
+    "find": "if lfsPointer(text) {",
+    "replace": "if false && lfsPointer(text) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAStagedKeyClosesGitWhateverTheFolderHolds"
+    ]
+  },
+  {
+    "label": "a staged key is judged by its name alone",
+    "file": "internal/peer/project/project.go",
+    "find": "unsure = append(unsure, stagedFile{f[1], name})",
+    "replace": "unsure = append(unsure[:0], unsure...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAStagedKeyClosesGitWhateverTheFolderHolds"
+    ]
+  },
+  {
+    "label": "a replaced object hides a staged key",
+    "file": "internal/peer/project/content.go",
+    "find": "gitAt(ctx, git, \"--no-replace-objects\", \"cat-file\", \"--batch\")",
+    "replace": "gitAt(ctx, git, \"cat-file\", \"--batch\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseEveryStagedVersionOfAKeyIsRead"
+    ]
+  },
+  {
+    "label": "no reason when Git refuses a subfolder's repository",
+    "file": "internal/peer/project/foreign.go",
+    "find": "\t\t\treturn up\n",
+    "replace": "\t\t\treturn \"\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnAskInASubfolderSaysWhyHistoryIsClosed"
+    ]
+  },
+  {
+    "label": "a .git in the home folder counts as a refused checkout",
+    "file": "internal/peer/project/foreign.go",
+    "find": "if err == nil && holds(up, home) || aroundWindowsHome(up) {",
+    "replace": "if aroundWindowsHome(up) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnAskInASubfolderSaysWhyHistoryIsClosed"
+    ]
+  },
+  {
+    "label": "a borrowed store outside the project passes",
+    "file": "internal/peer/project/foreign.go",
+    "find": "if slices.Sort(foreign); len(foreign) > 0 {",
+    "replace": "if slices.Sort(foreign); len(foreign) < 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a link in .git may leave the project",
+    "file": "internal/peer/project/foreign.go",
+    "find": "case isLink(d):\n\t\t\treturn l.refuse(path)",
+    "replace": "case isLink(d):\n\t\t\tcontinue",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a link in a borrowed store may leave the project",
+    "file": "internal/peer/project/foreign.go",
+    "find": "} else if err := l.noLinks(store); err != nil {",
+    "replace": "} else if err := error(nil); err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "branches may be kept in another place",
+    "file": "internal/peer/project/foreign.go",
+    "find": "!slices.Contains([]string{\"\", \"files\", \"reftable\"}, kind) {",
+    "replace": "kind == \":\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseBranchesInAnotherPlaceAreRefusedWhateverGitItIs"
+    ]
+  },
+  {
+    "label": "a borrowed path in quotes is not read",
+    "file": "internal/peer/driver/jobplaces/build.go",
+    "find": "strings.HasPrefix(line, `\"`) || ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "an ask gets a copy of history that leads into another repository",
+    "file": "internal/peer/project/history.go",
+    "find": " && !v.foreign }",
+    "replace": " }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a hire follows a .git file into another repository",
+    "file": "internal/peer/project/foreign.go",
+    "find": " || !belongs(ctx, top, admin, git) {\n\t\treturn fmt",
+    "replace": " {\n\t\treturn fmt",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAGitFileDoesNotLeadAHireIntoAnotherRepository"
+    ]
+  },
+  {
+    "label": "a lender that the user named is refused",
+    "file": "internal/peer/project/foreign.go",
+    "find": "append([]string{git, dir}, lenders...)",
+    "replace": "append([]string{git, dir}, lenders[len(lenders):]...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseALenderThatTheUserNamedMayLend"
+    ]
+  },
+  {
+    "label": "a hire's read list has a borrowed store outside the project",
+    "file": "internal/peer/driver/jobplaces/build.go",
+    "find": "err == nil && Within(real, root) {",
+    "replace": "err == nil && real != root {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/build_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestBuildOpensOnlyTheStoresInsideTheProject"
+    ]
+  },
+  {
+    "label": "a hire starts although its Git folder borrows",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "err = project.CheckHire(repo, lenders)",
+    "replace": "_ = project.CheckHire(repo, lenders)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPromiseAHireDoesNotFollowGitIntoAnotherRepository"
+    ]
+  },
+  {
+    "label": "an inline table with one company setting is passed over",
+    "file": "internal/peer/driver/codex/hostedtools.go",
+    "find": "named(names, key) && turnsOn(value) || ok && anySetting(inner, names)",
+    "replace": "named(names, key) && turnsOn(value) || ok && len(inner) > 1 && anySetting(inner, names)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/hostedtools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanySettingThatTurnsAHostedToolOnIsRecognized"
+    ]
+  },
+  {
+    "label": "company settings that peer can't parse pass",
+    "file": "internal/peer/driver/codex/hostedtools.go",
+    "find": "err = toml.Unmarshal(text, &table)",
+    "replace": "_ = toml.Unmarshal(text, &table)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/hostedtools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACompanySettingThatTurnsAHostedToolOnIsRecognized"
+    ]
+  },
+  {
+    "label": "a company setting takes a job's sites past peer's proxy",
+    "file": "internal/peer/driver/codex/hostedtools.go",
+    "find": "value == false && strings.EqualFold(key, \"allow_upstream_proxy\")",
+    "replace": "value == false && key == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/hostedtools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPromiseACompanySettingThatPassesOverPeersProxyIsRecognized"
+    ]
+  },
+  {
+    "label": "a link below a history folder passes",
+    "file": "internal/peer/project/foreign.go",
+    "find": "if err == nil && isLink(d) {",
+    "replace": "if err == nil && path == root && isLink(d) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a linked worktree record passes",
+    "file": "internal/peer/project/foreign.go",
+    "find": "if isLink(tree) {",
+    "replace": "if isLink(tree) && owner == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a linked submodule passes",
+    "file": "internal/peer/project/foreign.go",
+    "find": "if isLink(d) {\n\t\t\treturn l.refuse(path)",
+    "replace": "if isLink(d) && dir == \"\" {\n\t\t\treturn l.refuse(path)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a repository may name another common folder",
+    "file": "internal/peer/project/foreign.go",
+    "find": "owner == \"\" || !leadsTo(path, dir, owner)",
+    "replace": "owner != \"\" && !leadsTo(path, dir, owner)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a worktree record may name another repository",
+    "file": "internal/peer/project/foreign.go",
+    "find": "owner == \"\" || !leadsTo(path, dir, owner)",
+    "replace": "owner == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a borrowed path may go up from a link",
+    "file": "internal/peer/driver/jobplaces/build.go",
+    "find": "slices.Contains(parts[max(named, 0):], \"..\")",
+    "replace": "parts[max(named, 0)] == \"..\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAnArchiveCannotOpenAnotherRepository"
+    ]
+  },
+  {
+    "label": "a setting moves a hire to another folder",
+    "file": "internal/peer/project/foreign.go",
+    "find": "!holds(top, real) || !same(gitNamedIn(top), admin)",
+    "replace": "real == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAGitFileDoesNotLeadAHireIntoAnotherRepository"
+    ]
+  },
+  {
+    "label": "a hire starts where Git names no checkout",
+    "file": "internal/peer/project/foreign.go",
+    "find": "if GitOf(repo) != \"\" {",
+    "replace": "if GitOf(repo) == \"?\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAGitFileDoesNotLeadAHireIntoAnotherRepository"
+    ]
+  },
+  {
+    "label": "shared hooks stop a hire",
+    "file": "internal/peer/project/foreign.go",
+    "find": "\"hooks\", \"info\"",
+    "replace": "\"info\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAGitFileDoesNotLeadAHireIntoAnotherRepository"
+    ]
+  },
+  {
+    "label": "a key with a NUL after each letter passes in a presentation",
+    "file": "internal/peer/project/content.go",
+    "find": "bytes.ReplaceAll(text, []byte{0}, nil), []byte(\"PRIVATE KEY\")",
+    "replace": "text, []byte(\"PRIVATE KEY\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "a setting moves peer to another folder",
+    "file": "internal/peer/reporoot/reporoot.go",
+    "find": "top != \"\" && !Holds(top, dir)",
+    "replace": "top == \"?\" && !Holds(top, dir)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reporoot/reporoot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reporoot.TestPromiseNoSettingMovesPeerToAnotherFolder"
+    ]
+  },
+  {
+    "label": "a key after a Git LFS line passes",
+    "file": "internal/peer/project/content.go",
+    "find": "\\nsize \\d{1,19}\\n?$`",
+    "replace": "\\nsize \\d{1,19}\\n?`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "a key that Git has yet to fetch is passed over",
+    "file": "internal/peer/project/content.go",
+    "find": "if strings.HasSuffix(head, \" missing\\n\") {\n\t\t\treturn fmt",
+    "replace": "if strings.HasSuffix(head, \" missing\\n\") {\n\t\t\tcontinue\n\t\t}\n\t\tif strings.HasSuffix(head, \"?\\n\") {\n\t\t\treturn fmt",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseEveryStagedVersionOfAKeyIsRead"
+    ]
+  },
+  {
+    "label": "the message names the wrong list of borrowed objects",
+    "file": "internal/peer/project/foreign.go",
+    "find": "&ForeignError{Git: from, Stores",
+    "replace": "&ForeignError{Git: git, Stores",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestStoppingToBorrowKeepsLostWork"
+    ]
+  },
+  {
+    "label": "a notice from an older Codex loses the answer",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "!(e.Item.Severity == \"\" && strings.HasPrefix(e.Item.Message, deprecatedSearch))",
+    "replace": "!(e.Item.Severity == \"?\" && strings.HasPrefix(e.Item.Message, deprecatedSearch))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/hostedtools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlyTheKnownNoticePassesWithoutASeverity"
+    ]
+  },
+  {
+    "label": "any error without a severity is a notice",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "!(e.Item.Severity == \"\" && strings.HasPrefix(e.Item.Message, deprecatedSearch))",
+    "replace": "e.Item.Severity != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/hostedtools_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlyTheKnownNoticePassesWithoutASeverity"
+    ]
+  },
+  {
+    "label": "a key in Git LFS is passed over",
+    "file": "internal/peer/project/content.go",
+    "find": " || lfsPointer(text) && secretInLFS(ctx, git, f.name, text)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAKeyInGitLFSClosesHistory"
+    ]
+  },
+  {
+    "label": "a linked worktree's key in Git LFS is passed over",
+    "file": "internal/peer/project/content.go",
+    "find": "filepath.Base(up) == \"worktrees\"",
+    "replace": "filepath.Base(up) == \"?\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAKeyInGitLFSClosesHistory"
+    ]
+  },
+  {
+    "label": "Git LFS files in a folder of their own are passed over",
+    "file": "internal/peer/project/content.go",
+    "find": "if moved := filepath.FromSlash(strings.TrimRight(string(out), \"\\r\\n\")); filepath.IsAbs(moved) {",
+    "replace": "if moved := filepath.FromSlash(strings.TrimRight(string(out[:0]), \"\\r\\n\")); filepath.IsAbs(moved) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseAKeyInGitLFSClosesHistory"
+    ]
+  },
+  {
+    "label": "a binary private key passes",
+    "file": "internal/peer/project/content.go",
+    "find": "first.Tag == asn1.TagInteger && len(first.Bytes) == 1",
+    "replace": "first.Tag == asn1.TagInteger && len(first.Bytes) == 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "an encrypted binary key passes",
+    "file": "internal/peer/project/content.go",
+    "find": "second.Tag == asn1.TagOctetString",
+    "replace": "second.Tag == asn1.TagNull",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "a hire starts without the objects that it borrows",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "if borrows != nil && r.readLimit(\"hire\") == role.ReadWorktree {",
+    "replace": "if borrows != nil && r.readLimit(\"hire\") == \"?\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireThatCannotOpenBorrowedObjectsDoesNotStart"
+    ]
+  },
+  {
+    "label": "a hire borrows from a hidden folder",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "if place := r.hidden.Holds(store); place != \"\" {",
+    "replace": "if place := r.hidden.Holds(store); place == \"?\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireThatBorrowsFromAHiddenFolderDoesNotStart"
+    ]
+  },
+  {
+    "label": "a key in a .der or .p8 file stays open",
+    "file": "internal/peer/project/project.go",
+    "find": "\".key\", \".der\", \".p8\"}",
+    "replace": "\".key\"}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestPromiseOnlyARealKeynoteFileStaysOpen"
+    ]
+  },
+  {
+    "label": "the download command names no repository",
+    "file": "internal/peer/project/content.go",
+    "find": "shelltext.Quote(runtime.GOOS, git), shelltext",
+    "replace": "shelltext.Quote(runtime.GOOS, \".git\"), shelltext",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/promise_foreign_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestANoteSaysWhyAStagedFileWasNotRead"
+    ]
+  }
+]

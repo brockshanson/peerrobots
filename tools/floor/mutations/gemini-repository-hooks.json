@@ -133,14 +133,17 @@
   {
     "label": "cleanup deletes a .agents link that belongs to the repository",
     "file": "internal/peer/driver/gemini/fenceconfig.go",
-    "find": "if info, err := os.Lstat(dir); err == nil && info.IsDir() {",
-    "replace": "if info, err := os.Stat(dir); err == nil && info.IsDir() {",
+    "find": "if info, err := s.agentsRoot.Lstat(dir); err == nil && info.IsDir() {",
+    "replace": "if info, err := s.agentsRoot.Stat(dir); err == nil && info.IsDir() {",
     "runner": "go",
     "specs": [
-      "internal/peer/driver/gemini/repo_programs_test.go"
+      "internal/peer/driver/gemini/promise_writes_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestCleanupKeepsALinkedAgentsFolder"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPromiseAProjectsOwnAgentsLinkKeepsWorking"
+    ],
+    "goos": [
+      "linux"
     ]
   },
   {

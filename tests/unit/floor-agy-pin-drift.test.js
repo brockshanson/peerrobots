@@ -13,7 +13,7 @@ const LINUX_PIN = '9.9.8';
 const WINDOWS_PIN = '9.9.7';
 const CEILING_GO =
   'package gemini\n\n' +
-  `const agyVersionMeasured = "${PIN}"\n` +
+  `const agyVersionMeasured   = "${PIN}"\n` +
   `const agyVersionMeasuredLinux = "${LINUX_PIN}"\n` +
   `const agyVersionMeasuredWindows = "${WINDOWS_PIN}"\n`;
 const PRESENT_TEST_JS = "test('the fixture has a jest suite', () => { expect(1).toBe(1); });\n";

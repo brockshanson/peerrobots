@@ -172,8 +172,8 @@
   {
     "label": "H3 typed refusal never cleanup fallthrough",
     "file": "internal/peer/engage/hire_parent.go",
-    "find": "\tdecision, err := gate.Pick(ctx, candidates, judge)\n\tif err != nil {\n\t\tif hireauth.IsRefusal(err) {",
-    "replace": "\tdecision, err := gate.Pick(ctx, candidates, judge)\n\tif err != nil {\n\t\tif false && hireauth.IsRefusal(err) {",
+    "find": "\tif err != nil {\n\t\tif hireauth.IsRefusal(err) {\n\t\t\treturn result, err\n\t\t}\n\t\tif e := checkStoredHireAuthority(ctx, opts, parentID); e != nil {\n\t\t\treturn result, e\n\t\t}\n\t\treleaseBead(ctx, opts, beadID, opts.BeadActor,\n\t\t\tfmt.Sprintf(\"hire: parent %s: gate failed",
+    "replace": "\tif err != nil {\n\t\tif false && hireauth.IsRefusal(err) {\n\t\t\treturn result, err\n\t\t}\n\t\tif e := checkStoredHireAuthority(ctx, opts, parentID); e != nil {\n\t\t\treturn result, e\n\t\t}\n\t\treleaseBead(ctx, opts, beadID, opts.BeadActor,\n\t\t\tfmt.Sprintf(\"hire: parent %s: gate failed",
     "runner": "go",
     "specs": [
       "internal/peer/engage/hire_authority_test.go"
@@ -383,14 +383,40 @@
   {
     "label": "H3 ledger environment fix preserves legacy forwarding",
     "file": "internal/peer/bead/bead.go",
-    "find": "cmd := exec.CommandContext(ctx, \"bd\", args...)",
-    "replace": "cmd := exec.CommandContext(ctx, \"bd\", args...)\ncmd.Env = []string{}",
+    "find": "cmd := standin.Exec(ctx, \"bd\", args...)",
+    "replace": "cmd := standin.Exec(ctx, \"bd\", args...)\ncmd.Env = []string{}",
     "runner": "go",
     "specs": [
       "internal/peer/bead/bound_env_test.go"
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/bead.TestBoundLedgerLeavesLegacyEnvironmentUnchanged"
+    ]
+  },
+  {
+    "label": "a hire started over MCP can be landed and stopped in the default folder",
+    "file": "internal/peer/engage/hire_authority.go",
+    "find": "if cfg.LogDir == pevent.DefaultLogDir {",
+    "replace": "if false && cfg.LogDir == pevent.DefaultLogDir {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_hire_closeout_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAnMCPHireInTheDefaultFolderCanBeLandedAndStopped"
+    ]
+  },
+  {
+    "label": "a hire started over MCP writes its events in peer's own folder",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "cmp.Or(logDirFromEnv(getenv), stateroot.Path(\"events\"))",
+    "replace": "cmp.Or(logDirFromEnv(getenv), stateroot.Path(\"events\")[:0])",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_hire_closeout_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAnMCPHireInTheDefaultFolderCanBeLandedAndStopped"
     ]
   }
 ]

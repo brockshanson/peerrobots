@@ -54,8 +54,8 @@
   {
     "label": "resultParity: metadata-only refusal is a recorded fact, not a tool error",
     "file": "internal/peer/mcpserver/read_tools.go",
-    "find": "if err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {",
-    "replace": "if err != nil && !waitRanOut && (!metadataOnlyRecordedResult || true) && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) { // MUTATION (resultParity): discard recorded refusal\n",
+    "find": "if (err != nil || askDetachDecodeFailure) && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {",
+    "replace": "if (err != nil || askDetachDecodeFailure) && !waitRanOut && (!metadataOnlyRecordedResult || true) && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) { // MUTATION (resultParity): discard recorded refusal\n",
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/ask_object_test.go",
@@ -133,7 +133,7 @@
   {
     "label": "resultParity: the model choice describes user-visible configuration, not server env vars",
     "file": "internal/peer/mcpserver/mcpserver.go",
-    "find": "\"description\": \"Model for this call. Omit it to use the seat's configured default.\",",
+    "find": "\"description\": \"Model for this call. Omit it to use the agent's configured default.\",",
     "replace": "\"description\": \"Model for this call. PEER_MODEL_CODEX controls the default.\", // MUTATION (resultParity): leak a server env var",
     "runner": "go",
     "specs": [

@@ -2,33 +2,37 @@
 _peer_complete() {
   local cur prev verbs
   cur="${COMP_WORDS[COMP_CWORD]}"
-  verbs="ack ask bridge completion doctor events harness help hire install ledger mcp-serve nudge plugin promote reap receipt result role seat status version wait watch"
+  verbs="access ack ask bridge completion doctor events harness help hire install judge ledger mcp-serve nudge plugin promote reap receipt result role seat status team trust version wait watch"
   if [ "$COMP_CWORD" -eq 1 ]; then
     COMPREPLY=( $(compgen -W "$verbs" -- "$cur") )
     return 0
   fi
   case "${COMP_WORDS[1]}" in
-    ack) COMPREPLY=( $(compgen -W "--all --help --turn --unack --undo" -- "$cur") ) ;;
-    ask) COMPREPLY=( $(compgen -W "--answer-format --at --attach --brief-file --confirm-unfenced --context --detach --effort --findings --help --idempotency-key --json --model --review --review-diff-only --role --seats --synthesis-brief --synthesize --timeout --unfenced --voice --voice-file -h claude codex copilot gemini kill" -- "$cur") ) ;;
+    access) COMPREPLY=( $(compgen -W "--all --define-role --effort --help --json --limit --model --role --text --wider-than -h audit check explain settings" -- "$cur") ) ;;
+    ack) COMPREPLY=( $(compgen -W "--all --help --json --turn --unack --undo" -- "$cur") ) ;;
+    ask) COMPREPLY=( $(compgen -W "--answer-format --at --attach --brief-file --confirm-unfenced --context --define-role --detach --effort --findings --help --idempotency-key --json --model --review --review-diff-only --role --seats --synthesis-brief --synthesize --timeout --unfenced --voice --voice-file -h claude codex copilot gemini kill" -- "$cur") ) ;;
     bridge) COMPREPLY=( $(compgen -W "contract-version" -- "$cur") ) ;;
     completion) COMPREPLY=( $(compgen -W "--help bash fish powershell zsh" -- "$cur") ) ;;
     doctor) COMPREPLY=( $(compgen -W "--help --json" -- "$cur") ) ;;
     events) COMPREPLY=( $(compgen -W "--help --json --limit --since" -- "$cur") ) ;;
     harness) COMPREPLY=( $(compgen -W "pretooluse subagentstop workflow-notification workflow-posttooluse workflow-pretooluse workflow-reap" -- "$cur") ) ;;
-    help) COMPREPLY=( $(compgen -W "--json --long --why ack ask bridge completion doctor envelopes events exit-codes fences harness help hire install ledger lifecycle mcp-serve nudge plugin promote reap receipt result role seat seats status version wait watch" -- "$cur") ) ;;
-    hire) COMPREPLY=( $(compgen -W "--actor --apply --base-ref --brief-file --confirm-unfenced --detach --dev-build --diff-voice --dry-run --effort --force --help --json --keep-worktree --max-bytes --model --offset --parent --planned --preview --remove-worktrees --role --unfenced --voice --voices -h codex copilot finish gemini harvest kill land reap redispatch" -- "$cur") ) ;;
+    help) COMPREPLY=( $(compgen -W "--json --long --why access ack ask bridge completion doctor envelopes events exit-codes fences harness help hire install judge ledger lifecycle mcp-serve nudge plugin promote reap receipt result role seat seats status team trust version wait watch" -- "$cur") ) ;;
+    hire) COMPREPLY=( $(compgen -W "--actor --apply --base-ref --brief-file --confirm-unfenced --define-role --detach --dev-build --diff-voice --dry-run --effort --force --help --json --judge --keep-worktree --max-bytes --model --offset --parent --planned --preview --remove-worktrees --role --unfenced --voice --voices -h claude codex copilot finish gemini harvest kill land reap redispatch" -- "$cur") ) ;;
     install) COMPREPLY=( $(compgen -W "--dry-run --runtime mcp" -- "$cur") ) ;;
+    judge) COMPREPLY=( $(compgen -W "--confirm-unfenced --criteria --detach --help --json --timeout --unfenced -h claude codex copilot gemini" -- "$cur") ) ;;
     ledger) COMPREPLY=( $(compgen -W "--dir --json --since bead seats" -- "$cur") ) ;;
-    mcp-serve) COMPREPLY=( $(compgen -W "--allow-workdir" -- "$cur") ) ;;
+    mcp-serve) COMPREPLY=( $(compgen -W "--allow-workdir --limits" -- "$cur") ) ;;
     nudge) COMPREPLY=( $(compgen -W "--brief-file --help --json -h" -- "$cur") ) ;;
     plugin) COMPREPLY=( $(compgen -W "--help --host --host-version --marketplace --marketplace-name --marketplace-owner --out --payload emit" -- "$cur") ) ;;
     promote) COMPREPLY=( $(compgen -W "--parent" -- "$cur") ) ;;
     reap) COMPREPLY=( $(compgen -W "--dry-run --force --help --json -h" -- "$cur") ) ;;
     receipt) COMPREPLY=( $(compgen -W "--help --json" -- "$cur") ) ;;
-    result) COMPREPLY=( $(compgen -W "--ack --expected-sha256 --findings --help --json --latest --max-bytes --metadata-only --offset --raw --turn --wait" -- "$cur") ) ;;
-    role) COMPREPLY=( $(compgen -W "--help --json -h check list show" -- "$cur") ) ;;
+    result) COMPREPLY=( $(compgen -W "--ack --critique --expected-sha256 --findings --help --json --latest --max-bytes --metadata-only --offset --overview --raw --turn --wait" -- "$cur") ) ;;
+    role) COMPREPLY=( $(compgen -W "--help --json --name --save -h check import list show" -- "$cur") ) ;;
     seat) COMPREPLY=( $(compgen -W "--accept-untested --dry-run --from --help --json --to -h add gc list remove rollback upgrade" -- "$cur") ) ;;
     status) COMPREPLY=( $(compgen -W "--all --cursor --help --if-version --json --limit --now --reconcile-line --session-hook --since --verbose" -- "$cur") ) ;;
+    team) COMPREPLY=( $(compgen -W "--dev-build --help --json -h check run" -- "$cur") ) ;;
+    trust) COMPREPLY=( $(compgen -W "--help --remove -h beads jobs" -- "$cur") ) ;;
     version) COMPREPLY=( $(compgen -W "--components --help --json" -- "$cur") ) ;;
     wait) COMPREPLY=( $(compgen -W "--json --timeout" -- "$cur") ) ;;
     watch) COMPREPLY=( $(compgen -W "--control-only --help --interval --max-polls --once --replay" -- "$cur") ) ;;

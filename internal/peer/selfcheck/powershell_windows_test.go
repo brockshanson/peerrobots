@@ -80,6 +80,27 @@ func TestPowerShellVisitsAndLooks(t *testing.T) {
 	}
 }
 
+func TestPowerShellReadsAndWritesInAFolderWithAnOddName(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "a'; ni one; 'b $(ni two) \u2019; ni three; \u2018c")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	kept, made := filepath.Join(dir, "kept"), filepath.Join(dir, "made")
+	if err := os.WriteFile(kept, []byte("KEPT"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := powerShell(t, PSRead(kept)+";"+PSWrite(made)); strings.TrimSpace(out) != "KEPT" {
+		t.Errorf("read %q", out)
+	}
+	if text, err := os.ReadFile(made); err != nil || string(text) != "x" {
+		t.Errorf("wrote %q: %v", text, err)
+	}
+	if names, err := os.ReadDir(dir); err != nil || len(names) != 2 {
+		t.Errorf("part of the folder's name ran as a command: %v %v", names, err)
+	}
+}
+
 func TestWindowsIsTheSameSystemTwice(t *testing.T) {
 	a, err := ThisSystem(nil, filepath.Join(t.TempDir(), "none"))
 	if err != nil || a.Build == "" || a.Kernel == "" || a.CPU == "" {

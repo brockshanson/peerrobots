@@ -15,8 +15,8 @@
   {
     "label": "the classifier's rule that StateError is attention-not-history must SURVIVE this bead — the owner's design note is explicit that the fix is not to demote errors out of needs-you, and a reducer that calls every terminal row Recent passes the ack test while destroying the pile's reason to exist",
     "file": "internal/peer/status/disposition.go",
-    "find": "\tif s.State.Terminal() {\n\t\tif s.State == registry.StateError && !s.Harvested {\n\t\t\treturn DispositionNeedsYou\n\t\t}\n\t\treturn DispositionRecent\n\t}\n",
-    "replace": "\tif s.State.Terminal() {\n\t\tif s.State == registry.StateError && false { // MUTATION: errors demoted out of needs-you\n\t\t\treturn DispositionNeedsYou\n\t\t}\n\t\treturn DispositionRecent\n\t}\n",
+    "find": "\tif s.State.Terminal() {\n\t\tif s.State == registry.StateError && !s.Harvested {\n\t\t\treturn DispositionNeedsYou\n\t\t}\n\t\tif s.Judge != nil && s.Judge.Open {\n\t\t\treturn DispositionNeedsYou\n\t\t}\n\t\treturn DispositionRecent\n\t}\n",
+    "replace": "\tif s.State.Terminal() {\n\t\tif s.State == registry.StateError && false { // MUTATION: errors demoted out of needs-you\n\t\t\treturn DispositionNeedsYou\n\t\t}\n\t\tif s.Judge != nil && s.Judge.Open {\n\t\t\treturn DispositionNeedsYou\n\t\t}\n\t\treturn DispositionRecent\n\t}\n",
     "runner": "go",
     "specs": [
       "internal/peer/status/harvest_test.go"
@@ -28,8 +28,8 @@
   {
     "label": "an acknowledged row leaves the DEFAULT listing — filtering on isHistory alone puts every acked error back in the view the ack was supposed to clear",
     "file": "internal/peer/status/query.go",
-    "find": "if !opts.IncludeTerminal && isHiddenFromDefault(row) &&",
-    "replace": "if !opts.IncludeTerminal && isHistory(row.State) &&",
+    "find": "if !judgeOpen && !opts.IncludeTerminal && isHiddenFromDefault(row) &&",
+    "replace": "if !judgeOpen && !opts.IncludeTerminal && isHistory(row.State) &&",
     "runner": "go",
     "specs": [
       "internal/peer/status/harvest_test.go"

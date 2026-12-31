@@ -1,5 +1,5 @@
-// hire_land_cmd.go implements `peer hire land <id> --preview` and
-// `peer hire land <id> --apply <preview-id>`: the local-only, receipted
+// hire_land_cmd.go implements `peer hire land <id>`, which asks, and the
+// --preview and --apply pair it is made of: the local-only, receipted
 // transaction in engage/hire_land.go. It never pushes.
 package main
 
@@ -74,7 +74,7 @@ func parseHireLandArgs(args []string) (hireLandArgs, string, error) {
 			positionals = append(positionals, args[i])
 		}
 	}
-	if parsed.Preview == (parsed.Apply != "") {
+	if parsed.Preview && parsed.Apply != "" {
 		return hireLandArgs{}, "", fmt.Errorf("pass exactly one of --preview or --apply <preview-id>")
 	}
 	if parsed.Apply != "" && parsed.Keep {
@@ -91,6 +91,10 @@ func parseHireLandArgs(args []string) (hireLandArgs, string, error) {
 
 func runHireLand(args []string, stdout, stderr *os.File) int {
 	parsed, id, err := parseHireLandArgs(args)
+	asks := !parsed.Preview && parsed.Apply == ""
+	if err == nil && asks && (parsed.JSON || !canAsk(stdout)) {
+		err = errLandNeedsTerminal
+	}
 	if err != nil {
 		reportHireLandError(stdout, stderr, hasJSONFlag(args), "usage_error", err)
 		return exitUsage
@@ -109,6 +113,9 @@ func runHireLand(args []string, stdout, stderr *os.File) int {
 	if err != nil {
 		reportIDCLIError(stdout, stderr, "hire land", "engagement unavailable", id, err, parsed.JSON)
 		return exitTransactionError
+	}
+	if code := storedLedgerGate("land", false, row, stdout, stderr, parsed.JSON); code != exitOK {
+		return code
 	}
 	opts := engage.HireOptions{
 		RegistryRoot: registryRootFromEnv(getenv),
@@ -130,6 +137,9 @@ func runHireLand(args []string, stdout, stderr *os.File) int {
 		opts.RepoRoot = repoRoot
 	}
 	lo := engage.HireLandOptions{Voice: parsed.Voice, KeepWorktree: parsed.Keep}
+	if asks {
+		return runHireLandAsk(opts, id, lo, stdout, stderr)
+	}
 	var result interface{}
 	if parsed.Preview {
 		result, err = previewHireLand(context.Background(), opts, id, lo)
@@ -137,12 +147,7 @@ func runHireLand(args []string, stdout, stderr *os.File) int {
 		result, err = applyHireLand(context.Background(), opts, id, parsed.Apply, lo)
 	}
 	if err != nil {
-		if code, ok := engage.HireLandRefusalCode(err); ok {
-			reportHireLandError(stdout, stderr, parsed.JSON, code, err)
-			return exitRefused
-		}
-		reportHireLandError(stdout, stderr, parsed.JSON, "transaction_failed", err)
-		return exitTransactionError
+		return reportLandFailure(stdout, stderr, parsed.JSON, err)
 	}
 	if parsed.JSON {
 		if err := json.NewEncoder(stdout).Encode(result); err != nil {
@@ -153,6 +158,9 @@ func runHireLand(args []string, stdout, stderr *os.File) int {
 	}
 	switch r := result.(type) {
 	case *engage.HireLandPreview:
+		if code := writeLandPage(stdout, stderr, opts, r, false); code != exitOK {
+			return code
+		}
 		writeLandPreview(stdout, id, r)
 	case *engage.HireLandReceipt:
 		writeLandReceipt(stdout, r)

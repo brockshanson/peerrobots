@@ -343,8 +343,8 @@
   {
     "label": "a Gemini job on a Mac opens the install folders of go, node and python3",
     "file": "internal/peer/driver/gemini/jobfence.go",
-    "find": "range jobplaces.Tools(d.cfg.Getenv, \"darwin\")",
-    "replace": "range []string(nil)",
+    "find": "range slices.Concat(jobplaces.Tools(d.cfg.Getenv, \"darwin\"), open.also)",
+    "replace": "range open.also",
     "runner": "go",
     "goos": [
       "darwin"

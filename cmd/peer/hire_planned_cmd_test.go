@@ -281,3 +281,42 @@ func TestPlannedHireNamesAnOldGitAsTheReason(t *testing.T) {
 		t.Fatalf("warnings %q spawned %v", out.Warnings, *spawned)
 	}
 }
+
+type plannedGemini struct{ hireDetachTestLauncher }
+
+func (*plannedGemini) Seat() driver.SeatID { return "gemini" }
+
+func TestAPlannedGeminiHireWorksOutsideATemporaryFolder(t *testing.T) {
+	for _, seat := range []string{"gemini", "codex"} {
+		plannedHireFixture(t, nil)
+		resolvePlannedHireLauncher = func(seat, _, _ string, _ func(string) string, _ io.Writer) (driver.Launcher, string, string, error) {
+			if seat == "gemini" {
+				return &plannedGemini{}, "a-model", "", nil
+			}
+			return &hireDetachTestLauncher{}, "a-model", "", nil
+		}
+		moved, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := outsideTemp
+		t.Cleanup(func() { outsideTemp = before })
+		outsideTemp = func(string, func(string) string) string { return moved }
+		var told string
+		spawnPlannedHireWorker = func(_, _ string, cfg hireauth.Config, _ registry.MCPExecution) error {
+			told = cfg.WorktreeRoot
+			return nil
+		}
+		code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "a-model", seat, "--", "do the thing")
+		if code != exitOK || len(out.Members) != 1 {
+			t.Fatalf("%s: exit %d %+v", seat, code, out)
+		}
+		row, err := registry.Load(registryRootFromEnv(os.Getenv), out.Members[0].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := seat == "gemini"; (told == moved) != want || (filepath.Dir(*row.Workdir) == moved) != want {
+			t.Errorf("%s: the worker looks in %s, the worktree is %s", seat, told, *row.Workdir)
+		}
+	}
+}

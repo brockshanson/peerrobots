@@ -210,7 +210,7 @@ func MintOnWorkflowPreToolUse(opts MintWorkflowOptions) (*WorkflowMintResult, er
 	if !inspection.StaticallyComplete {
 		fmt.Fprintf(opts.Stderr, "peer: warning: workflow agent types could not all be read: %s\n", inspection.Reason)
 	}
-	fmt.Fprintln(opts.Stderr, "peer: warning: limits are not enforced inside a workflow run")
+	fmt.Fprintln(opts.Stderr, "peer: warning: peer does not sandbox agents inside a workflow run")
 
 	engagementID, err := idgen.NewEngagementID()
 	if err != nil {
@@ -410,19 +410,11 @@ func enqueueWorkflowPending(root string, entry WorkflowPendingEntry) error {
 		return fmt.Errorf("marshal: %w", err)
 	}
 	data = append(data, '\n')
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if err != nil {
+	if err := fsutil.WriteNewFile(path, data, 0o644); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return fmt.Errorf("workflow boundary already exists for session=%s tool_use_id=%s", entry.SessionID, entry.ToolUseID)
 		}
 		return fmt.Errorf("create %s: %w", path, err)
-	}
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("close %s: %w", path, err)
 	}
 	return nil
 }
@@ -1038,19 +1030,11 @@ func RecordWorkflowInteriorSighting(root string, payload SubagentStopPayload) (*
 	}
 	digest := sha256.Sum256([]byte(payload.AgentID + "\x00" + payload.AgentTranscriptPath))
 	path := filepath.Join(workflowInteriorRoot(root, *matched), hex.EncodeToString(digest[:])+".json")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if err != nil {
+	if err := fsutil.WriteNewFile(path, append(data, '\n'), 0o644); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return &WorkflowInteriorResult{Matched: true, EngagementID: matched.EngagementID, Duplicate: true}, nil
 		}
 		return nil, fmt.Errorf("harness: create workflow interior sighting: %w", err)
-	}
-	if _, err := f.Write(append(data, '\n')); err != nil {
-		_ = f.Close()
-		return nil, fmt.Errorf("harness: write workflow interior sighting: %w", err)
-	}
-	if err := f.Close(); err != nil {
-		return nil, fmt.Errorf("harness: close workflow interior sighting: %w", err)
 	}
 	return &WorkflowInteriorResult{Matched: true, EngagementID: matched.EngagementID}, nil
 }
@@ -1112,7 +1096,7 @@ func loadWorkflowInteriorSightings(root string, entry WorkflowPendingEntry) ([]W
 		if file.IsDir() || filepath.Ext(file.Name()) != ".json" {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, file.Name()))
+		data, err := fsutil.ReadFile(filepath.Join(dir, file.Name()))
 		if err != nil {
 			return nil, err
 		}

@@ -13,7 +13,7 @@ import (
 func FormatSeats(summaries []Summary, meter Meter) string {
 	var out strings.Builder
 	tw := tabwriter.NewWriter(&out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "seat\tengagements\tmeasured\tai_credits\tpremium_req\tin+out(k)\tcache_r(k)\tcache_w(k)\tthinking(k)\tweighted(k)\tbu\tpool fill\tresets\tflags")
+	fmt.Fprintln(tw, "agent\tengagements\tmeasured\tai_credits\tpremium_req\tin+out(k)\tcache_r(k)\tcache_w(k)\tthinking(k)\tweighted(k)\tbu\tpool fill\tresets\tflags")
 	for _, summary := range summaries {
 		fill, resets := meterFields(summary.Pool, meter)
 		fmt.Fprintf(tw, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",

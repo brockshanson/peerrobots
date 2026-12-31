@@ -121,14 +121,14 @@ func contentID(command, node string, files map[string]string) string {
 func Load(dir string) (Entry, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, entryFile))
 	if err != nil {
-		return Entry{}, fmt.Errorf("read stored seat: %w", err)
+		return Entry{}, fmt.Errorf("read stored agent: %w", err)
 	}
 	var e Entry
 	if err := json.Unmarshal(raw, &e); err != nil {
-		return Entry{}, fmt.Errorf("read stored seat %s: %w", dir, err)
+		return Entry{}, fmt.Errorf("read stored agent %s: %w", dir, err)
 	}
 	if e.Schema != entrySchema {
-		return Entry{}, fmt.Errorf("stored seat %s has format %d; this peer reads format %d", dir, e.Schema, entrySchema)
+		return Entry{}, fmt.Errorf("stored agent %s has format %d; this peer reads format %d", dir, e.Schema, entrySchema)
 	}
 	e.dir = dir
 	if id := contentID(e.Command, e.Node, e.Files); id != e.ID || id != filepath.Base(dir) || e.Files[e.Command] == "" {
@@ -188,6 +188,8 @@ type Source struct {
 	Dir     string
 	Command string
 	Node    string
+	// Beside names files that must stay in File's folder.
+	Beside []string
 }
 
 func (s Source) path() string {
@@ -238,7 +240,7 @@ type Staged struct {
 // Stage copies src into the store's own directory and freezes the copy.
 func (s *Store) Stage(seat string, src Source) (_ *Staged, err error) {
 	if !slices.Contains(Seats, seat) {
-		return nil, fmt.Errorf("unknown seat %q", seat)
+		return nil, fmt.Errorf("unknown agent %q", seat)
 	}
 	if err := os.MkdirAll(s.seatDir(seat), 0o700); err != nil {
 		return nil, err
@@ -259,6 +261,9 @@ func (s *Store) Stage(seat string, src Source) (_ *Staged, err error) {
 	if src.File != "" {
 		e.Command = filepath.Base(src.File)
 		err = copyFile(src.File, e.CommandPath())
+		for _, path := range src.Beside {
+			err = errors.Join(err, copyFile(path, filepath.Join(e.Tree(), filepath.Base(path))))
+		}
 	} else {
 		e.Command = filepath.ToSlash(filepath.Clean(src.Command))
 		err = copyTree(src.Dir, e.Tree())
@@ -302,7 +307,7 @@ func (st *Staged) Discard() error {
 
 // Keep names the copy by its content and selects it for the seat.
 func (st *Staged) Keep(version string) (Entry, error) {
-	unlock, err := st.store.lock()
+	unlock, err := st.store.lockSelection()
 	if err != nil {
 		return Entry{}, err
 	}
@@ -460,7 +465,7 @@ func (s *Store) Find(seat, prefix string) (found Entry, err error) {
 // Rollback selects the previous copy, or the one to names, after checking its
 // content.
 func (s *Store) Rollback(seat, to string) (from, target Entry, err error) {
-	unlock, err := s.lock()
+	unlock, err := s.lockSelection()
 	if err != nil {
 		return Entry{}, Entry{}, err
 	}
@@ -492,7 +497,7 @@ func (s *Store) Rollback(seat, to string) (from, target Entry, err error) {
 // Release stops running the seat from the store and puts back the path it was
 // recorded at before. The copies stay until GC.
 func (s *Store) Release(seat string) (released bool, err error) {
-	unlock, err := s.lock()
+	unlock, err := s.lockSelection()
 	if err != nil {
 		return false, err
 	}
@@ -680,24 +685,24 @@ func (s *Store) lock() (func(), error) {
 	if err := os.MkdirAll(s.Root, 0o700); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(s.Root, ".lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	unlock, err := lockfile.Acquire(filepath.Join(s.Root, ".lock"), lockWait)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return nil, ErrBusy
+	}
+	return unlock, err
+}
+
+func (s *Store) lockSelection() (func(), error) {
+	release, err := s.lock()
 	if err != nil {
 		return nil, err
 	}
-	for deadline := time.Now().Add(lockWait); ; time.Sleep(50 * time.Millisecond) {
-		ok, err := lockfile.TryLock(f)
-		if err != nil {
-			f.Close()
-			return nil, err
-		}
-		if ok {
-			return func() { lockfile.Unlock(f); f.Close() }, nil
-		}
-		if time.Now().After(deadline) {
-			f.Close()
-			return nil, ErrBusy
-		}
+	unlock, err := seatpaths.Lock(s.PathsFile)
+	if err != nil {
+		release()
+		return nil, err
 	}
+	return func() { unlock(); release() }, nil
 }
 
 func writeJSON(path string, v any) error {

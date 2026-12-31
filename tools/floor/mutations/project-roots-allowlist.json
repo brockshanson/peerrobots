@@ -121,8 +121,8 @@
   {
     "label": "detached ask keeps the request literal",
     "file": "internal/peer/mcpserver/mcpserver.go",
-    "find": "\targv = append(argv, \"--\", args.Request)",
-    "replace": "\targv = append(argv, args.Request) // MUTATION",
+    "find": "\targv = append(append(argv, roleArgv...), \"--\", args.Request)",
+    "replace": "\targv = append(append(argv, roleArgv...), args.Request) // MUTATION",
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/surface_contract_test.go"
@@ -149,8 +149,8 @@
   {
     "label": "mcp-serve folders must be absolute",
     "file": "cmd/peer/mcp_workdir.go",
-    "find": "\t\tif dir == \"\" || !filepath.IsAbs(dir) {",
-    "replace": "\t\tif dir == \"\" { // MUTATION",
+    "find": "\t\tif value == \"\" || !filepath.IsAbs(value) {",
+    "replace": "\t\tif value == \"\" { // MUTATION",
     "runner": "go",
     "specs": [
       "cmd/peer/mcp_workdir_test.go"
@@ -242,8 +242,8 @@
   {
     "label": "the first 512 instruction bytes name which tools spend quota",
     "file": "internal/peer/mcpserver/instructions.go",
-    "find": "\t\t\"peer_ask and peer_steer call the chosen provider and spend its quota. peer_status, peer_result and peer_doctor spend none.\",",
-    "replace": "\t\t\"peer_ask and peer_steer call the chosen provider. peer_status, peer_result and peer_doctor spend none.\", // MUTATION",
+    "find": "\t\t\"peer_ask, peer_steer, peer_judge call a provider and spend its quota. peer_status, peer_result and peer_doctor spend none.\",",
+    "replace": "\t\t\"peer_ask, peer_steer, peer_judge call a provider. peer_status, peer_result and peer_doctor spend none.\", // MUTATION",
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/workdir_test.go"
@@ -268,8 +268,8 @@
   {
     "label": "peer_ask: its description hides that the agent can read the project",
     "file": "internal/peer/mcpserver/mcpserver.go",
-    "find": "By default the seat can read your project, except",
-    "replace": "By default the seat can read only the attached files, except",
+    "find": "By default the agent can read your project, except",
+    "replace": "By default the agent can read only the attached files, except",
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/description_test.go"
@@ -320,8 +320,8 @@
   {
     "label": "a single configured folder must beat legacy Roots; requiring no roots first reverts half the ruled order",
     "file": "internal/peer/mcpserver/workdir.go",
-    "find": "\tif len(allow) == 1 {\n",
-    "replace": "\tif len(allow) == 1 && len(roots) == 0 { // MUTATION\n",
+    "find": "\tif len(allow) == 1 {\n\t\treturn allow[0], nil\n\t}\n\tif era ==",
+    "replace": "\tif len(allow) == 1 && len(roots) == 0 { // MUTATION\n\t\treturn allow[0], nil\n\t}\n\tif era ==",
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/workdir_test.go"

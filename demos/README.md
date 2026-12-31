@@ -1,6 +1,26 @@
 # Demos
 
-Two VHS demos, the README hero film, and the machinery that makes them reproducible.
+## Try the current checkout
+
+Run `./demos/next-release.sh` on macOS with Go, Git, Python 3 and a populated
+Go module cache. It builds the real `peer` command with the `standins` build tag and a
+fixture version in a temporary directory. It uses local seat programs, a
+stand-in tracker and a fresh Git repository. Module downloads are disabled.
+
+Follow a two-role panel through a wait, the inspector’s data and a paged
+answer. Then watch the server refuse an over-limit role and the operator’s
+team build, review and judge one change. The IDs disappear with the fixture.
+The demo checks the inspector protocol. It does not open a chat app.
+
+Use `./demos/next-release.sh --second` to jump to the five review cases.
+Try an old acknowledgement, return from a voice to its panel, read a failed
+hire's report, check the order of the inbox and see a renamed test caught in a
+temporary mutation table. The last check reads declarations without running
+the test. Each step needs 15 GB free.
+
+## Recorded demos
+
+The two VHS demos and the README hero film use separate fixtures.
 
 | Artifact | Shows |
 |---|---|

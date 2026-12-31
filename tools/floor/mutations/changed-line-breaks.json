@@ -142,5 +142,70 @@
   "expect_fail": [
    "recorded breaks for a change stops on Windows before it does anything"
   ]
+ },
+ {
+  "label": "a test that failed while others ran leaves its breaks unproved.",
+  "file": "tools/floor/mutate_engine.py",
+  "find": "if again:\n",
+  "replace": "if False:\n",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change runs a failed test again once the round has ended its tests, and names it"
+  ]
+ },
+ {
+  "label": "a failed test runs again while the round's tests still run.",
+  "file": "tools/floor/mutate_engine.py",
+  "find": "    slots.wait_for_tests()\n",
+  "replace": "",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change runs a failed test again once the round has ended its tests, and names it"
+  ]
+ },
+ {
+  "label": "a failed test gets a second try outside a round.",
+  "file": "tools/floor/mutate_engine.py",
+  "find": "if slots.in_a_round() and not critical_errors:",
+  "replace": "if slots.folder() and not critical_errors:",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change runs a failed test again once the round has ended its tests, and names it"
+  ]
+ },
+ {
+  "label": "the breaks don't name a test that passed on the second try.",
+  "file": "tools/floor/breaks.py",
+  "find": "result.get('passed_second_try', [])",
+  "replace": "[]",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change runs a failed test again once the round has ended its tests, and names it"
+  ]
+ },
+ {
+  "label": "the file of tests that passed later is empty.",
+  "file": "tools/floor/breaks.py",
+  "find": "json.dump(passed_later, f)",
+  "replace": "json.dump([], f)",
+  "runner": "jest",
+  "specs": [
+   "tests/unit/breaks.test.js"
+  ],
+  "expect_fail": [
+   "recorded breaks for a change runs a failed test again once the round has ended its tests, and names it"
+  ]
  }
 ]

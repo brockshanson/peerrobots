@@ -26,9 +26,9 @@
     ]
   },
   {
-    "label": "the fence help stops saying that reads are open",
+    "label": "the fence help stops saying what a hire reads",
     "file": "cmd/peer/help.go",
-    "find": "codex and copilot can read any file your account can read",
+    "find": "A hire reads its worktree, the\n  Git history",
     "replace": "Other seats are limited",
     "runner": "go",
     "specs": [

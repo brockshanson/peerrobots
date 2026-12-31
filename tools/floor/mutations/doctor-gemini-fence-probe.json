@@ -80,7 +80,7 @@
   {
     "label": "a signed-in agy catalog that omits peer's requested Gemini model must make doctor not ready",
     "file": "internal/peer/doctor/doctor.go",
-    "find": "\t\t\t\t\tcase !agyOffersModel(available, geminiRequestedModel(deps.Getenv)):\n",
+    "find": "\t\t\t\t\tcase !agyOffersModel(available, geminiRequestedModel(deps.Getenv, available)):\n",
     "replace": "\t\t\t\t\tcase false: // MUTATION: accept an absent requested model\n",
     "runner": "go",
     "specs": [
@@ -93,7 +93,7 @@
   {
     "label": "Gemini catalog readiness must resolve the same namespaced and legacy environment overrides as peer ask",
     "file": "internal/peer/doctor/doctor.go",
-    "find": "\t\t\t\t\tcase !agyOffersModel(available, geminiRequestedModel(deps.Getenv)):\n",
+    "find": "\t\t\t\t\tcase !agyOffersModel(available, geminiRequestedModel(deps.Getenv, available)):\n",
     "replace": "\t\t\t\t\tcase !agyOffersModel(available, gemini.DefaultModel): // MUTATION: ignore environment overrides\n",
     "runner": "go",
     "specs": [

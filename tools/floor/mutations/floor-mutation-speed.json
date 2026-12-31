@@ -440,5 +440,83 @@
     "expect_fail": [
       "mutation speed mechanisms a child holding inherited streams cannot make a completed runner time out"
     ]
+  },
+  {
+    "label": "a mutant must not wait for the baseline of another group",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        settled(index, outcome)\n        return outcome\n\n    results = dict(done)\n    for index, outcome in results.items():\n        settled(index, outcome)\n    todo = [item for item in groups_list if item[0] not in done]\n    if todo:\n        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(todo))) as pool:\n            for (index, _), outcome in zip(todo, pool.map(take, todo)):\n                results[index] = outcome\n    return results",
+    "replace": "        return outcome\n\n    results = dict(done)\n    for index, outcome in results.items():\n        settled(index, outcome)\n    todo = [item for item in groups_list if item[0] not in done]\n    if todo:\n        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(todo))) as pool:\n            for (index, _), outcome in zip(todo, pool.map(take, todo)):\n                results[index] = outcome\n    for index, _ in todo:\n        settled(index, results[index])\n    return results",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a mutant starts as soon as its own baseline is green"
+    ]
+  },
+  {
+    "label": "a copied checkout must be verified before a test gets it",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "return copied.returncode == 0 and _is_clean(checkout)",
+    "replace": "return copied.returncode == 0",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms slots replace Git admin state before a stable path is reused"
+    ]
+  },
+  {
+    "label": "a runner group that ended on macOS counts as a failed kill",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "sys.platform != 'darwin' or _group_still_runs(process.pid)",
+    "replace": "True",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a refused kill passes on macOS only when the group has ended"
+    ]
+  },
+  {
+    "label": "a refused kill passes while the group still runs",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "if sys.platform != 'darwin' or _group_still_runs(process.pid):",
+    "replace": "if sys.platform != 'darwin':",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a refused kill passes on macOS only when the group has ended"
+    ]
+  },
+  {
+    "label": "a process list without the engine itself shows that a group has ended",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "listed.returncode == 0 and any(row[0] == str(os.getpid()) for row in rows)",
+    "replace": "listed.returncode == 0",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a refused kill passes on macOS only when the group has ended"
+    ]
+  },
+  {
+    "label": "a process list that takes too long shows that a group has ended",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "        except subprocess.TimeoutExpired:\n            return True\n        rows",
+    "replace": "        except subprocess.TimeoutExpired:\n            return False\n        rows",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-speed.test.js"
+    ],
+    "expect_fail": [
+      "mutation speed mechanisms a refused kill passes on macOS only when the group has ended"
+    ]
   }
 ]

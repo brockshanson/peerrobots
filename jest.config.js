@@ -6,7 +6,7 @@
 
 export default {
   // Test environment
-  testEnvironment: 'node',
+  testEnvironment: process.env.PEER_SLOTS ? '<rootDir>/tools/floor/jest-turns.cjs' : 'node',
   
   // ANCHOR the collection rule. testMatch below is an
   // unanchored glob: applied from <rootDir> downward it matches at ANY depth, so

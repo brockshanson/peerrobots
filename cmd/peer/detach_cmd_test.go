@@ -92,13 +92,11 @@ func TestMain(m *testing.M) {
 			resolveAskLauncher = resolveBriefDetachAskLauncher
 			resolveHireLauncher = resolveBriefDetachHireLauncher
 		}
-		// For the mid-fan-out spawn failure case, this env var is set on
-		// the PARENT process's env (hireDetachHarness.
-		// runDetachedHire), and it is THAT process -- not the outer `go
-		// test` process running the e2e -- whose startHireWorkerProcess
-		// calls need faking, since spawnDetachedHireWorker runs inside it.
-		// A package-level var assigned in the outer test process never
-		// crosses the exec.Command boundary; only env does.
+		// For the mid-fan-out spawn failure case, this env var is set on the PARENT process's env
+		// (hireDetachHarness. runDetachedHire), and it is THAT process -- not the outer `go test`
+		// process running the e2e -- whose startHireWorkerProcess calls need faking, since
+		// spawnDetachedHireWorker runs inside it. A package-level var assigned in the outer test
+		// process never crosses the exec.Command boundary; only env does.
 		if failAt := os.Getenv(hireSpawnFailAtEnv); failAt != "" {
 			if n, err := strconv.Atoi(failAt); err == nil && n > 0 {
 				installHireSpawnFailureAt(n)
@@ -245,13 +243,13 @@ func waitForDetachedState(t *testing.T, root, id string, want registry.State) {
 	t.Helper()
 	deadline := time.Now().Add(detachedTestWait)
 	for time.Now().Before(deadline) {
-		row, err := registry.Load(root, id)
+		row, err := registry.LoadForReading(root, id)
 		if err == nil && row.State == want {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	row, err := registry.Load(root, id)
+	row, err := registry.LoadForReading(root, id)
 	t.Fatalf("engagement %s never reached %s; final row=%+v err=%v", id, want, row, err)
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/buildinfo"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/resultread"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"os"
 	"os/exec"
@@ -33,6 +34,7 @@ type Dependencies struct {
 }
 type Config struct {
 	RepositoryRoot, RegistryRoot, WorktreeRoot, ArchiveRoot, BlobRoot, EnvelopeRoot, LogDir string
+	GeminiWorktrees                                                                         string
 	Dependencies                                                                            *Dependencies
 }
 type Runtime struct {
@@ -49,7 +51,7 @@ type Binding struct {
 }
 
 func deps(c Config) Dependencies {
-	d := Dependencies{CleanRelease: buildinfo.CleanRelease, LookPath: exec.LookPath, Runner: bead.NewBoundCLIRunner}
+	d := Dependencies{CleanRelease: buildinfo.CleanRelease, LookPath: standin.Find, Runner: bead.NewBoundCLIRunner}
 	if c.Dependencies != nil {
 		if c.Dependencies.CleanRelease != nil {
 			d.CleanRelease = c.Dependencies.CleanRelease
@@ -127,6 +129,13 @@ func canonical(c Config) (Config, error) {
 		}
 		*p = v
 	}
+	if c.GeminiWorktrees != "" {
+		v, e := physical(c.GeminiWorktrees)
+		if e != nil {
+			return Config{}, e
+		}
+		c.GeminiWorktrees = v
+	}
 	return c, nil
 }
 func Prepare(ctx context.Context, c Config, x registry.MCPExecution) (*Runtime, error) {
@@ -183,7 +192,7 @@ func (r *Runtime) Recheck(ctx context.Context) error {
 		return Refuse("hire_authority_invalid")
 	}
 	c, e := canonical(r.cfg)
-	if e != nil || c.RepositoryRoot != r.cfg.RepositoryRoot || c.RegistryRoot != r.cfg.RegistryRoot || c.WorktreeRoot != r.cfg.WorktreeRoot || c.ArchiveRoot != r.cfg.ArchiveRoot || c.BlobRoot != r.cfg.BlobRoot || c.EnvelopeRoot != r.cfg.EnvelopeRoot || c.LogDir != r.cfg.LogDir {
+	if e != nil || c.RepositoryRoot != r.cfg.RepositoryRoot || c.RegistryRoot != r.cfg.RegistryRoot || c.WorktreeRoot != r.cfg.WorktreeRoot || c.GeminiWorktrees != r.cfg.GeminiWorktrees || c.ArchiveRoot != r.cfg.ArchiveRoot || c.BlobRoot != r.cfg.BlobRoot || c.EnvelopeRoot != r.cfg.EnvelopeRoot || c.LogDir != r.cfg.LogDir {
 		return Refuse("hire_authority_invalid")
 	}
 	return CheckLedgerCapability(ctx, deps(c).CleanRelease(), r.executable)
@@ -202,7 +211,14 @@ func (r *Runtime) CheckStart(ctx context.Context) error {
 		return Refuse("hire_worktree_root_unavailable")
 	}
 	prober, ok := r.runner.(bead.LedgerProber)
-	if !ok || prober.ProbeLedger(ctx) != nil {
+	if !ok {
+		return Refuse("hire_ledger_unavailable")
+	}
+	if err := prober.ProbeLedger(ctx); err != nil {
+		var untrusted *bead.UntrustedError
+		if errors.As(err, &untrusted) {
+			return Refuse("hire_beads_untrusted")
+		}
 		return Refuse("hire_ledger_unavailable")
 	}
 	return nil
@@ -267,7 +283,8 @@ func (b *Binding) Validate(ctx context.Context, row *registry.Row) error {
 	}
 	if row.Workdir != nil {
 		p, e := physical(*row.Workdir)
-		if e != nil || !Within(b.runtime.cfg.WorktreeRoot, p) {
+		moved := b.runtime.cfg.GeminiWorktrees
+		if e != nil || !Within(b.runtime.cfg.WorktreeRoot, p) && !(row.Seat == "gemini" && moved != "" && Within(moved, p)) {
 			return Refuse("hire_authority_invalid")
 		}
 	}
@@ -334,7 +351,7 @@ func Recover(ctx context.Context, c Config, row *registry.Row) (*Binding, error)
 	var parent *registry.Row
 	if len(a.Grant.Slots) > 1 {
 		parent, e = (resultread.Reader{RegistryRoot: c.RegistryRoot}).SecureRow(a.Grant.PlanID)
-		if e != nil {
+		if e != nil || parent.RefuseChange() != nil {
 			return nil, Refuse("hire_authority_invalid")
 		}
 		pa, yes := registry.MCPAdmissionOf(parent)
@@ -349,7 +366,7 @@ func Recover(ctx context.Context, c Config, row *registry.Row) (*Binding, error)
 			continue
 		}
 		v, e := (resultread.Reader{RegistryRoot: c.RegistryRoot}).SecureRow(slot.ID)
-		if e != nil {
+		if e != nil || v.RefuseChange() != nil {
 			return nil, Refuse("hire_authority_invalid")
 		}
 		va, yes := registry.MCPAdmissionOf(v)
@@ -390,7 +407,7 @@ func readOnlyGit(parent context.Context, repo string, args ...string) ([]byte, e
 	if ctx.Err() != nil {
 		return nil, Refuse("hire_authority_invalid")
 	}
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := standin.Git(ctx, args...)
 	cmd.Dir = repo
 	cmd.WaitDelay = 100 * time.Millisecond
 	out, diagnostic := &gitCapture{}, &gitCapture{}

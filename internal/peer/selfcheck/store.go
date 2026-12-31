@@ -165,10 +165,24 @@ func (s *Store) save(name string, key Key, r Result) (err error) {
 func (s *Store) prune() {
 	entries, _ := os.ReadDir(s.Dir)
 	for _, e := range entries {
-		info, err := e.Info()
-		if err == nil && strings.HasSuffix(e.Name(), savedSuffix) && s.now().Sub(info.ModTime()) > resultMaxAge {
-			_ = os.Remove(filepath.Join(s.Dir, e.Name()))
+		name, saved := strings.CutSuffix(e.Name(), savedSuffix)
+		if !saved || e.IsDir() {
+			continue
 		}
+		info, err := e.Info()
+		if err != nil || s.now().Sub(info.ModTime()) <= resultMaxAge {
+			continue
+		}
+		// We already hold another key's lock. Never wait for a refresh, or prune its replacement.
+		unlock, err := lockfile.Acquire(filepath.Join(s.Dir, name+".lock"), 0)
+		if err != nil {
+			continue
+		}
+		path := filepath.Join(s.Dir, e.Name())
+		if current, err := os.Lstat(path); err == nil && s.now().Sub(current.ModTime()) > resultMaxAge {
+			_ = os.Remove(path)
+		}
+		unlock()
 	}
 }
 

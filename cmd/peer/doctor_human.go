@@ -46,7 +46,7 @@ func doctorLines(w io.Writer, r doctor.Report) []string {
 	for _, s := range r.Seats {
 		wide = max(wide, displayWidth(s.Version))
 	}
-	lines := []string{fmt.Sprintf("%-7s  %-10s  %-*s  %s", "SEAT", "STATE", wide, "VERSION", "TESTED")}
+	lines := []string{fmt.Sprintf("%-7s  %-10s  %-*s  %s", "AGENT", "STATE", wide, "VERSION", "TESTED")}
 	var install, fix, limits, checks, notes []labelled
 	for _, s := range r.Seats {
 		state, ok := doctorWords[s.Status]
@@ -69,17 +69,23 @@ func doctorLines(w io.Writer, r doctor.Report) []string {
 			why := s.Warning
 			switch {
 			case s.ClaimsUnmeasured && s.Version == "":
-				why = "version unknown; limits were tested on " + tested
+				why = "version unknown; its sandbox was tested on " + tested
 			case s.Status == "ready" && (s.Seat == "gemini" && gemini.UntestedVersionWarning(s.Version, platform) != "" ||
 				s.Seat == "copilot" && strings.HasPrefix(platform, "darwin") && copilot.UntestedVersionWarning(s.Version) != ""):
-				why = "warns and runs: no limits enforced on " + version + "; tested on " + tested
+				why = "warns and runs: sandbox not tested on " + version + ", only on " + tested
 			case s.ClaimsUnmeasured && s.Status != "not ready":
-				why = "no limits enforced on " + version + "; tested on " + tested
+				why = "sandbox not tested on " + version + ", only on " + tested
 			}
 			limits = append(limits, labelled{label: s.Seat, text: why})
 		}
 		if c := s.SelfCheck; c != nil {
 			checks = append(checks, labelled{label: s.Seat, text: selfCheckText(c)})
+		}
+		if s.SignIn != "" {
+			notes = append(notes, labelled{label: s.Seat, text: s.SignIn})
+		}
+		if _, why, blocked := strings.Cut(s.Note, cantHireClaude); blocked {
+			notes = append(notes, labelled{label: s.Seat, text: cantHireClaude + why})
 		}
 		if s.SandboxFix != "" {
 			fix = append(fix, labelled{label: s.Seat, text: cmp.Or(s.SandboxWhy, "Ubuntu stops its sandbox, so it can't run commands. To allow it:")})
@@ -92,8 +98,12 @@ func doctorLines(w io.Writer, r doctor.Report) []string {
 			install = append(install, commandRows(s.Seat, s.Fix)...)
 			continue
 		case "unknown":
-			if s.HonorReason == "" && s.Note != "" {
-				fix = append(fix, labelled{label: s.Seat, text: strings.TrimPrefix(withoutDrift(s.Note), s.Seat+" ")})
+			note := withoutDrift(s.Note)
+			if s.SignIn != "" {
+				note = strings.TrimPrefix(strings.Replace(note, s.SignIn, "", 1), "; ")
+			}
+			if s.HonorReason == "" && note != "" {
+				fix = append(fix, labelled{label: s.Seat, text: strings.TrimPrefix(note, s.Seat+" ")})
 			}
 		case "not ready":
 			if s.SandboxFix != "" && s.SandboxWhy != "" {
@@ -104,9 +114,6 @@ func doctorLines(w io.Writer, r doctor.Report) []string {
 			}
 		}
 		fix = append(fix, commandRows(s.Seat, s.Fix)...)
-	}
-	if platform == "windows" {
-		notes = append(notes, labelled{label: "checks", text: "on Windows, peer tests only claude's limits before a job so far"})
 	}
 	for _, p := range r.PeerWarnings {
 		text := fmt.Sprintf("runs peer %s, older than this one (%s): %s", p.Version, p.CLIVersion, p.ConfigPath)
@@ -130,7 +137,7 @@ func doctorLines(w io.Writer, r doctor.Report) []string {
 			parts = append(parts, counted(g.RuleCount, "rule")+" in "+g.ListPath)
 		}
 		if g.CWDDenied {
-			parts = append(parts, "seats can't start in this folder")
+			parts = append(parts, "agents can't start in this folder")
 		}
 		text := strings.Join(parts, "; ")
 		notes = append(notes, labelled{label: "deny list", text: text})

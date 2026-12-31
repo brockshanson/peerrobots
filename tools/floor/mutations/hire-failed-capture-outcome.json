@@ -29,8 +29,8 @@
   {
     "label": "detached parent records the stale-lock reason",
     "file": "internal/peer/engage/hire.go",
-    "find": "\t\treturn fmt.Sprintf(\"%s: stale index.lock %s (mtime %s, predates seat start %s); not removed\", base, lockPath, mtime, started)",
-    "replace": "\t\treturn fmt.Sprintf(\"%s: index.lock %s (mtime %s, predates seat start %s); not removed\", base, lockPath, mtime, started) // MUTATION: stale diagnosis lost",
+    "find": "\t\treturn fmt.Sprintf(\"%s: stale index.lock %s (mtime %s, predates agent start %s); not removed\", base, lockPath, mtime, started)",
+    "replace": "\t\treturn fmt.Sprintf(\"%s: index.lock %s (mtime %s, predates agent start %s); not removed\", base, lockPath, mtime, started) // MUTATION: stale diagnosis lost",
     "runner": "go",
     "specs": [
       "cmd/peer/hire_detach_voices_e2e_test.go"

@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/peerrobots/peerrobots/internal/peer/admissionrecord"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
 const MaxStoredRowBytes = 1 << 20
@@ -497,7 +498,7 @@ func checkStoredReplacement(root, engagementID string, next *Row) error {
 	if next.mcpAdmission != nil && next.EngagementID != engagementID {
 		return ErrStorageImmutable
 	}
-	data, err := os.ReadFile(rowPath(root, engagementID))
+	data, err := fsutil.ReadFile(rowPath(root, engagementID))
 	if os.IsNotExist(err) {
 		return nil
 	}
@@ -608,7 +609,7 @@ func validateAskPlanBinding(row *Row) error {
 }
 
 func sameAskExecution(a, b *Row) bool {
-	return a.EngagementID == b.EngagementID && a.Verb == b.Verb && a.Seat == b.Seat && a.ModelRequested == b.ModelRequested && a.EffortRequested == b.EffortRequested && a.DriverTier == b.DriverTier && a.Tenure == b.Tenure && a.Integration == b.Integration && a.CreatedAt == b.CreatedAt && a.Brief == b.Brief && reflect.DeepEqual(a.FenceRequest, b.FenceRequest) && reflect.DeepEqual(a.Workdir, b.Workdir) && reflect.DeepEqual(a.Attachments, b.Attachments) && reflect.DeepEqual(a.ParentEngagementID, b.ParentEngagementID) && reflect.DeepEqual(a.VoiceEngagementIDs, b.VoiceEngagementIDs) && a.Voices == b.Voices && reflect.DeepEqual(a.Role, b.Role) && a.ReadLimit == b.ReadLimit && a.SecretsLimit == b.SecretsLimit && reflect.DeepEqual(a.Project, b.Project) && a.WebSearch == b.WebSearch && slices.Equal(a.NetSites, b.NetSites)
+	return a.EngagementID == b.EngagementID && a.Verb == b.Verb && a.Seat == b.Seat && a.ModelRequested == b.ModelRequested && a.EffortRequested == b.EffortRequested && a.DriverTier == b.DriverTier && a.Tenure == b.Tenure && a.Integration == b.Integration && a.CreatedAt == b.CreatedAt && a.Brief == b.Brief && reflect.DeepEqual(a.FenceRequest, b.FenceRequest) && reflect.DeepEqual(a.Workdir, b.Workdir) && reflect.DeepEqual(a.Attachments, b.Attachments) && reflect.DeepEqual(a.ParentEngagementID, b.ParentEngagementID) && reflect.DeepEqual(a.VoiceEngagementIDs, b.VoiceEngagementIDs) && a.Voices == b.Voices && reflect.DeepEqual(a.Role, b.Role) && a.ReadLimit == b.ReadLimit && a.SecretsLimit == b.SecretsLimit && reflect.DeepEqual(a.Project, b.Project) && a.WebSearch == b.WebSearch && slices.Equal(a.NetSites, b.NetSites) && a.CallerEngagementID == b.CallerEngagementID && reflect.DeepEqual(a.Grant, b.Grant)
 }
 
 func exactAskRowKeys(raw json.RawMessage, typ reflect.Type) error {

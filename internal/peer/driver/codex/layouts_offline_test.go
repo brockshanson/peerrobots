@@ -25,7 +25,7 @@ func TestCodexWorksInEveryKindOfProjectFolder(t *testing.T) {
 				l.d.cfg.Getenv = first.d.cfg.Getenv
 				l.d.cfg.Environ = first.d.cfg.Environ
 				l.d.cfg.CodexHome, l.codexHome, l.home = first.codexHome, first.codexHome, first.home
-				e := &driver.Engagement{EngagementID: "eng_01abc", Turn: 1, ModelRequested: splitCheckModel, Workdir: &folder}
+				e := &driver.Engagement{EngagementID: "eng_01abc", Turn: 1, ModelRequested: DefaultModel, Workdir: &folder}
 				read := commandCall("cat main.txt; git log --oneline | wc -l; echo made > made")
 				if hire {
 					l.d.LimitReads()

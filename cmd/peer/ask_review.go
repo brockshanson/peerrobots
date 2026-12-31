@@ -288,6 +288,13 @@ func addReviewAttachments(workspace string, existing []engage.FrozenAttachment, 
 	if err != nil {
 		return reviewAttachmentSet{}, err
 	}
+	changed, err := reviewGit(workspace, "diff", "--no-ext-diff", "--name-only", "--no-renames", "-z", "--end-of-options", review.Range)
+	if err != nil {
+		return reviewAttachmentSet{}, fmt.Errorf("review %q: %w", review.Range, err)
+	}
+	if err := engage.CheckReviewPaths(workspace, strings.FieldsFunc(string(changed), func(r rune) bool { return r == 0 })); err != nil {
+		return reviewAttachmentSet{}, fmt.Errorf("review %q: %w", review.Range, err)
+	}
 	if len(review.Diff) == 0 {
 		return reviewAttachmentSet{}, fmt.Errorf("review range %q has no changes", review.Range)
 	}

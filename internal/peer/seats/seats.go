@@ -33,6 +33,10 @@ type HireRefusal struct {
 }
 
 func (e *HireRefusal) Error() string {
+	if e.Seat == "claude" {
+		return fmt.Sprintf("peer hire claude is unavailable on native %s (%s): Claude's own sandbox does not work there, so nothing would hold its commands. "+
+			"Use peer ask claude, or hire codex", e.Platform, e.Reason)
+	}
 	return fmt.Sprintf("peer hire %s is unavailable on native %s (%s): with the network off, %s's own sandbox there still lets a command look up DNS names, "+
 		"which is enough to send your code out. Use peer ask %s, or hire codex", e.Seat, e.Platform, e.Reason, e.Seat, e.Seat)
 }
@@ -40,9 +44,20 @@ func (e *HireRefusal) Error() string {
 var defaultRegistry = Registry{
 	{Name: "codex", Ask: true, Hire: true, LedgerPool: "codex"},
 	{Name: "gemini", Ask: true, Hire: true, LedgerPool: "gemini"},
-	{Name: "claude", Ask: true, LedgerPool: "claude"},
+	{Name: "claude", Ask: true, Hire: true, LedgerPool: "claude"},
 	{Name: "copilot", Ask: true, Hire: true, LedgerPool: "copilot"},
 }
+
+// Canonical returns the name peer uses and saves for a seat the user named.
+// Antigravity's program is agy, so agy is accepted wherever gemini is.
+func Canonical(name string) string {
+	if name == "agy" {
+		return "gemini"
+	}
+	return name
+}
+
+func TakesEffort(name string) bool { return name == "codex" }
 
 // Default returns the roster for the native platform.
 func Default() Registry { return DefaultForPlatform(runtime.GOOS) }
@@ -60,7 +75,7 @@ func DefaultForPlatform(platform string) Registry {
 
 // HireRefusalFor reports why a known seat is withheld from hire on a platform.
 func HireRefusalFor(seat, platform string) *HireRefusal {
-	if seat == "copilot" && platform == "windows" {
+	if (seat == "copilot" || seat == "claude") && platform == "windows" {
 		return &HireRefusal{Seat: seat, Platform: platform, Reason: HireRefusalNativeWindowsUnfenced}
 	}
 	return nil

@@ -34,14 +34,78 @@
   {
     "label": "a Node that names no folder of its own is not started",
     "file": "internal/peer/driver/node_library.go",
-    "find": ", \"$ORIGIN\") {\n",
-    "replace": ", \"\") {\n",
+    "find": "len(dirs) == 0 {",
+    "replace": "len(dirs) < 0 {",
     "runner": "go",
     "specs": [
       "internal/peer/driver/node_library_linux_test.go"
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver.TestCopilotRefusesANodeWhoseCopyLosesItsLibrary"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a Node counts as needing its folder only when a library is there",
+    "file": "internal/peer/driver/node_library.go",
+    "find": "\t\t\treturn err == nil\n",
+    "replace": "\t\t\treturn err == nil || true // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/node_library_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestNPMCopilotIsSavedWithoutANodeThatNeedsItsFolder"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the saved copy leaves out a Node that needs its folder",
+    "file": "internal/peer/driver/store_source.go",
+    "find": " || runtime.GOOS == \"linux\" && NodeNeedsItsFolder(node))",
+    "replace": ")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/node_library_linux_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestNPMCopilotIsSavedWithoutANodeThatNeedsItsFolder"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "npm's Copilot starts without a Node that needs its folder",
+    "file": "internal/peer/driver/copilot/windows.go",
+    "find": "if platform == \"linux\" && driver.NodeNeedsItsFolder(\"node\") {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestLinuxStartsNPMsCopilotItselfWhenNodeNeedsItsFolder"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "an npm Copilot without its program package keeps its own error",
+    "file": "internal/peer/driver/copilot/windows.go",
+    "find": "if errors.Is(err, driver.ErrNoNPMCopilot) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestLinuxStartsNPMsCopilotItselfWhenNodeNeedsItsFolder"
     ],
     "goos": [
       "linux"

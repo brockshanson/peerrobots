@@ -188,3 +188,22 @@ func errorsAsRosterMismatch(err error, target **RosterMismatchError) bool {
 	}
 	return false
 }
+
+func TestExecRunner_NothingWritesStderrAfterAMismatchReturns(t *testing.T) {
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skipf("setsid not on PATH: %v", err)
+	}
+	script := `setsid sh -c 'i=0; while [ $i -lt 400 ]; do echo late >&2; sleep 0.01; i=$((i+1)); done' & ` +
+		`sleep 0.2; printf '{"type":"system","subtype":"init","tools":["Bash"],"mcp_servers":[]}\n'; sleep 5`
+	var stderrBuf bytes.Buffer
+	_, err := ExecRunner{}.Run(context.Background(), "sh", []string{"-c", script}, "", nil, &stderrBuf, nil)
+	var mismatch *RosterMismatchError
+	if !errorsAsRosterMismatch(err, &mismatch) || mismatch.Stderr == "" {
+		t.Fatalf("want a mismatch with its stderr, got %T: %v", err, err)
+	}
+	before := stderrBuf.Len()
+	time.Sleep(300 * time.Millisecond)
+	if after := stderrBuf.Len(); after != before {
+		t.Fatalf("stderr grew from %d to %d bytes after Run returned", before, after)
+	}
+}

@@ -69,6 +69,7 @@ type AskOptions struct {
 	admitPlan                      askPlanAdmitter
 	budget                         *AskBudget
 	afterConfirmStrandedLeaseCheck func()
+	afterKillLoad                  func()
 	Request                        string
 	Seat                           string
 	ModelRequested                 string
@@ -380,7 +381,7 @@ func prepareAsk(ctx context.Context, opts AskOptions, launcher driver.Launcher) 
 		return AskOptions{}, nil, nil, nil, err
 	}
 	artPath := artifactPath(scratchDir, engagementID)
-	opts.Request = briefArtifactPreambleForGrant(granted, launcher, artPath) + projectPreamble(opts.rules.place()) + attachmentPreamble + opts.Role.Compose(opts.Request)
+	opts.Request = briefArtifactPreambleForGrant(granted, launcher, artPath) + projectPreamble(opts.rules.place(), opts.rules.readLimit("ask")) + attachmentPreamble + opts.Role.Compose(opts.Request)
 
 	briefRef, err := blob.Write(opts.BlobRoot, []byte(opts.Request))
 	if err != nil {
@@ -403,6 +404,7 @@ func prepareAsk(ctx context.Context, opts AskOptions, launcher driver.Launcher) 
 		Source:                  opts.Source,
 		Seat:                    opts.Seat,
 		Role:                    roleRecord(opts.Role),
+		CallerEngagementID:      opts.rules.caller.ID,
 		ReadLimit:               opts.rules.readLimit("ask"),
 		SecretsLimit:            opts.rules.secretsLimit(),
 		Project:                 opts.rules.place(),
@@ -437,12 +439,11 @@ func prepareAsk(ctx context.Context, opts AskOptions, launcher driver.Launcher) 
 	}
 	row.Fence = granted
 	row.FenceBasis = fence.BasisApplied
+	row.Grant = opts.rules.grant("ask", launcher, opts.FenceRequest, granted)
 	if line := fence.WarningLine(opts.Seat, granted); line != "" {
 		fmt.Fprintln(opts.Stderr, line)
 	}
-	for _, note := range opts.rules.notes {
-		fmt.Fprintf(opts.Stderr, "peer: %s: %s\n", opts.Seat, note)
-	}
+	opts.rules.tellNotes(opts.Seat, opts.Stderr)
 
 	if err := registry.Create(opts.RegistryRoot, row); err != nil {
 		if _, isParentRefusal := parentAdmissionRefusalCode(err); isParentRefusal {
@@ -484,7 +485,7 @@ func invokeAsk(ctx context.Context, opts AskOptions, row *registry.Row, events *
 	}
 	applyErr := applyRow(row, launcher)
 	if engagement.Project = opts.rules.view; applyErr == nil && engagement.Project == nil {
-		engagement.Project, applyErr = projectView(row, row.ReadLimit, budgetEnv(opts))
+		engagement.Project, applyErr = projectView(row, row.ReadLimit, launcher, budgetEnv(opts))
 	}
 	if applyErr != nil {
 		if err := FailAskStart(opts.RegistryRoot, row.EngagementID); err != nil {
@@ -492,6 +493,7 @@ func invokeAsk(ctx context.Context, opts AskOptions, row *registry.Row, events *
 		}
 		return nil, fmt.Errorf("engage: %w", applyErr)
 	}
+	engagement.Caller = callerForTurn(row, launcher, row.Fence, row.ReadLimit)
 	if err := driver.CheckSignIn(ctx, launcher, engagement); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
@@ -499,6 +501,7 @@ func invokeAsk(ctx context.Context, opts AskOptions, row *registry.Row, events *
 		return refuseOnSignIn(opts, row, events, err)
 	}
 
+	turn := reachOfTurn(row, launcher, row.Fence, row.ReadLimit, nil)
 	updated, err := registry.Update(opts.RegistryRoot, row.EngagementID, func(current *registry.Row) error {
 		if current.State != registry.StateMinting {
 			return fmt.Errorf("engage: %s is not minting (state=%s)", current.EngagementID, current.State)
@@ -506,6 +509,7 @@ func invokeAsk(ctx context.Context, opts AskOptions, row *registry.Row, events *
 		current.State = registry.StateInvoking
 		current.ReadLimit, current.SecretsLimit = row.ReadLimit, row.SecretsLimit
 		current.Fence, current.FenceBasis = row.Fence, row.FenceBasis
+		turn.saveTo(current)
 		return nil
 	})
 	if err != nil {
@@ -515,6 +519,7 @@ func invokeAsk(ctx context.Context, opts AskOptions, row *registry.Row, events *
 	lease := startProviderLease(opts, row, events, "consultant", launcher)
 	defer lease.stop()
 	engagement.FirstOutput = lease.firstOutput
+	defer openHistory(ctx, row, opts.RegistryRoot, launcher, engagement, opts.Stderr)()
 
 	if te, ok := launcher.(interface {
 		EnableTelemetry(provstream.Emitter)
@@ -525,6 +530,7 @@ func invokeAsk(ctx context.Context, opts AskOptions, row *registry.Row, events *
 	env, invokeErr := runChecked(ctx, launcher, opts.Stderr, row.Fence, regrant(launcher, row), engagement, func(ctx context.Context) (*envelope.Envelope, error) {
 		return launcher.Invoke(withSearchHome(ctx, opts), engagement, request)
 	})
+	lease.ended()
 	if invokeErr != nil {
 		msg := string(driver.RedactVendorLog([]byte(invokeErr.Error())))
 		var vendorLog *envelope.VendorLog
@@ -570,6 +576,8 @@ func invokeAsk(ctx context.Context, opts AskOptions, row *registry.Row, events *
 	if row.Workdir != nil && artifactContractApplies(artifactFence, writeCapable) {
 		artifactState = ArtifactContractApplied
 		messageBlobSHA256 = enforceAssignedArtifact(opts.BlobRoot, artifactPath(*row.Workdir, row.EngagementID), env)
+	} else {
+		refuseBlankAnswer(opts.BlobRoot, env)
 	}
 
 	return harvest(opts, row, events, env, parseCoverage, messageBlobSHA256, artifactState, fenceDowngradeForEvent(env, row.Fence), "")
@@ -921,6 +929,7 @@ func harvest(opts AskOptions, row *registry.Row, events *pevent.Writer, env *env
 			result.Failed = true
 			return result, nil
 		}
+		preserveLateHarvestEvidence(opts, row.EngagementID, "already recorded", env)
 		return nil, fmt.Errorf("engage: receipt already exists for %s turn %d", row.EngagementID, env.Turn)
 	}
 
@@ -1047,6 +1056,7 @@ type providerPidReceiver interface {
 
 type providerLease struct {
 	firstOutput func(time.Time)
+	ended       func()
 	stop        func()
 }
 
@@ -1058,6 +1068,17 @@ func startProviderLease(opts AskOptions, row *registry.Row, events *pevent.Write
 	observer := effect.New(opts.RepoRoot, workdir, row.Fence[fence.SlatFS].Mode == "readonly", opts.BaseRef, row.EngagementID+".result")
 	observer.Observe(context.Background(), time.Now())
 	clearObserver := events.SetEffectObserver(row.EngagementID, func() interface{} { return observer.Observe(context.Background(), time.Now()) })
+
+	turn := row.Turns + 1
+	record := func(what string, err error) {
+		if err != nil && opts.Stderr != nil {
+			fmt.Fprintf(opts.Stderr, "peer: warning: could not record when %s's %s: %v\n", row.EngagementID, what, err)
+		}
+	}
+	engagementID := row.EngagementID
+	ended := func() {
+		record("provider ended", registry.RecordTurnEnded(opts.RegistryRoot, engagementID, turn, time.Now()))
+	}
 
 	starter := opts.startLease
 	if starter == nil {
@@ -1073,13 +1094,21 @@ func startProviderLease(opts AskOptions, row *registry.Row, events *pevent.Write
 	})
 	if err != nil {
 		fmt.Fprintf(opts.Stderr, "peer: warning: supervisor lease unavailable for %s: %v; continuing unleased\n", row.EngagementID, err)
-		return providerLease{stop: clearObserver}
+		return providerLease{ended: ended, stop: clearObserver}
 	}
 	if pr, ok := launcher.(providerPidReceiver); ok {
-		pr.SetProviderPidCallback(handle.SetProviderPid)
+		pr.SetProviderPidCallback(func(pid int) {
+			at := time.Now()
+			handle.SetProviderPidAt(pid, at)
+			record("provider started", registry.RecordTurnStarted(opts.RegistryRoot, engagementID, turn, at))
+		})
 	}
 	return providerLease{
-		firstOutput: handle.SetFirstOutputAt,
+		firstOutput: func(at time.Time) {
+			handle.SetFirstOutputAt(at)
+			record("first output arrived", registry.RecordTurnFirstOutput(opts.RegistryRoot, engagementID, turn, at))
+		},
+		ended: ended,
 		stop: func() {
 			if workerStopHook != nil {
 				workerStopHook(row.EngagementID)

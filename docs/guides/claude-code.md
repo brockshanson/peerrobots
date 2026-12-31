@@ -8,12 +8,13 @@ which one you are using:
 | Surface | What it is | How it reaches `peer` |
 |---|---|---|
 | `/peer:ask`, `/peer:hire`, `/peer:status` | three slash commands | they **shell out** to the `peer` binary via Bash |
-| `peer` MCP server, tools `peer_ask`, `peer_status`, `peer_result`, `peer_steer`, `peer_doctor` | five MCP tools and read-only `peer://` resources | in-process MCP |
+| `peer` MCP server, tools `peer_ask`, `peer_status`, `peer_result`, `peer_steer`, `peer_judge`, `peer_doctor`, `peer_ack`, `peer_access` | eight MCP tools and read-only `peer://` resources | in-process MCP |
 
 They are separate paths. A successful call through one does not prove the
 other works; test each one you configure.
 
-Install (after [Install](../install.md)):
+After [installing peer](../install.md), run `peer-setup` in a terminal and answer yes for Claude Code.
+To do the same step by step, or in a script:
 
 ```sh
 peer-setup detect                                      # read-only; no host CLI run by default
@@ -73,7 +74,7 @@ claude -p --allowedTools mcp__plugin_peer_peer__peer_ask "…"
 start inside it on macOS, because each starts a sandbox of its own and macOS
 doesn't allow one inside another. Claude then offers to run the same `peer`
 command outside the Bash sandbox. If you approve, `peer` runs with your
-account's normal access and still sets each seat's own limits.
+account's normal access and still sets each agent's own sandbox.
 
 **Ask several models at once** with a comma and no space:
 `/peer:ask codex,gemini "…"`. Each answers without seeing the others.

@@ -16,10 +16,12 @@
 package engage
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/peerrobots/peerrobots/internal/peer/blob"
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
@@ -112,6 +114,22 @@ func seatWriteCapable(launcher driver.Launcher) bool {
 	return true
 }
 
+func refuseBlankAnswer(blobRoot string, env *envelope.Envelope) {
+	if env.Status != envelope.StatusSuccess || env.Response == nil {
+		return
+	}
+	answer, err := blob.ReadResponse(blobRoot, env.Response.SHA256, env.Response.BlobPath)
+	if err != nil || len(bytes.TrimSpace(answer)) > 0 {
+		return
+	}
+	env.Status, env.Response = envelope.StatusError, nil
+	env.Error = &envelope.Error{Code: "capture_failed", Message: "the agent finished, but its answer was blank"}
+}
+
+func editsRefused(env *envelope.Envelope) bool {
+	return slices.ContainsFunc(env.Warnings, func(w envelope.Warning) bool { return w.Code == envelope.WarningCodeEditsRefused })
+}
+
 func enforceAssignedArtifact(blobRoot, artifactPath string, env *envelope.Envelope) (messageBlobSHA256 string) {
 	if env.Response != nil {
 		messageBlobSHA256 = env.Response.SHA256
@@ -138,12 +156,16 @@ func enforceAssignedArtifact(blobRoot, artifactPath string, env *envelope.Envelo
 
 	corroboration := "empty"
 	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
-		corroboration = "peer reads only a plain file the seat wrote there"
+		corroboration = "peer reads only a plain file the agent wrote there"
 		if env.Response != nil {
 			corroboration += fmt.Sprintf(". The chat text was kept (%d bytes, blob %s)", env.Response.Bytes, env.Response.SHA256)
 		}
 	} else if env.Response != nil {
-		corroboration = fmt.Sprintf("the seat answered in chat but did not write its answer file. Allow that one file in the request and ask again. The chat text was kept (%d bytes, blob %s)", env.Response.Bytes, env.Response.SHA256)
+		advice := "Allow that one file in the request and ask again"
+		if editsRefused(env) {
+			advice = "The agent's own program refused the edit, so asking again won't help"
+		}
+		corroboration = fmt.Sprintf("the agent answered in chat but did not write its answer file. %s. The chat text was kept (%d bytes, blob %s)", advice, env.Response.Bytes, env.Response.SHA256)
 	}
 	env.Status = envelope.StatusError
 	env.Response = nil

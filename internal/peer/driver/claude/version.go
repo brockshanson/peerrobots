@@ -130,9 +130,9 @@ func (d ClaudeVersionDrift) untestedWarning() string {
 	if !d.Drifted {
 		return ""
 	}
-	limits := "it still applies the same limits"
+	limits := "it still gets the same sandbox settings"
 	if d.platform == "windows" {
-		limits = "on Windows its limits are not enforced"
+		limits = "on Windows its sandbox is not enforced"
 	}
 	return fmt.Sprintf("peer has not tested Claude Code %s, only %s; %s", d.Installed, d.Measured, limits)
 }

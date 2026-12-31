@@ -17,7 +17,7 @@ func TestRegistryFourthSeatFlowsToEveryDerivedList(t *testing.T) {
 	roster := seats.Registry{
 		{Name: "codex", Ask: true, Hire: true, LedgerPool: "codex"},
 		{Name: "gemini", Ask: true, Hire: true, LedgerPool: "gemini"},
-		{Name: "claude", Ask: true, LedgerPool: "claude"},
+		{Name: "claude", Ask: true, Hire: true, LedgerPool: "claude"},
 		{Name: "copilot", Ask: true, Hire: true, LedgerPool: "copilot"},
 	}
 
@@ -28,7 +28,7 @@ func TestRegistryFourthSeatFlowsToEveryDerivedList(t *testing.T) {
 	}{
 		{"names", roster.Names(), []string{"codex", "gemini", "claude", "copilot"}},
 		{"ask", roster.AskNames(), []string{"codex", "gemini", "claude", "copilot"}},
-		{"hire", roster.HireNames(), []string{"codex", "gemini", "copilot"}},
+		{"hire", roster.HireNames(), []string{"codex", "gemini", "claude", "copilot"}},
 		{"ledger pools", roster.LedgerPools(), []string{"codex", "gemini", "claude", "copilot"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,7 +91,9 @@ func TestEveryRegistrySeatHasAskResolverAndHireSeatsHaveHireResolver(t *testing.
 			if !seat.Hire {
 				return
 			}
-			launcher, model, _, err = askseat.ResolveHireLauncher(seat.Name, "", "", func(string) string { return "" }, nil)
+			launcher, model, _, err = askseat.ResolveHireLauncher(seat.Name, "", "", func(name string) string {
+				return map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-fake-fake-fake-fake-fake"}[name]
+			}, nil)
 			if err != nil || launcher == nil || model == "" {
 				t.Fatalf("ResolveHireLauncher(%q) = %T, %q, %v", seat.Name, launcher, model, err)
 			}

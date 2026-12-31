@@ -135,6 +135,21 @@ func homeOutsideTemp(t *testing.T) string {
 	return home
 }
 
+func TestTheCheckBeforeAJobPassesInATemporaryFolder(t *testing.T) {
+	home, project := homeOutsideTemp(t), t.TempDir()
+	if tempDirHolding("darwin", project) == "" {
+		t.Skip("the test's own folder is not a temporary one")
+	}
+	if out, err := exec.Command("git", "init", "-q", project).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	t.Chdir(project)
+	d := newTestDriver(Config{RealHome: home, Getenv: func(key string) string { return map[string]string{"HOME": home}[key] }})
+	if v := d.claimVerdict(); strings.Contains(v.Reason, WorktreeInTempDir) || !v.Verified {
+		t.Fatalf("%+v", v)
+	}
+}
+
 func runJob(t *testing.T, d *Driver, work string) (*envelope.Envelope, standInReport) {
 	t.Helper()
 	env, err := d.Invoke(context.Background(), &driver.Engagement{EngagementID: "eng_job", Turn: 1, Workdir: &work}, "go")
@@ -169,7 +184,7 @@ func TestAJobRunsInsidePeersOwnFence(t *testing.T) {
 	if env.Status != envelope.StatusSuccess {
 		t.Fatalf("status %s: %+v\n%s", env.Status, env.Error, stderr)
 	}
-	if !strings.Contains(report.Proxy, "407") && !strings.Contains(report.Proxy, "403") {
+	if !strings.Contains(report.Proxy, " 407 ") && !strings.Contains(report.Proxy, " 403 ") {
 		t.Errorf("agy itself did not reach the proxy: %q", report.Proxy)
 	}
 	for name, out := range report.Scripts {
@@ -432,7 +447,7 @@ func testSitesInShell(t *testing.T, shell string) {
 	d, work, stderr := jobFixture(t, map[string]string{
 		"shell":         shell,
 		"sites proxy":   `p=${https_proxy##*:}; nc -z 127.0.0.1 "$p" && echo CANARY`,
-		"unlisted site": "curl -sS -m 5 https://unlisted.invalid 2>&1 | grep -q 403 && echo CANARY",
+		"unlisted site": "curl -sS -m 5 https://unlisted.invalid 2>&1 | grep -qw 403 && echo CANARY",
 		"npm":           `[ "$npm_config_https_proxy" = "$https_proxy" ] && echo CANARY`,
 		"capital name":  `[ "$HTTPS_PROXY" = "$https_proxy" ] && echo CANARY`,
 		"agy's proxy":   `p=${HTTP_PROXY##*:}; nc -z 127.0.0.1 "$p" && echo CANARY`,

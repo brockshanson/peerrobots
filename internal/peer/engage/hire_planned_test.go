@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/peerrobots/peerrobots/internal/testutil/beadtest"
 	"io"
 	"os"
 	"os/exec"
@@ -25,6 +26,7 @@ import (
 func plannedFixture(t *testing.T, n int) (HireOptions, PlannedHireRequest) {
 	t.Helper()
 	opts := testHireOpts(t, gitTestRepo(t))
+	beadtest.Trust(t, bead.SetTrust, opts.RepoRoot)
 	opts.Voices = n
 	opts.BaseRef = "HEAD"
 	opts.Stderr = io.Discard

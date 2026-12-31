@@ -15,15 +15,15 @@ var jobFenceMeasurement = fmt.Sprintf("agy's --sandbox is off in this launch. ME
 
 var jobFenceTexts = map[fence.Slat]geminiText{
 	fence.SlatFS: {
-		summary: "Enforced: the seat can write only inside its engagement worktree, and can open only files there, the repository's git folder, its Go modules and system folders.",
+		summary: "Enforced: the agent can write only inside its engagement worktree, and can open only files there, the repository's git folder, its Go modules and system folders.",
 		how:     jobFenceName + " refuses other reads and writes to every command; agy itself can also use its own scoped home and the keychain",
 	},
 	fence.SlatLedger: {
 		summary: geminiLedgerBrokeredText.summary,
-		how:     "the seat writes intents to " + bead.IntentFileName + " in its worktree; peer applies them on harvest, and " + jobFenceName + " refuses the ledger server's connection",
+		how:     "the agent writes intents to " + bead.IntentFileName + " in its worktree; peer applies them on harvest, and " + jobFenceName + " refuses the ledger server's connection",
 	},
 	fence.SlatServices: {
-		summary: "Enforced: commands the seat runs cannot connect to localhost TCP ports or to Unix sockets.",
+		summary: "Enforced: commands the agent runs cannot connect to localhost TCP ports or to Unix sockets.",
 		how:     jobFenceName + " refuses every connection by a command; agy itself can reach only peer's local proxy",
 	},
 	fence.SlatNet: {
@@ -33,13 +33,13 @@ var jobFenceTexts = map[fence.Slat]geminiText{
 }
 
 var askFenceText = geminiText{
-	summary: "Enforced: the seat can write only inside its engagement folder, and can open only files there, installed programs and system folders.",
+	summary: "Enforced: the agent can write only inside its engagement folder, and can open only files there, installed programs and system folders.",
 	how:     jobFenceTexts[fence.SlatFS].how,
 }
 
 var plainJobTexts = map[fence.Slat]geminiText{
 	fence.SlatFS: {
-		summary: "Enforced: the seat can write only inside its engagement worktree, and can open only files there, the repository's git folder, its Go modules, installed programs and system folders.",
+		summary: "Enforced: the agent can write only inside its engagement worktree, and can open only files there, the repository's git folder, its Go modules, installed programs and system folders.",
 		how:     jobFenceTexts[fence.SlatFS].how,
 	},
 	fence.SlatServices: {

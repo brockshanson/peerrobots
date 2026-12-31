@@ -1,13 +1,16 @@
 package gemini
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
+	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
 )
 
 func TestWindowsHoldsTheReadLimitWithAgysOwnRules(t *testing.T) {
@@ -16,7 +19,7 @@ func TestWindowsHoldsTheReadLimitWithAgysOwnRules(t *testing.T) {
 	linuxBwrapProber = func() usernsProbe { return usernsProbe{Ran: true} }
 	t.Cleanup(func() { linuxBwrapProber = oldProbe })
 	for _, ask := range []bool{true, false} {
-		d := New(Config{WorkspaceWrite: true, Ask: ask})
+		d := New(Config{WorkspaceWrite: true, Ask: ask, checkJob: func(context.Context, *Driver, *selfcheck.Store, selfcheck.Key, string) error { return nil }})
 		if d.LimitReads() != ask || d.LimitJobReads() == ask {
 			t.Fatalf("ask=%v: a limit for the other verb was accepted, or this one was refused", ask)
 		}
@@ -34,8 +37,15 @@ func TestWindowsHoldsTheReadLimitWithAgysOwnRules(t *testing.T) {
 			t.Errorf("ask=%v: an unverified launch would start", ask)
 		}
 		d.lastSeatVersion = "9.9.9"
+		if v := d.verifyAgyLimit(fenceVerdict{Verified: true}); v.HardRefuse != !d.checked() {
+			t.Errorf("ask=%v: checked=%v, refused=%v; only the check on this PC may stand in for a tested agy", ask, d.checked(), v.HardRefuse)
+		}
+		if d.checked() != (runtime.GOOS == "windows") {
+			t.Errorf("ask=%v: checked=%v on %s", ask, d.checked(), runtime.GOOS)
+		}
+		d.cfg.checkJob = nil
 		if v := d.verifyAgyLimit(fenceVerdict{Verified: true}); !v.HardRefuse {
-			t.Errorf("ask=%v: an untested agy would start", ask)
+			t.Errorf("ask=%v: an untested agy would start without a check", ask)
 		}
 	}
 	if New(Config{Ask: true}).CanLimitReads() {

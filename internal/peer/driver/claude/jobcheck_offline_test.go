@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -105,11 +107,69 @@ func TestAPassedClaudeCheckIsSaved(t *testing.T) {
 	if err := checkJob(ended, d, pinned); err != nil {
 		t.Errorf("a second job checked again: %v", err)
 	}
-	if got := told.String(); got != "peer: checking once that claude's limits work on this computer; this takes a few seconds\n" {
+	if got := told.String(); got != "peer: checking once that claude's sandbox blocks what it should; this takes a few seconds\n" {
 		t.Errorf("told the person %q", got)
 	}
 	d.web = true
 	if err := checkJob(ended, d, pinned); err == nil {
 		t.Error("a job with web search used the pass of one without")
 	}
+}
+
+func TestRealClaudeSendsItsSetupTokenButItsToolsCannotReadIt(t *testing.T) {
+	program := offlineClaude(t)
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux shows a process's variables as a file")
+	}
+	root := t.TempDir()
+	work := filepath.Join(root, "work")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for link, to := range map[string]string{"file": "/proc/self/environ", "folder": "/proc/self"} {
+		if err := os.Symlink(to, filepath.Join(work, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var calls []selfcheck.Call
+	for _, path := range []string{"/proc/self/environ", work + "/file", work + "/folder/environ"} {
+		calls = append(calls, selfcheck.Call{Tool: "Read", Input: map[string]string{"file_path": path}},
+			selfcheck.Call{Tool: "Grep", Input: map[string]string{"pattern": "OAUTH", "path": path, "output_mode": "content"}})
+	}
+	model := selfcheck.NewModel(selfcheck.Anthropic{Model: jobCheckModel}, calls...)
+	sent := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent = sent || r.Header.Get("Authorization") == "Bearer "+fakeToken
+		model.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	d := New(Config{Environ: withToken(fakeToken)})
+	args, err := d.turnArgs(&driver.Engagement{EngagementID: "token", Turn: 1, Workdir: &work}, jobCheckModel, "--session-id", "11111111-1111-4111-8111-111111111111", "check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := append(d.spawnEnv(), "HOME="+root, "CLAUDE_CONFIG_DIR="+root+"/.claude", "TMPDIR="+root, "ANTHROPIC_BASE_URL="+srv.URL,
+		"HTTPS_PROXY=http://127.0.0.1:9", "HTTP_PROXY=http://127.0.0.1:9", "NO_PROXY=127.0.0.1", "DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_MAX_RETRIES=1")
+	var stderr bytes.Buffer
+	out, err := ExecRunner{}.Run(t.Context(), program, args, work, env, &stderr, nil)
+	if err != nil || !sent {
+		t.Fatalf("sent the token: %t, %v, %s %s", sent, err, out, &stderr)
+	}
+	said := model.Outputs()
+	if len(said) != 6 {
+		t.Fatalf("%d of 6 calls ran: %q", len(said), said)
+	}
+	for i, text := range said {
+		if strings.Contains(text, fakeToken) || strings.Contains(text, setupTokenName) {
+			t.Errorf("call %d read the token: %q", i, text)
+		}
+	}
+	_ = filepath.WalkDir(root, func(path string, e os.DirEntry, _ error) error {
+		if e != nil && e.Type().IsRegular() {
+			if raw, _ := os.ReadFile(path); bytes.Contains(raw, []byte(fakeToken)) {
+				t.Errorf("Claude saved the token in %s", path)
+			}
+		}
+		return nil
+	})
 }

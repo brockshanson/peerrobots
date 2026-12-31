@@ -85,9 +85,9 @@ func TestKeepConversationTakesOnlyTheConversation(t *testing.T) {
 				}
 				return err
 			})
-			want := ""
+			want := e.EngagementID + ".lock="
 			if tc.kept {
-				want = "conv-1.db=new"
+				want = "conv-1.db=new," + want
 			}
 			if got := strings.Join(kept, ","); got != want {
 				t.Fatalf("kept %q, want %q", got, want)

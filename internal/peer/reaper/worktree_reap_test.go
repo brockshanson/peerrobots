@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -561,5 +562,14 @@ func TestReapEngagementWorktrees_EmptyRootIsNotAnError(t *testing.T) {
 	}
 	if result.Removed != 0 || result.Preserved != 0 || result.Skipped != 0 {
 		t.Fatalf("expected an empty result, got %+v", result)
+	}
+}
+
+func TestTwoSweepsAddUp(t *testing.T) {
+	got := reaper.WorktreeReapResult{Entries: []reaper.WorktreeReapEntry{{EngagementID: "a"}}, Removed: 1, Preserved: 2, Skipped: 3, WouldRemove: 4, ReclaimedBytes: 5, ReclaimableBytes: 6}
+	got.Add(&reaper.WorktreeReapResult{Entries: []reaper.WorktreeReapEntry{{EngagementID: "b"}}, Removed: 10, Preserved: 20, Skipped: 30, WouldRemove: 40, ReclaimedBytes: 50, ReclaimableBytes: 60})
+	want := reaper.WorktreeReapResult{Entries: []reaper.WorktreeReapEntry{{EngagementID: "a"}, {EngagementID: "b"}}, Removed: 11, Preserved: 22, Skipped: 33, WouldRemove: 44, ReclaimedBytes: 55, ReclaimableBytes: 66}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

@@ -89,7 +89,7 @@ func (r Reader) secureRow(id string) (*registry.Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	row, err := registry.DecodeStoredRowForReading(b)
+	row, err := registry.DecodeForReading(r.RegistryRoot, id, b)
 	if err != nil {
 		return nil, err
 	}

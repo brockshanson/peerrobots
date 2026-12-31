@@ -22,6 +22,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/gate"
 	"github.com/peerrobots/peerrobots/internal/peer/reaper"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/worktree"
 )
 
 func gitTestRepo(t *testing.T) string {
@@ -245,7 +246,7 @@ func TestHire_ForegroundBeadTitle_HonestPluralization(t *testing.T) {
 		envelopes: []*envelope.Envelope{successEnvelope(t), successEnvelope(t), successEnvelope(t)},
 		calls:     &calls,
 	}
-	if _, err := Hire(context.Background(), opts3, launcher3); err != nil {
+	if _, err := hireAttempts(opts3, launcher3); err != nil {
 		t.Fatalf("Hire (N=3): %v", err)
 	}
 	if len(runner3.titles) != 1 {
@@ -408,7 +409,7 @@ func TestHire_CompetingVoices_GatePicksWinner_LoserArchived(t *testing.T) {
 		calls: &calls,
 	}
 
-	result, err := Hire(context.Background(), opts, launcher)
+	result, err := hireAttempts(opts, launcher)
 	if err != nil {
 		t.Fatalf("Hire: %v", err)
 	}
@@ -440,8 +441,8 @@ func TestHire_CompetingVoices_GatePicksWinner_LoserArchived(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected loser %s to be archived", loser.EngagementID)
 	}
-	if archived.Bundle.BundlePath == "" && archived.Bundle.ContainedIn == "" {
-		t.Fatalf("loser archive holds neither a bundle nor a containing branch: %+v", archived.Bundle)
+	if _, err := gitCommitOID(context.Background(), repoRoot, worktree.BranchName("codex", loser.EngagementID)); archived.Bundle.BundlePath == "" && err != nil {
+		t.Fatalf("loser has neither a bundle nor its branch: %+v: %v", archived.Bundle, err)
 	}
 	if _, err := os.Stat(archived.Bundle.BundlePath); archived.Bundle.BundlePath != "" && err != nil {
 		t.Fatalf("archive bundle missing: %v", err)
@@ -474,7 +475,7 @@ func TestHire_CompetingVoices_ShareOneDelegationID(t *testing.T) {
 		envelopes: []*envelope.Envelope{successEnvelope(t), successEnvelope(t)},
 		calls:     &calls,
 	}
-	result, err := Hire(context.Background(), opts, launcher)
+	result, err := hireAttempts(opts, launcher)
 	if err != nil {
 		t.Fatalf("Hire: %v", err)
 	}
@@ -497,6 +498,24 @@ func TestHire_CompetingVoices_ShareOneDelegationID(t *testing.T) {
 	for i, ev := range events {
 		if ev["delegation_id"] != first {
 			t.Fatalf("event %d (%v) delegation_id = %v, want %q", i, ev["event_type"], ev["delegation_id"], first)
+		}
+	}
+}
+
+func TestHire_EveryEventOfOneAttemptCarriesItsDelegationID(t *testing.T) {
+	opts := testHireOpts(t, gitTestRepo(t))
+	calls := 0
+	result, err := Hire(context.Background(), opts, &sequencedLauncher{envelopes: []*envelope.Envelope{successEnvelope(t)}, calls: &calls})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := readEvents(t, opts.LogDir)
+	if len(events) == 0 || result.DelegationID == "" {
+		t.Fatalf("%d events, delegation id %q", len(events), result.DelegationID)
+	}
+	for _, ev := range events {
+		if ev["delegation_id"] != result.DelegationID {
+			t.Fatalf("event %v carries %v, want %q", ev["event_type"], ev["delegation_id"], result.DelegationID)
 		}
 	}
 }
@@ -695,7 +714,7 @@ func TestHire_ArchivedLoser_EmitsRetiredEventWithArtifactDigests(t *testing.T) {
 		calls: &calls,
 	}
 
-	result, err := Hire(context.Background(), opts, launcher)
+	result, err := hireAttempts(opts, launcher)
 	if err != nil {
 		t.Fatalf("Hire: %v", err)
 	}
@@ -846,7 +865,7 @@ func TestHire_AFailedJudgeNamesTheFinishedHires(t *testing.T) {
 		Usage:        envelope.CaptureFailedUsage(),
 	}, successEnvelope(t)}, calls: &calls}
 
-	result, err := Hire(context.Background(), opts, launcher)
+	result, err := hireAttempts(opts, launcher)
 	if err == nil || !strings.Contains(err.Error(), "claude is not installed") || !strings.Contains(err.Error(), "peer hire land <id> --preview") {
 		t.Fatalf("the failure does not say why, or how to go on: %v", err)
 	}
@@ -865,7 +884,7 @@ func TestHire_EveryCopyFailedNamesNoWinner(t *testing.T) {
 	failed := &envelope.Envelope{Status: envelope.StatusError, Continuation: envelope.NoneContinuation(),
 		Error: &envelope.Error{Code: "provider_invocation_failed", Message: "boom"}, Usage: envelope.CaptureFailedUsage()}
 	second := *failed
-	result, err := Hire(context.Background(), opts, &sequencedLauncher{envelopes: []*envelope.Envelope{failed, &second}, calls: &calls})
+	result, err := hireAttempts(opts, &sequencedLauncher{envelopes: []*envelope.Envelope{failed, &second}, calls: &calls})
 	if err != nil || len(result.Voices) != 2 {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}

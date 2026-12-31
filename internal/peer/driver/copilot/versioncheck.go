@@ -104,8 +104,8 @@ func UntestedVersionWarning(installed string) string {
 	if installed == "" || installed == copilotVersionMeasured {
 		return ""
 	}
-	return fmt.Sprintf("peer has not tested its limits on GitHub Copilot CLI %s, only on %s, so they may not hold: "+
-		"the seat could change files outside its folder, use the network or reach local services", installed, copilotVersionMeasured)
+	return fmt.Sprintf("peer has not tested its sandbox on GitHub Copilot CLI %s, only on %s, so it may not hold: "+
+		"the agent could change files outside its folder, use the network or reach local services", installed, copilotVersionMeasured)
 }
 
 // DriftMessage is safe operator-facing wording for every pin outcome.

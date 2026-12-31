@@ -67,8 +67,8 @@
   {
     "label": "the floor runs its Go tests with the owner's sign-ins",
     "file": "tools/floor/floor.sh",
-    "find": "signed_out home-go \"$GO_BIN_RESOLVED\"",
-    "replace": "\"$GO_BIN_RESOLVED\"",
+    "find": "signed_out home-go python3",
+    "replace": "python3",
     "runner": "jest",
     "specs": [
       "tests/unit/floor-signed-out.test.js"

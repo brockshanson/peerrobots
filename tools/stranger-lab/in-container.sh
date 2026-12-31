@@ -66,7 +66,7 @@ no_ai_tools() {
   for seat in codex gemini claude copilot; do
     grep -Eq "^$seat +missing" <<<"$out" || return 1
   done
-  grep -q 'npm install -g @openai/codex' <<<"$out" || return 1
+  grep -q 'https://developers.openai.com/codex/cli' <<<"$out" || return 1
   cd "$(mktemp -d)" && git init --quiet
   rc=0
   out="$(peer ask codex 'Is anyone there?' 2>&1)" || rc=$?

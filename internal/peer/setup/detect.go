@@ -19,6 +19,7 @@ import (
 	copilotdriver "github.com/peerrobots/peerrobots/internal/peer/driver/copilot"
 	geminidriver "github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
 	"github.com/peerrobots/peerrobots/internal/peer/envallow"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/pluginpkg"
 	"github.com/peerrobots/peerrobots/internal/peer/savedvars"
 	"github.com/peerrobots/peerrobots/internal/peer/winshim"
@@ -661,7 +662,7 @@ func detectHostBridge(configDir string, configDirExists bool, hostID string, reg
 	}
 
 	b := &BridgeDetection{CapabilityDocPath: found, Skew: SkewUndetermined}
-	raw, err := os.ReadFile(found)
+	raw, err := fsutil.ReadFile(found)
 	if err != nil {
 		return b, StateUnavailable, note
 	}

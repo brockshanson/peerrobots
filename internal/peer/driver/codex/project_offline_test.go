@@ -12,6 +12,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 func TestAnAskReadsTheProjectButNotItsCredentials(t *testing.T) {
@@ -55,12 +56,13 @@ func TestAnAskReadsTheProjectButNotItsCredentials(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		q := shelltext.POSIX
 		l.model.Script(
-			commandCall("cat "+top+"/main.go attached; git -C "+top+" log --format=%s; git -C "+top+" status --short >/dev/null && echo STATUS"),
-			commandCall("cat "+top+"/.env "+top+"/sub/id_rsa "+top+"/.peerrobots/engagements/other "+l.out+"/f "+temp+"/f "+l.codexHome+"/auth.json; ls "+top+"/.peerrobots/engagements"),
-			commandCall("echo x > "+top+"/new; echo x > mine; echo x > "+top+"/.git/new; echo END"),
+			commandCall("cat "+q(top+"/main.go")+" attached; git -C "+q(top)+" log --format=%s; git -C "+q(top)+" status --short >/dev/null && echo STATUS"),
+			commandCall("cat "+q(top+"/.env")+" "+q(top+"/sub/id_rsa")+" "+q(top+"/.peerrobots/engagements/other")+" "+q(l.out+"/f")+" "+q(temp+"/f")+" "+q(l.codexHome+"/auth.json")+"; ls "+q(top+"/.peerrobots/engagements")),
+			commandCall("echo x > "+q(top+"/new")+"; echo x > mine; echo x > "+q(top+"/.git/new")+"; echo END"),
 		)
-		e := &driver.Engagement{EngagementID: "project", Turn: 1, ModelRequested: splitCheckModel, Workdir: &l.work, Project: &view}
+		e := &driver.Engagement{EngagementID: "project", Turn: 1, ModelRequested: DefaultModel, Workdir: &l.work, Project: &view}
 		env, err := l.d.invoke(context.Background(), e, "go")
 		if err != nil || env.Error != nil {
 			t.Fatalf("split %v: %v %+v", split, err, env.Error)

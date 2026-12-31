@@ -34,7 +34,7 @@ func extractBriefFileFlag(args []string) (path string, rest []string, err error)
 			path = strings.TrimPrefix(arg, "--brief-file=")
 		}
 		if path == "" || path == "-" {
-			return "", nil, fmt.Errorf("--brief-file requires a path; use <seat> - for stdin")
+			return "", nil, fmt.Errorf("--brief-file requires a path; use <agent> - for stdin")
 		}
 	}
 	return

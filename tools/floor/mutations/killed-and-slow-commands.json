@@ -1,0 +1,176 @@
+[
+  {
+    "label": "a cleanup that was killed stops every later cleanup of that worktree",
+    "file": "internal/peer/worktree/headlock.go",
+    "find": "\tif err := os.Link(staged, path); errors.Is(err, os.ErrExist) {\n\t\tif left := replaceLeftHeadLock(staged, path); left != nil {",
+    "replace": "\tif err := os.Link(staged, path); errors.Is(err, os.ErrExist) {\n\t\tif left := replaceLeftHeadLock(staged, path); left != nil || err != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/headlock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestALockThatAKilledCleanupLeftIsReplaced"
+    ]
+  },
+  {
+    "label": "on Windows a cleanup that was killed stops every later cleanup of that worktree",
+    "file": "internal/peer/worktree/headlock.go",
+    "find": "\tos.SameFile(made, made)\n",
+    "replace": "",
+    "runner": "go",
+    "goos": ["windows"],
+    "specs": ["internal/peer/worktree/headlock_test.go"],
+    "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/worktree.TestALockThatAKilledCleanupLeftIsReplaced"]
+  },
+  {
+    "label": "a cleanup takes over a lock that another one still uses",
+    "file": "internal/peer/worktree/headlock.go",
+    "find": "|| holdErr == nil && !free {",
+    "replace": "|| holdErr == nil && !free && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/headlock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestALockThatAKilledCleanupLeftIsReplaced"
+    ]
+  },
+  {
+    "label": "a cleanup takes over Git's own lock",
+    "file": "internal/peer/worktree/headlock.go",
+    "find": "|| string(text) != headLockText {",
+    "replace": "|| len(text) == 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/headlock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestOnlyPeersOwnTextMarksALeftLock"
+    ]
+  },
+  {
+    "label": "a cleanup that lost its lock removes the next one's",
+    "file": "internal/peer/worktree/headlock.go",
+    "find": "err == nil && os.SameFile(l.info, current) {",
+    "replace": "err == nil && current != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/headlock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestALockIsReleasedOnlyByItsOwner"
+    ]
+  },
+  {
+    "label": "a cleanup stops holding its lock before it removes it",
+    "file": "internal/peer/worktree/headlock.go",
+    "find": "\tdefer l.file.Close()\n\tif current",
+    "replace": "\t_ = l.file.Close()\n\tif current",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/headlock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestALockIsHeldUntilItIsRemoved"
+    ]
+  },
+  {
+    "label": "a cleanup that let go of its lock removes it without holding it",
+    "file": "internal/peer/worktree/headlock.go",
+    "find": "\t\tl.file = held\n",
+    "replace": "\t\tl.file = held\n\t\t_ = held.Close()\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/worktree/headlock_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/worktree.TestALockIsHeldUntilItIsRemoved"
+    ]
+  },
+  {
+    "label": "a claim stopped before its text keeps a request key for good",
+    "file": "cmd/peer/ask_idempotency.go",
+    "find": "\tferr := fsutil.WriteNewFile(path, raw, 0o600)\n",
+    "replace": "\tf, ferr := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)\n\tif ferr == nil {\n\t\t_, ferr = f.Write(raw)\n\t\t_ = f.Close()\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_idempotency_stopped_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskKeyOutlivesAClaimStoppedBeforeItsText"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a second command changes a job that a slow one is changing",
+    "file": "internal/peer/registry/registry.go",
+    "find": "|| writerAlive(path, info, ops) {",
+    "replace": "|| writerAlive(path, info, ops) && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/registry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestASlowWriterKeepsItsLock"
+    ]
+  },
+  {
+    "label": "a writer doesn't hold its lock",
+    "file": "internal/peer/registry/registry.go",
+    "find": "\t\t\t_, _ = ops.hold(f)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/registry_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestASlowWriterKeepsItsLock"
+    ]
+  },
+  {
+    "label": "an ask that may read everything isn't told where the project is",
+    "file": "internal/peer/engage/project.go",
+    "find": "\t\tr.named = place\n",
+    "replace": "\t\t_ = place\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead"
+    ]
+  },
+  {
+    "label": "an ask that can read only its own folder is told that it may read the project",
+    "file": "internal/peer/engage/project.go",
+    "find": "return !ownFolderOnly(launcher)",
+    "replace": "return true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead"
+    ]
+  },
+  {
+    "label": "a panel that may read everything refuses its own voices",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "projectPreamble(row.Project, row.ReadLimit)",
+    "replace": "projectPreamble(row.Project, \"project\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_open_project_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAPanelThatMayReadEverythingIsToldWhereTheProjectIs"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  }
+]

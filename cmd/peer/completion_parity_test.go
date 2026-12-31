@@ -297,9 +297,8 @@ func cliParserInventory(funcs map[string]*ast.FuncDecl, root, verb string) (map[
 					}
 				}
 				if id, ok := node.Fun.(*ast.Ident); ok {
-					// `ask kill` owns a nested argv grammar. Its --help is not
-					// an `ask` completion candidate; only the `kill` subcommand
-					// belongs to the top-level ask inventory.
+					// `ask kill` owns a nested argv grammar. Its --help is not an `ask` completion
+					// candidate; only the `kill` subcommand belongs to the top-level ask inventory.
 					if name == "runAsk" && id.Name == "runAskKill" {
 						return true
 					}

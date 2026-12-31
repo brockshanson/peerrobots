@@ -10,6 +10,7 @@ func TestResetLimitsPutsBackANewDriver(t *testing.T) {
 	was := fmt.Sprintf("%+v", d)
 	d.LimitJobReads()
 	d.jobFence, d.viewLimit, d.agyLimit = true, true, true
+	d.opensProject, d.fileRule = true, "read_file(/x)"
 	d.SearchWeb()
 	_ = d.OpenSites([]string{"go.dev"})
 	if fmt.Sprintf("%+v", d) == was {

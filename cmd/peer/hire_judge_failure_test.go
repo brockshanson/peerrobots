@@ -46,6 +46,8 @@ func TestHireVoices_AFailedJudgeIsExplainedInTheTerminal(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
+	hireWorkersHere(t)
+
 	if code := runHire([]string{"codex", "local change", "--voices", "2"}, stdout, stderr); code != exitTransactionError {
 		t.Fatalf("exit=%d: %s", code, readFile(t, stderr.Name()))
 	}

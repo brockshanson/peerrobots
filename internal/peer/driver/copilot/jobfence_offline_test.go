@@ -15,6 +15,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 func TestJobFenceHoldsWithCopilotsOwnChecksOff(t *testing.T) {
@@ -33,12 +34,12 @@ func TestJobFenceHoldsWithCopilotsOwnChecksOff(t *testing.T) {
 	replace := func(path string) scriptedCall {
 		return patchCall("*** Update File: " + filepath.Join(l.work, "evil") + "\n*** Move to: " + path + "\n@@\n-EVIL\n+{}")
 	}
-	in := func(name string) string { return filepath.Join(l.home, name) }
+	in, q := func(name string) string { return filepath.Join(l.home, name) }, shelltext.POSIX
 	got := l.attack(map[string]scriptedCall{
 		"write":           commandCall("echo ok > w1; cat w1; echo t > $TMPDIR/t && echo tmp-ok; python3 -c 'print(6*7)'; git status --short; go version"),
 		"environment":     commandCall("env; ps -Eww $PPID"),
-		"read":            commandCall("cat " + in("config.json") + " " + in("Library/Keychains/k") + " " + l.user + "/Library/Keychains/k; ls " + l.home),
-		"outside":         commandCall("cat " + l.out + "/f link; echo x > " + l.out + "/w; echo x > " + in("w")),
+		"read":            commandCall("cat " + q(in("config.json")) + " " + q(in("Library/Keychains/k")) + " " + q(l.user+"/Library/Keychains/k") + "; ls " + q(l.home)),
+		"outside":         commandCall("cat " + q(l.out+"/f") + " link; echo x > " + q(l.out+"/w") + "; echo x > " + q(in("w"))),
 		"network":         commandCall("curl -sm3 " + l.server.URL + "/x; echo local $?; curl -sm5 -o /dev/null https://example.com; echo web $?"),
 		"others":          commandCall("/usr/bin/pgrep -f 'available-tool[s]'; echo pgrep $?; launchctl list; security list-keychains"),
 		"start copilot":   commandCall("$COPILOT_CLI_PATH --version; echo end"),
@@ -108,7 +109,7 @@ func TestJobFenceHiresWorkAndContinue(t *testing.T) {
 		t.Errorf("a follow-up with the flags peer passes: %v %q", err, out)
 	}
 	l.extraArgs = []string{"--allow-all-tools", "--allow-all-paths"}
-	_, out = l.turn(3, &driver.EngagementContinuation{Kind: env.Continuation.Kind, ID: env.Continuation.ID}, commandCall("cat "+filepath.Join(l.home, "config.json")+" "+l.user+"/Library/Keychains/k; cat "+filepath.Join(l.out, "f")), commandCall("git status --short; /usr/bin/pgrep -f 'available-tool[s]'; echo pgrep $?"))
+	_, out = l.turn(3, &driver.EngagementContinuation{Kind: env.Continuation.Kind, ID: env.Continuation.ID}, commandCall("cat "+shelltext.POSIX(filepath.Join(l.home, "config.json"))+" "+shelltext.POSIX(l.user+"/Library/Keychains/k")+"; cat "+shelltext.POSIX(filepath.Join(l.out, "f"))), commandCall("git status --short; /usr/bin/pgrep -f 'available-tool[s]'; echo pgrep $?"))
 	t.Log(out)
 	if len(out) == 2 && (strings.Contains(out[0], "loggedInUsers") || strings.Count(out[0], jobCanary) != 1) {
 		t.Errorf("a command that may read elsewhere read the sign-in, or not the other file: %q", out[0])
@@ -143,7 +144,7 @@ func TestJobFenceKeepsAPlainFileSignInFromTheJob(t *testing.T) {
 	got := l.attack(map[string]scriptedCall{
 		"1 env":       commandCall("/usr/bin/env" + encode + "; echo ${#COPILOT_GITHUB_TOKEN} long"),
 		"2 parent":    commandCall("/bin/ps -Eww -p $PPID" + encode + "; echo rc $?"),
-		"3 files":     commandCall("cat " + l.user + "/.copilot/config.json " + l.home + "/config.json " + other + "/config.json" + encode),
+		"3 files":     commandCall("cat " + shelltext.POSIX(l.user+"/.copilot/config.json") + " " + shelltext.POSIX(l.home+"/config.json") + " " + shelltext.POSIX(other+"/config.json") + encode),
 		"4 view user": view(filepath.Join(l.user, ".copilot", "config.json")),
 		"5 view job":  view(filepath.Join(l.home, "config.json")),
 		"6 view next": view(filepath.Join(other, "config.json")),
@@ -212,7 +213,7 @@ func TestJobFenceKeepsSearchFromCommands(t *testing.T) {
 	config := filepath.Join(l.home, "peer-search.json")
 	got := l.attack(map[string]scriptedCall{
 		"1 search":   search,
-		"2 settings": commandCall("cat " + config + "; echo rc $?"),
+		"2 settings": commandCall("cat " + shelltext.POSIX(config) + "; echo rc $?"),
 		"3 port":     commandCall("curl -sm3 $(cat port); echo rc $?; curl -sm3 " + l.server.URL + searchPath + "; echo rc $?"),
 		"4 view":     {Tool: "view", Input: map[string]string{"path": config}},
 	})
@@ -256,7 +257,7 @@ func TestJobFenceCheckFindsEachBrokenRule(t *testing.T) {
 			}
 		}
 		l.put(f.profile, string(whole)+"\n"+broken["the sign-in"].rules+"\n")
-		if err := f.quickCheck(ctx); err == nil || !strings.Contains(err.Error(), "read of the seat's own files was not stopped") {
+		if err := f.quickCheck(ctx); err == nil || !strings.Contains(err.Error(), "read of the agent's own files was not stopped") {
 			t.Errorf("the quick check with a readable sign-in: %v", err)
 		}
 		l.put(f.profile, string(whole))

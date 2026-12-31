@@ -17,13 +17,25 @@ func (e *NewerRecordError) Error() string {
 	return fmt.Sprintf("a newer peer saved this job (record %s). This version can show it but not change it; update peer to change it", e.Version)
 }
 
-// RefuseChange returns an error when row came from a later peer. Load already
-// refuses such a row, so only a caller of a reading loader needs this.
+// RefuseChange returns an error when row came from a later peer or from someone
+// else. Load already refuses such a row, so only a caller of a reading loader needs this.
 func (r *Row) RefuseChange() error {
-	if r == nil || r.newerVersion == "" {
+	switch {
+	case r == nil:
 		return nil
+	case r.newerVersion != "":
+		return &NewerRecordError{r.newerVersion}
+	case r.foreign:
+		return &ForeignRecordError{r.EngagementID}
 	}
-	return &NewerRecordError{r.newerVersion}
+	return nil
+}
+
+func (r *Row) RefuseForeign() error {
+	if r != nil && r.foreign {
+		return &ForeignRecordError{r.EngagementID}
+	}
+	return nil
 }
 
 func isNewerVersion(version string) bool {

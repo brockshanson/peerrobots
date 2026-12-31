@@ -155,6 +155,11 @@ func TestHarvestChangesTheStatusVersion(t *testing.T) {
 	if before == after {
 		t.Fatalf("status_version unchanged (%s) across an acknowledgement — a poller holding this token would never learn the pile emptied", before)
 	}
+
+	harvestRow(t, dir, "eng_err", registry.StateError, "2026-08-22T10:00:00Z")
+	if again := harvestQuery(t, dir, true).StatusVersion; again == after {
+		t.Fatalf("status_version unchanged (%s) after a later acknowledgement, which changes nothing else", after)
+	}
 }
 
 func TestHarvestedAtCrossesToJSONAndDetail(t *testing.T) {

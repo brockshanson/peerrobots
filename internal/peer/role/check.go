@@ -47,11 +47,15 @@ type Refusal struct {
 	// By and Policy are what the launch was checked against.
 	By     *Role
 	Policy Limits
+	Caller Limits
 }
 
 func (r *Refusal) Error() string {
 	if r.Code == CodeFolderHidden {
 		return fmt.Sprintf("%s refused: %s", r.Seat, r.Reason)
+	}
+	if r.Role == "" && r.Code == CodeCallerNotHeld {
+		return fmt.Sprintf("%s refused by the caller's limits: %s", r.Seat, r.Reason)
 	}
 	if r.Role == "" {
 		return fmt.Sprintf("%s refused by policy.yaml: %s", r.Seat, r.Reason)
@@ -62,22 +66,31 @@ func (r *Refusal) Error() string {
 // Check returns nil when everything the launch can reach is inside the role
 // and the policy. Either may be nil. A limit at its widest word always holds.
 func Check(r *Role, policy Limits, reach Reach) *Refusal {
+	return CheckFor(r, policy, nil, reach)
+}
+
+func CheckFor(r *Role, policy, caller Limits, reach Reach) *Refusal {
 	refuse := func(code, subject, reason string) *Refusal {
 		name := ""
 		if r != nil {
 			name = r.Name
 		}
-		return &Refusal{Code: code, Role: name, Seat: reach.Seat, Verb: reach.Verb, Subject: subject, Reason: reason, By: r, Policy: policy}
+		return &Refusal{Code: code, Role: name, Seat: reach.Seat, Verb: reach.Verb, Subject: subject, Reason: reason, By: r, Policy: policy, Caller: caller}
 	}
 	if r != nil && policy != nil {
 		for _, name := range LimitNames() {
 			if policy[name] != "" && over(name, r.Limits[name], policy[name]) {
 				reason := fmt.Sprintf("%s is %s; policy.yaml allows %s", name, words(r.Limits[name]), words(policy[name]))
 				if name == "web" {
-					reason += "; to allow it, set web: on in policy.yaml"
+					reason += "; whoever runs peer can allow it with web: on in policy.yaml"
 				}
 				return refuse(CodeOverPolicy, name, reason)
 			}
+		}
+	}
+	if r != nil && caller != nil {
+		if name := r.Limits.Within(caller); name != "" {
+			return refuse(CodeOverCaller, name, fmt.Sprintf("%s is %s; its caller is allowed %s", name, r.Limits[name], caller[name]))
 		}
 	}
 	for _, exit := range []struct {
@@ -111,6 +124,11 @@ func Check(r *Role, policy Limits, reach Reach) *Refusal {
 	if policy != nil {
 		if name, reason := exceeds(policy, reach); name != "" {
 			return refuse(CodePolicyNotHeld, name, reason)
+		}
+	}
+	if caller != nil {
+		if name, reason := exceeds(caller, reach); name != "" {
+			return refuse(CodeCallerNotHeld, name, reason)
 		}
 	}
 	if r != nil {
@@ -193,14 +211,15 @@ func (r *Role) leftOut() []string {
 	return slices.DeleteFunc(slices.Clone(mayLeaveOut), func(name string) bool { return r.Limits[name] != "" })
 }
 
+var whenLeftOut = map[string]string{"read": "project for an ask and the worktree with build tools for a hire where the agent can hold it, otherwise anything", "secrets": "none for Codex and for Copilot hires on macOS, otherwise anything"}
+
 // LeftOut lists what holds under policy for each limit the role leaves out.
 func (r *Role) LeftOut(policy Limits) []Applied {
-	usual := map[string]string{"read": "project for an ask where the seat can hold it, otherwise anything", "secrets": "none for Codex and for Copilot hires on macOS, otherwise anything"}
 	applied := []Applied{}
 	for _, name := range r.leftOut() {
 		a := Applied{Limit: name, Value: policy[name], From: policyFile}
 		if a.Value == "" {
-			a.Value, a.From = usual[name], "default"
+			a.Value, a.From = whenLeftOut[name], "default"
 		}
 		applied = append(applied, a)
 	}

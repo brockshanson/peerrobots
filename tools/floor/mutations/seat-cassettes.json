@@ -2,8 +2,8 @@
   {
     "label": "claude's subprocess env must be built from the secrets allowlist, not let every base variable through. buildSecretsEnv's own allowlist check is the ONLY place the shell's real environment is narrowed before the CLI is spawned.",
     "file": "internal/peer/driver/claude/secrets.go",
-    "find": "\t\tif envallow.Has(secretsAllowlistSet, name) {\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\treturn append(out, forcedShellLevel)",
-    "replace": "\t\tif len(name) >= 0 { // MUTATION: allowlist check removed, every base variable passes\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\treturn append(out, forcedShellLevel)",
+    "find": "\t\tif envallow.Has(secretsAllowlistSet, name) && passes(kv) {\n\t\t\tif token, set := setupToken(kv); set {\n\t\t\t\tkv = name + \"=\" + token\n\t\t\t}\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\treturn append(out, forcedShellLevel)",
+    "replace": "\t\tif len(name) >= 0 { // MUTATION: allowlist check removed, every base variable passes\n\t\t\tif token, set := setupToken(kv); set {\n\t\t\t\tkv = name + \"=\" + token\n\t\t\t}\n\t\t\tout = append(out, kv)\n\t\t}\n\t}\n\treturn append(out, forcedShellLevel)",
     "runner": "go",
     "tags": [
       "cassette"

@@ -6,9 +6,9 @@ Each verb belongs to one tier.
 
 | Tier | What it means | What is in it |
 |---|---|---|
-| **Core** | local commands; seat calls require that seat's CLI | `ask`, `hire` (recording it in Beads is optional), `promote`, `nudge`, `status`, `result`, `receipt`, `events`, `watch`, `wait`, `ledger`, `ack`, `reap`, `doctor`, `seat`, `role`, `version`, `bridge`, `plugin`, `mcp-serve`, `completion`, `help`, `install` (manual MCP registration guidance) |
+| **Core** | local commands; agent calls require that agent's CLI | `ask`, `hire` (recording it in Beads is optional), `promote`, `nudge`, `judge`, `status`, `result`, `receipt`, `events`, `watch`, `wait`, `ledger`, `ack`, `reap`, `trust`, `doctor`, `seat`, `role`, `access`, `team`, `version`, `bridge`, `plugin`, `mcp-serve`, `completion`, `help`, `install` (manual MCP registration guidance) |
 | **Optional** | requires the named integration | `harness` (host hook entry points); Claude and Codex bridges (need those hosts) |
-| **Experimental** | in the public **v1.0.1** release, still subject to change | `peer-setup` (`detect`/`plan`/`apply`/`verify`/`uninstall`) and everything that registers a bridge with a host |
+| **Experimental** | in the public **v1.1.0** release, still subject to change | `peer-setup` (`detect`/`plan`/`apply`/`verify`/`uninstall`) and everything that registers a bridge with a host |
 
 Core gives you a local engagement record with no host integration and no
 shared Beads issue ledger. JSON output is versioned by schema; see
@@ -31,7 +31,7 @@ Things worth knowing before you plan:
 
 - **The Gemini (`agy`) host bridge is staged, never installed.** `agy` has no
   plugin-install command peer could call, so `peer-setup` writes the files and
-  says so rather than claiming a registration. The `gemini` *seat*
+  says so rather than claiming a registration. The `gemini` *agent*
   (`peer ask gemini`) is unaffected and is core.
 - **`peer-tui` is development-only.** It is not part of the release or
   installed by `make install`. Use `peer status` (and `--json`) as the read

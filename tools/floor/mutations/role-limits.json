@@ -80,8 +80,8 @@
   {
     "label": "the policy covers an ask that names no role",
     "file": "internal/peer/engage/role.go",
-    "find": "func (r launchRules) empty() bool { return r.role == nil && r.policy == nil }",
-    "replace": "func (r launchRules) empty() bool { return r.role == nil } // MUTATION",
+    "find": "func (r launchRules) empty() bool { return r.role == nil && r.policy == nil && r.caller.Limits == nil }",
+    "replace": "func (r launchRules) empty() bool { return r.role == nil && r.caller.Limits == nil } // MUTATION",
     "runner": "go",
     "specs": [
       "internal/peer/engage/role_test.go"
@@ -340,6 +340,45 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireAndANudgeReportAPolicySavedWithTheRoles"
+    ]
+  },
+  {
+    "label": "a caller named without its limits stops the launch",
+    "file": "internal/peer/role/caller.go",
+    "find": "\t\tif id != \"\" {\n\t\t\treturn fail",
+    "replace": "\t\tif false { // MUTATION\n\t\t\treturn fail",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestCallerThatCannotBeReadStopsTheLaunch"
+    ]
+  },
+  {
+    "label": "two caps meet at the tighter word",
+    "file": "internal/peer/role/caller.go",
+    "find": "if rank(name, b[name]) < rank(name, a[name]) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestNarrowerTakesTheTighterWordOfEachLimit"
+    ]
+  },
+  {
+    "label": "an agent cannot borrow the name of a kept role",
+    "file": "internal/peer/role/define.go",
+    "find": "if slices.Contains(names, r.Name) || slices.Contains(reservedNames, r.Name) {",
+    "replace": "if len(names) < 0 || slices.Contains(reservedNames, r.Name) { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestDefinitionCannotSmuggleOrBorrow"
     ]
   }
 ]

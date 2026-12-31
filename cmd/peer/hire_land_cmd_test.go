@@ -38,8 +38,11 @@ func TestParseHireLandArgs(t *testing.T) {
 	if err != nil || parsed.Apply != "lnd_x" || parsed.Preview {
 		t.Fatalf("parse apply = %+v err=%v", parsed, err)
 	}
+	parsed, _, err = parseHireLandArgs([]string{"eng_family", "--voice", "eng_voice"})
+	if err != nil || parsed.Preview || parsed.Apply != "" || parsed.Voice != "eng_voice" {
+		t.Fatalf("parse without a mode = %+v err=%v", parsed, err)
+	}
 	for _, args := range [][]string{
-		{"eng_family"},
 		{"--preview", "--apply", "lnd_x", "eng_family"},
 		{"--apply", "lnd_x", "--voice", "eng_v", "eng_family"},
 		{"--preview"},
@@ -56,6 +59,7 @@ func TestParseHireLandArgs(t *testing.T) {
 func TestRunHireLand_JSONErrorsMatchSchema(t *testing.T) {
 	registryRoot := filepath.Join(t.TempDir(), "registry")
 	t.Setenv("PEER_REGISTRY_ROOT", registryRoot)
+	trustedProject(t, t.TempDir())
 	cliID := "eng_01m30landclirowwithoutbase"
 	row := statusTestRow(cliID, registry.StateIdle)
 	row.Verb = "hire"
@@ -96,6 +100,7 @@ func TestRunHireLand_JSONErrorsMatchSchema(t *testing.T) {
 func TestRunHireLand_PreviewAndApplyEncodeTheEngageResult(t *testing.T) {
 	registryRoot := filepath.Join(t.TempDir(), "registry")
 	t.Setenv("PEER_REGISTRY_ROOT", registryRoot)
+	trustedProject(t, t.TempDir())
 	id := "eng_01m30landstubbedfamily"
 	row := statusTestRow(id, registry.StateIdle)
 	row.Verb = "hire"
@@ -131,6 +136,7 @@ func TestRunHireLand_PreviewAndApplyEncodeTheEngageResult(t *testing.T) {
 func TestRunHireLand_AuthorityRefusalUsesTheRefusalEnvelope(t *testing.T) {
 	registryRoot := filepath.Join(t.TempDir(), "registry")
 	t.Setenv("PEER_REGISTRY_ROOT", registryRoot)
+	trustedProject(t, t.TempDir())
 	id := "eng_01m30landauthorityrefused"
 	row := statusTestRow(id, registry.StateIdle)
 	row.Verb = "hire"

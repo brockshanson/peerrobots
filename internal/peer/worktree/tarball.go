@@ -11,11 +11,15 @@ import (
 	"path/filepath"
 
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
 // No external tar: GNU tar from Git Bash reads C:\... as host:path and fails, so
 // archiving and every reap behind it would depend on the order of PATH.
 func writeTarball(ctx context.Context, tarPath, dir string) (err error) {
+	if err := stateroot.RefuseLinks(tarPath); err != nil {
+		return err
+	}
 	out, err := os.OpenFile(tarPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		return err
@@ -53,6 +57,9 @@ func writeTarball(ctx context.Context, tarPath, dir string) (err error) {
 				return err
 			}
 			return tw.WriteHeader(&tar.Header{Typeflag: tar.TypeSymlink, Name: filepath.ToSlash(rel), Linkname: target, Mode: 0o777, ModTime: info.ModTime()})
+		}
+		if info.Mode()&fs.ModeSocket != 0 {
+			return nil
 		}
 		link := ""
 		if info.Mode()&fs.ModeSymlink != 0 {

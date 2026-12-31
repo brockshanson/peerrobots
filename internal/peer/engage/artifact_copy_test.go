@@ -38,6 +38,15 @@ Everything below this line is the actual request.
 	}
 }
 
+func TestAMissingAnswerFileIsNotBlamedOnTheRequestWhenEditsWereRefused(t *testing.T) {
+	env := &envelope.Envelope{Status: envelope.StatusSuccess, Response: &envelope.Response{SHA256: "message-sha", Bytes: 10},
+		Warnings: []envelope.Warning{{Code: envelope.WarningCodeEditsRefused, Message: "refused"}}}
+	enforceAssignedArtifact(t.TempDir(), filepath.Join(t.TempDir(), "eng-123.result"), env)
+	if env.Error == nil || !strings.Contains(env.Error.Message, "program refused the edit") || strings.Contains(env.Error.Message, "ask again") {
+		t.Errorf("%+v", env.Error)
+	}
+}
+
 func TestEnforceAssignedArtifact_MessageAnswerExplainsMissingDelivery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "eng-123.result")
 	env := &envelope.Envelope{
@@ -58,7 +67,7 @@ func TestEnforceAssignedArtifact_MessageAnswerExplainsMissingDelivery(t *testing
 		t.Fatalf("error code = %q, want %q", got, want)
 	}
 	for _, want := range []string{
-		"the seat answered in chat but did not write its answer file",
+		"the agent answered in chat but did not write its answer file",
 		"Allow that one file in the request and ask again",
 	} {
 		if !strings.Contains(env.Error.Message, want) {

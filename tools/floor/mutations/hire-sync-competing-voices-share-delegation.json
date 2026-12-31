@@ -1,9 +1,9 @@
 [
   {
-    "label": "engage.Hire's own synchronous competing-voices loop must mint one shared delegation id before dispatching voices, not let each voice self-mint its own — undoing the pre-loop mint reproduces the one-dlg_-per-voice regression",
-    "file": "internal/peer/engage/hire.go",
-    "find": "\tif opts.delegationID == \"\" {\n\t\topts.delegationID, err = idgen.NewDelegationID()\n\t\tif err != nil {\n\t\t\treturn nil, fmt.Errorf(\"engage: hire: mint delegation id: %w\", err)\n\t\t}\n\t}\n\n\tevents, err := pevent.NewWriter(opts.LogDir, opts.SessionID, opts.RunID)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: open event writer: %w\", err)\n\t}\n\n\tbeadTitle := hireBeadTitle(opts.Brief, opts.Voices)",
-    "replace": "\tevents, err := pevent.NewWriter(opts.LogDir, opts.SessionID, opts.RunID)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: open event writer: %w\", err)\n\t}\n\n\tbeadTitle := hireBeadTitle(opts.Brief, opts.Voices)",
+    "label": "every attempt of one hire carries the hire's own delegation id, not one it minted for itself",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\topts.delegationID = delegationID\n",
+    "replace": "",
     "runner": "go",
     "specs": [
       "internal/peer/engage/hire_test.go"

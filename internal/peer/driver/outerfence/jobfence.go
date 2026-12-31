@@ -32,6 +32,7 @@ type JobPaths struct {
 	ProxyPort, SitesPort int
 	Commands             *CommandServer
 	Copilot              *CopilotJob
+	Claude               *ClaudeJob
 	Plain                bool
 }
 
@@ -46,6 +47,7 @@ func jobProfile(p JobPaths) []byte {
 	b.Write(darwinJobProfile)
 	b.WriteString(p.Commands.rules())
 	b.WriteString(p.Copilot.rules())
+	b.WriteString(p.Claude.rules(p.Home))
 	rule := func(verb, filter, path string) {
 		fmt.Fprintf(&b, "(%s (%s \"%s\"))\n", verb, filter, quoteSeatbelt(path))
 	}
@@ -113,6 +115,15 @@ func DarwinJobProfileMatches(path string, p JobPaths) bool {
 // tmp. Their usual place is closed in a job.
 func SwiftCache(tmp string) (name, dir string) {
 	return "CLANG_MODULE_CACHE_PATH", filepath.Join(tmp, "clang")
+}
+
+// ClosedGitConfig returns the variables that keep Git away from the user's
+// settings that a job can't open. macOS shows a closed file as refused, not
+// missing: Git stops at a refused config and warns about refused attributes.
+// The user's ignore file is open (jobplaces.Tools).
+func ClosedGitConfig() []string {
+	return []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.attributesFile", "GIT_CONFIG_VALUE_0=/dev/null"}
 }
 
 // DarwinJobWrapperArgv renders sandbox-exec's arguments around p.Program.

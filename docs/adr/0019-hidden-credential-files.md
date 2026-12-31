@@ -13,7 +13,8 @@ Gemini from starting the sandbox that holds their other limits.
 ## Decision
 
 **peer tells each seat's own sandbox to refuse a built-in list of places**, on
-every ask, hire and nudge. `hidden:` in `policy.yaml` adds places or opens one.
+every ask, hire and nudge. `hidden:` in `policy.yaml` adds places or opens one. It also takes patterns
+([ADR 0034](0034-roles-choose-models-and-policy-takes-patterns.md)).
 
 | Seat | Setting | Measured |
 |---|---|---|
@@ -119,6 +120,10 @@ still matters there when a job runs in a folder that holds a listed place.
   tested on 2026-12-24 with 2.1.357 on macOS and 2.1.339 on Linux. Plain
   `claude --print` sent every planted file. The judge's `--restricted` flag kept
   it to its own folder, and links there leading out were not followed.
+
+- On WSL2 with WSLg, the whole disk is mounted a second time at `/mnt/wslg/distro`, so peer
+  hides that folder. Another mount that shows a hidden file under a second path is not
+  covered.
 
 ## Consequences
 

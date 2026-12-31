@@ -3,9 +3,10 @@ package bead
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 // ActorEnv names the launcher-supplied tracker actor when --actor is absent.
@@ -59,7 +60,7 @@ func ResolveActor(flag string, getenv func(string) string, gitUserName func() st
 func GitUserName() string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "config", "user.name").Output()
+	out, err := standin.Git(ctx, "config", "user.name").Output()
 	if err != nil {
 		return ""
 	}

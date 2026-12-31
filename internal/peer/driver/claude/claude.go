@@ -25,6 +25,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -33,6 +34,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/blob"
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/harness"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/refusal"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/signin"
@@ -57,9 +59,10 @@ type Config struct {
 	// path and not only from a derivation helper.
 	Platform string
 	// Hidden lists the files the seat may not read; nil hides none.
-	Hidden   hidden.Source
-	checkJob func(context.Context, *Driver, driver.PinnedExecutable) error
-	policy   func() policy
+	Hidden         hidden.Source
+	WorkspaceWrite bool
+	checkJob       func(context.Context, *Driver, driver.PinnedExecutable) error
+	policy         func() policy
 	// ProviderPidCallback is the spawn-time pid sink, mirroring
 	// codex.Config's field of the same name. This seat implements the
 	// optional providerPidReceiver interface too (SetProviderPidCallback
@@ -93,6 +96,7 @@ type Driver struct {
 	rules             *policy
 	web               bool
 	projectReads      bool
+	jobReads          bool
 	lastSeatPath      string
 	lastFenceSeatSHA  string
 }
@@ -107,10 +111,15 @@ type Driver struct {
 // unclassified — flips this to false, and engage stops treating the seat
 // as write-incapable instead of a literal true outliving the roster it
 // described.
-func (d *Driver) NoFSWriteTool() bool { return shippedRosterHasNoWriteTool() }
+func (d *Driver) NoFSWriteTool() bool {
+	return !d.cfg.WorkspaceWrite && shippedRosterHasNoWriteTool()
+}
 
 // LaunchReach implements driver.ReachReporter from the shipped tool list.
 func (d *Driver) LaunchReach() driver.LaunchReach {
+	if d.cfg.WorkspaceWrite {
+		return driver.LaunchReach{WritesWorkdir: true, RunsCommands: true}
+	}
 	return driver.LaunchReach{
 		WritesWorkdir: !shippedRosterHasNoWriteTool(),
 		RunsCommands:  slices.Contains(expectedRosterTools, "Bash"),
@@ -127,7 +136,9 @@ func (d *Driver) CanLimitReads() bool {
 func (d *Driver) LimitReads() bool { return d.CanLimitReads() }
 
 // CanReadProject implements driver.ProjectReader.
-func (d *Driver) CanReadProject() bool { return measuredPlatforms[d.platform] }
+func (d *Driver) CanReadProject() bool {
+	return !d.cfg.WorkspaceWrite && measuredPlatforms[d.platform]
+}
 
 // ReadProject implements driver.ProjectReader.
 func (d *Driver) ReadProject() bool {
@@ -135,7 +146,10 @@ func (d *Driver) ReadProject() bool {
 	return d.projectReads
 }
 
+func (d *Driver) OpenProject() bool { return d.ReadProject() }
+
 var _ driver.ProjectReader = (*Driver)(nil)
+var _ driver.ProjectOpener = (*Driver)(nil)
 
 // ReadsOnlyOwnFolder reports that a launch without the project reads less, not more.
 func (d *Driver) ReadsOnlyOwnFolder() bool { return d.CanLimitReads() }
@@ -150,6 +164,9 @@ func New(cfg Config) *Driver {
 		cfg.Runner = ExecRunner{}
 		if cfg.checkJob == nil && !standins.Only {
 			cfg.checkJob = checkJob
+			if cfg.WorkspaceWrite {
+				cfg.checkJob = checkHire
+			}
 		}
 	}
 	if cfg.BlobRoot == "" {
@@ -196,6 +213,20 @@ func (d *Driver) run(ctx context.Context, e *driver.Engagement, args []string, s
 	if err != nil {
 		return nil, err, nil
 	}
+	env = driver.WithCaller(env, e)
+	var sockets string
+	if d.cfg.WorkspaceWrite {
+		worktree, err := jobplaces.Resolve(resolveDir(e))
+		if err != nil {
+			return nil, &notStartedError{fmt.Errorf("claude: find the hire's worktree: %w", err)}, nil
+		}
+		tmp, clean, err := d.prepareJobTmp(worktree)
+		if err != nil {
+			return nil, &notStartedError{err}, nil
+		}
+		defer clean()
+		env, sockets = d.hireEnv(env, worktree, tmp), tmp
+	}
 	name := d.Command("claude", d.cfg.Getenv)
 	pinned, err := driver.PinNativeSeatExecutable(string(d.Seat()), name, d.cfg.Runner)
 	if err != nil {
@@ -224,18 +255,34 @@ func (d *Driver) run(ctx context.Context, e *driver.Engagement, args []string, s
 			return nil, &notStartedError{fmt.Errorf("claude: %w", err)}, nil
 		}
 	}
+	program := pinned.Path()
+	if d.cfg.WorkspaceWrite {
+		spawn, err := d.hireSpawn(ctx, e, program, sockets, env, args)
+		if err != nil {
+			return nil, &notStartedError{err}, nil
+		}
+		defer spawn.stop()
+		program, args = spawn.path, spawn.args
+	}
 	r, streaming := d.cfg.Runner.(StreamingRunner)
+	defer func() {
+		said := hideToken(stderr.Bytes(), sentToken(env))
+		stderr.Reset()
+		stderr.Write(said)
+	}()
 	if (d.cfg.TelemetryEmitter == nil && e.FirstOutput == nil) || !streaming {
-		out, runErr := d.cfg.Runner.Run(ctx, pinned.Path(), args, resolveDir(e), env, stderr, d.cfg.ProviderPidCallback)
+		out, runErr := d.cfg.Runner.Run(ctx, program, args, resolveDir(e), env, stderr, d.cfg.ProviderPidCallback)
+		tellOutput(e, out)
 		return out, runErr, pinned.Verify()
 	}
 	mapper := newTelemetryMapper(d.cfg.BlobRoot)
 	mapper.setTurn(e.Turn)
 	tap := provstream.New(ctx, mapper, d.cfg.TelemetryEmitter, e.EngagementID, "claude", provstream.StallConfig{Timeout: provstream.ResolveStallTimeout(d.cfg.Getenv)})
 	tap.SetFirstOutputCallback(e.FirstOutput)
-	out, err := r.RunWithTap(ctx, pinned.Path(), args, resolveDir(e), env, stderr, tap, d.cfg.ProviderPidCallback)
+	out, err := r.RunWithTap(ctx, program, args, resolveDir(e), env, stderr, tap, d.cfg.ProviderPidCallback)
 	tap.Close()
 	d.lastCoverage = tap.Coverage()
+	tellOutput(e, out)
 	return out, err, pinned.Verify()
 }
 
@@ -272,8 +319,11 @@ func (d *Driver) recordFenceSeatIdentity(resolved string, env []string) {
 	}
 }
 
-func claudeAuthSource(_ []string) string {
-	return "claude_config_login"
+func claudeAuthSource(env []string) string {
+	if sentToken(env) != "" {
+		return setupTokenLogin
+	}
+	return configLogin
 }
 
 const disallowedTools = "Bash,Write,Edit,NotebookEdit,WebSearch,WebFetch,Task,Workflow,CronCreate,CronDelete,ScheduleWakeup,RemoteTrigger,PushNotification,SendMessage,EnterWorktree,ExitWorktree"
@@ -297,7 +347,7 @@ func (d *Driver) turnArgs(e *driver.Engagement, model, sessionFlag, sessionID, b
 	if err != nil {
 		return nil, fmt.Errorf("claude: list the files to hide: %w", err)
 	}
-	paths, err := hiddenRules(files)
+	paths, err := hiddenRules(files.With(e.CloseAlso))
 	if err != nil {
 		return nil, fmt.Errorf("claude: %w", err)
 	}
@@ -318,7 +368,10 @@ func (d *Driver) turnArgs(e *driver.Engagement, model, sessionFlag, sessionID, b
 	rules := d.companyPolicy()
 	closed, err := rules.close(d.cfg.Getenv("HOME"), resolveDir(e), dir)
 	if err != nil {
-		return nil, &notStartedError{fmt.Errorf("claude: peer did not start this job because %w. Use another seat", err)}
+		return nil, &notStartedError{fmt.Errorf("claude: peer did not start this job because %w. Use another agent", err)}
+	}
+	if d.cfg.WorkspaceWrite {
+		return d.hireArgs(e, append(slices.Clone(paths), closed...), model, sessionFlag, sessionID, brief)
 	}
 	settings, err := settingsArgs(d.platform, append(slices.Clone(paths), closed...), d.web)
 	if err != nil {
@@ -327,7 +380,12 @@ func (d *Driver) turnArgs(e *driver.Engagement, model, sessionFlag, sessionID, b
 	return invocationArgsWith(append(d.toolArgs(), project...), settings, model, sessionFlag, sessionID, brief), nil
 }
 
-func (d *Driver) HidesFiles() bool { return d.CanLimitReads() }
+func (d *Driver) HidesFiles() bool {
+	if d.cfg.WorkspaceWrite {
+		return d.canHire()
+	}
+	return d.CanLimitReads()
+}
 
 func invocationArgsWith(tools, settings []string, model, sessionFlag, sessionID, brief string) []string {
 	args := []string{
@@ -402,6 +460,11 @@ func (d *Driver) Fence(req fence.Request) (fence.Profile, error) {
 		Summary: claudeServicesSummary, How: claudeServicesHow(closure, d.platform)}
 
 	ceiling[fence.SlatSecrets] = d.secretsProfile()
+	hides := "Claude's own rules refuse the path to Read, Grep and Glob, the only file tools it has"
+	if d.cfg.WorkspaceWrite {
+		ceiling = d.hireCeiling()
+		hides = "peer's sandbox and Claude's close them to commands, and Claude's own rules refuse the path to its file tools"
+	}
 	path := d.Command("claude", d.cfg.Getenv)
 	resolved := driver.ResolveExecutable(path)
 	probe := d.cfg.VersionProbe
@@ -419,7 +482,7 @@ func (d *Driver) Fence(req fence.Request) (fence.Profile, error) {
 	}
 	d.recordFenceSeatIdentity(resolved, d.spawnEnv())
 	ceiling = discloseClaudeVersion(ceiling, version)
-	d.cfg.Hidden.Claim(ceiling, d.HidesFiles(), "Claude's own rules refuse the path to Read, Grep and Glob, the only file tools it has")
+	d.cfg.Hidden.Claim(ceiling, d.HidesFiles(), hides)
 	return d.grant(req, ceiling)
 }
 
@@ -659,7 +722,11 @@ type claudeParsed struct {
 	SessionModel     string
 	FallbackCategory string
 	FallbackTo       string
+
+	Denied []deniedEdit
 }
+
+type deniedEdit struct{ tool, path string }
 
 func firstString(rec map[string]interface{}, keys ...string) string {
 	for _, k := range keys {
@@ -766,6 +833,14 @@ func parseClaudeEnvelope(raw []byte) (*claudeParsed, error) {
 				out.Body = r
 			}
 			out.Usage = parseResultUsage(rec)
+			denials, _ := rec["permission_denials"].([]interface{})
+			for _, d := range denials {
+				denial, _ := d.(map[string]interface{})
+				input, _ := denial["tool_input"].(map[string]interface{})
+				if tool := firstString(denial, "tool_name"); tool == "Edit" || tool == "Write" {
+					out.Denied = append(out.Denied, deniedEdit{tool, firstString(input, "file_path")})
+				}
+			}
 		}
 	}
 	if out.Billing.Mode == "" {
@@ -838,6 +913,9 @@ func (d *Driver) finishInvoke(e *driver.Engagement, model string, startedAt, end
 		}
 		fail := d.buildFailureEnvelope(e, model, startedAt, endedAt, envelope.StatusError, "provider_invocation_failed",
 			fmt.Sprintf("claude invocation failed: %v; stderr: %s", runErr, truncate(stderrBuf.String(), 2000)))
+		if parsed, err := parseClaudeEnvelope(stdout); err == nil {
+			fail.Error.Message = d.explainRejectedToken(parsed, fail.Error.Message)
+		}
 		fail.Continuation = resumeFloor(resumeContinuation, "")
 		var notStarted *notStartedError
 		if errors.As(runErr, &notStarted) && fail.Error != nil {
@@ -852,6 +930,13 @@ func (d *Driver) finishInvoke(e *driver.Engagement, model string, startedAt, end
 		return fail
 	}
 	return d.envelopeFromParsed(e, model, parsed, startedAt, endedAt, resumeContinuation)
+}
+
+func (d *Driver) explainRejectedToken(parsed *claudeParsed, msg string) string {
+	if parsed.ErrorMsg == "authentication_failed" && d.lastSeatIdentity.AuthSource == setupTokenLogin {
+		return setupTokenRejected + ". (" + msg + ")"
+	}
+	return msg
 }
 
 func resumeFloor(resume *envelope.Continuation, providerID string) envelope.Continuation {
@@ -899,6 +984,7 @@ func (d *Driver) envelopeFromParsed(e *driver.Engagement, model string, parsed *
 		if msg == "" {
 			msg = "claude reported a turn-level error"
 		}
+		msg = d.explainRejectedToken(parsed, msg)
 		fail := d.buildFailureEnvelope(e, model, startedAt, endedAt, envelope.StatusError, "seat_unavailable", msg)
 		fail.Usage.Billing = parsed.Billing
 		fail.Continuation = resumeFloor(resume, parsed.SessionID)
@@ -976,7 +1062,20 @@ func (d *Driver) envelopeFromParsed(e *driver.Engagement, model string, parsed *
 		EndedAt:   endedAt.Format(time.RFC3339),
 		Warnings:  switchWarnings,
 	}
+	if d.cfg.WorkspaceWrite && editsRefused(parsed.Denied, resolveDir(e)) {
+		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeEditsRefused, Message: editsRefusedText})
+	}
 	return env
+}
+
+const editsRefusedText = "Claude refused to change files in this hire's own worktree, which peer allows. That is a fault in peer or in this version of Claude, not in your request. Use another agent for now."
+
+func editsRefused(denied []deniedEdit, worktree string) bool {
+	return worktree != "" && slices.ContainsFunc(denied, func(d deniedEdit) bool {
+		rest, inside := strings.CutPrefix(filepath.Clean(d.path), worktree+string(filepath.Separator))
+		// Claude guards .git, .claude and the like by design.
+		return inside && !strings.Contains(string(filepath.Separator)+rest, string(filepath.Separator)+".")
+	})
 }
 
 const warningCodeSessionModelSwitched = "claude_session_model_switched"
@@ -988,7 +1087,7 @@ func (d *Driver) sessionModelSwitchWarning(requested string, parsed *claudeParse
 	}
 	msg := fmt.Sprintf("claude answered on %q, not the %q this session started on", parsed.Observed, from)
 	if parsed.FallbackCategory != "" {
-		msg += fmt.Sprintf("; the seat reported a mid-session fallback (api_refusal_category=%s)", parsed.FallbackCategory)
+		msg += fmt.Sprintf("; the agent reported a mid-session fallback (api_refusal_category=%s)", parsed.FallbackCategory)
 	}
 	msg += "; recording the model that answered, with verification=mismatch"
 	fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", msg)
@@ -1052,9 +1151,9 @@ func (d *Driver) SetVersionProbe(probe func() string) { d.cfg.VersionProbe = pro
 // approval in any probe run, so no bypass flag was needed to keep this
 // headless.
 func (d *Driver) Invoke(ctx context.Context, e *driver.Engagement, brief string) (*envelope.Envelope, error) {
-	d.announceUntested()
+	d.announceWarnings()
 	env, err := d.invoke(ctx, e, brief)
-	return d.recordUntested(env), err
+	return d.recordWarnings(env), err
 }
 
 // Resume calls `claude --print --resume <session-id> --output-format
@@ -1069,9 +1168,9 @@ func (d *Driver) Invoke(ctx context.Context, e *driver.Engagement, brief string)
 // driver uses "session", the closest available value, and flags the
 // mismatch rather than silently picking one.
 func (d *Driver) Resume(ctx context.Context, e *driver.Engagement, msg string) (*envelope.Envelope, error) {
-	d.announceUntested()
+	d.announceWarnings()
 	env, err := d.resume(ctx, e, msg)
-	return d.recordUntested(env), err
+	return d.recordWarnings(env), err
 }
 
 func (d *Driver) UntestedVersionWarning() string {
@@ -1081,15 +1180,21 @@ func (d *Driver) UntestedVersionWarning() string {
 	return d.warning
 }
 
-func (d *Driver) announceUntested() {
+func (d *Driver) announceWarnings() {
 	if d.warning != "" {
 		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", d.warning)
 	}
+	if ignored := IgnoredSetupToken(d.environ()); ignored != "" {
+		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", ignored)
+	}
 }
 
-func (d *Driver) recordUntested(env *envelope.Envelope) *envelope.Envelope {
+func (d *Driver) recordWarnings(env *envelope.Envelope) *envelope.Envelope {
 	if env != nil && d.warning != "" {
 		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeSeatVersionUntested, Message: d.warning})
+	}
+	if ignored := IgnoredSetupToken(d.environ()); env != nil && ignored != "" {
+		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeSetupTokenIgnored, Message: ignored})
 	}
 	return env
 }

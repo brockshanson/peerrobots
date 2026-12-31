@@ -1,0 +1,134 @@
+[
+  {
+    "label": "a kill takes a worker that has not written its lease yet for one that never started",
+    "file": "internal/peer/engage/started_row.go",
+    "find": "if lease == nil && current.State == registry.StateInvoking {",
+    "replace": "if false && lease == nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_race_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKillStopsAWorkerThatStartsMeanwhile",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestConfirmStrandedLeavesAWorkerThatIsStarting",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireKillStopsAWorkerThatStartsMeanwhile"
+    ]
+  },
+  {
+    "label": "ask kill signals the worker before it holds the row and has saved the cancel",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "\tvar receipt askCancelReceipt\n",
+    "replace": "\t_, _, _ = signalVoiceProcess(opts.RegistryRoot, engagementID, supervisor.DefaultPidProbe, killGraceTerminate)\n\tvar receipt askCancelReceipt\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_race_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKillSavesTheCancelBeforeItStopsTheWorker"
+    ]
+  },
+  {
+    "label": "hire kill signals the worker without holding its row",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "\tcloseErr = closeVoice(",
+    "replace": "\ttime.Sleep(time.Second)\n\t_, _, _ = signalVoiceProcess(opts.RegistryRoot, voiceID, supervisor.DefaultPidProbe, killGraceTerminate)\n\tcloseErr = closeVoice(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_race_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireKillStopsAWorkerThatStartsMeanwhile"
+    ]
+  },
+  {
+    "label": "ask kill gives up on a row that is locked for a moment",
+    "file": "internal/peer/engage/started_row.go",
+    "find": " && !errors.Is(err, registry.ErrLocked)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_race_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKillWaitsForABusyRow"
+    ]
+  },
+  {
+    "label": "ask kill calls a cancelled ask over while its agent runs",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "*row.RetireReason != askCancelled {",
+    "replace": "*row.RetireReason == askCancelled {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_race_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKillStopsAnAgentThatOutlivedItsCancel"
+    ]
+  },
+  {
+    "label": "ask kill leaves a cancellation receipt when it could not stop the worker",
+    "file": "internal/peer/engage/ask_kill.go",
+    "find": "\t\t\t\treceipt.withdraw()\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_race_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKillThatCannotStopTheWorkerDoesNotSayCancelled"
+    ]
+  },
+  {
+    "label": "a worker that ends just before its signal makes the kill fail",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "sendTerminate(pid); terr != nil && probe(pid) {",
+    "replace": "sendTerminate(pid); terr != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_race_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAWorkerThatEndsBeforeItsSignalIsNoFailure"
+    ]
+  },
+  {
+    "label": "the MCP server drops a cancel that failed once",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "const stopAskAttempts = 3",
+    "replace": "const stopAskAttempts = 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_start_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestACancelThatFailsIsTriedAgain"
+    ]
+  },
+  {
+    "label": "an answer that meets an already saved cancel is thrown away",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t\tpreserveLateHarvestEvidence(opts, row.EngagementID, \"already recorded\", env)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/kill_race_unix_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAnswerThatMeetsASavedCancelIsKept"
+    ]
+  },
+  {
+    "label": "ask kill closes a starting job as one whose worker never started",
+    "file": "internal/peer/engage/started_row.go",
+    "find": "if lease == nil && current.State == registry.StateInvoking {",
+    "replace": "if lease == nil {\n\t\t\t\tcurrent.State = registry.StateMinting\n\t\t\t}\n\t\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/ask_kill_race_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskKill_ReadsTheRowAgainWhenTheWorkerStartsMeanwhile"
+    ]
+  }
+]

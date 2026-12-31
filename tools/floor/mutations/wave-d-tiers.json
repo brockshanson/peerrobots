@@ -2,8 +2,8 @@
   {
     "label": "help must not say every hire needs beads",
     "file": "cmd/peer/help.go",
-    "find": "\"run a seat in its own worktree\"",
-    "replace": "\"run a seat in its own worktree (needs beads)\"",
+    "find": "\"have an agent work in its own worktree\"",
+    "replace": "\"have an agent work in its own worktree (needs beads)\"",
     "runner": "go",
     "specs": [
       "cmd/peer/tier_contract_test.go"

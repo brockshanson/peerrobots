@@ -124,6 +124,7 @@ func TestPlainWords_NoFenceJargonInUserDocs(t *testing.T) {
 	for _, name := range []string{
 		"README.md", "SECURITY.md", "docs/install.md", "docs/guides/standalone.md",
 		"docs/windows/support.md", "docs/reference/json-output.md", "docs/reference/reading-ask-results.md",
+		"docs/reference/sandbox.md",
 		"integrations/codex/marketplace/peer/skills/peer/SKILL.md",
 	} {
 		raw, err := os.ReadFile(filepath.Join(root, name))
@@ -135,5 +136,66 @@ func TestPlainWords_NoFenceJargonInUserDocs(t *testing.T) {
 				t.Errorf("%s:%d says %q; say \"limit\" and \"not enforced\"", name, i+1, word)
 			}
 		}
+	}
+}
+
+var vendorAsSeat = regexp.MustCompile(`(?i)\b(seats?|model famil(y|ies)|(peer|second) models?)\b`)
+
+var seatAsName = regexp.MustCompile("(?m)" + `peer seat\b|(peer help|peer ledger:?|ledger|want|than|same order as) seats\b|--seats?\b|\bseats?=|["` + "`" + `]seats?["` + "`" + `]|seat-paths|seat store|<SEAT>|seat:|seat must be one of|instead of seat\b|seat and role are required|seats topic|^Topics: seats|^  (--\S+ +(<window>  )?)?seats[: ] ?|A seat is an agent that peer can run`)
+
+var seatRecords = []string{
+	"internal/peer/bridge/", "internal/snapshot/", "internal/testutil/", "internal/peer/driver/claude/claude.go",
+	"internal/peer/driver/codex/ceiling.go", "internal/peer/driver/gemini/ceiling.go", "internal/peer/driver/procwall/procwall.go",
+	"internal/peer/driver/codex/codex.go", "internal/peer/driver/copilot/workspace_tmp.go", "internal/peer/driver/gemini/fenceconfig.go",
+}
+
+func TestPlainWords_AgentsAreNotSeatsOrModels(t *testing.T) {
+	root := filepath.Join("..", "..")
+	scanned := 0
+	for _, dir := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			for _, record := range seatRecords {
+				if strings.HasPrefix(filepath.ToSlash(rel), record) {
+					return nil
+				}
+			}
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				return err
+			}
+			ast.Inspect(file, func(n ast.Node) bool {
+				lit, ok := n.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					return true
+				}
+				value, err := strconv.Unquote(lit.Value)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(strings.TrimSpace(value), " ") {
+					return true
+				}
+				scanned++
+				if word := vendorAsSeat.FindString(seatAsName.ReplaceAllString(value, "")); word != "" {
+					t.Errorf("%s: printed text says %q; say \"agent\"", fset.Position(lit.Pos()), word)
+				}
+				return true
+			})
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if scanned < 1000 {
+		t.Fatalf("scanned only %d sentences; the walk is not reaching the source", scanned)
 	}
 }

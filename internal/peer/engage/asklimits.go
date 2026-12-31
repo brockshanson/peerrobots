@@ -30,3 +30,13 @@ func AskLimits(getenv func(string) string, launcher driver.Launcher) (string, fe
 	}
 	return limit, granted, nil
 }
+
+func HireReads(getenv func(string) string, launcher driver.Launcher) string {
+	rules, err := loadLaunchRules(getenv, nil)
+	if err != nil {
+		rules = launchRules{}
+	}
+	rules.startInOwnFence(launcher)
+	rules.startWithBuild(launcher, defaultHireRequest())
+	return rules.readLimit("hire")
+}

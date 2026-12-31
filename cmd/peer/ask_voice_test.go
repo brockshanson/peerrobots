@@ -388,9 +388,9 @@ func TestAskVoiceUsageErrors(t *testing.T) {
 		{"voice and seats", func(*testing.T) []string {
 			return []string{"--voice", "codex:A", "--voice", "codex:B", "--seats", "codex,gemini", "q"}
 		}, "cannot be combined"},
-		{"seat list in voice", func(*testing.T) []string { return []string{"--voice", "codex,gemini:A", "--voice", "codex:B", "q"} }, "give one seat"},
-		{"positional seat", func(*testing.T) []string { return []string{"--voice", "codex:A", "--voice", "codex:B", "codex", "q"} }, "give one request and no seat"},
-		{"no request, no context", func(*testing.T) []string { return []string{"--voice", "codex:A", "--voice", "codex:B"} }, "give one request and no seat"},
+		{"seat list in voice", func(*testing.T) []string { return []string{"--voice", "codex,gemini:A", "--voice", "codex:B", "q"} }, "give one agent"},
+		{"positional seat", func(*testing.T) []string { return []string{"--voice", "codex:A", "--voice", "codex:B", "codex", "q"} }, "give one request and no agent"},
+		{"no request, no context", func(*testing.T) []string { return []string{"--voice", "codex:A", "--voice", "codex:B"} }, "give one request and no agent"},
 		{"oversize context", func(t *testing.T) []string {
 			return []string{"--voice", "codex:A", "--voice", "codex:B", "--context", writeOutsideRepo(t, "big.md", big), "q"}
 		}, "the limit is 114688"},
@@ -410,7 +410,7 @@ func TestAskVoiceUsageErrors(t *testing.T) {
 		}, "nonempty model"},
 		{"panel at", func(*testing.T) []string {
 			return []string{"--voice", "codex:A", "--voice", "gemini:B", "--at", "HEAD", "q"}
-		}, "--at works with one seat only"},
+		}, "--at works with one agent only"},
 		{"synthesis timeout", func(*testing.T) []string {
 			return []string{"--voice", "codex:A", "--voice", "gemini:B", "--synthesize", "codex", "--timeout", "1s", "q"}
 		}, "cannot be combined with --detach or --timeout"},
@@ -514,6 +514,11 @@ func TestPanelTotalIncludesTheSynthesisAndPeersOwnEstimates(t *testing.T) {
 	if spend := panelSpend(panel); !strings.HasPrefix(spend, "5,601 tokens") {
 		t.Fatalf("spend = %q", spend)
 	}
+	panel.Voices[1].Result.Cost.ListEquivalentMicros = nil
+	if spend := panelSpend(panel); !strings.HasSuffix(spend, "$0.0183 list  incomplete: no price for 1 voice") {
+		t.Fatalf("a total without a price says %q", spend)
+	}
+	panel.Voices[1].Result.Cost.ListEquivalentMicros = n(10000)
 	if voices := panelTotal(panel.Voices, nil); *voices.ListEquivalentMicros != 18255 || strings.Contains(voices.CostBasis, "synthesis") {
 		t.Fatalf("voices only = %+v", voices)
 	}

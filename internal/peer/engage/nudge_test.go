@@ -338,7 +338,7 @@ func TestNudge_UnknownSeatFailsBeforeProvider(t *testing.T) {
 	}
 
 	_, err := Nudge(context.Background(), row.EngagementID, "follow up", opts)
-	if err == nil || !strings.Contains(err.Error(), `resolve seat "missing-seat": unknown seat`) {
+	if err == nil || !strings.Contains(err.Error(), `resolve agent "missing-seat": unknown seat`) {
 		t.Fatalf("expected a loud unknown-seat error, got %v", err)
 	}
 }

@@ -6,7 +6,6 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
-	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/sitepipe"
 )
 
@@ -45,7 +44,7 @@ func (s *scopedHome) offerWebSearch(on bool) error {
 		return nil
 	}
 	s.web = true
-	if err := fsutil.WriteFile(s.AgentPath, agentText(s.Mode, s.AgentID, true), 0o600); err != nil {
+	if err := s.writeAgentFile(true); err != nil {
 		return fmt.Errorf("gemini: offer web search: %w", err)
 	}
 	return nil
@@ -73,6 +72,7 @@ var _ driver.LimitResetter = (*Driver)(nil)
 
 func (d *Driver) ResetLimits() {
 	d.web, d.viewLimit, d.agyLimit, d.projectReads, d.sites = false, false, false, false, nil
+	d.opensProject, d.fileRule = false, ""
 	d.plainJob = d.cfg.OwnFence && runtime.GOOS == "darwin" && d.CanLimitJobReads()
 	d.jobFence = d.plainJob
 }

@@ -1,0 +1,366 @@
+[
+  {
+    "label": "explain says when the agent isn't installed",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "if err == nil && !agentInstalled(agent) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExplainSaysWhenTheAgentIsNotInstalled"
+    ]
+  },
+  {
+    "label": "a draft that widens is for the person",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "\tcase out.Widens:\n",
+    "replace": "\tcase false: // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCheckLeavesAWideningToThePerson"
+    ]
+  },
+  {
+    "label": "a draft from inside a job is for the person",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "case caller.ID != \"\" || caller.Limits != nil:",
+    "replace": "case false: // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCheckFromInsideAJobAlwaysGoesToThePerson"
+    ]
+  },
+  {
+    "label": "a policy draft is always for the person",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "\tcase draft.Kind == role.InPolicy:\n\t\ta.By",
+    "replace": "\tcase false: // MUTATION\n\t\ta.By",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCheckLeavesAWideningToThePerson"
+    ]
+  },
+  {
+    "label": "explain names the caller's own limits",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "{\"caller\", p.Caller}}",
+    "replace": "{\"caller\", nil}} // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExplainShowsTheCallersOwnLimits"
+    ]
+  },
+  {
+    "label": "audit reports a job that was allowed more",
+    "file": "cmd/peer/access_audit.go",
+    "find": "role.EffectOf(name, most[name], ran) == role.EffectWider",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAuditTellsWiderFromNotEnforcedFromNotRecorded"
+    ]
+  },
+  {
+    "label": "audit reports a value that nothing enforced",
+    "file": "cmd/peer/access_audit.go",
+    "find": "loose := ran != widest && !held[name]",
+    "replace": "loose := ran != widest && !held[name] && false // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAuditTellsWiderFromNotEnforcedFromNotRecorded"
+    ]
+  },
+  {
+    "label": "audit never clears a job without a record",
+    "file": "cmd/peer/access_audit.go",
+    "find": "len(job.Wider) > 0 || job.couldExceed || job.cantTell || !job.Recorded {",
+    "replace": "len(job.Wider) > 0 || job.couldExceed { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAuditTellsWiderFromNotEnforcedFromNotRecorded"
+    ]
+  },
+  {
+    "label": "a missing policy is not a clean audit",
+    "file": "cmd/peer/access_audit.go",
+    "find": "if err == nil && policy == nil {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAuditDoesNotPassAnEmptyPolicy"
+    ]
+  },
+  {
+    "label": "an unstated read is narrower than anything",
+    "file": "internal/peer/role/settings.go",
+    "find": "return 2*rank(limit, widest(limit)) - 1",
+    "replace": "return 2 * rank(limit, widest(limit)) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/settings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestEffectOfReadsAnUnstatedLimitAsWhatHoldsWithoutIt"
+    ]
+  },
+  {
+    "label": "adding a name to an allowed list widens it",
+    "file": "internal/peer/role/settings.go",
+    "find": "(len(after) == 0 || added)",
+    "replace": "len(after) == 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/settings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestPolicyChangesTreatsAnAllowedListAsNamesNotAnOrder"
+    ]
+  },
+  {
+    "label": "opening a hidden place widens",
+    "file": "internal/peer/role/settings.go",
+    "find": "draft.Hidden.Open, EffectWider, EffectNarrower)",
+    "replace": "draft.Hidden.Open, EffectNarrower, EffectNarrower)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/settings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestPolicyChangesTreatsAnAllowedListAsNamesNotAnOrder"
+    ]
+  },
+  {
+    "label": "a refused job is an answer over MCP",
+    "file": "internal/peer/mcpserver/access_tool.go",
+    "find": "if decodeErr != nil || !strings.HasPrefix(kind, \"access_\") {",
+    "replace": "if err != nil || decodeErr != nil || !strings.HasPrefix(kind, \"access_\") { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/access_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerAccessGivesARefusalAsAnAnswer"
+    ]
+  },
+  {
+    "label": "an MCP argument of another action is refused",
+    "file": "internal/peer/mcpserver/access_tool.go",
+    "find": "if b.given && b.action != a.Action {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/access_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerAccessRefusesArgumentsOfAnotherAction"
+    ]
+  },
+  {
+    "label": "an MCP audit id can't be a flag",
+    "file": "internal/peer/mcpserver/access_tool.go",
+    "find": "if !notFlag(a.ID) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/access_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerAccessRefusesArgumentsOfAnotherAction"
+    ]
+  },
+  {
+    "label": "explain names the folders a hire can open",
+    "file": "internal/peer/engage/preview.go",
+    "find": "p.Opens, p.Closes = opened.open, e.CloseAlso",
+    "replace": "_ = opened // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExplainNamesTheFoldersAHireCanOpen"
+    ]
+  },
+  {
+    "label": "opening a folder to hires is for the person",
+    "file": "internal/peer/role/settings.go",
+    "find": "draft.HireReads, EffectWider, EffectNarrower)",
+    "replace": "draft.HireReads, EffectNarrower, EffectNarrower)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCheckLeavesAWideningToThePerson"
+    ]
+  },
+  {
+    "label": "a new role that opens every file is for the person",
+    "file": "internal/peer/role/settings.go",
+    "find": "\t\t\tdelete(stated, name)\n",
+    "replace": "\t\t\t_ = name // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCheckLeavesAWideningToThePerson"
+    ]
+  },
+  {
+    "label": "audit doesn't trust a record that peer didn't save here",
+    "file": "cmd/peer/access_audit.go",
+    "find": "if err := row.RefuseChange(); err != nil {",
+    "replace": "if err := row.RefuseChange(); err != nil && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAuditSaysUnknownForARecordThatPeerDidNotSaveHere"
+    ]
+  },
+  {
+    "label": "audit reads what later turns were allowed",
+    "file": "cmd/peer/access_audit.go",
+    "find": "if w := row.Widest; w != nil {",
+    "replace": "if w := row.Widest; w != nil && false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAuditCountsWhatAFollowUpWasAllowed"
+    ]
+  },
+  {
+    "label": "a follow-up saves what it was allowed",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\t\tturn.saveTo(current)\n",
+    "replace": "\t\tcurrent.HireReads = turn.hireReads // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpSeesWhatThePolicyOpenedSince"
+    ]
+  },
+  {
+    "label": "explain lists no folders where peer opens none",
+    "file": "internal/peer/engage/preview.go",
+    "find": "if opensBuildReads(launcher) {",
+    "replace": "if true { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExplainNamesTheFoldersAHireCanOpen"
+    ]
+  },
+  {
+    "label": "a limit that peer can't tell is unknown",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "\t\t\ts.Value = unknownValue\n",
+    "replace": "\t\t\ts.Value = words[len(words)-1] // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestExplainSaysUnknownWhenPeerCannotTell"
+    ]
+  },
+  {
+    "label": "a job sees a count of hidden entries",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "return err != nil || caller.ID != \"\" || caller.Limits != nil",
+    "replace": "return false && (err != nil || caller.ID != \"\") // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestInsideAJobHiddenEntriesAreCountedNotNamed"
+    ]
+  },
+  {
+    "label": "a draft is checked without looking for its files",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": "return load(getenv, goos, false)",
+    "replace": "return load(getenv, goos, true) // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCheckDoesNotTellWhichFilesExist"
+    ]
+  },
+  {
+    "label": "an unknown limit isn't reported as not enforced",
+    "file": "cmd/peer/access_audit.go",
+    "find": "\t\tif ran == unknownValue {\n",
+    "replace": "\t\tif false { // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAuditCountsWhatAFollowUpWasAllowed"
+    ]
+  },
+  {
+    "label": "check says a saved role that doesn't load isn't there",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "os.Lstat(target); !errors.Is(absent, os.ErrNotExist) {",
+    "replace": "os.Lstat(target); absent != nil && !errors.Is(absent, os.ErrNotExist) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCheckSaysWhenASavedRoleDoesNotLoad"
+    ]
+  },
+  {
+    "label": "check of a policy skips a role that doesn't load without a word",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "out.Warnings = append(out.Warnings, \"The saved role ",
+    "replace": "_ = append(out.Warnings, \"The saved role ",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestCheckSaysWhenASavedRoleDoesNotLoad"
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "label": "the replay reader rejects a continuation whose advertised tool cannot accept page arguments",
+    "file": "testdata/replay/changed-answer-page-two/payload.v1.json",
+    "find": "\"next_call\": {\n            \"arguments\": {\n              \"expected_sha256\": \"bee2ba52249d6fab0400d5b4e88473bf0012de67c57c817339f8298ba9025f23\",\n              \"id\": \"eng_01hzy8v2q3r4s5t6v7w8x9y0zf\",\n              \"max_bytes\": 6,\n              \"offset\": 6,\n              \"turn\": 1\n            },\n            \"tool\": \"peer_result\"\n          }",
+    "replace": "\"next_call\": {\n            \"arguments\": {\n              \"expected_sha256\": \"bee2ba52249d6fab0400d5b4e88473bf0012de67c57c817339f8298ba9025f23\",\n              \"id\": \"eng_01hzy8v2q3r4s5t6v7w8x9y0zf\",\n              \"max_bytes\": 6,\n              \"offset\": 6,\n              \"turn\": 1\n            },\n            \"tool\": \"peer_status\"\n          }",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/replay-corpus.test.js"
+    ],
+    "expect_fail": [
+      "replay corpus replay corpus continuation actions stay executable with peer_result"
+    ]
+  }
+]

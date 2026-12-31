@@ -194,7 +194,10 @@ func TestPolicyThatCannotBeAppliedIsAnError(t *testing.T) {
 }
 
 func TestAnUnusualNameKeepsItsRule(t *testing.T) {
-	_, getenv := world(t, "hidden: {also: [\"~/k(1)[a]{b}*?\"]}\n", nil)
+	home, getenv := world(t, "hidden: {also: [\"~/k(1)[a]{b}*?\"]}\n", nil)
+	if runtime.GOOS != "windows" {
+		write(t, home+"/k(1)[a]{b}*?", "x")
+	}
 	files, err := Load(getenv, "darwin")
 	if err != nil || len(files.Paths) == 0 {
 		t.Fatalf("the list did not load: %v", err)
@@ -266,5 +269,77 @@ func TestSettingsBesideInstalledToolsAreHidden(t *testing.T) {
 	write(t, nvm+"/etc/npmrc", "//registry.example.invalid/:_authToken=made-up")
 	if files, err := Load(with(map[string]string{"PATH": path}), "linux"); err != nil || !slices.Equal(files.Paths, []string{nvm + "/etc/npmrc"}) {
 		t.Errorf("linux = %v, %v", files.Paths, err)
+	}
+}
+
+func TestPatternsCloseTheFilesThatExist(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("patterns do not work on native Windows")
+	}
+	for _, goos := range []string{"darwin", "linux"} {
+		home, getenv := world(t, "hidden: {also: [\"*.pem\", ~/work/**/*.KEY, ~/work/*/vault, ~/work/plain]}\n", nil)
+		for _, path := range []string{"loose.pem", "work/a.key", "work/one/b.Key", "work/one/vault/deep.key", "work/plain/c.key", "work/one/c.txt"} {
+			write(t, filepath.Join(home, path), "x")
+		}
+		files, err := Load(getenv, goos)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for path, want := range map[string]bool{"work/a.key": true, "work/one/b.Key": true, "work/one/vault": true, "work/plain": true, "loose.pem": false, "work/one/c.txt": false} {
+			if got := slices.Contains(files.Paths, filepath.Join(home, path)); got != want {
+				t.Errorf("%s: %s hidden=%t, want %t", goos, path, got, want)
+			}
+		}
+		if slices.Contains(files.Paths, filepath.Join(home, "work/plain/c.key")) {
+			t.Errorf("%s: a file in a hidden folder is listed again", goos)
+		}
+		if len(files.Also) != 4 || len(files.Patterns) != 3 || len(files.Patterns.Names()) != 1 {
+			t.Errorf("%s: also %q, patterns %v", goos, files.Also, files.Patterns)
+		}
+		project := filepath.Join(home, "work", "one")
+		for path, entry := range map[string]string{"k.PEM": "*.pem", "sub/x.key": home + "/work/**/*.KEY", "vault/x": home + "/work/*/vault", "c.txt": "", "../plain/c.txt": home + "/work/plain", "../../loose.pem": "*.pem"} {
+			if got := files.Added(project, filepath.Join(project, path)); got != entry {
+				t.Errorf("%s: %s is hidden by %q, want %q", goos, path, got, entry)
+			}
+		}
+	}
+}
+
+func TestAPatternThatCannotHoldIsAnError(t *testing.T) {
+	for _, tc := range []struct{ policy, goos, want string }{
+		{"hidden: {also: [\"*.pem\"]}\n", "windows", "native Windows"},
+		{"hidden: {also: [\"*.{pem,key}\"]}\n", "linux", "only *, ? and **"},
+		{"hidden: {also: [\"~/keys/k.{pem,key}\"]}\n", "linux", "only *, ? and **"},
+		{"hidden: {also: [\"~/**/*.pem\"]}\n", "linux", "whole home folder"},
+		{"hidden: {also: [\"/**/*.pem\"]}\n", "linux", "whole home folder"},
+		{"hidden: {also: [keys/*.pem]}\n", "linux", "must be a name alone"},
+		{"hidden: {also: [*.pem]}\n", "linux", "put quotes around"},
+		{"hidden: {also: [\"*rc\"], open: [~/.npmrc]}\n", "linux", "peer cannot do both"},
+		{"hidden: {open: [\"*.pem\"]}\n", "linux", "must start with"},
+	} {
+		if runtime.GOOS == "windows" && tc.goos != "windows" {
+			continue
+		}
+		home, getenv := world(t, tc.policy, nil)
+		if tc.goos == "windows" {
+			getenv = func(k string) string {
+				return map[string]string{"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": filepath.Join(home, "cfg")}[k]
+			}
+		}
+		_, err := Load(getenv, tc.goos)
+		var load *role.LoadError
+		if !errors.As(err, &load) || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%q on %s: %v, want a load error with %q", tc.policy, tc.goos, err, tc.want)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	home, getenv := world(t, "hidden: {also: [~/work/*.d]}\n", nil)
+	if err := errors.Join(os.Mkdir(home+"/work", 0o700), os.Symlink(filepath.Dir(home), home+"/work/up.d")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(getenv, "linux"); err == nil || !strings.Contains(err.Error(), "whole home folder") {
+		t.Errorf("a match that links to a folder above home: %v", err)
 	}
 }

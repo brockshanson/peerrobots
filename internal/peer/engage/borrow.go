@@ -50,9 +50,9 @@ func findSearcher() (driver.SearchHelper, error) {
 	}
 	var reasons []string
 	for _, seat := range searchSeats {
-		launcher, _, _, err := openSearchSeat(seat.name)
+		launcher, model, effort, err := openSearchSeat(seat.name)
 		if err == nil {
-			err = CheckAsk(AskOptions{Seat: seat.name, Role: researcher, Stderr: io.Discard}, launcher)
+			err = CheckAsk(AskOptions{Seat: seat.name, ModelRequested: model, EffortRequested: effort, Role: researcher, Stderr: io.Discard}, launcher)
 		}
 		if err == nil {
 			err = signedIn(launcher)

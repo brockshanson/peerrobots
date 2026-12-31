@@ -94,6 +94,53 @@ func TestStoreSourceTakesTheProgramBehindAScript(t *testing.T) {
 			t.Errorf("%s: %+v, %v; want only %s", seat, src, err, files[1])
 		}
 	}
+	if runtime.GOOS != "linux" {
+		return
+	}
+	node := writeStoreFixture(t, filepath.Join(dir, "node"), nativeBody)
+	writeStoreFixture(t, filepath.Join(filepath.Dir(loader), "package.json"), `{"name":"@github/copilot"}`)
+	if src, err := StoreSource("copilot", loader, node); err != nil || src.Dir != filepath.Dir(loader) || src.Command != "npm-loader.js" || src.Node != node || src.File != "" {
+		t.Errorf("copilot on Linux: %+v, %v; want npm's package and Node.js, not %s", src, err, copilot)
+	}
+}
+
+func TestASingleFileCodexKeepsItsHelper(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the helper has another name there")
+	}
+	dir := resolvedFixturePath(t, t.TempDir())
+	program := writeStoreFixture(t, filepath.Join(dir, "codex"), nativeBody)
+	helper := writeStoreFixture(t, filepath.Join(dir, CodexHelper), nativeBody+"helper")
+	writeStoreFixture(t, filepath.Join(dir, "another-program"), nativeBody)
+	saved := storeSeat(t, "codex", program)
+	for name, path := range map[string]string{"installed": program, "saved": saved.CommandPath()} {
+		pinned, err := PinCodexSeatExecutable(path, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		files, err := os.ReadDir(filepath.Dir(pinned.Path()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if f.Name() == "another-program" {
+				t.Errorf("%s: peer copied a file that Codex doesn't need", name)
+			}
+		}
+		got, err := os.ReadFile(filepath.Join(filepath.Dir(pinned.Path()), CodexHelper))
+		if err != nil || string(got) != nativeBody+"helper" {
+			t.Errorf("%s: helper %q, %v", name, got, err)
+		}
+		if err := pinned.Close(); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := os.Remove(helper); err != nil {
+		t.Fatal(err)
+	}
+	if src, err := StoreSource("codex", program, ""); err != nil || len(src.Beside) != 0 {
+		t.Errorf("without the helper: %+v, %v", src, err)
+	}
 }
 
 func TestCodexFromOpenAIsInstallerIsPinnedAndSaved(t *testing.T) {

@@ -110,12 +110,16 @@ func TestAskMultiProcessTimeoutAttachmentsSurviveAndNoRecharge(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	rows, err := listMultiRows(h.registryRoot)
+	saved, err := filepath.Glob(filepath.Join(h.registryRoot, "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var parent string
-	for _, r := range rows {
+	for _, path := range saved {
+		r, err := registry.LoadForReading(h.registryRoot, strings.TrimSuffix(filepath.Base(path), ".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
 		if r.ParentKind == "ask" {
 			parent = r.EngagementID
 		}
@@ -156,7 +160,7 @@ func TestAskMultiProcessTimeoutAttachmentsSurviveAndNoRecharge(t *testing.T) {
 	if !bytes.Equal(stateBefore, stateAfter) {
 		t.Fatal("worker replay/read charged admissions again")
 	}
-	p, err := registry.Load(h.registryRoot, parent)
+	p, err := registry.LoadForReading(h.registryRoot, parent)
 	if err != nil || p.State != registry.StateIdle {
 		t.Fatalf("parent completion %+v %v", p, err)
 	}

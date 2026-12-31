@@ -11,6 +11,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+var (
+	netRefusals = []error{syscall.ENETUNREACH}
+	noListener  = error(syscall.ECONNREFUSED)
+	noAnswer    = error(syscall.ETIMEDOUT)
+)
+
 func ownSocket() error {
 	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM, 0)
 	if err != nil {

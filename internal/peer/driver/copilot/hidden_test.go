@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/wsl"
@@ -106,18 +107,18 @@ func TestAskUsesTheSandboxOnlyWhereItCanStart(t *testing.T) {
 	}
 }
 
-func TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart(t *testing.T) {
+func TestALinuxAskNeverStartsWithoutItsSandbox(t *testing.T) {
 	prev := linuxSandboxStarts
 	t.Cleanup(func() { linuxSandboxStarts = prev })
-	for back, want := range map[bool]envelope.Status{false: envelope.StatusSuccess, true: envelope.StatusError} {
+	for back, want := range map[bool]error{false: errNoSandbox, true: outerfence.ErrBwrapBack} {
 		asked := 0
 		linuxSandboxStarts = func() bool { asked++; return back && asked > 1 }
 		r := &fakeRunner{stdout: fixture(t, "ask-ok-1.0.121.jsonl")}
 		d := testDriver(t, r)
 		d.cfg.Platform, d.cfg.Hidden = "linux", hide()
 		env, err := d.Invoke(t.Context(), engagement(), "q")
-		if err != nil || env.Status != want || (r.args == nil) != back || asked != 2 {
-			t.Errorf("back %v: %s %+v, asked %d times, ran %q, %v", back, env.Status, env.Error, asked, r.args, err)
+		if err != nil || env.Error == nil || !strings.Contains(env.Error.Message, want.Error()) || !env.Error.ProviderNotStarted || r.args != nil {
+			t.Errorf("back %v: %s %+v, ran %q, %v", back, env.Status, env.Error, r.args, err)
 		}
 	}
 	linuxSandboxStarts = func() bool { return true }
@@ -129,50 +130,6 @@ func TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart(t *testing.T) {
 	}
 	if env, err := open.Invoke(t.Context(), engagement(), "q"); err != nil || env.Status != envelope.StatusSuccess || r.args == nil {
 		t.Errorf("an ask with no limits to hold was refused: %+v, %v", env.Error, err)
-	}
-}
-
-func TestALinuxAskSaysWhenItHasNoSandbox(t *testing.T) {
-	prev := linuxSandboxStarts
-	t.Cleanup(func() { linuxSandboxStarts = prev })
-	for name, tc := range map[string]struct {
-		resume, back, hides bool
-		want                int
-	}{
-		"ask":                       {hides: true, want: 1},
-		"follow-up":                 {hides: true, resume: true, want: 1},
-		"refused before it started": {hides: true, back: true},
-		"nothing asked for one":     {},
-	} {
-		t.Run(name, func(t *testing.T) {
-			asked := 0
-			linuxSandboxStarts = func() bool { asked++; return tc.back && asked > 1 }
-			var stderr strings.Builder
-			d := testDriver(t, &fakeRunner{stdout: fixture(t, "ask-ok-1.0.121.jsonl")})
-			d.cfg.Platform, d.cfg.Stderr = "linux", &stderr
-			if tc.hides {
-				d.cfg.Hidden = hide()
-			}
-			env, err := d.Invoke(t.Context(), engagement(), "q")
-			if tc.resume && err == nil {
-				stderr.Reset()
-				next := engagement()
-				next.Turn, next.Continuation = 1, &driver.EngagementContinuation{Kind: "session", ID: env.Continuation.ID}
-				env, err = d.Resume(t.Context(), next, "more")
-			}
-			if err != nil || (env.Status == envelope.StatusSuccess) == tc.back {
-				t.Fatalf("%+v, %v", env, err)
-			}
-			told := 0
-			for _, w := range env.Warnings {
-				if w.Code == envelope.WarningCodeNoSandbox && strings.Contains(w.Message, "no sandbox") && strings.Contains(w.Message, "credential files") {
-					told++
-				}
-			}
-			if printed := strings.Count(stderr.String(), "peer: warning: "+noSandbox); told != tc.want || printed != tc.want {
-				t.Errorf("result says it %d times, screen %d, want %d: %+v %s", told, printed, tc.want, env.Warnings, stderr.String())
-			}
-		})
 	}
 }
 

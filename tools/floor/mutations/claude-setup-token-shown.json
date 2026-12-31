@@ -1,0 +1,132 @@
+[
+  {
+    "label": "doctor names the token as claude's sign-in",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "claude.UsesSetupToken(scopedEnv) {",
+    "replace": "false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectClaudeNamesTheSignInItWillUse"
+    ]
+  },
+  {
+    "label": "doctor --json says which sign-in claude uses",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "joinDoctorNote(s.Note, s.SignIn)",
+    "replace": "s.Note",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectClaudeNamesTheSignInItWillUse"
+    ]
+  },
+  {
+    "label": "doctor's page says which sign-in claude uses",
+    "file": "cmd/peer/doctor_human.go",
+    "find": "if s.SignIn != \"\" {\n\t\t\tnotes",
+    "replace": "if false {\n\t\t\tnotes",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorSaysWhichSignInClaudeUses"
+    ]
+  },
+  {
+    "label": "a hire's judge says that the token was ignored",
+    "file": "internal/peer/gate/gate.go",
+    "find": "reasoning, err = withIgnoredToken(reasoning, err)",
+    "replace": "_ = withIgnoredToken",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_GetTheSetupTokenAndSayWhenPeerIgnoresIt"
+    ]
+  },
+  {
+    "label": "an MCP hire's judge says that the token was ignored",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "reasoning, err = withIgnoredToken(reasoning, err)",
+    "replace": "_ = withIgnoredToken",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_GetTheSetupTokenAndSayWhenPeerIgnoresIt"
+    ]
+  },
+  {
+    "label": "a judge that fails says that the token was ignored",
+    "file": "internal/peer/gate/gate.go",
+    "find": "fmt.Errorf(\"%w (%s)\", err, ignored)",
+    "replace": "err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_GetTheSetupTokenAndSayWhenPeerIgnoresIt"
+    ]
+  },
+  {
+    "label": "a hire keeps no token from its judge's verdict",
+    "file": "internal/peer/gate/gate.go",
+    "find": "parseJudgeReply(claude.HideSetupToken(stdout.Bytes(), env))",
+    "replace": "parseJudgeReply(stdout.Bytes())",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_KeepNoTokenThatClaudePrints"
+    ]
+  },
+  {
+    "label": "an MCP hire keeps no token from its judge's verdict",
+    "file": "internal/peer/gate/mcp_judge.go",
+    "find": "claude.HideSetupToken(capture.stdout.Bytes(), env)",
+    "replace": "capture.stdout.Bytes()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/judge_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestJudges_KeepNoTokenThatClaudePrints"
+    ]
+  },
+  {
+    "label": "peer result says why the judge of an MCP hire failed",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "\t\t\t\t\tcause = judge.Error\n",
+    "replace": "\t\t\t\t\t_ = judge\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultSaysWhyAJudgeWithoutALogFailed"
+    ]
+  },
+  {
+    "label": "doctor's page says it once",
+    "file": "cmd/peer/doctor_human.go",
+    "find": "note = strings.TrimPrefix(strings.Replace(note, s.SignIn, \"\", 1), \"; \")",
+    "replace": "_ = note",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorSaysWhichSignInClaudeUses"
+    ]
+  }
+]

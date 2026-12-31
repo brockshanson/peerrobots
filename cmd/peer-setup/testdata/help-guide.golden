@@ -1,0 +1,17 @@
+usage: peer-setup guide
+       peer-setup
+
+Set up peer on this computer, one question at a time:
+
+  1. show which agents are installed
+  2. on Linux, set up what their sandboxes need (peer-setup ubuntu)
+  3. add peer to Claude Code and to Codex, if you have them
+  4. say how to put peer on your PATH, if it isn't
+  5. run peer doctor
+
+It asks before each change, and Enter means no. It is safe to run again: a step
+that is already done asks nothing. docs/uninstall.md says how to undo each one.
+
+Run it as yourself, not with sudo. Without a terminal, guide changes nothing and
+lists what it would offer; it exits 1 if there is anything to offer. It runs the
+installed agents' own --version and plugin list commands.

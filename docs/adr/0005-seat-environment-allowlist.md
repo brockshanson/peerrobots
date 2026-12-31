@@ -20,7 +20,8 @@ driver refuses to spawn (a leak is one `exec` away).
 ## Consequences
 
 A variable a vendor CLI genuinely needs must be added to the allowlist by
-name. The live probe that backs the claim randomizes every
+name. One of them is a credential: Claude's own sign-in token, which
+[0032](0032-one-credential-for-one-agent.md) allows for Claude alone. The live probe that backs the claim randomizes every
 non-allowlisted parent value before measuring, so a match in the child can
 only mean that exact value travelled.
 
@@ -91,6 +92,16 @@ that reads a startup file on purpose still sees its contents.
 TestCodexStartupFilesDoNotReachCommands checks this with the real client
 and a scripted local server, so it needs no sign-in or model call.
 Its CODEX_HOME sits outside /tmp, where Codex on Linux cannot start commands.
+
+Codex also loads `.env` in its own folder into its environment, after peer has started
+it. So peer gives Codex the list of variables that a command may see, in
+`shell_environment_policy.include_only`. Codex applies that list last, so each variable that
+peer sets for commands must be on it. `commandArgs` builds the list for each job from what
+peer sets for it, and TestCommandsGetEveryVariablePeerSets fails when one is missing. A job's
+own limits go to its commands as fixed values, because Codex's file can replace a variable of
+the same name. On Linux Codex adds its proxy variables afterwards. On macOS commands get
+peer's proxy from the process that runs them, which doesn't read that file.
+TestPromiseCommandsGetPeersValuesNotThoseOfCodexsOwnFile checks this with the real client.
 
 A Gemini scoped home can fall back from a symlink to a hardlink or a
 private copy. Cleanup removes the staged file and sweeps abandoned

@@ -1,0 +1,119 @@
+[
+  {
+    "label": "a web limit nothing enforces must not be passed on as permission to search",
+    "file": "internal/peer/engage/role.go",
+    "find": "if !held && (half.Mode != \"deny\" || request[fence.SlatNet] != \"deny\") {",
+    "replace": "if !held {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnUnenforcedWebLimitIsNotPassedOnAsPermission"
+    ]
+  },
+  {
+    "label": "a caller under limits must not save a role",
+    "file": "cmd/peer/role_cmd.go",
+    "find": "if save && (caller.ID != \"\" || caller.Limits != nil) {",
+    "replace": "if save && caller.ID != \"\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRoleImportSavesOnlyWhenAskedAndNeverReplaces"
+    ]
+  },
+  {
+    "label": "a panel or hire must finish when its last copy did",
+    "file": "internal/peer/status/query.go",
+    "find": "if t := finishedAt(child, opts); t.After(last) {",
+    "replace": "if t := finishedAt(child, opts); false && t.After(last) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/parents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestAParentFinishesWithItsLastCopy"
+    ]
+  },
+  {
+    "label": "a cancelled follow-up must not keep the earlier turn's finish time",
+    "file": "internal/peer/status/query.go",
+    "find": "(last.IsZero() || row.RetireReason != nil && *row.RetireReason == \"cancelled\")",
+    "replace": "last.IsZero()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/parents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestACancelledFollowUpFinishesWhenItWasCancelled"
+    ]
+  },
+  {
+    "label": "retiring a finished job must not move its finish time",
+    "file": "internal/peer/status/query.go",
+    "find": " && *row.RetireReason == \"cancelled\")",
+    "replace": ")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/parents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestACancelledFollowUpFinishesWhenItWasCancelled"
+    ]
+  },
+  {
+    "label": "a wait must end when every copy that was still open died",
+    "file": "internal/peer/status/wait_readiness.go",
+    "find": "\tif lost {\n",
+    "replace": "\tif false && lost {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/parents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestAParentIsLostOnlyWhenNoCopyCanStillFinish"
+    ]
+  },
+  {
+    "label": "a panel or hire isn't lost while one copy can still finish",
+    "file": "internal/peer/status/wait_readiness.go",
+    "find": "!= supervisor.StateAbandoned {\n\t\t\treturn state",
+    "replace": "!= supervisor.StateAbandoned {\n\t\t\tcontinue",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/parents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestAParentIsLostOnlyWhenNoCopyCanStillFinish"
+    ]
+  },
+  {
+    "label": "a hire whose copies failed or were cancelled must say that every copy failed",
+    "file": "internal/peer/status/hire_parent.go",
+    "find": "if v.State != registry.StateError && v.State != registry.StateRetired {",
+    "replace": "if v.State != registry.StateError {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/parents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestAHireWhoseCopiesFailedOrWereCancelledSaysSo"
+    ]
+  },
+  {
+    "label": "a cancelled panel answer must say why it has none",
+    "file": "internal/peer/status/panel.go",
+    "find": "if child.State == registry.StateError || child.State == registry.StateRetired {",
+    "replace": "if child.State == registry.StateError {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPanelNamesWhyAVoiceFailed"
+    ]
+  }
+]

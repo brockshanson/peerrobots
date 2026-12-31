@@ -16,7 +16,7 @@ bumps, and anything else is a new schema. A deploy gate can read
 `peer help seats --why --json` (`schemas/help-seats-why.v1.json`) to assert
 per limit that it is enforced and, from `evidence`, the platform and vendor
 CLI version it was measured on and whether the installed CLI matches.
-For a verify-style ask, `peer ask --findings` asks the seat to end its answer
+For a verify-style ask, `peer ask --findings` asks the agent to end its answer
 with one findings block, and `peer result <id> --findings` prints it as
 `schemas/findings.v1.json` (severity, file, line, claim, evidence). Read
 `status` first: `parsed` with no findings is a clean answer, while

@@ -196,9 +196,7 @@ func TestVerifyWritesAReceipt(t *testing.T) {
 	home := isolate(t)
 	receipt := filepath.Join(home, "receipt.json")
 
-	// Exit code is deliberately not asserted: on a bare temp home most capabilities are
-	// legitimately absent, and verify reporting that is correct behavior. What must hold is that it
-	// left a readable, digest-valid record either way.
+	// The exit code is not checked: most capabilities are rightly absent in a bare home.
 	capture(t, "verify", "--receipt", receipt)
 
 	raw, err := os.ReadFile(receipt)

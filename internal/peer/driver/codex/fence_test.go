@@ -220,11 +220,20 @@ func TestFence_PlatformGateIsLiveOnTheProductionPath(t *testing.T) {
 		{"an unmeasured platform downgrades and says why", "freebsd", fence.Honor, `unmeasured on this platform (platform="freebsd";`},
 	}
 
+	if runtime.GOOS == "windows" {
+		cases = append(cases, cases[2])
+		last := &cases[len(cases)-1]
+		last.name, last.wantLocal, last.wantDetailContains = "windows at another version that peer checks before each job", fence.Enforced, "on this computer before a job starts"
+	}
+
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			for _, ww := range []bool{false, true} {
 				d := newOfflineFenceDriver(Config{WorkspaceWrite: ww, VersionProbe: func() string { return "codex-cli " + codexVersionMeasured }})
 				d.platform = c.platform
+				if c.platform == "windows" && c.wantLocal == fence.Honor {
+					d.checkJob = nil
+				}
 
 				req := askRequest()
 				if ww {

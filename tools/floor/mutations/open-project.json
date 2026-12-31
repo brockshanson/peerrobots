@@ -1,0 +1,185 @@
+[
+  {
+    "label": "an ask that may read anything can't open its project",
+    "file": "internal/peer/engage/project.go",
+    "find": "row.Project != nil && opener.OpenProject()",
+    "replace": "row.Project != nil && opener == nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskThatMayReadAnythingGetsItsProjectOpened"
+    ]
+  },
+  {
+    "label": "a limited ask opens its project without a look for credentials",
+    "file": "internal/peer/engage/project.go",
+    "find": "ok && limit == \"\" && row.Verb",
+    "replace": "ok && row.Verb",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskThatMayReadAnythingGetsItsProjectOpened"
+    ]
+  },
+  {
+    "label": "an ask whose project can't be opened gets no word of it",
+    "file": "internal/peer/engage/project.go",
+    "find": "if !canOpenProject(launcher) {\n\t\tr.notes = append(r.notes, ",
+    "replace": "if !canOpenProject(launcher) {\n\t\t_ = append(r.notes, ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskThatMayReadAnythingGetsItsProjectOpened",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestWhatAnAskMayRead"
+    ]
+  },
+  {
+    "label": "peer doctor checks an open ask without its project",
+    "file": "internal/peer/engage/rehearse.go",
+    "find": " || rules.policy[\"read\"] == \"anything\" && ok && rules.readLimit(verb) == \"\" && opener.OpenProject()",
+    "replace": " || false && ok && opener.OpenProject()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/rehearse_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestDoctorTriesAnAskThatMayReadAnythingWithItsProject"
+    ]
+  },
+  {
+    "label": "Claude is not given the open project",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "OpenProject() bool { return d.ReadProject() }",
+    "replace": "OpenProject() bool { return d.CanReadProject() }",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnAskThatMayReadAnythingOpensItsProjectButNoHiddenFile"
+    ]
+  },
+  {
+    "label": "Copilot is not given the open project",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "(d.projectReads || d.opensProject)",
+    "replace": "d.projectReads",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotIsToldWhereTheProjectIs"
+    ]
+  },
+  {
+    "label": "a reset keeps Copilot's open project",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "\td.opensProject = false\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/reset_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestResetLimitsPutsBackANewDriver"
+    ]
+  },
+  {
+    "label": "agy gets no rule for the open project",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "want.Permissions.Allow, s.fileRule)",
+    "replace": "want.Permissions.Allow)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/open_project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnAskThatMayReadAnythingOpensOnlyItsProjectToTheFileTool"
+    ]
+  },
+  {
+    "label": "agy's rule opens every folder",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "\"read_file(\" + e.Project.Dir + \")\"",
+    "replace": "anyReadRule",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/open_project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnAskThatMayReadAnythingOpensOnlyItsProjectToTheFileTool"
+    ]
+  },
+  {
+    "label": "agy reads the project's name as a pattern",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "case strings.ContainsAny(e.Project.Dir, patternCharacters):",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/open_project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnAskThatMayReadAnythingOpensOnlyItsProjectToTheFileTool"
+    ]
+  },
+  {
+    "label": "a hire or a Windows ask gets agy's rule",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "d.cfg.Ask && tmpdirPlatform != \"windows\"\n\treturn d.opensProject",
+    "replace": "true\n\treturn d.opensProject",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/open_project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnAskThatMayReadAnythingOpensOnlyItsProjectToTheFileTool"
+    ]
+  },
+  {
+    "label": "a limited Gemini ask gets the open rule too",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "!d.opensProject || d.walled() ||",
+    "replace": "!d.opensProject ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/open_project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestALimitedAskKeepsItsOwnRules"
+    ]
+  },
+  {
+    "label": "a Gemini ask on Linux isn't told that commands can't open the project",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "o.brief = \"Commands cannot open the project.",
+    "replace": "_ = \"Commands cannot open the project.",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/open_project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAnAskThatMayReadAnythingOpensOnlyItsProjectToTheFileTool"
+    ]
+  },
+  {
+    "label": "a reset keeps agy's open project",
+    "file": "internal/peer/driver/gemini/websearch.go",
+    "find": "\td.opensProject, d.fileRule = false, \"\"\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/reset_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestResetLimitsPutsBackANewDriver"
+    ]
+  }
+]

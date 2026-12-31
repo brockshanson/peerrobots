@@ -37,9 +37,9 @@ func (d *Driver) statedLimitError() error {
 	case d.web:
 		asked, setting = "web search, which peer holds only in that sandbox", "leave web search out"
 	default:
-		return fmt.Errorf("codex: this job did not start: %w, and peer could not start it in Codex's own sandbox. Use another seat, or ask whoever manages the policy to allow that mode", errPolicyStopsFence)
+		return fmt.Errorf("codex: this job did not start: %w, and peer could not start it in Codex's own sandbox. Use another agent, or ask whoever manages the policy to allow that mode", errPolicyStopsFence)
 	}
-	return fmt.Errorf("codex: this job did not start: %w, and this job asks for %s. Use another seat, %s, or ask whoever manages the policy to allow that mode", errPolicyStopsFence, asked, setting)
+	return fmt.Errorf("codex: this job did not start: %w, and this job asks for %s. Use another agent, %s, or ask whoever manages the policy to allow that mode", errPolicyStopsFence, asked, setting)
 }
 
 func (d *Driver) underPolicy(e *driver.Engagement, run func() (*envelope.Envelope, error)) (*envelope.Envelope, error) {
@@ -121,7 +121,7 @@ func (d *Driver) noteCheck(note string) {
 }
 
 func (d *Driver) policyFix() string {
-	return "Use another seat, or ask whoever manages the company policy for Codex (" + d.companyPolicy + " on Linux) to change it"
+	return "Use another agent, or ask whoever manages the company policy for Codex (" + d.companyPolicy + " on Linux) to change it"
 }
 
 var errLimitsReplaced = errors.New("a company policy for Codex replaced peer's limits with its own")
@@ -138,7 +138,8 @@ func replacedLimits(line []byte) string {
 		} `json:"item"`
 	}
 	if json.Unmarshal(line, &event) != nil || event.Type != "item.completed" || event.Item.Type != "error" ||
-		!strings.HasPrefix(event.Item.Message, "Configured value for `permission_profile` is disallowed by requirements") {
+		!strings.HasPrefix(event.Item.Message, "Configured value for `permission_profile` is disallowed by requirements") &&
+			!strings.HasPrefix(event.Item.Message, "Configured value for `web_search_mode` is disallowed by requirements") {
 		return ""
 	}
 	return event.Item.Message
@@ -180,9 +181,14 @@ func (w *limitWatch) Write(p []byte) (int, error) {
 }
 
 func (w *limitWatch) result(err error) error {
+	if w.stop != nil && w.said == "" && !w.long {
+		w.said = replacedLimits(w.line)
+	}
 	switch {
 	case w.said == "":
 		return err
+	case strings.Contains(w.said, "`web_search_mode`"):
+		return fmt.Errorf("%w, because its setting `allowed_web_search_modes` leaves out the mode that this job needs", errLimitsReplaced)
 	case strings.Contains(w.said, "falling back from `peer`"):
 		return fmt.Errorf("%w, because its setting `allowed_permission_profiles` leaves peer's out. Adding `peer` to that list doesn't help", errLimitsReplaced)
 	case strings.Contains(w.said, "`sandbox_mode`"):

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/seats"
@@ -92,31 +91,32 @@ func (s *Server) callTimedAsk(ctx context.Context, detachArgv []string, wait int
 	}
 	structured, decodeErr := decodeCLIJSON(out)
 	id, _ := structured["engagement_id"].(string)
+	var bindErr error
+	if id != "" {
+		bindErr = s.bindEngagementProject(id, CLIDir(ctx))
+	}
 	if s.cancelledByClient(ctx) {
-		if id != "" && decodeErr == nil && err == nil {
-			s.CancelAsk(id)
+		if id != "" && decodeErr == nil && err == nil && bindErr == nil {
+			s.stopAsk(id)
 		}
 		return errorResult("peer: cancelled by the client")
 	}
 	if err != nil || decodeErr != nil {
+		if bindErr != nil {
+			return errorResult("peer_ask: " + bindErr.Error())
+		}
 		if decodeErr == nil {
 			if text, ok := askFailureText(structured); ok {
 				return errorResult(text)
 			}
 		}
-		if err == nil {
-			return errorResult(fmt.Sprintf("peer_ask: peer ask returned invalid JSON: %v", decodeErr))
-		}
-		text := cliFailureText(peerAskTool.Name, detachArgv, structured, diag, err)
-		// An error after admission (worker_spawn_failed) still carries the
-		// engagement id; name it, or the only handle on what was spent is lost.
-		if id != "" && !strings.Contains(text, id) {
-			text += fmt.Sprintf(" (engagement %s; check it with peer_status)", id)
-		}
-		return errorResult(text)
+		return detachAskFailureResult(detachArgv, structured, diag, err, decodeErr)
 	}
 	if id == "" {
-		return errorResult("peer_ask: the CLI answered without an engagement id")
+		return detachAskFailureResult(detachArgv, structured, diag, fmt.Errorf("the CLI answered without an engagement id"), nil)
+	}
+	if bindErr != nil {
+		return errorResult("peer_ask: " + bindErr.Error())
 	}
 	budget, hasBudget := structured["budget"]
 	s.progress(ctx, fmt.Sprintf("Started engagement %s; waiting up to %ds for the answer.", id, wait))
@@ -130,10 +130,11 @@ func (s *Server) callTimedAsk(ctx context.Context, detachArgv []string, wait int
 	pageOut, pageDiag, pageErr := s.cfg.RunCLI(ctx, readArgv)
 	stopProgress()
 	if s.cancelledByClient(ctx) {
-		s.CancelAsk(id)
+		s.stopAsk(id)
 		return errorResult("peer: cancelled by the client")
 	}
 	page, pageDecodeErr := decodeCLIJSON(pageOut)
+	delete(page, "wait")
 	if pageErr != nil && exitCode(pageErr) == exitAskWaitTimeout && pageDecodeErr == nil && page["kind"] == "timeout" {
 		hint, _ := page["hint"].(string)
 		if hint == "" || page["engagement_id"] != id {
@@ -178,12 +179,34 @@ func (s *Server) CancelAsk(id string) (map[string]interface{}, error) {
 	if s.cfg.RunCLI == nil {
 		return nil, fmt.Errorf("peer: this server cannot run the peer CLI")
 	}
-	out, diag, err := s.cfg.RunCLI(context.Background(), []string{"ask", "kill", id, "--json"})
+	dir, err := s.resolveProjectForID(id)
+	if err != nil {
+		return nil, err
+	}
+	out, diag, err := s.cfg.RunCLI(withCLIDir(context.Background(), dir), []string{"ask", "kill", id, "--json"})
 	structured, decodeErr := decodeCLIJSON(out)
 	if err != nil || decodeErr != nil {
 		return structured, fmt.Errorf("peer ask kill %s: %s", id, cliFailureText(peerAskTool.Name, []string{"ask", "kill", id, "--json"}, structured, diag, firstErr(err, decodeErr)))
 	}
 	return structured, nil
+}
+
+const stopAskAttempts = 3
+
+var stopAskPause = time.Second
+
+// stopAsk is CancelAsk for a client that no longer reads the answer.
+func (s *Server) stopAsk(id string) {
+	var err error
+	for attempt := range stopAskAttempts {
+		if attempt > 0 {
+			time.Sleep(stopAskPause)
+		}
+		if _, err = s.CancelAsk(id); err == nil {
+			return
+		}
+	}
+	fmt.Fprintf(s.cfg.Stderr, "peer mcp-serve: could not stop %s; run peer ask kill %s: %v\n", id, id, err)
 }
 
 func askFailureText(structured map[string]interface{}) (string, bool) {

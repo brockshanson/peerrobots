@@ -170,7 +170,7 @@ func TestRealAgyPassesTheFullCheckOnce(t *testing.T) {
 			if checks != 1 {
 				t.Errorf("two jobs ran the full check %d times", checks)
 			}
-			if got := strings.Count(stderr.String(), "checking once that gemini's limits work on this computer"); got != 1 {
+			if got := strings.Count(stderr.String(), "checking once that gemini's sandbox blocks what it should"); got != 1 {
 				t.Errorf("told the person %d times:\n%s", got, stderr)
 			}
 			tries := 0
@@ -271,7 +271,7 @@ func TestAMadeUpAgyVersionRunsOnceItsCheckPasses(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(work, "made")); err != nil {
 		t.Errorf("the job did no work: %v", err)
 	}
-	if got := strings.Count(stderr.String(), "checking once that gemini's limits work on this computer"); got != 1 {
+	if got := strings.Count(stderr.String(), "checking once that gemini's sandbox blocks what it should"); got != 1 {
 		t.Errorf("checked %d times:\n%s", got, stderr)
 	}
 }

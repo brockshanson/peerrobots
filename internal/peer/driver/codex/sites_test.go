@@ -59,7 +59,7 @@ func TestNamedSitesGoThroughPeersProxy(t *testing.T) {
 			if !strings.Contains(args, `network={enabled=true,domains={"listed.invalid"="allow"},enable_socks5=false,allow_local_binding=false,allow_upstream_proxy=true}`) || !slices.Contains(fr.gotArgs, "features.network_proxy=true") {
 				t.Errorf("%s resume=%v: %s", platform, resume, args)
 			}
-			if !strings.Contains(replies[0], "403") || !strings.Contains(replies[1], "403") {
+			if !strings.Contains(replies[0], " 403 ") || !strings.Contains(replies[1], " 403 ") {
 				t.Errorf("%s resume=%v: peer's proxy answered %q", platform, resume, replies)
 			}
 			if lastEnv(env, "HTTP_PROXY") != lastEnv(env, "HTTPS_PROXY") || lastEnv(env, "NO_PROXY") != codexOwnSites {

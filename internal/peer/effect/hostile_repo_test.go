@@ -20,7 +20,7 @@ func TestHostileRepositoryNeverRunsWhileWatching(t *testing.T) {
 			tr := hostilerepo.New(t)
 			tr.Plant(lane, kind)
 			tr.Live(lane, kind)
-			New(mainOf(lane), lane, false, "HEAD", "").Observe(context.Background(), time.Now())
+			watch(mainOf(lane), lane, false, "HEAD", "").Observe(context.Background(), time.Now())
 			tr.Quiet("live watching")
 		})
 	}

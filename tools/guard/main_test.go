@@ -43,7 +43,7 @@ var samples = map[string][]sample{
 		{inPeer, goText("os/exec", "c := exec.Command(\"a\")\nc.WaitDelay = 1"), goText("os/exec", "c := exec.CommandContext(nil, \"a\")\nc.WaitDelay = 1")},
 		{inPeer, goText("os/exec", "_ = exec.CommandContext(nil, \"a\")"), goText("os/exec", "c := exec.CommandContext(nil, \"a\")\nc.WaitDelay = 1")},
 	},
-	"raw-git":    {{inPeer, goText("os/exec", "c := exec.CommandContext(nil, \"git\", \"status\")\nc.WaitDelay = 1"), goText("os/exec", "c := exec.CommandContext(nil, \"tar\")\nc.WaitDelay = 1")}},
+	"raw-git":    {{inPeer, goText(standIns, "c := standin.Git(nil, \"status\")\nc.WaitDelay = 1"), goText(standIns, "c := standin.Exec(nil, \"bd\")\nc.WaitDelay = 1")}, {inPeer, goText("os/exec", "c := exec.CommandContext(nil, \"git\", \"status\")\nc.WaitDelay = 1"), goText("os/exec", "c := exec.CommandContext(nil, \"tar\")\nc.WaitDelay = 1")}},
 	"save-row":   {{inPeer, goText(registryImport, "registry.Save(nil)"), goText(registryImport, "registry.Update(nil)")}},
 	"raw-rename": {{inPeer, goText("os", "_ = os.Rename(\"a\", \"b\")"), goText("github.com/peerrobots/peerrobots/internal/peer/fsutil", "_ = fsutil.RenameReplace(\"a\", \"b\")")}},
 	"os-literal": {{inPeer, goText("x", "x.Check(\"linux\")"), goText("runtime x", "x.Check(runtime.GOOS)\nif runtime.GOOS == \"linux\" {\n}")}},

@@ -75,8 +75,7 @@ limits it started with, so a later, wider policy does not open them.
   ([ADR 0019](0019-hidden-credential-files.md)).
 - The policy binds what peer launches. A program running as the user outside a
   fence can edit the file or point `XDG_CONFIG_HOME` elsewhere.
-- There is no cap per caller. A plain ask or hire does not know which peer
-  called it, and a cap that cannot identify the caller would look enforced.
+- Originally an ask or hire had no caller cap. [ADR 0029](0029-agents-define-roles-within-their-callers-limits.md) supersedes this point on 2026-12-26. It distinguishes the limits passed to a nested launch from proof of the caller’s identity.
 - A vendor update can stop every role on a seat until that version is
   measured, for the seats whose claims follow
   [ADR 0006](0006-claims-are-gated-on-measured-vendor-versions.md).

@@ -1,24 +1,16 @@
 package sitepipe
 
 import (
-	"bytes"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/siteproxy"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
-)
-
-const (
-	programName = "peer.exe"
-	keepOld     = 7 * 24 * time.Hour
 )
 
 type Job struct {
@@ -84,48 +76,22 @@ func place(cfg Config) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	folder := filepath.Join(cfg.Root, fmt.Sprintf("%.12x", sha256.Sum256(want)))
-	program := filepath.Join(folder, programName)
-	if have, err := os.ReadFile(program); err == nil && bytes.Equal(have, want) {
-		now := time.Now()
-		_ = os.Chtimes(folder, now, now)
-		return program, nil
-	}
-	if err := os.MkdirAll(cfg.Root, 0o700); err != nil {
-		return "", err
-	}
-	sweep(cfg.Root)
+	return placeProgram(cfg.Root, want, makeHelperFolder)
+}
+
+func makeHelperFolder(folder string) error {
 	sa, err := security(folderRights, "OICI", "")
 	if err != nil {
-		return "", err
+		return err
 	}
 	name, err := windows.UTF16PtrFromString(folder)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if err := windows.CreateDirectory(name, sa); err != nil && !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
-		return "", err
+		return err
 	}
-	part := fmt.Sprintf("%s.%d", program, os.Getpid())
-	if err := os.WriteFile(part, want, 0o700); err != nil {
-		return "", err
-	}
-	if err := os.Rename(part, program); err != nil {
-		_ = os.Remove(part)
-		if have, readErr := os.ReadFile(program); readErr != nil || !bytes.Equal(have, want) {
-			return "", err
-		}
-	}
-	return program, nil
-}
-
-func sweep(root string) {
-	entries, _ := os.ReadDir(root)
-	for _, e := range entries {
-		if info, err := e.Info(); err == nil && e.IsDir() && time.Since(info.ModTime()) > keepOld {
-			_ = os.RemoveAll(filepath.Join(root, e.Name()))
-		}
-	}
+	return nil
 }
 
 func systemBuild() string {

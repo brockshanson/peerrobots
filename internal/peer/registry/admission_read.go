@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 )
 
 // Both lock paths share the pid.token/O_EXCL protocol and token-bound release.
@@ -22,9 +23,10 @@ type registryLockOps struct {
 	rename        func(string, string) error
 	link          func(string, string) error
 	staleTakeover bool
+	hold          func(*os.File) (bool, error)
 }
 
-var pathLockOps = registryLockOps{os.OpenFile, os.ReadFile, os.Stat, os.Remove, fsutil.RenameReplace, os.Link, true}
+var pathLockOps = registryLockOps{os.OpenFile, os.ReadFile, os.Stat, os.Remove, fsutil.RenameReplace, os.Link, true, lockfile.Hold}
 
 // WithAdmissionReadLock keeps the confined byte reader and canonical decoder
 // under the same per-ID exclusion as Create/Save/Update. Lock operations and
@@ -41,7 +43,7 @@ func WithAdmissionReadLock(ctx context.Context, root *os.Root, id string, read f
 			return nil, ErrStorageInvalid
 		}
 		return info, err
-	}, root.Remove, nil, nil, false}
+	}, root.Remove, nil, nil, false, lockfile.Hold}
 	release, err := acquireLockPath(ctx, id+".lock", lockRetryAttempts, ops)
 	if errors.Is(err, errOldLock) {
 		return readPastOldLock(ctx, read)

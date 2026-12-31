@@ -185,14 +185,14 @@ func assertCaptureLockFailure(t *testing.T, opts HireOptions, voice *HireVoice, 
 	for _, want := range []string{
 		"stale index.lock " + lockPath,
 		"mtime " + lockInfo.ModTime().UTC().Format(time.RFC3339Nano),
-		"predates seat start",
+		"predates agent start",
 		"not removed",
 	} {
 		if !strings.Contains(voice.Envelope.Error.Message, want) {
 			t.Fatalf("capture-lock reason %q does not report %q", voice.Envelope.Error.Message, want)
 		}
 	}
-	if !strings.Contains(stderr, "stale index.lock "+lockPath) || !strings.Contains(stderr, "predates seat start") || !strings.Contains(stderr, "not removed") {
+	if !strings.Contains(stderr, "stale index.lock "+lockPath) || !strings.Contains(stderr, "predates agent start") || !strings.Contains(stderr, "not removed") {
 		t.Fatalf("capture-lock stderr did not report the stale lock diagnosis:\n%s", stderr)
 	}
 	if voice.Envelope.Response == nil {
@@ -259,7 +259,7 @@ func TestHire_CaptureLockPreservesEarlierInvokeFailure(t *testing.T) {
 	if voice.Envelope.Error.Code != "driver_contract_violation" {
 		t.Fatalf("capture lock rewrote prior error code to %q, want driver_contract_violation", voice.Envelope.Error.Code)
 	}
-	for _, want := range []string{"fixture provider failed", "stale index.lock " + launcher.lockPath, "predates seat start", "not removed"} {
+	for _, want := range []string{"fixture provider failed", "stale index.lock " + launcher.lockPath, "predates agent start", "not removed"} {
 		if !strings.Contains(voice.Envelope.Error.Message, want) {
 			t.Fatalf("preserved error message %q does not include %q", voice.Envelope.Error.Message, want)
 		}
@@ -338,7 +338,7 @@ func TestHire_CaptureLockNewerThanSeatStartIsReported(t *testing.T) {
 	for _, want := range []string{
 		"index.lock " + launcher.lockPath,
 		"mtime " + lockInfo.ModTime().UTC().Format(time.RFC3339Nano),
-		"does not predate seat start",
+		"does not predate agent start",
 		"not removed",
 	} {
 		if !strings.Contains(voice.Envelope.Error.Message, want) {
@@ -517,7 +517,7 @@ func TestHire_CompetingVoices_CaptureLockElectsCleanVoice(t *testing.T) {
 	opts.Stderr = &stderr
 	launcher := newCaptureLockingLauncher(t, opts.WorktreeRoot)
 
-	result, err := Hire(context.Background(), opts, launcher)
+	result, err := hireAttempts(opts, launcher)
 	if err != nil {
 		t.Fatalf("Hire: %v", err)
 	}

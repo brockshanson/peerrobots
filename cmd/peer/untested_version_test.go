@@ -29,6 +29,16 @@ func TestASavedAnswerSaysItHadNoSandbox(t *testing.T) {
 	}
 }
 
+func TestASavedAnswerSaysTheSetupTokenWasIgnored(t *testing.T) {
+	env := &envelope.Envelope{Warnings: []envelope.Warning{{Code: envelope.WarningCodeSetupTokenIgnored, Message: "peer ignored it"}}}
+	if rows := turnNotes(env, "ask"); len(rows) != 1 || rows[0].label != "warning" || rows[0].text != "peer ignored it" {
+		t.Errorf("rows = %+v", rows)
+	}
+	if got := resultread.Warnings(env); len(got) != 1 || got[0] != resultread.SignInPrefix+"peer ignored it" {
+		t.Errorf("warnings = %q", got)
+	}
+}
+
 func TestASavedAnswerSaysItsLimitsWereNotCompared(t *testing.T) {
 	env := &envelope.Envelope{Warnings: []envelope.Warning{{Code: envelope.WarningCodeNoComparison, Message: "a policy stops it"}}}
 	if rows := turnNotes(env, "ask"); len(rows) != 1 || rows[0].label != "warning" || rows[0].text != "a policy stops it" {

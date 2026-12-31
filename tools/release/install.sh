@@ -88,7 +88,8 @@ for name in "$product" "$product-setup"; do
   mv -f "$stage/$name" "$dest/$name"
 done
 printf 'Installed in %s\nThe release checksums are signed; the programs themselves are not.\nUse this absolute MCP command in GUI config: %s/%s\n' "$dest" "$dest" "$product"
-userns="$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || true)"
-if [ "$userns" = 1 ]; then
-  printf 'Ubuntu needs one more step. After you install the seats you want, run:\n  %s/%s-setup ubuntu\n' "$dest" "$product"
+if [ -t 0 ] && [ -t 1 ] && [ "${PEER_SETUP:-}" != no ] && [ -z "${CI:-}" ]; then
+  "$dest/$product-setup" guide --after-install || true
+else
+  printf 'To set up peer, run this in a terminal:\n  %s/%s-setup\n' "$dest" "$product"
 fi

@@ -4,6 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 )
 
 // ExcludeFromGit does nothing when it can't trust dir/.git, which the seat can rewrite.
@@ -38,6 +41,16 @@ func ExcludeFromGit(dir, entry, comment string) {
 	if links, err := linkCount(f); err != nil || links > 1 {
 		return
 	}
+	// Git readers on Windows must still be able to read the first byte of exclude.
+	sidecar, err := root.OpenFile(name+".peer.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return
+	}
+	unlock, err := lockfile.AcquireFile(sidecar, 5*time.Second)
+	if err != nil {
+		return
+	}
+	defer unlock()
 	existing, err := root.ReadFile(name)
 	if err != nil || strings.Contains(string(existing), entry) {
 		return

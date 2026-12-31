@@ -1,0 +1,197 @@
+[
+  {
+    "label": "an agent is asked for its models on every job",
+    "file": "internal/peer/modellist/modellist.go",
+    "find": "if ok && (fresh(l.Listed, keepFor) || fresh(l.Asked, retryWait)) {",
+    "replace": "if ok && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/modellist/modellist_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/modellist.TestTheListIsAskedForOnceADay"
+    ]
+  },
+  {
+    "label": "a list is kept for ever",
+    "file": "internal/peer/modellist/modellist.go",
+    "find": "\tkeepFor   = 24 * time.Hour",
+    "replace": "\tkeepFor   = 24000 * time.Hour",
+    "runner": "go",
+    "specs": [
+      "internal/peer/modellist/modellist_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/modellist.TestTheListIsAskedForOnceADay"
+    ]
+  },
+  {
+    "label": "a built-in list replaces a current one",
+    "file": "internal/peer/modellist/modellist.go",
+    "find": "err == nil && (current || l.Listed.IsZero())",
+    "replace": "err == nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/modellist/modellist_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/modellist.TestTheLastCurrentListOutlivesAFailureAndABuiltInList"
+    ]
+  },
+  {
+    "label": "an updated agent keeps the list of the one before",
+    "file": "internal/peer/modellist/modellist.go",
+    "find": " || l.Program != s.program()",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/modellist/modellist_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/modellist.TestAnotherProgramOrAccountHasItsOwnList"
+    ]
+  },
+  {
+    "label": "a missing model makes peer ask again on every job",
+    "file": "internal/peer/modellist/modellist.go",
+    "find": "\tif ok && fresh(l.Asked, retryWait) {",
+    "replace": "\tif false && ok {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/modellist/modellist_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/modellist.TestAgainPausesBetweenTries"
+    ]
+  },
+  {
+    "label": "a longer name counts as the family",
+    "file": "internal/peer/modellist/modellist.go",
+    "find": "pattern.FindString(m) != m || ",
+    "replace": "!pattern.MatchString(m) || ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/modellist/modellist_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/modellist.TestNewest"
+    ]
+  },
+  {
+    "label": "a hidden or too new model is picked",
+    "file": "internal/peer/driver/codex/models.go",
+    "find": "m.Visibility == \"list\" && !tooNew",
+    "replace": "(m.Visibility == \"list\" && !tooNew || true)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/models_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPeerPicksTheNewestTerraThatCodexOffers"
+    ]
+  },
+  {
+    "label": "a model that the check refused is picked again",
+    "file": "internal/peer/driver/codex/models.go",
+    "find": "return slices.Contains(refused, m) })",
+    "replace": "return false })",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/models_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPeerPicksTheNewestTerraThatCodexOffers"
+    ]
+  },
+  {
+    "label": "a new model brings its extra tools",
+    "file": "internal/peer/driver/codex/models.go",
+    "find": "\t\t\tm[\"experimental_supported_tools\"] = []string{}\n",
+    "replace": "\t\t\t_ = m\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/models_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobGetsCodexsListWithoutExtraTools"
+    ]
+  },
+  {
+    "label": "the check runs without the list that the job gets",
+    "file": "internal/peer/driver/codex/models.go",
+    "find": "\tp.off = append(slices.Clone(p.off), arg...)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/models_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAJobGetsCodexsListWithoutExtraTools"
+    ]
+  },
+  {
+    "label": "a refusal doesn't name the models that Codex lists",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "\t\tif len(p.offered) > 0 {",
+    "replace": "\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/models_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAnUnlistedModelIsRefusedWithTheListedOnes"
+    ]
+  },
+  {
+    "label": "Codex's built-in list counts as current",
+    "file": "internal/peer/driver/codex/models.go",
+    "find": "err != nil || text != builtIn, nil",
+    "replace": "err != nil || text != builtIn || true, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/models_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestABuiltInListIsNotTakenForACurrentOne"
+    ]
+  },
+  {
+    "label": "peer keeps a Gemini model that agy dropped",
+    "file": "internal/peer/driver/gemini/models.go",
+    "find": "\tfor _, family := range families {\n",
+    "replace": "\tfor _, family := range families[:1] {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/models_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPeerPicksItsUsualGeminiFromAgysList"
+    ]
+  },
+  {
+    "label": "doctor checks peer's built-in Gemini model instead of the one it would pick",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "Getenv: getenv, Default: chosen,",
+    "replace": "Getenv: getenv, Default: gemini.DefaultModel,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/doctor_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectGeminiModelAvailability/the_default_follows_the_catalog"
+    ]
+  },
+  {
+    "label": "a Copilot ask on Linux starts with no sandbox",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "} else if d.cfg.Platform == \"linux\" && d.wantsSandbox() {",
+    "replace": "} else if false {\n\t\t_ = errNoSandbox",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskNeverStartsWithoutItsSandbox"
+    ]
+  }
+]

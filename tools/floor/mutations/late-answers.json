@@ -1,0 +1,44 @@
+[
+  {
+    "label": "a hire's answer that arrives after the job ended must be kept in the store the operator chose, and peer must say where",
+    "file": "internal/peer/engage/hire.go",
+    "find": "RegistryRoot: opts.RegistryRoot, BlobRoot: opts.BlobRoot, Stderr: opts.Stderr}\n\thres, herr",
+    "replace": "RegistryRoot: opts.RegistryRoot}\n\thres, herr",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/late_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireLateReceiptUsesConfiguredStore"
+    ]
+  },
+  {
+    "label": "a nudge must say where it kept an answer that arrived after the job ended",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\t\tEnvelopeRoot: opts.EnvelopeRoot,\n\t\tStderr:       opts.Stderr,\n\t}, row, events, env, nil,",
+    "replace": "\t\tEnvelopeRoot: opts.EnvelopeRoot,\n\t}, row, events, env, nil,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/late_harvest_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeLateReceiptUsesConfiguredStore"
+    ]
+  },
+  {
+    "label": "a process that outlives a refused claude must not write the error text peer is reading",
+    "file": "internal/peer/driver/claude/runner.go",
+    "find": "\t\twatcher.Release()\n",
+    "replace": "",
+    "runner": "go",
+    "goos": [
+      "linux"
+    ],
+    "specs": [
+      "internal/peer/driver/claude/runner_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestExecRunner_NothingWritesStderrAfterAMismatchReturns"
+    ]
+  }
+]

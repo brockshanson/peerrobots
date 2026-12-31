@@ -2,7 +2,7 @@
   {
     "label": "a sign-in refusal on an unmeasured agy must say what the reader can do. Dropping the remedy leaves only what peer declined to do, which is what a new user on a self-updated agy sees today.",
     "file": "internal/peer/driver/gemini/signin_preflight.go",
-    "find": "\t\t\", so peer will not stage your login for the seat and did not probe sign-in. Set PEER_AGY_BIN to agy \" + agyPinFor(platform) +",
+    "find": "\t\t\", so peer will not stage your login for the agent and did not probe sign-in. Set PEER_AGY_BIN to agy \" + agyPinFor(platform) +",
     "replace": "\t\t\"; peer did not probe sign-in. \" +",
     "runner": "go",
     "specs": [
@@ -15,8 +15,8 @@
   {
     "label": "a sign-in refusal names the agy measured on the reader's own platform. Naming the macOS pin on Windows sends the reader to a version nobody measured there.",
     "file": "internal/peer/driver/gemini/signin_preflight.go",
-    "find": "\t\t\", so peer will not stage your login for the seat and did not probe sign-in. Set PEER_AGY_BIN to agy \" + agyPinFor(platform) +",
-    "replace": "\t\t\", so peer will not stage your login for the seat and did not probe sign-in. Set PEER_AGY_BIN to agy \" + agyVersionMeasured +",
+    "find": "\t\t\", so peer will not stage your login for the agent and did not probe sign-in. Set PEER_AGY_BIN to agy \" + agyPinFor(platform) +",
+    "replace": "\t\t\", so peer will not stage your login for the agent and did not probe sign-in. Set PEER_AGY_BIN to agy \" + agyVersionMeasured +",
     "runner": "go",
     "specs": [
       "internal/peer/driver/gemini/signin_text_test.go"

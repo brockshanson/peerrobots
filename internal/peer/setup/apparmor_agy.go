@@ -22,7 +22,7 @@ func AgyUncovered(e AppArmorEnv, agyPath, peerSetup string) (bool, string) {
 	if real, err := filepath.EvalSymlinks(agyPath); err == nil {
 		agyPath = real
 	}
-	installed, _ := os.ReadFile(e.path(filepath.Join(appArmorDir, AppArmorProfileName)))
+	installed, _ := e.readProfile()
 	if strings.Contains(string(installed), "\nprofile peerrobots-agy "+agyPath+" ") {
 		return false, ""
 	}

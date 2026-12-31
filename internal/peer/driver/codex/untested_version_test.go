@@ -55,7 +55,7 @@ func TestUntestedCodexWarningUsesThePlatformsTestedVersion(t *testing.T) {
 	} {
 		if got := untestedVersionWarning(tc.installed, tc.platform); (got != "") != tc.want {
 			t.Errorf("%s %q: %q", tc.platform, tc.installed, got)
-		} else if tc.want && strings.Contains(got, "same limits") == (tc.platform == "windows") {
+		} else if tc.want && strings.Contains(got, "same sandbox settings") == (tc.platform == "windows") {
 			t.Errorf("%s: the warning must say what holds there: %q", tc.platform, got)
 		}
 	}

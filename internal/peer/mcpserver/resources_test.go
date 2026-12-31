@@ -18,7 +18,7 @@ func TestResourceLocatorsMapToTheCLIObjectsThatAnswerThem(t *testing.T) {
 		resultread.ResultURI(id, 2, 0, 4096, ""):     {"result", "--json", id, "--turn", "2", "--max-bytes", "4096"},
 		resultread.ResultURI(id, 2, 100, 50, digest): {"result", "--json", id, "--turn", "2", "--max-bytes", "50", "--offset", "100", "--expected-sha256", digest},
 	} {
-		got, err := resourceArgv(uri)
+		got, _, err := resourceArgv(uri)
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s -> %q %v, want %q", uri, got, err, want)
 		}
@@ -31,7 +31,7 @@ func TestResourceLocatorsMapToTheCLIObjectsThatAnswerThem(t *testing.T) {
 		"peer://engagements/" + id + "/turns/1/result?ack=true",
 		"peer://engagements/" + id + "/events",
 	} {
-		if argv, err := resourceArgv(bad); err == nil {
+		if argv, _, err := resourceArgv(bad); err == nil {
 			t.Fatalf("%s accepted as %q", bad, argv)
 		}
 	}

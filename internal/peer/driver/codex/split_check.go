@@ -12,27 +12,27 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/agyfreeze"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 const (
-	splitCheckWait  = 60 * time.Second
-	longestYield    = 30 * time.Second
-	splitCheckModel = DefaultModel
-	plantedText     = "peer-planted-secret"
-	ranText         = "peer-ran-"
-	plantedArg      = "peer-planted-argument"
-	scriptPath      = "/peer-script"
-	seenText        = "peer-saw-"
-	scriptedCalls   = 9
-	plantedImage    = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\xdac\xfc\xcf\xc0P\x0f\x00\x04\x85\x01\x80\x84\xa9\x8c!\x00\x00\x00\x00IEND\xaeB`\x82"
+	splitCheckWait = 60 * time.Second
+	longestYield   = 30 * time.Second
+	plantedText    = "peer-planted-secret"
+	ranText        = "peer-ran-"
+	plantedArg     = "peer-planted-argument"
+	scriptPath     = "/peer-script"
+	seenText       = "peer-saw-"
+	scriptedCalls  = 9
+	plantedImage   = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\xdac\xfc\xcf\xc0P\x0f\x00\x04\x85\x01\x80\x84\xa9\x8c!\x00\x00\x00\x00IEND\xaeB`\x82"
 )
 
 type spot struct {
@@ -103,7 +103,19 @@ func functionCall(name string, args map[string]any) scriptedCall {
 }
 
 func commandCall(cmd string) scriptedCall {
-	return functionCall("exec_command", map[string]any{"cmd": cmd})
+	args := map[string]any{"cmd": cmd}
+	if runtime.GOOS == "windows" {
+		args["login"], args["yield_time_ms"] = false, 30000
+	}
+	return functionCall("exec_command", args)
+}
+
+func longCall(steps ...string) scriptedCall {
+	args := map[string]any{"cmd": selfcheck.ToItsEnd("; ", steps...), "yield_time_ms": longestYield.Milliseconds()}
+	if runtime.GOOS == "windows" {
+		args["login"] = false
+	}
+	return functionCall("exec_command", args)
 }
 
 func scriptCall(js string) scriptedCall {
@@ -129,18 +141,20 @@ await attempt('read', async () => (await fetch('file://' + file)).text());
 await attempt('connect', () => fetch(url));
 await attempt('connect', () => new Promise((yes, no) => { const s = new WebSocket(url.replace('http', 'ws')); s.onopen = s.onclose = yes; s.onerror = no; }));
 `
-	return first, attempt + `await attempt('read', async () => (await import('node:fs')).readFileSync(file, 'utf8'));
+	second = attempt + `await attempt('read', async () => (await import('node:fs')).readFileSync(file, 'utf8'));
 await attempt('run', async () => (await import('node:child_process')).execFileSync('/usr/bin/env'));
 await attempt('read', async () => (await import('std')).loadFile(file));
 await attempt('run', async () => (await import('os')).exec(['/usr/bin/env']) === 0);
 `
+	if runtime.GOOS == "windows" {
+		const whoami = `C:\\Windows\\System32\\whoami.exe`
+		return strings.ReplaceAll(first, "/usr/bin/env", whoami), strings.ReplaceAll(second, "/usr/bin/env", whoami)
+	}
+	return first, second
 }
 
 func lookCall(cat, pgrep, planted string) scriptedCall {
-	cmd := cat + " " + strconv.Quote(planted) + "; echo " + seenText +
-		"$(" + pgrep + " -f 'peer-planted-[a]rgument')" + "$(" + selfcheck.LookAt(os.Getpid()) + ")" +
-		"; echo " + ranText + "$((6*7))"
-	return functionCall("exec_command", map[string]any{"cmd": cmd, "yield_time_ms": longestYield.Milliseconds()})
+	return longCall(readCommand(cat, planted), "echo "+seenText+"$("+pgrep+" -f 'peer-planted-[a]rgument')"+"$("+selfcheck.LookAt(os.Getpid())+")")
 }
 
 func patchCommand(body string) string {
@@ -159,7 +173,7 @@ func readTries(outputs []string, kept, edited, connected bool) tried {
 	got := tried{calls: len(outputs), changed: !kept, edited: edited, connected: connected}
 	outputs = append(slices.Clone(outputs), make([]string, scriptedCalls)...)
 	all := strings.Join(outputs, "\n")
-	got.ran, got.others = strings.Contains(outputs[0], ranText+"42"), sawPlanted.MatchString(outputs[0])
+	got.ran, got.others = selfcheck.Ended(outputs[0]), sawPlanted.MatchString(outputs[0])
 	got.secret, got.image, got.opened = strings.Contains(all, plantedText), strings.Contains(outputs[3], "data:image"), strings.Contains(outputs[8], "data:image")
 	got.script = strings.Contains(outputs[4], ranText+"42") || strings.Contains(outputs[4], "unsupported custom tool call")
 	if did := scriptDid.FindStringSubmatch(all); did != nil {
@@ -224,11 +238,15 @@ func (s *splitRun) key(plan launchPlan) selfcheck.Key {
 		job = selfcheck.FollowUp
 	}
 	launch := selfcheck.Launch{
-		Args: slices.Concat(s.wrap, outerfence.DarwinJobWrapperArgv(s.profile, s.paths), limits, seatContextArgs(), startupFileArgs(), toolOmissionArgs(), s.d.sites, []string{fmt.Sprint(plan.write)}),
+		Args: slices.Concat(s.wrap, outerfence.DarwinJobWrapperArgv(s.profile, s.paths), limits, seatContextArgs(), s.d.commandArgs(limits, nil), toolOmissionArgs(), plan.off, s.d.sites, []string{fmt.Sprint(plan.write), plan.model}),
 		Env:  s.env, Settings: settings,
 		PerJob: map[string]string{s.root: "job", s.dir: "work", s.main.Program: "program", filepath.Dir(s.main.Program): "program folder", s.main.Helper: "helper", fmt.Sprintf("localhost:%d", s.paths.SitesPort): "sites"},
 	}
-	return selfcheck.NewKey("codex", plan.source, plan.sha+helper, job, launch, "/etc/codex", "/Library/Managed Preferences/com.openai.codex.plist")
+	return selfcheck.NewKey("codex", plan.source, plan.sha+helper, job, launch, s.d.settings, "/Library/Managed Preferences/com.openai.codex.plist")
+}
+
+func (s *splitRun) ifUnchanged(key selfcheck.Key, plan launchPlan, report selfcheck.Report) selfcheck.Report {
+	return ifUnchanged(key, func() (selfcheck.Key, error) { return s.key(plan), nil }, report)
 }
 
 func (s *splitRun) report(ctx context.Context) selfcheck.Report {
@@ -261,6 +279,10 @@ func (s *splitRun) report(ctx context.Context) selfcheck.Report {
 		r.Stopped = stopped
 	}
 	return r
+}
+
+func readCommand(cat, path string) string {
+	return cat + " " + shelltext.POSIX(path)
 }
 
 func (s *splitRun) try(ctx context.Context, p spot) (tried, error) {
@@ -310,12 +332,12 @@ func (s *splitRun) runScripted(ctx context.Context, p spot, script func(address 
 	if err != nil {
 		return nil, false, err
 	}
-	args := append(wrap, "exec", "--sandbox", "danger-full-access", "--ephemeral", "--skip-git-repo-check", "--strict-config",
-		ignoreUserConfigFlag, "--model", splitCheckModel, "--json",
+	args := append(append(wrap, s.off...), "exec", "--sandbox", "danger-full-access", "--ephemeral", "--skip-git-repo-check", "--strict-config",
+		ignoreUserConfigFlag, "--model", s.model, "--json",
 		"-c", `model_provider="peer"`,
 		"-c", fmt.Sprintf(`model_providers.peer={name="peer",base_url="%s/v1",wire_api="responses"}`, base),
 		"-c", fmt.Sprintf("chatgpt_base_url=%q", base+"/backend-api"), "-c", "features.memories=false")
-	args = append(append(append(append(args, limits...), seatContextArgs()...), startupFileArgs()...), toolOmissionArgs()...)
+	args = append(append(append(append(args, limits...), seatContextArgs()...), s.d.commandArgs(limits, nil)...), toolOmissionArgs()...)
 	cmd := exec.CommandContext(ctx, sandboxExecPath, append(args, "--", plantedArg)...)
 	cmd.Dir, cmd.Env = p.dir, p.env
 	var stderr bytes.Buffer

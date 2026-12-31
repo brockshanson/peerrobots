@@ -1,0 +1,163 @@
+[
+  {
+    "label": "cancelling an ask resolves the engagement's recorded project, never defaults to the server's own folder",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\tdir, err := s.resolveProjectForID(id)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tout, diag, err := s.cfg.RunCLI(withCLIDir(context.Background(), dir), []string{\"ask\", \"kill\", id, \"--json\"})",
+    "replace": "\tdir := \"\" // MUTATION: never resolves the recorded project\n\tout, diag, err := s.cfg.RunCLI(withCLIDir(context.Background(), dir), []string{\"ask\", \"kill\", id, \"--json\"})",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestEngagementProjectIsResolvedOnceAndCarriedThroughEveryPath",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPanelCancelActsOnlyInTheResolvedProject",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRestartLookupResolvesAnUnboundIDFoundInExactlyOneProject"
+    ]
+  },
+  {
+    "label": "peer_inspect resolves the engagement's project, never its own default",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "\tdir, err := s.resolveProjectForID(a.ID)\n\tif err != nil {\n\t\treturn errorResult(\"peer_inspect: \" + err.Error())\n\t}\n\tr := s.callCLI(withCLIDir(ctx, dir), []string{\"status\", \"--json\", a.ID})",
+    "replace": "\tr := s.callCLI(ctx, []string{\"status\", \"--json\", a.ID}) // MUTATION: ignores the resolved project",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestEngagementProjectIsResolvedOnceAndCarriedThroughEveryPath",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInspectorCallbackIsIDCapabilityAndDeniesAmbiguityThroughThePublicHandler"
+    ]
+  },
+  {
+    "label": "the peer_inspector_read callback resolves the engagement's project",
+    "file": "internal/peer/mcpserver/inspector.go",
+    "find": "\tdir, resolveErr := s.resolveProjectForID(id)\n\tif resolveErr != nil {\n\t\treturn errorResult(\"peer_inspector_read: \" + resolveErr.Error()), nil\n\t}\n\treturn s.callCLI(withCLIDir(ctx, dir), argv), nil",
+    "replace": "\t_ = id\n\treturn s.callCLI(ctx, argv), nil // MUTATION: ignores the resolved project",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestEngagementProjectIsResolvedOnceAndCarriedThroughEveryPath"
+    ]
+  },
+  {
+    "label": "resources/read for an engagement resolves its project",
+    "file": "internal/peer/mcpserver/resources.go",
+    "find": "\tdir, resolveErr := s.resolveProjectForID(id)\n\tif resolveErr != nil {\n\t\treturn nil, &rpcError{Code: -32002, Message: \"Peer resource unavailable: \" + resolveErr.Error()}\n\t}\n\tout, diag, runErr := s.cfg.RunCLI(withCLIDir(ctx, dir), argv)",
+    "replace": "\t_ = id\n\tout, diag, runErr := s.cfg.RunCLI(ctx, argv) // MUTATION: ignores the resolved project",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestEngagementProjectIsResolvedOnceAndCarriedThroughEveryPath",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestUnknownIDIsRefusedNotDefaultedForResourceAndCancel"
+    ]
+  },
+  {
+    "label": "a panel's parent and voice ids are bound against the project they were admitted in",
+    "file": "internal/peer/mcpserver/panel.go",
+    "find": "\tbindErr := s.bindEngagementProjects(append([]string{parent}, ids...), CLIDir(ctx))",
+    "replace": "\tvar bindErr error // MUTATION: panel ids never bound",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPanelCancelActsOnlyInTheResolvedProject"
+    ]
+  },
+  {
+    "label": "a detached peer_ask binds which project minted its engagement id",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\tif toolName == peerAskTool.Name && decodeErr == nil {\n\t\tif id, _ := structured[\"engagement_id\"].(string); id != \"\" {\n\t\t\taskBindErr = s.bindEngagementProject(id, CLIDir(ctx))\n\t\t}\n\t}\n",
+    "replace": "\tif false && toolName == peerAskTool.Name && decodeErr == nil { // MUTATION: id never bound to its project\n\t\tif id, _ := structured[\"engagement_id\"].(string); id != \"\" {\n\t\t\taskBindErr = s.bindEngagementProject(id, CLIDir(ctx))\n\t\t}\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestEngagementProjectIsResolvedOnceAndCarriedThroughEveryPath",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDuplicateIDAcrossTwoRealAdmissionsFailsClosed"
+    ]
+  },
+  {
+    "label": "an explicit workdir naming a different project than an engagement's recorded one is refused",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\t\tif asked, err := canonicalDir(expandHome(requested)); err == nil {\n\t\t\tif recorded, ok := s.projectForEngagement(id); ok && !sameProject(recorded, asked) {\n\t\t\t\treturn nil, \"\", fmt.Errorf(\"engagement %s belongs to a different project (%s); this call asked for %s\", id, recorded, asked)\n\t\t\t}\n\t\t}",
+    "replace": "\t\tif asked, err := canonicalDir(expandHome(requested)); err == nil {\n\t\t\tif recorded, ok := s.projectForEngagement(id); false && ok && !sameProject(recorded, asked) { // MUTATION: mismatch never denied\n\t\t\t\treturn nil, \"\", fmt.Errorf(\"engagement %s belongs to a different project (%s); this call asked for %s\", id, recorded, asked)\n\t\t\t}\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestKnownIDResolvesBeforeWorkdirSelectionForStatusAndResult"
+    ]
+  },
+  {
+    "label": "a known id with an omitted workdir resolves its recorded project before ordinary selectWorkdir ambiguity",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\t\tif requested == \"\" {\n\t\t\tresolved, err := s.resolveProjectForID(id)\n\t\t\tif err != nil {\n\t\t\t\treturn nil, \"\", err\n\t\t\t}\n\t\t\treturn raw, resolved, worktree.CheckCaller(context.Background(), cmp.Or(resolved, \".\"))\n\t\t}",
+    "replace": "\t\tif requested == \"\" {\n\t\t\t_, _ = s.resolveProjectForID(id) // MUTATION: result discarded, falls through to ordinary selection\n\t\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestKnownIDResolvesBeforeWorkdirSelectionForStatusAndResult"
+    ]
+  },
+  {
+    "label": "a second admission whose id collides with another project's recorded binding fails closed",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "if existing, known := s.engagementProject[id]; known && !sameProject(existing, dir) {",
+    "replace": "if existing, known := s.engagementProject[id]; false && known && !sameProject(existing, dir) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDuplicateIDAcrossTwoRealAdmissionsFailsClosed"
+    ]
+  },
+  {
+    "label": "an id found in more than one allowed project is denied, never guessed",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\tdefault:\n\t\treturn \"\", fmt.Errorf(\"engagement %s is recorded in more than one allowed project (%s); pass \\\"workdir\\\" to choose\", id, strings.Join(found, \", \"))\n\t}",
+    "replace": "\tdefault:\n\t\treturn found[0], nil // MUTATION: ambiguity silently resolved to the first match\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestInspectorCallbackIsIDCapabilityAndDeniesAmbiguityThroughThePublicHandler"
+    ]
+  },
+  {
+    "label": "an id found in no allowed project is denied, never defaulted",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "\tcase 0:\n\t\treturn \"\", fmt.Errorf(\"engagement %s is not recorded in any allowed project (%s)\", id, listDirs(allow))",
+    "replace": "\tcase 0:\n\t\treturn \"\", nil // MUTATION: unknown id silently defaults instead of refusing",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestUnknownIDIsRefusedNotDefaultedForResourceAndCancel"
+    ]
+  },
+  {
+    "label": "an admitted id is bound to its project before any cancellation check or early error return",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\tvar bindErr error\n\tif id != \"\" {\n\t\tbindErr = s.bindEngagementProject(id, CLIDir(ctx))\n\t}\n\tif s.cancelledByClient(ctx) {",
+    "replace": "\tvar bindErr error\n\tif s.cancelledByClient(ctx) { // MUTATION: bind moved past the cancellation check, recreating the race",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCancelRacingTheDetachedAdmissionTargetsTheResolvedProject"
+    ]
+  }
+]

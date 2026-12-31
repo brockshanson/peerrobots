@@ -1,0 +1,197 @@
+[
+  {
+    "label": "the agent named in PEER_HIRE_JUDGE must judge, or the code goes to one nobody chose.",
+    "file": "cmd/peer/hire_judge.go",
+    "find": "strings.TrimSpace(getenv(hireJudgeEnv)), hireJudgeEnv",
+    "replace": "\"\", hireJudgeEnv",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireJudge_TheChosenAgentReadsTheCodeAndPicks"
+    ]
+  },
+  {
+    "label": "a judge for one attempt has nothing to compare, so it must be refused.",
+    "file": "cmd/peer/hire_judge.go",
+    "find": "\t\tif flag != \"\" {\n",
+    "replace": "\t\tif false {\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireJudge_AnUnusableChoiceStartsNothing"
+    ]
+  },
+  {
+    "label": "peer must keep the verdict of the agent it asked, not Claude's name.",
+    "file": "cmd/peer/hire_judge.go",
+    "find": "return gate.SourceAgent",
+    "replace": "return gate.SourceClaude",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireJudge_TheChosenAgentReadsTheCodeAndPicks"
+    ]
+  },
+  {
+    "label": "an MCP hire must refuse a judge it can't use instead of sending the code to Claude.",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "if voices < 2 || judge == \"\"",
+    "replace": "if true || voices < 2 || judge == \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHire_RefusesAnotherJudgeInsteadOfUsingClaude"
+    ]
+  },
+  {
+    "label": "when the last worker is lost, the waiting command must pick from what finished.",
+    "file": "cmd/peer/hire_voices.go",
+    "find": "\t\t\tif err := pickHere(opts, id); err != nil {",
+    "replace": "\t\t\tif err := errors.New(\"not picked\"); err != nil {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireVoices_ALostWorkerDoesNotHoldTheOthers"
+    ]
+  },
+  {
+    "label": "landing must say how much of the code the judge read.",
+    "file": "cmd/peer/hire_land_ask.go",
+    "find": ", which read the code changes\"",
+    "replace": ", which read the reports and not the code\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireJudge_TheChosenAgentReadsTheCodeAndPicks"
+    ]
+  },
+  {
+    "label": "a saved judge that can't be read must stop the pick, not become the default.",
+    "file": "internal/peer/engage/hire_judge.go",
+    "find": "json.Unmarshal(data, &j); err != nil || j.Seat == \"\"",
+    "replace": "json.Unmarshal(data, &j); err != nil && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAStoredJudgeThatCannotBeReadIsNeverReplacedByTheDefault"
+    ]
+  },
+  {
+    "label": "the judge must be given each finished attempt's changes.",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "judge != nil && finishedCount(candidates) > 1",
+    "replace": "false && finishedCount(candidates) > 1",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestTheJudgeSeesTheBriefAndEveryFinishedAttemptsChanges"
+    ]
+  },
+  {
+    "label": "peer must not say a judge read changes it couldn't show.",
+    "file": "internal/peer/gate/prompt.go",
+    "find": "peer couldn't read this candidate's changes.\", ReadPart",
+    "replace": "peer couldn't read this candidate's changes.\", read",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/prompt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestPrompt_SaysHowMuchWasRead"
+    ]
+  },
+  {
+    "label": "an attempt must not be able to copy the marker peer puts on its own lines.",
+    "file": "internal/peer/gate/prompt.go",
+    "find": "return rand.Text()[:12]",
+    "replace": "return rand.Text()[:0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/prompt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestPrompt_AnAttemptCannotWriteTheHeadersPeerWrites"
+    ]
+  },
+  {
+    "label": "a judge must not be shown a failed attempt as a choice.",
+    "file": "internal/peer/gate/prompt.go",
+    "find": "if c.Status == \"success\" {",
+    "replace": "if c.Status != \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/prompt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestPrompt_ShowsTheBriefAndEveryFinishedChange"
+    ]
+  },
+  {
+    "label": "an agent that explains itself around the JSON still gave an answer.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "\t\tif c != '{' {\n",
+    "replace": "\t\tif c != '{' || at >= 0 {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/prompt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestParseAnswer"
+    ]
+  },
+  {
+    "label": "a worker that dies before it saves anything must not keep the terminal waiting.",
+    "file": "cmd/peer/hire_voices.go",
+    "find": "if exited || askChildAbandoned(",
+    "replace": "if exited && askChildAbandoned(",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireVoices_AWorkerThatDiesAtOnceIsNotWaitedFor"
+    ]
+  },
+  {
+    "label": "a lost worker's hire still asks the chosen judge.",
+    "file": "cmd/peer/hire_voices.go",
+    "find": "opts.Judge = savedHireJudge(saved, opts, os.Getenv)",
+    "replace": "_ = saved",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPickHere_AsksTheChosenJudge"
+    ]
+  },
+  {
+    "label": "two different verdicts in one reply are no answer.",
+    "file": "internal/peer/gate/gate.go",
+    "find": "if found && w != winner {",
+    "replace": "if false && found && w != winner {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/gate/prompt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/gate.TestParseAnswer"
+    ]
+  }
+]

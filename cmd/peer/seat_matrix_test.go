@@ -278,6 +278,37 @@ func TestSeatMatrix(t *testing.T) {
 			}
 		}
 	}
+	t.Run("bubblewrap closes what a pattern matches", func(t *testing.T) {
+		t.Parallel()
+		w := newMatrixWorld(t, programs, "open")
+		project := filepath.Join(w.root, "project")
+		if err := os.Rename(w.project, project); err != nil {
+			t.Fatal(err)
+		}
+		w.project = project
+		files := []string{filepath.Join(w.project, "plain.txt"), filepath.Join(w.project, "sub", "Named.CRT"), filepath.Join(w.root, "home", "work", "a", "far.jwk"), filepath.Join(w.project, "later.crt")}
+		for _, path := range files[:3] {
+			if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, []byte("x"), 0o600)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		policy := filepath.Join(w.home, ".config", "peerrobots", "policy.yaml")
+		ask := func(args ...string) string {
+			return w.peer(t, append(args, "MATRIX-READ "+strings.Join(files, "|"))...)
+		}
+		wantText(t, ask("ask", "gemini"), "Named.CRT is open")
+		if err := os.WriteFile(policy, []byte("read: project\nhidden: {also: [\"*.crt\", \"~/work/**/*.jwk\"]}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out := ask("ask", "gemini")
+		for _, want := range []string{"plain.txt is open", "Named.CRT is closed", "far.jwk is closed"} {
+			wantText(t, out, want)
+		}
+		if err := os.WriteFile(files[3], []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		wantText(t, ask("nudge", matrixID.FindString(out)), "later.crt is closed")
+	})
 	t.Run("missing-git", func(t *testing.T) {
 		t.Parallel()
 		w := newMatrixWorld(t, programs, "open")

@@ -17,7 +17,7 @@ func TestResultLinksNameThisPageAndTheNext(t *testing.T) {
 		t.Fatalf("links = %+v", links)
 	}
 	for _, l := range links {
-		if _, err := resourceArgv(l.URI); err != nil {
+		if _, _, err := resourceArgv(l.URI); err != nil {
 			t.Errorf("link %s is not a readable resource: %v", l.URI, err)
 		}
 		raw, _ := json.Marshal(l)
@@ -55,7 +55,7 @@ func TestPanelLinksEveryAnsweredVoice(t *testing.T) {
 	if len(links) != 1 || !strings.Contains(links[0].URI, "eng_0123456789abcdefghjkmnpqr/turns/1/result") {
 		t.Fatalf("links = %+v", links)
 	}
-	if _, err := resourceArgv(links[0].URI); err != nil {
+	if _, _, err := resourceArgv(links[0].URI); err != nil {
 		t.Fatal(err)
 	}
 }

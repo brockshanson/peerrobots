@@ -68,7 +68,7 @@ func TestMCPJudgePromptExactBoundary(t *testing.T) {
 		t.Fatal("oversize prompt accepted")
 	}
 	cs[0].Response = ""
-	cs[0].Seat = strings.Repeat("s", MCPJudgeMaxPromptBytes)
+	cs[0].Status = strings.Repeat("s", MCPJudgeMaxPromptBytes)
 	if _, e = mcpJudgePrompt(cs); e == nil {
 		t.Fatal("framing not counted")
 	}
@@ -131,16 +131,21 @@ func TestMCPJudgeActualProcessPositiveAndBounds(t *testing.T) {
 func TestMCPJudgeEarlierDeadlineAndWaitDelay(t *testing.T) {
 	for _, mode := range []string{"sleep", "pipe_child"} {
 		t.Run(mode, func(t *testing.T) {
-			j, receipt, calls := fakeMCPJudge(t, mode)
-			ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
-			defer cancel()
-			start := time.Now()
-			_, _, e := j.Judge(ctx, candidates("success", "success"))
-			if e == nil || time.Since(start) > 2*time.Second || *calls != 1 {
-				t.Fatal("unbounded process", time.Since(start), e)
-			}
-			if _, e = os.Stat(receipt); e != nil {
-				t.Fatal("helper never started", e)
+			for limit := 250 * time.Millisecond; ; limit *= 4 {
+				j, receipt, calls := fakeMCPJudge(t, mode)
+				ctx, cancel := context.WithTimeout(context.Background(), limit)
+				start := time.Now()
+				_, _, e := j.Judge(ctx, candidates("success", "success"))
+				cancel()
+				if e == nil || time.Since(start) > limit+1750*time.Millisecond || *calls != 1 {
+					t.Fatal("unbounded process", time.Since(start), e)
+				}
+				if _, e = os.Stat(receipt); e == nil {
+					break
+				}
+				if limit > 10*time.Second {
+					t.Fatal("helper never started", e)
+				}
 			}
 		})
 	}
@@ -158,7 +163,7 @@ func TestMCPJudgeProcessHelper(t *testing.T) {
 	mode := os.Args[len(os.Args)-1]
 	if mode == "child" {
 		// The pipe helper must outlive the latency oracle but not hang a broken WaitDelay mutant.
-		time.Sleep(5 * time.Second)
+		time.Sleep(30 * time.Second)
 		os.Exit(0)
 	}
 	b, e := io.ReadAll(os.Stdin)

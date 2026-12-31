@@ -13,10 +13,10 @@
     ]
   },
   {
-    "label": "Claude hire absence reflects closed tools",
+    "label": "hire help says what a Claude hire needs",
     "file": "cmd/peer/help.go",
-    "find": "Claude is ask-only: it has no write-capable tool.",
-    "replace": "Claude is ask-only: nothing has measured it.",
+    "find": "A Claude hire needs a token: run claude setup-token, then set",
+    "replace": "Run claude setup-token, then set",
     "runner": "go",
     "specs": [
       "cmd/peer/help_consistency_test.go"
@@ -106,8 +106,8 @@
   {
     "label": "assigned file instruction requires a write-capable seat",
     "file": "cmd/peer/help.go",
-    "find": "A write-capable seat whose write limit is enforced writes its answer to a file",
-    "replace": "Every seat writes its answer to a file",
+    "find": "A write-capable agent whose write limit is enforced writes its answer to a file",
+    "replace": "Every agent writes its answer to a file",
     "runner": "go",
     "specs": [
       "cmd/peer/help_consistency_test.go"
@@ -119,8 +119,8 @@
   {
     "label": "file harvesting is qualified by enforced fs",
     "file": "cmd/peer/help.go",
-    "find": "write-capable seat whose write limit is enforced",
-    "replace": "write-capable seat whose write limit is open",
+    "find": "write-capable agent whose write limit is enforced",
+    "replace": "write-capable agent whose write limit is open",
     "runner": "go",
     "specs": [
       "cmd/peer/help_consistency_test.go"

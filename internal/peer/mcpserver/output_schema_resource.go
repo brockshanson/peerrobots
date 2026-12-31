@@ -27,7 +27,7 @@ func modernTools(tools []tool) []tool {
 }
 
 func schemaTools() []tool {
-	return []tool{peerAskTool, peerStatusTool, peerResultTool, peerSteerTool, peerDoctorTool, peerHireTool, peerHireReviewTool, peerHireLandTool, peerHireAbandonTool, peerConfirmProbeTool, peerInspectTool, peerInspectorReadTool}
+	return []tool{peerAskTool, peerStatusTool, peerResultTool, peerSteerTool, peerJudgeTool, peerDoctorTool, peerAckTool, peerAccessTool, peerHireTool, peerHireReviewTool, peerHireLandTool, peerHireAbandonTool, peerConfirmProbeTool, peerInspectTool, peerInspectorReadTool}
 }
 
 func (s *Server) outputSchemaResources() []interface{} {

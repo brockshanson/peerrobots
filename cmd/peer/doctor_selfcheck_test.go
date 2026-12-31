@@ -31,8 +31,8 @@ func TestDoctorSaysWhatItsChecksCover(t *testing.T) {
 		"every limit":     {seat: "claude", held: map[string][]selfcheck.Limit{"ask": all}, says: "checked: files, network, secrets, programs (2026-12-25)", ready: true},
 		"hires only":      {seat: "copilot", version: "9.9.9", held: map[string][]selfcheck.Limit{"hire": all[:4]}, says: "checked: files, network, secrets (2026-12-25); hires only, asks not checked", ready: true},
 		"new version":     {seat: "gemini", version: "9.9.9", held: map[string][]selfcheck.Limit{"ask": all, "hire": all}, says: "checked: files", never: "NOT ENFORCED", ready: true},
+		"nothing checked": {seat: "codex", held: map[string][]selfcheck.Limit{}, says: "peer doesn't check this agent here yet", never: "checked:", ready: true},
 		"not compared":    {seat: "codex", held: map[string][]selfcheck.Limit{"ask": all}, note: "a policy stops the comparison", says: "hires not checked; a policy stops the comparison", ready: true},
-		"nothing checked": {seat: "codex", held: map[string][]selfcheck.Limit{}, says: "peer doesn't check this seat here yet", never: "checked:", ready: true},
 		"escaped":         {seat: "codex", err: escaped, says: "didn't keep this job off the network", never: "checked:"},
 		"signed out":      {seat: "codex", status: "not signed in", err: errors.New("must not run"), never: "must not run"},
 	} {
@@ -59,13 +59,8 @@ func TestDoctorSaysWhatItsChecksCover(t *testing.T) {
 	}
 	doctorPlatform = "windows"
 	r := doctor.Report{Seats: []doctor.Seat{{Seat: "codex", Status: "ready"}, {Seat: "claude", Status: "ready"}}}
-	selfCheckSeats(context.Background(), &r, func(_ context.Context, _, seat string) ([]selfcheck.Limit, string, error) {
-		if seat != "claude" {
-			t.Errorf("checked %s on Windows", seat)
-		}
-		return all, "", nil
-	})
-	if text := strings.Join(doctorLines(&bytes.Buffer{}, r), "\n"); r.Seats[1].SelfCheck == nil || !strings.Contains(strings.Join(strings.Fields(text), " "), "peer tests only claude's limits before a job so far") {
+	selfCheckSeats(context.Background(), &r, func(context.Context, string, string) ([]selfcheck.Limit, string, error) { return all, "", nil })
+	if text := strings.Join(doctorLines(&bytes.Buffer{}, r), "\n"); r.Seats[0].SelfCheck == nil || r.Seats[1].SelfCheck == nil || strings.Count(text, "checked: files, network, secrets, programs") != 2 {
 		t.Errorf("doctor on Windows says:\n%s", text)
 	}
 }
@@ -82,5 +77,29 @@ func TestDoctorTellsWhatClaudesSandboxNeeds(t *testing.T) {
 	r := doctor.Report{Seats: []doctor.Seat{{Seat: "gemini", Status: "not ready", Warning: "Gemini can't work here"}}}
 	if text := strings.Join(doctorLines(&bytes.Buffer{}, r), "\n"); !strings.Contains(text, "can't work here") {
 		t.Error(text)
+	}
+}
+
+func TestDoctorSaysWhichSignInClaudeUses(t *testing.T) {
+	for _, status := range []string{"ready", "not signed in", "unknown"} {
+		r := doctor.Report{Seats: []doctor.Seat{{Seat: "claude", Status: status, SignIn: "Claude signs in with the token", Note: "Claude signs in with the token; no answer in time"}}}
+		if text := strings.Join(strings.Fields(strings.Join(doctorLines(&bytes.Buffer{}, r), "\n")), " "); strings.Count(text, "Claude signs in with the token") != 1 || strings.Contains(text, "no answer in time") != (status == "unknown") {
+			t.Errorf("%s: %s", status, text)
+		}
+	}
+}
+
+func TestDoctorSaysWhyClaudeCannotBeHired(t *testing.T) {
+	was, platform := claudeHireBlocked, doctorPlatform
+	t.Cleanup(func() { claudeHireBlocked, doctorPlatform = was, platform })
+	doctorPlatform = "linux"
+	for why, want := range map[error]bool{errors.New("it needs a token"): true, nil: false} {
+		claudeHireBlocked = func(string) error { return why }
+		r := doctor.Report{Seats: []doctor.Seat{{Seat: "claude", Status: "ready", Note: "another note"}}}
+		selfCheckSeats(context.Background(), &r, func(context.Context, string, string) ([]selfcheck.Limit, string, error) { return nil, "", nil })
+		text := strings.Join(strings.Fields(strings.Join(doctorLines(&bytes.Buffer{}, r), "\n")), " ")
+		if strings.Contains(text, "claude "+cantHireClaude+"it needs a token") != want || strings.Contains(text, "another note") {
+			t.Errorf("%v: doctor says %s", why, text)
+		}
 	}
 }

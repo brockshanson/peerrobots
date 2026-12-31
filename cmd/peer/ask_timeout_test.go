@@ -159,7 +159,7 @@ func TestAskTimeout_ExpiryExits6NamesIDAndTurnKeepsRunning(t *testing.T) {
 		t.Fatalf("expiry stderr lacks the still-running hint for %s: %q", id, stderr)
 	}
 
-	row, err := registry.Load(h.registryRoot, id)
+	row, err := registry.LoadForReading(h.registryRoot, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestAskTimeout_ExpiryThenKillCancels(t *testing.T) {
 	if id == "" {
 		t.Fatalf("expiry stderr names no engagement id: %q", stderr)
 	}
-	row, err := registry.Load(h.registryRoot, id)
+	row, err := registry.LoadForReading(h.registryRoot, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestAskTimeout_ExpiryThenKillCancels(t *testing.T) {
 	if _, err := os.Stat(h.sentinel); !os.IsNotExist(err) {
 		t.Fatalf("provider reached its post-release sentinel after ask kill (stat=%v)", err)
 	}
-	row, err = registry.Load(h.registryRoot, id)
+	row, err = registry.LoadForReading(h.registryRoot, id)
 	if err != nil {
 		t.Fatalf("load row after provider release: %v", err)
 	}
@@ -589,9 +589,8 @@ func TestAskTimeout_FastSeatAnswersLikeSynchronousAsk(t *testing.T) {
 	if id == "" {
 		t.Fatalf("fast ask --timeout stderr names no engagement id: %q", stderr)
 	}
-	// `peer ask --timeout` shares peer wait's terminal-row and released-lease
-	// boundary. Also join the detached worker before TempDir cleanup can race
-	// its final writes.
+	// `peer ask --timeout` shares peer wait's terminal-row and released-lease boundary. Also join
+	// the detached worker before TempDir cleanup can race its final writes.
 	waitForDetachedTerminalState(t, h.registryRoot, id, registry.StateIdle, h.workerDoneDir)
 }
 

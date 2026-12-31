@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// SessionBusCandidates names the user's D-Bus and systemd manager sockets.
+// SessionBusCandidates names the sockets of D-Bus, the systemd manager, and Docker or Podman, which run commands outside the fence for this user.
 // Through either, `systemd-run --user` has the unfenced user manager run a
 // command for the seat: Fencebreak FB-X-12 wrote outside a bwrap fence that way.
 // These are Linux paths inside a bwrap argv, so they use slash semantics on every GOOS (Windows: uid -1).
@@ -19,10 +19,19 @@ func SessionBusCandidates() []string {
 	var out []string
 	if uid := os.Getuid(); uid >= 0 {
 		run := path.Join("/run/user", strconv.Itoa(uid))
-		out = append(out, path.Join(run, "bus"), path.Join(run, "systemd", "private"))
+		out = append(out, inRuntimeFolder(run)...)
 	}
 	if dir := os.Getenv("XDG_RUNTIME_DIR"); path.IsAbs(dir) {
-		out = append(out, path.Join(dir, "bus"), path.Join(dir, "systemd", "private"))
+		out = append(out, inRuntimeFolder(dir)...)
+	}
+	out = append(out, "/run/podman/podman.sock")
+	if home, err := os.UserHomeDir(); err == nil {
+		out = append(out, path.Join(home, ".docker", "desktop", "docker.sock"), path.Join(home, ".docker", "run", "docker.sock"))
+	}
+	for _, name := range []string{"DOCKER_HOST", "CONTAINER_HOST"} {
+		if p, ok := strings.CutPrefix(os.Getenv(name), "unix://"); ok && path.IsAbs(p) {
+			out = append(out, p)
+		}
 	}
 	for _, part := range strings.Split(os.Getenv("DBUS_SESSION_BUS_ADDRESS"), ";") {
 		for _, kv := range strings.Split(strings.TrimPrefix(part, "unix:"), ",") {
@@ -32,6 +41,10 @@ func SessionBusCandidates() []string {
 		}
 	}
 	return out
+}
+
+func inRuntimeFolder(dir string) []string {
+	return []string{path.Join(dir, "bus"), path.Join(dir, "systemd", "private"), path.Join(dir, "docker.sock"), path.Join(dir, "podman", "podman.sock")}
 }
 
 // ExistingSockets resolves candidates and keeps each distinct path that is a socket.

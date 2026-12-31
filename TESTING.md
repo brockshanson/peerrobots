@@ -18,7 +18,7 @@ npx jest --ci                 # roots at tests/; config in jest.config.js
 ```
 
 `GOOS=darwin|linux|windows go build ./...` checks the cross-builds. Windows is
-compile-only, and native Windows isn't supported in v1.0.1.
+compile-only, and native Windows isn't supported in v1.1.0.
 
 These gates need no `codex`, `agy`, `claude`, or `copilot` on `PATH` and no provider keys.
 Every test that would start a real seat or spend quota is gated on an explicit
@@ -57,7 +57,14 @@ adds:
 
 - pass/skip counts checked against a committed baseline (`--expect-min`);
 - mutation proofs for changed tests (`--require-mutation-proof`, needs git);
-- mutation-anchor checks (`tools/floor/check_mutation_anchors.py`);
+- mutation-anchor checks (`tools/floor/check_mutation_anchors.py`), including
+  the test names in `expect_fail`. The static check parses Go test packages
+  across build tags and platforms, and Jest suites with the existing Babel
+  dependency. It never executes a spec. It expands literal tables, simple
+  string constants and the schema filenames used by the tests. If it cannot
+  establish a full generated name, it reports the unresolved name separately
+  from missing tests. Give the case a fixed title or extend the parser for
+  that generator. The runner still requires each named test to fail.
 - the agy pin-drift check: the installed `agy` against `agyVersionMeasured`
   in `internal/peer/driver/gemini/ceiling.go`.
 
@@ -83,6 +90,11 @@ tools/floor/live-seats.sh <path to peer> [--asks-only] [seat ...]
 ```
 
 It has to end with `LIVE ok` on the exact release commit, on macOS and on Linux.
+
+The Go tests, their cassette build and Jest run side by side and take turns on the
+cores ([ADR 0039](docs/adr/0039-a-round-shares-the-cores.md)).
+`tools/floor/go_tests.py ./...` does the same for the Go tests alone: it runs the longest
+packages in parts and fails when a test did not run.
 
 The mutation proof compiles the Go mutants into one shared build and rebuilds only
 those that build cannot settle

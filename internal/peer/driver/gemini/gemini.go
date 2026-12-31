@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/peerrobots/peerrobots/internal/peer/oneline"
 	"github.com/peerrobots/peerrobots/internal/peer/sitepipe"
 	"github.com/peerrobots/peerrobots/internal/peer/siteproxy"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
@@ -138,6 +139,8 @@ type Config struct {
 
 // Driver is the gemini (agy) Launcher.
 type Driver struct {
+	followUp   bool
+	agentsLink driver.AgentsLink
 	driver.KeptCopy
 	cfg               Config
 	lastCoverage      provstream.Coverage
@@ -158,7 +161,10 @@ type Driver struct {
 	viewLimit         bool
 	agyLimit          bool
 	projectReads      bool
+	opensProject      bool
+	fileRule          string
 	standIn           bool
+	moreToTry         func(fenced bool) string
 	heldRules         *jobRules
 }
 
@@ -345,6 +351,11 @@ func (d *Driver) LimitJobReads() bool {
 	return d.jobFence
 }
 
+// agy's own sandbox keeps a hire to its worktree on Linux and Windows.
+func (d *Driver) KeepsJobReads() bool {
+	return !d.cfg.Ask && d.cfg.WorkspaceWrite && (runtime.GOOS != "darwin" || d.jobFence)
+}
+
 func (d *Driver) boundCeiling() fence.Ceiling {
 	bin, err := d.resolveAgy()
 	d.boundAgy, d.boundAgyErr, d.boundAgySet = bin, err, true
@@ -379,21 +390,26 @@ func (d *Driver) UntestedVersionWarning() string { return d.untested }
 // LimitAdvice implements driver.LimitAdvisor.
 func (d *Driver) LimitAdvice() string {
 	if d.verifyNestSafety().HardRefuse {
-		return "peer is running inside another macOS sandbox, such as an agent's own shell, where agy's cannot start. Run peer outside it, or use another seat"
+		return "peer is running inside another macOS sandbox, such as an agent's own shell, where agy's cannot start. Run peer outside it, or use another agent"
 	}
 	if d.untested == "" {
 		return ""
 	}
 	v := CheckAgyVersion(d.lastSeatVersion)
-	fix := "Run agy update, or use another seat"
+	fix := "Run agy update, or use another agent"
 	if v.Newer {
-		fix = "Use another seat, or look for a newer peer release"
+		fix = "Use another agent, or look for a newer peer release"
 	}
 	return driver.UntestedVersionAdvice("agy", v.Installed, v.Pin, fix)
 }
 
 func (d *Driver) checked() bool {
-	return d.cfg.checkJob != nil && !d.standIn && (d.jobFence || runtime.GOOS == "linux" && linuxBwrapProber().OK)
+	return d.cfg.checkJob != nil && !d.standIn && (d.jobFence || runtime.GOOS == "linux" && linuxBwrapProber().OK ||
+		d.checksOnWindows(runtime.GOOS))
+}
+
+func (d *Driver) checksOnWindows(platform string) bool {
+	return platform == "windows" && d.cfg.WorkspaceWrite && !d.web
 }
 
 func (d *Driver) noteUntested(version string, verdict fenceVerdict) {
@@ -517,7 +533,7 @@ func (d *Driver) claimVerdict() fenceVerdict {
 	mode := d.fenceMode()
 
 	// Under the state root, like real worktrees: under a temp dir it always reads unverified on darwin.
-	rehearsalRoot := filepath.Join(stateroot.FromEnv(d.cfg.Getenv), "fence-rehearsal")
+	rehearsalRoot := OutsideTemp(filepath.Join(stateroot.FromEnv(d.cfg.Getenv), "fence-rehearsal"), d.cfg.Getenv)
 	if err := stateroot.MkdirAll(rehearsalRoot, 0o700); err != nil {
 		return fenceVerdict{Reason: fmt.Sprintf("cannot stage a directory to verify the fence against: %v", err)}
 	}
@@ -659,7 +675,8 @@ func (d *Driver) Resume(ctx context.Context, e *driver.Engagement, msg string) (
 		return fail, nil
 	}
 	msg = open.tell(msg)
-	sh, shErr := d.prepareFence(addDir)
+	d.followUp, d.agentsLink = true, e.AgentsLink
+	sh, shErr := d.prepareFence(addDir, e.CloseAlso...)
 	if shErr != nil {
 		fail := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),
 			envelope.StatusError, "fence_setup_failed", shErr.Error())
@@ -702,6 +719,7 @@ func (d *Driver) Resume(ctx context.Context, e *driver.Engagement, msg string) (
 	defer func() { _ = spawn.close() }()
 
 	env, verdict := d.finalizeFence(args, mode, sh, addDir, spawn)
+	verdict = keepWriteLimit(verdict, e.Fence, addDir)
 	d.lastFence, d.lastFenceSet = verdict, true
 	if !verdict.Verified && verdict.HardRefuse {
 		fail := d.notStartedEnvelope(e, model, startedAt, verdict.Reason)
@@ -720,7 +738,7 @@ func (d *Driver) Resume(ctx context.Context, e *driver.Engagement, msg string) (
 		fail.Continuation = resumeContinuation
 		return fail, err
 	}
-	env = d.commandEnv(guardedEnv, sh)
+	env = driver.WithCaller(d.commandEnv(guardedEnv, sh), e)
 
 	d.announceUntested(verdict)
 	if spawn.wrapper == outerWrapperNone && bwrapBack(runtime.GOOS) {
@@ -1011,7 +1029,8 @@ func (d *Driver) Invoke(ctx context.Context, e *driver.Engagement, brief string)
 		return d.notStartedEnvelope(e, model, startedAt, err.Error()), nil
 	}
 	brief = open.tell(brief)
-	sh, shErr := d.prepareFence(addDir)
+	d.followUp, d.agentsLink = e.Turn > 1, e.AgentsLink
+	sh, shErr := d.prepareFence(addDir, e.CloseAlso...)
 	if shErr != nil {
 		return d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),
 			envelope.StatusError, "fence_setup_failed", shErr.Error()), nil
@@ -1042,6 +1061,7 @@ func (d *Driver) Invoke(ctx context.Context, e *driver.Engagement, brief string)
 	defer func() { _ = spawn.close() }()
 
 	env, verdict := d.finalizeFence(args, mode, sh, addDir, spawn)
+	verdict = keepWriteLimit(verdict, e.Fence, addDir)
 	d.lastFence, d.lastFenceSet = verdict, true
 	if !verdict.Verified && verdict.HardRefuse {
 		return d.notStartedEnvelope(e, model, startedAt, verdict.Reason), nil
@@ -1055,7 +1075,7 @@ func (d *Driver) Invoke(ctx context.Context, e *driver.Engagement, brief string)
 		return d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(),
 			envelope.StatusError, "driver_contract_violation", err.Error()), err
 	}
-	env = d.commandEnv(guardedEnv, sh)
+	env = driver.WithCaller(d.commandEnv(guardedEnv, sh), e)
 
 	d.announceUntested(verdict)
 	if spawn.wrapper == outerWrapperNone && bwrapBack(runtime.GOOS) {
@@ -1432,7 +1452,7 @@ func (d *Driver) envelopeFromAgy(e *driver.Engagement, agyEnv *agyEnvelope, logD
 	if len(agyEnv.DeniedActions) > 0 {
 		msg := fmt.Sprintf("agy denied requested tool action(s) in headless mode but still returned a response: %s", describeDenial(agyEnv))
 		warnings = append(warnings, envelope.Warning{Code: envelope.WarningCodeProviderPartialDenial, Message: msg})
-		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", msg)
+		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", oneline.Text(msg))
 	}
 
 	if agyEnv.Response == "" {

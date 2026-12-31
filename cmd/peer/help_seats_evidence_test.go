@@ -205,7 +205,7 @@ func TestHelpSeatsWhy_ClaudeWindowsEvidenceMatchesSchemaDateShape(t *testing.T) 
 func TestHelpSeatsListsCopilotOnHumanAndWhyJSONSurfaces(t *testing.T) {
 	withSeatMeasurement(t, "copilot", "1.0.121")
 	human := renderedHelp(t, "seats")
-	for _, want := range []string{"\ncopilot\n", "  verbs     ask\n", "  model     auto\n", "  limits    "} {
+	for _, want := range []string{"\ncopilot\n", "  model     auto\n", "  limits    "} {
 		if !strings.Contains(human, want) {
 			t.Errorf("human seat help omits %q:\n%s", want, human)
 		}

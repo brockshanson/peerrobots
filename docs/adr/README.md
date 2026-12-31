@@ -35,3 +35,13 @@ record explicitly supersedes a decision when it changes.
 | [0026](0026-asks-read-the-project.md) | An ask reads the project and nothing else of yours |
 | [0027](0027-peer-checks-its-own-fences.md) | peer tests a fence before it trusts it |
 | [0028](0028-mutants-share-one-build.md) | Mutants share one build, which may only report a clean kill |
+| [0029](0029-agents-define-roles-within-their-callers-limits.md) | A role for one call stays within its caller’s limits |
+| [0030](0030-a-team-lead-asks-and-peer-starts.md) | A team lead requests work and peer starts it |
+| [0031](0031-guided-setup.md) | Setup is one guided command, which asks before each change |
+| [0032](0032-one-credential-for-one-agent.md) | Claude alone may receive its own sign-in token |
+| [0033](0033-a-verdict-is-an-ask-linked-by-a-record.md) | A verdict is an ask, linked to its answer by a record |
+| [0034](0034-roles-choose-models-and-policy-takes-patterns.md) | Roles choose models, and policy takes patterns |
+| [0036](0036-agents-propose-access-and-a-person-widens-it.md) | An agent can check and propose access, and a person widens it |
+| [0037](0037-hires-read-their-worktree-and-build-tools.md) | A hire reads its worktree and what builds need |
+| [0038](0038-claude-hire.md) | Claude can be hired, inside peer's own sandbox |
+| [0039](0039-a-round-shares-the-cores.md) | A round starts every check at once, and its tests take turns on the cores |

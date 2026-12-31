@@ -358,7 +358,7 @@ func TestInvokeDropsEachOAuthConfigCredentialAndRetainsConfigLogin(t *testing.T)
 	for _, tc := range []struct {
 		name, credential string
 	}{
-		{name: "Claude setup token", credential: "CLAUDE_CODE_OAUTH_TOKEN=only-in-config-environ"},
+		{name: "Anthropic API key", credential: "ANTHROPIC_API_KEY=only-in-config-environ"},
 		{name: "Anthropic auth token", credential: "ANTHROPIC_AUTH_TOKEN=only-in-config-environ"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

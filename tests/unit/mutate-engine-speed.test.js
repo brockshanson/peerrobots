@@ -70,6 +70,10 @@ describe('mutation speed mechanisms', () => {
     proves('test_interrupt_kills_remaining_groups_after_one_permission_error');
   });
 
+  test('a refused kill passes on macOS only when the group has ended', () => {
+    proves('test_a_refused_kill_passes_on_macos_only_when_the_group_has_ended');
+  });
+
   test('a main-thread runner registers before a pending interrupt can run', () => {
     proves('test_runner_registers_a_main_thread_child_before_delivering_a_pending_interrupt');
   });
@@ -132,6 +136,10 @@ describe('mutation speed mechanisms', () => {
 
   test('union baselines fail closed when their evidence is incomplete', () => {
     proves('test_union_baseline_fails_closed_for_missing_events_build_failure_dirty_tree_and_import_mismatch');
+  });
+
+  test('a mutant starts as soon as its own baseline is green', () => {
+    proves('test_a_mutant_starts_as_soon_as_its_own_baseline_is_green');
   });
 
   test('jest runs only the registered test, by its exact name', () => {

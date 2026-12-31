@@ -33,6 +33,8 @@ func runWatch(args []string, stdout, stderr *os.File) int {
 	opts := status.Options{
 		RegistryRoot:    registryRootFromEnv(getenv),
 		LogDir:          logDirFromEnv(getenv),
+		EnvelopeRoot:    envelopeRootFromEnv(getenv),
+		BlobRoot:        blobRootFromEnv(getenv),
 		IncludeTerminal: true,
 	}
 	if len(parsed.positional) == 1 {
@@ -214,11 +216,11 @@ OUTPUT
 
   reason is terminal, failed, cancelled, lost or no_seat_output. no_seat_output
   means nothing was heard for $PEER_FIRST_OUTPUT_DEADLINE (default 5m, 0 turns it
-  off); the seat keeps running.
+  off); the agent keeps running.
 
 A line can repeat, arrive late or be missed. Run peer status before acting on it.
 Acknowledged engagements are left out unless you name one. Lines never contain
-seat output.
+agent output.
 `
 
 func watchFlags(args []string) (watchArgs, error) {

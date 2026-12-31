@@ -1,0 +1,548 @@
+[
+  {
+    "label": "WSLg's second mount of the disk opens hidden files",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": ", \"/mnt/wslg/distro\"",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hidden/promise_wsl_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hidden.TestPromiseWSLgsSecondMountIsHidden"
+    ]
+  },
+  {
+    "label": "a linked company policy changes without a new check",
+    "file": "internal/peer/selfcheck/key.go",
+    "find": "content += \" \" + sum",
+    "replace": "_ = sum",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/key_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestPromiseALinkedPolicyThatChangesNeedsANewCheck"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a check is kept for company settings that it never saw",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "reflect.DeepEqual(now.System, key.System)",
+    "replace": "reflect.DeepEqual(now.System, now.System)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/promise_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPromiseACheckOfOtherCompanySettingsIsNotKept"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "variables that Codex loads itself reach its commands",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "return append(args, \"-c\", \"shell_environment_policy.include_only=[\"+strings.Join(names, \",\")+\"]\")",
+    "replace": "return args",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/requirements_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestInvoke_AdminRequirementsRetainedBySeatArgv"
+    ]
+  },
+  {
+    "label": "the list of variables drops one that peer sets",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\t\t\tnames = append(names, name)\n",
+    "replace": "\t\t\tnames = append(names, name[:0])\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCommandsGetEveryVariablePeerSets"
+    ]
+  },
+  {
+    "label": "commands on macOS don't get peer's proxy",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "names = append(names, d.splitVariables(\"\", \"\")...)",
+    "replace": "names = append(names, d.splitVariables(\"\", \"\")[:0]...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCommandsGetEveryVariablePeerSets"
+    ]
+  },
+  {
+    "label": "a variable of the macOS command server is left off the list",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "\tenv = scopedEnv(env, \"CODEX_HOME\", home)\n",
+    "replace": "\tenv = append(scopedEnv(env, \"CODEX_HOME\", home), \"PEER_NEW=1\")\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCommandsGetEveryVariablePeerSets"
+    ]
+  },
+  {
+    "label": "a job's commands don't get its limits",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "for _, kv := range caller {",
+    "replace": "for _, kv := range caller[:0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/split_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCommandsGetEveryVariablePeerSets"
+    ]
+  },
+  {
+    "label": "clean-up after a Copilot hire follows a link out",
+    "file": "internal/peer/driver/copilot/workspace_tmp.go",
+    "find": "_ = top.RemoveAll(filepath.Join(workspaceTmpDirName, filepath.Base(created[i])))",
+    "replace": "_ = os.RemoveAll(created[i])",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/promise_writes_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestPromiseWritesCopilotCleanupDeletesNothingOutsideTheWorktree"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a Gemini follow-up writes through a link that the job made",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tif s.followUp {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/promise_writes_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPromiseWritesGeminiAgentFileStaysInTheJobsFolder"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a project's own .agents link stops Gemini's follow-ups",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "sameAsBase && leadsOut(target)",
+    "replace": "false && sameAsBase && leadsOut(target)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/promise_writes_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPromiseAProjectsOwnAgentsLinkKeepsWorking"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a follow-up doesn't say which .agents link is the project's",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "e.AgentsLink.Outer, laneErr = ",
+    "replace": "_, laneErr = ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/promise_agents_link_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPromiseAFollowUpNamesTheProjectsOwnAgentsLink"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "an access draft writes its own row",
+    "file": "cmd/peer/access_cmd.go",
+    "find": "fileName(c.Draft)",
+    "replace": "c.Draft",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/access_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPromiseADraftCannotWriteItsOwnRow"
+    ]
+  },
+  {
+    "label": "a linked records folder is written through",
+    "file": "internal/peer/stateroot/links.go",
+    "find": "filepath.Base(root) == \".peerrobots\" && !Chosen",
+    "replace": "false && !Chosen",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/links_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestRecordsAreNotWrittenThroughALink"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a folder the user chose may not be a link",
+    "file": "internal/peer/stateroot/links.go",
+    "find": "!Chosen(os.Getenv) && ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/links_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestRecordsMayStandBehindTheUsersOwnLinks"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a link inside the records folder is followed",
+    "file": "internal/peer/stateroot/links.go",
+    "find": "at = filepath.Join(at, name); isLinkOrJunction(at)",
+    "replace": "at = filepath.Join(at, name); false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/stateroot/links_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestRecordsAreNotWrittenThroughALink",
+      "github.com/peerrobots/peerrobots/internal/peer/stateroot.TestARecordFileThatIsALinkIsRefused"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "events go through a linked file",
+    "file": "internal/peer/event/event.go",
+    "find": "stateroot.RefuseLinks(w.path)",
+    "replace": "error(nil)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/promise_records_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPromisePeersRecordsStayInTheProject"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a refused link is not named",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "Cause: linked",
+    "replace": "Cause: nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/promise_records_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPromisePeersRecordsStayInTheProject"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "the sign-in check follows a job's link",
+    "file": "internal/peer/driver/gemini/signin_preflight.go",
+    "find": "\td.followUp, d.agentsLink = e.Turn > 1 || e.Continuation != nil, e.AgentsLink\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/promise_writes_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPromiseTheSignInCheckStaysInTheJobsFolder"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a first turn refuses the project's own links",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "[]string{agentsRelDir, filepath.Dir(agentsRelDir)}",
+    "replace": "[]string(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/promise_writes_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPromiseAFirstTurnFollowsTheProjectsLinks"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "an agent's binding goes through a linked file",
+    "file": "internal/peer/driver/harness/agentbind.go",
+    "find": "stateroot.RefuseLinks(path)",
+    "replace": "error(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/harness/agentbind_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/harness.TestAgentBind_RefusesALinkedLog"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a macOS check is kept for company settings that it never saw",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "return ifUnchanged(key, func() (selfcheck.Key, error) { return s.key(plan), nil }, report)",
+    "replace": "return report",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/toolswitches_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestACheckOnMacOSIsNotKeptForOtherCompanySettings"
+    ]
+  },
+  {
+    "label": "a folder that a killed reap left is never removed",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if err == nil && row.Workdir == nil {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/interrupted_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestAReapGoesOnAfterOneThatWasKilled"
+    ]
+  },
+  {
+    "label": "two reaps work on one folder at once",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "if err == nil {\n\t\t\tdefer unlock()",
+    "replace": "if err != nil {\n\t\t\trow, err = registry.Load(opts.RegistryRoot, engagementID)\n\t\t} else {\n\t\t\tdefer unlock()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/interrupted_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestAReapGoesOnAfterOneThatWasKilled"
+    ]
+  },
+  {
+    "label": "a left socket stops the archive",
+    "file": "internal/peer/worktree/tarball.go",
+    "find": "info.Mode()&fs.ModeSocket != 0",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/promise_leftovers_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPromiseALeftSocketDoesNotStopALanding"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a folder name is taken for a pattern",
+    "file": "internal/peer/engage/history.go",
+    "find": "copies, _ := fs.Glob(os.DirFS(scratchRoot), \"*/\"+historyFolder)",
+    "replace": "copies, _ := fs.Glob(os.DirFS(scratchRoot), \"*/\"+historyFolder)\n\tif found, _ := filepath.Glob(filepath.Join(scratchRoot, \"*\")); len(found) == 0 {\n\t\treturn\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/promise_leftovers_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPromiseAnOldHistoryCopyIsDeletedUnderAnyName"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a follow-up doesn't say that .agents/agents is the project's link",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "e.AgentsLink.Inner, _ = ",
+    "replace": "_, _ = ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/promise_agents_link_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPromiseAFollowUpNamesTheProjectsOwnAgentsLink"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a refused .agents link comes without advice",
+    "file": "internal/peer/worktree/lanegit.go",
+    "find": ". Remove that link and try again, or start a new job",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/promise_agents_link_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPromiseAFollowUpNamesTheProjectsOwnAgentsLink"
+    ],
+    "goos": [
+      "darwin",
+      "linux"
+    ]
+  },
+  {
+    "label": "a project's own .agents/agents link stops Gemini's follow-ups",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "s.agentsLink.Inner",
+    "replace": "\"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/promise_writes_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPromiseAProjectsOwnInnerAgentsLinkKeepsWorking"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a denied path writes to the terminal",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "oneline.Text(msg)",
+    "replace": "msg+oneline.Text(\"\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/promise_answer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestPromiseADeniedActionOnStderr"
+    ]
+  },
+  {
+    "label": "a changed file name writes its own line",
+    "file": "internal/peer/status/format.go",
+    "find": "oneline.Text(changedPath.Path)",
+    "replace": "changedPath.Path",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/format_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestAFileNameCannotWriteItsOwnLine"
+    ]
+  },
+  {
+    "label": "a panel's answers lose the untrusted mark",
+    "file": "internal/peer/mcpserver/panel.go",
+    "find": "\tb.WriteString(TrustLabelProviderAuthored + \"\\n\")\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAPanelsAnswersAreMarkedAsUntrusted"
+    ]
+  },
+  {
+    "label": "a team's summary writes codes to the terminal",
+    "file": "cmd/peer/team_cmd.go",
+    "find": "seatText(stdout, report.Summary)",
+    "replace": "report.Summary",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/promise_lines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPromiseTeamRunTerminal"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a team's label writes its own line",
+    "file": "cmd/peer/team_cmd.go",
+    "find": "not started: %s\\n\", fileName(s.Label)",
+    "replace": "not started: %s\\n\", s.Label",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/promise_lines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPromiseTeamRunTerminal"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "a bead change writes its own line",
+    "file": "internal/peer/engage/hire.go",
+    "find": "could not apply bd %s %q: %s\\n\", oneline.Text(string(a.Intent.Op))",
+    "replace": "could not apply bd %s %q: %s\\n\", string(a.Intent.Op)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/promise_lines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPromiseLedgerIntentForgedLine"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
+    "label": "an error writes its own line",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "strings.ReplaceAll(seatText(stderr, message), \"\\n\", \"\\n  \")",
+    "replace": "seatText(stderr, message)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/promise_lines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPromiseAnErrorCannotWriteItsOwnLine"
+    ],
+    "goos": [
+      "linux"
+    ]
+  }
+]

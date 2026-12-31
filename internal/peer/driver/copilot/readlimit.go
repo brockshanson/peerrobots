@@ -37,6 +37,11 @@ func (d *Driver) ReadProject() bool {
 	return d.projectReads
 }
 
+func (d *Driver) OpenProject() bool {
+	d.opensProject = d.CanReadProject()
+	return d.opensProject
+}
+
 // ReadsOnlyOwnFolder reports that a launch without the project reads less, not more.
 func (d *Driver) ReadsOnlyOwnFolder() bool {
 	return d.cfg.Platform == "windows" && !d.cfg.WorkspaceWrite
@@ -100,7 +105,7 @@ func (d *Driver) windowsPackages() []string {
 	return jobplaces.Existing([]string{filepath.Join(base, "copilot", "pkg")})
 }
 
-func (d *Driver) jobTools(home *scopedHome, worktree, base string) []string {
+func (d *Driver) jobTools(home *scopedHome, worktree, base string, also []string) []string {
 	out := []string{home.binDir, home.toolDir, filepath.Join(home.root, "sys")}
 	for _, dir := range []string{home.binDir, home.toolDir} {
 		links, _ := filepath.Glob(filepath.Join(dir, "*"))
@@ -112,6 +117,11 @@ func (d *Driver) jobTools(home *scopedHome, worktree, base string) []string {
 	}
 	out = append(out, jobplaces.Tools(d.getenv, d.cfg.Platform)...)
 	out = append(out, jobplaces.ModuleFolders(jobplaces.GoModules(d.getenv), worktree, base)...)
+	for _, place := range also {
+		if real, err := jobplaces.Resolve(place); err == nil {
+			out = append(out, real)
+		}
+	}
 	slices.Sort(out)
 	return jobplaces.Existing(slices.Compact(out))
 }
@@ -185,5 +195,6 @@ func sharedSettings(platform string) []string {
 var _ driver.LimitResetter = (*Driver)(nil)
 
 func (d *Driver) ResetLimits() {
+	d.opensProject = false
 	d.limitReads, d.projectReads, d.limitSecrets, d.ownFence, d.sites, d.web, d.noSearch = false, false, false, false, nil, nil, nil
 }

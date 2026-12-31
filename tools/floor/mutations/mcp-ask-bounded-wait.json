@@ -96,10 +96,10 @@
   {
     "label": "boundedWait (review): an error after admission still carries the engagement id; dropping it loses the only handle on what was spent",
     "file": "internal/peer/mcpserver/ask_wait.go",
-    "find": "\t\tif id != \"\" && !strings.Contains(text, id) {\n",
-    "replace": "\t\tif false && id != \"\" && !strings.Contains(text, id) { // MUTATION (boundedWait)\n",
+    "find": "\t\treturn detachAskFailureResult(detachArgv, structured, diag, err, decodeErr)\n",
+    "replace": "\t\treturn errorResult(cliFailureText(peerAskTool.Name, detachArgv, structured, diag, err)) // MUTATION (boundedWait): discard the admission receipt\n",
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitErrorWithIDNamesIt"
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitAdmissionFailureKeepsDetachedFailureReceipt"
     ],
     "runner": "go",
     "specs": [

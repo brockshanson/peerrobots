@@ -196,6 +196,7 @@ def main():
     parser.add_argument('--workdir', help='where the clones go (default: the cache folder)')
     parser.add_argument('--jest', default='npx jest')
     parser.add_argument('--go', default=os.environ.get('GO_BIN') or 'go')
+    parser.add_argument('--passed-later', metavar='FILE', help='write the tests that passed only on the second try here, as JSON')
     parser.add_argument('--allow-no-new-tests', action='store_true', help='pass a change that touches no break and no test')
     parser.add_argument('--list', action='store_true', help='print the picked entries and prove nothing')
     args = parser.parse_args()
@@ -233,6 +234,12 @@ def main():
         for item in result['mutations']:
             if not item.get('ok'):
                 print(f'breaks: NOT CAUGHT {item.get("entry_source")}: {item.get("label")}: {item.get("error")}', file=sys.stderr)
+        passed_later = result.get('passed_second_try', [])
+        for test in passed_later:
+            print(f'breaks: PASSED ON THE SECOND TRY {test}', file=sys.stderr)
+        if args.passed_later:
+            with open(args.passed_later, 'w') as f:
+                json.dump(passed_later, f)
         skipped = sum(1 for item in result['mutations'] if item.get('skipped'))
         failed = sum(1 for item in result['mutations'] if not item.get('ok'))
         selection.update(proved=len(result['mutations']) - skipped - failed, failed=failed, other_platform=skipped)

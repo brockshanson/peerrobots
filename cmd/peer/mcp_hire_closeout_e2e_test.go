@@ -13,11 +13,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
 )
 
 const (
@@ -48,6 +51,43 @@ func TestMCPHireCloseoutE2E(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Run("inspector_lanes", func(t *testing.T) {
+		fx := newCloseoutE2EFixture(t, binary, false)
+		fx.initializeModern(t)
+		plan := fx.startHire(t, true)
+		waited := fx.peerJSON(t, binary, "wait", "--json", plan, "--timeout", "90s")
+		statusRow := closeoutMapSlice(t, waited, "rows")[0]
+		hp := closeoutMap(t, statusRow, "hire_parent")
+		check := checkMCPFormats(t, binary)
+		params := inspectorParams(t, "peer_inspector_read", plan)
+		result := closeoutResponseResult(t, fx.client.request(t, "tools/call", params))
+		check("peer_inspector_read", result)
+		row := closeoutMapSlice(t, closeoutStructured(t, result), "rows")[0]
+		inspected := closeoutMap(t, row, "hire_parent")
+		overviewResult := fx.modernTool(t, "peer_result", map[string]any{"id": plan, "overview": true}, nil)
+		check("peer_result", overviewResult)
+		overview := closeoutStructured(t, overviewResult)
+		slots := closeoutMapSlice(t, overview, "slots")
+		lanes := closeoutMapSlice(t, inspected, "voice_detail")
+		if len(lanes) != 2 || len(slots) != 2 || row["state"] != "idle" || inspected["winner_engagement_id"] != hp["winner_engagement_id"] || closeoutMap(t, overview, "parent")["winner_engagement_id"] != hp["winner_engagement_id"] {
+			t.Fatalf("hire outcome not preserved, inspector %v, overview %v", row, overview)
+		}
+		for i, lane := range lanes {
+			id := closeoutString(lane, "engagement_id")
+			if id == "" || lane["seat"] != "codex" || id != slots[i]["engagement_id"] || lane["terminal"] != true || slots[i]["worktree_capture_sha"] == nil {
+				t.Fatalf("hire voice %d differs across reads, %v %v", i, lane, slots[i])
+			}
+			checkLaneTiming(t, closeoutMapSlice(t, hp, "voice_detail")[i], lane)
+		}
+		r := &releaseRun{closeoutE2EFixture: fx}
+		for _, args := range [][]string{{"status", plan}, {"result", plan, "--overview"}} {
+			detail := r.run(t, 0, args...)
+			if strings.Count(detail, " · Picked  ") != 1 || !strings.Contains(detail, " · Picked  "+closeoutString(hp, "winner_engagement_id")) || !strings.Contains(detail, "Codex 2 · ") {
+				t.Errorf("%s lost the hire pick or seat ordering: %s", args, detail)
+			}
+		}
+		t.Logf("two hire lanes in order, gate source %v, picked %v", hp["gate_source"], hp["winner_engagement_id"])
+	})
 	t.Run("modern_land_review_and_replay", func(t *testing.T) {
 		fx := newCloseoutE2EFixture(t, binary, true)
 		fx.initializeModern(t)
@@ -315,6 +355,38 @@ type closeoutE2EFixture struct {
 	client       *closeoutMCPClient
 }
 
+func TestAnMCPHireInTheDefaultFolderCanBeLandedAndStopped(t *testing.T) {
+	fx := newCommandFixture(t, buildFixturePeer(t), nil)
+	fx.env = slices.DeleteFunc(fx.env, func(kv string) bool { return strings.HasPrefix(kv, "PEERROBOTS_DIR=") })
+	fx.client = newCloseoutMCPClient(t, fx.binary, fx.repo, fx.env)
+	fx.initializeModern(t)
+	below := *fx
+	below.repo = filepath.Join(fx.repo, "below")
+	if err := os.Mkdir(below.repo, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	landed := fx.startHire(t, true)
+	fx.waitForHire(t, landed, true)
+	preview := below.peerJSON(t, fx.binary, "hire", "land", landed, "--preview", "--json")
+	below.peerJSON(t, fx.binary, "hire", "land", landed, "--apply", closeoutString(preview, "preview_id"), "--json")
+	if _, err := os.Stat(filepath.Join(fx.repo, "hire-closeout.txt")); err != nil {
+		t.Error("the landed file is missing:", err)
+	}
+	stopped := fx.startHire(t, true)
+	fx.waitForHire(t, stopped, true)
+	below.peerJSON(t, fx.binary, "hire", "kill", stopped, "--remove-worktrees", "--json")
+
+	for _, stray := range []string{filepath.Join(fx.repo, pevent.StreamFile), filepath.Join(below.repo, ".peerrobots")} {
+		if _, err := os.Stat(stray); !os.IsNotExist(err) {
+			t.Errorf("peer wrote %s: %v", stray, err)
+		}
+	}
+	if events, err := os.ReadFile(filepath.Join(fx.repo, pevent.DefaultLogDir, pevent.StreamFile)); err != nil || !strings.Contains(string(events), landed) || !strings.Contains(string(events), stopped) {
+		t.Errorf("the project's events don't name both hires: %v", err)
+	}
+}
+
 func newCloseoutE2EFixture(t *testing.T, binary string, landEnabled bool) *closeoutE2EFixture {
 	t.Helper()
 	fx := newCommandFixture(t, binary, nil)
@@ -416,6 +488,12 @@ esac
 		"PEER_MCP_EXPERIMENTAL=1",
 		"PEER_HIRE_ACTOR=fixture/peer-hire",
 		"PEER_MODEL_CODEX=gpt-6.1-terra",
+	}
+	t.Setenv("HOME", home)
+	trust := exec.Command(binary, "trust", "beads")
+	trust.Dir, trust.Env = repo, fx.env
+	if out, err := trust.CombinedOutput(); err != nil {
+		t.Fatalf("peer trust beads: %v\n%s", err, out)
 	}
 	return fx
 }
@@ -699,9 +777,14 @@ type closeoutMCPClient struct {
 	check    func(string, map[string]interface{})
 }
 
-func newCloseoutMCPClient(t *testing.T, binary, dir string, env []string) *closeoutMCPClient {
+func newCloseoutMCPClient(t *testing.T, binary, dir string, env []string, flags ...string) *closeoutMCPClient {
 	t.Helper()
-	cmd := exec.Command(binary, "mcp-serve")
+	return launchFixtureMCP(t, binary, dir, env, checkMCPFormats(t, binary), flags...)
+}
+
+func launchFixtureMCP(t *testing.T, binary, dir string, env []string, check func(string, map[string]any), flags ...string) *closeoutMCPClient {
+	t.Helper()
+	cmd := exec.Command(binary, append([]string{"mcp-serve"}, flags...)...)
 	cmd.Dir = dir
 	cmd.Env = env
 	stdin, err := cmd.StdinPipe()
@@ -713,7 +796,7 @@ func newCloseoutMCPClient(t *testing.T, binary, dir string, env []string) *close
 		t.Fatal(err)
 	}
 	client := &closeoutMCPClient{
-		stdin: stdin, messages: make(chan map[string]interface{}, 4), readErr: make(chan error, 1), cmd: cmd, stderr: &closeoutLockedBuffer{}, check: checkMCPFormats(t, binary),
+		stdin: stdin, messages: make(chan map[string]interface{}, 4), readErr: make(chan error, 1), cmd: cmd, stderr: &closeoutLockedBuffer{}, check: check,
 	}
 	cmd.Stderr = client.stderr
 	if err := cmd.Start(); err != nil {

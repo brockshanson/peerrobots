@@ -1,0 +1,97 @@
+[
+ {
+  "label": "the computer's own tool servers stay on in a Codex job.",
+  "file": "internal/peer/driver/codex/split.go",
+  "find": "plan.off = append(toolsOff(ctx, plan.program, plan.env), servers...)",
+  "replace": "plan.off = toolsOff(ctx, plan.program, plan.env) /* MUTATION */\n\t\t_ = servers",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolservers_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAToolServerThatStaysOnIsReported"
+  ]
+ },
+ {
+  "label": "a tool server that stays on is not named.",
+  "file": "internal/peer/driver/codex/toolservers.go",
+  "find": "if len(left) > 0 {",
+  "replace": "if len(left) > 0 && false /* MUTATION */ {",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolservers_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheComputersToolServersAreTurnedOff",
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAToolServerThatStaysOnIsReported"
+  ]
+ },
+ {
+  "label": "listing Codex's tool servers hands it the user's API keys.",
+  "file": "internal/peer/driver/codex/toolservers.go",
+  "find": "append(envallow.VersionProbe(env), ",
+  "replace": "append(env /* MUTATION */, ",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolservers_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheComputersToolServersAreTurnedOff",
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAToolServerThatStaysOnIsReported"
+  ]
+ },
+ {
+  "label": "peer turns off a user's own server, which the job does not load, and Codex refuses the setting.",
+  "file": "internal/peer/driver/codex/toolservers.go",
+  "find": "\"CODEX_HOME=\"+home)",
+  "replace": "\"PEER_UNUSED=\"+home /* MUTATION */)",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolservers_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheComputersToolServersAreTurnedOff",
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAToolServerThatStaysOnIsReported"
+  ]
+ },
+ {
+  "label": "peer turns off servers that are already off.",
+  "file": "internal/peer/driver/codex/toolservers.go",
+  "find": "if s.Enabled {",
+  "replace": "if s.Enabled || true /* MUTATION */ {",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolservers_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheComputersToolServersAreTurnedOff",
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAToolServerThatStaysOnIsReported"
+  ]
+ },
+ {
+  "label": "a job says nothing when Codex cannot list its tool servers.",
+  "file": "internal/peer/driver/codex/toolservers.go",
+  "find": "return nil, toolServersOn + \"Codex did not list them",
+  "replace": "return nil, \"\" + \"\" /* MUTATION */ + \"",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolservers_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheComputersToolServersAreTurnedOff"
+  ]
+ },
+ {
+  "label": "the saved result leaves out a tool server that stayed on.",
+  "file": "internal/peer/driver/codex/codex.go",
+  "find": "if env != nil && d.toolServers != \"\" {",
+  "replace": "if env != nil && d.toolServers == \"MUTATION\" {",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolservers_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAToolServerThatStaysOnIsReported"
+  ]
+ }
+]

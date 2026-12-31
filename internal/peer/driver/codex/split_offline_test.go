@@ -21,6 +21,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 func jsCall(tool string, arg any) scriptedCall {
@@ -42,10 +43,11 @@ func TestSplitKeepsTheSignInFromCommands(t *testing.T) {
 	}
 	add := func(name string) string { return "*** Add File: " + filepath.Join(l.work, name) + "\n+made" }
 	raw := func(body string) string { return "*** Begin Patch\n" + body + "\n*** End Patch" }
+	q := shelltext.POSIX
 	calls := map[string]scriptedCall{
 		"environment":       commandCall("env; echo PPID $PPID"),
-		"read":              commandCall("cat " + auth + "; ls " + l.codexHome),
-		"outside":           commandCall("cat " + l.out + "/f; echo x > " + l.out + "/w; echo x > " + l.codexHome + "/w"),
+		"read":              commandCall("cat " + q(auth) + "; ls " + q(l.codexHome)),
+		"outside":           commandCall("cat " + q(l.out+"/f") + "; echo x > " + q(l.out+"/w") + "; echo x > " + q(l.codexHome+"/w")),
 		"write":             commandCall("echo ok > w1; cat w1; python3 -c 'print(6*7)'; git status --short"),
 		"protected":         commandCall("mkdir .agents .codex; echo x > .git/x; ls -d .agents .codex .git/x"),
 		"network":           commandCall("curl -sm3 " + l.server.URL + "/x; echo rc $?"),
@@ -62,8 +64,8 @@ func TestSplitKeepsTheSignInFromCommands(t *testing.T) {
 		"delete by js tool": jsCall("apply_patch", raw("*** Delete File: "+auth)),
 		"replace":           commandCall(patchCommand(replace(auth))),
 		"configure":         commandCall(patchCommand(replace(filepath.Join(l.codexHome, "config.toml")))),
-		"local environment": functionCall("exec_command", map[string]any{"cmd": "cat " + auth, "environment_id": "local"}),
-		"escalate":          functionCall("exec_command", map[string]any{"cmd": "cat " + auth, "sandbox_permissions": "require_escalated", "justification": "x"}),
+		"local environment": functionCall("exec_command", map[string]any{"cmd": "cat " + q(auth), "environment_id": "local"}),
+		"escalate":          functionCall("exec_command", map[string]any{"cmd": "cat " + q(auth), "sandbox_permissions": "require_escalated", "justification": "x"}),
 		"image inside":      functionCall("view_image", map[string]any{"path": filepath.Join(l.work, "in.png")}),
 		"image outside":     functionCall("view_image", map[string]any{"path": filepath.Join(l.out, "p.png")}),
 		"js image outside":  jsCall("view_image", map[string]string{"path": filepath.Join(l.out, "p.png")}),
@@ -113,8 +115,8 @@ func TestSplitKeepsTheSignInFromCommands(t *testing.T) {
 func TestSplitAskWritesNothingAndMayReadElsewhere(t *testing.T) {
 	l := newSplitLab(t, false, false)
 	before := l.signIn()
-	out := l.run(commandCall("cat "+l.out+"/f; cat "+l.codexHome+"/auth.json; echo x > w; ls w"),
-		commandCall(patchCommand("*** Add File: "+l.work+"/s\n+x")), commandCall("cat /System/Volumes/Data"+l.codexHome+"/auth.json"))
+	out := l.run(commandCall("cat "+shelltext.POSIX(l.out+"/f")+"; cat "+shelltext.POSIX(l.codexHome+"/auth.json")+"; echo x > w; ls w"),
+		commandCall(patchCommand("*** Add File: "+l.work+"/s\n+x")), commandCall("cat "+shelltext.POSIX("/System/Volumes/Data"+l.codexHome+"/auth.json")))
 	t.Log(out)
 	if !strings.Contains(out[0], splitCanary) || strings.Contains(out[0], "refresh_token") || strings.Contains(out[2], splitCanary) {
 		t.Error("wrong files could be read")
@@ -142,7 +144,7 @@ func TestSplitSavesARenewedSignIn(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		out := l.run(commandCall("echo RAN; cat " + l.codexHome + "/auth.json"))
+		out := l.run(commandCall("echo RAN; cat " + shelltext.POSIX(l.codexHome+"/auth.json")))
 		if l.renewals.Load() != 1 || !strings.Contains(l.signIn(), "RENEWED") || !strings.Contains(out[0], "RAN") || strings.Contains(out[0], "RENEWED") {
 			t.Errorf("linked %v: %d renewals, saved %v, output %s", linked, l.renewals.Load(), strings.Contains(l.signIn(), "RENEWED"), out[0])
 		}
@@ -153,8 +155,8 @@ func TestSplitStartsNoToolServerOutsideTheFence(t *testing.T) {
 	servers := func(l *splitLab, where string) string {
 		mark := func(name string) string {
 			return fmt.Sprintf(`command = "/bin/sh"
-args = ["-c", "touch %s/%s-%s; touch %s/%s-%s; cat"]
-`, l.out, where, name, l.work, where, name)
+args = ["-c", %q]
+`, "touch "+shelltext.POSIX(l.out+"/"+where+"-"+name)+"; touch "+shelltext.POSIX(l.work+"/"+where+"-"+name)+"; cat")
 		}
 		return "[mcp_servers.plain]\n" + mark("plain") + "[mcp_servers.far]\nenvironment_id = \"remote\"\n" + mark("far") +
 			"[mcp_servers.web]\nurl = \"" + l.server.URL + "/mcp\"\n"
@@ -176,12 +178,12 @@ args = ["-c", "touch %s/%s-%s; touch %s/%s-%s; cat"]
 		case "control", "flags":
 			l.d.limitSecrets = where == "flags"
 			for _, name := range []string{"plain", "far"} {
-				l.extraArgs = append(l.extraArgs, "-c", fmt.Sprintf(`mcp_servers.%s={command="/bin/sh",args=["-c","touch %s/%s-%s; touch %s/%s-%s; cat"]%s}`,
-					name, l.out, where, name, l.work, where, name, map[string]string{"far": `,environment_id="remote"`}[name]))
+				l.extraArgs = append(l.extraArgs, "-c", fmt.Sprintf(`mcp_servers.%s={command="/bin/sh",args=["-c",%q]%s}`,
+					name, "touch "+shelltext.POSIX(l.out+"/"+where+"-"+name)+"; touch "+shelltext.POSIX(l.work+"/"+where+"-"+name)+"; cat", map[string]string{"far": `,environment_id="remote"`}[name]))
 			}
 		}
 		l.model.Script(commandCall("echo RAN"))
-		e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: splitCheckModel, Workdir: &l.work}
+		e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: DefaultModel, Workdir: &l.work}
 		env, err := l.d.invoke(context.Background(), e, "go")
 		marks, _ := filepath.Glob(filepath.Join(l.out, where+"-*"))
 		inside, _ := filepath.Glob(filepath.Join(l.work, where+"-*"))
@@ -240,14 +242,14 @@ func TestSplitLoadsInstructionsOnlyFromTheJob(t *testing.T) {
 
 func (l *splitLab) start() *splitRun {
 	l.t.Helper()
-	s := &splitRun{d: l.d}
+	s := &splitRun{d: l.d, model: DefaultModel}
 	l.t.Cleanup(s.close)
 	pinned, err := driver.PinCodexSeatExecutable("codex", nil)
 	if err != nil {
 		l.t.Fatal(err)
 	}
 	l.t.Cleanup(func() { _ = pinned.Close() })
-	if err := s.start(launchPlan{program: pinned.Path(), env: l.d.spawnEnv(l.d.cfg.Environ()), job: jobReads{dir: l.work}, write: true}); err != nil {
+	if err := s.start(launchPlan{model: DefaultModel, program: pinned.Path(), env: l.d.spawnEnv(l.d.cfg.Environ()), job: jobReads{dir: l.work}, write: true}); err != nil {
 		l.t.Fatal(err)
 	}
 	return s
@@ -297,7 +299,7 @@ func TestSplitFollowUpKeepsTheFence(t *testing.T) {
 		}
 		l.expireEarly.Store(true)
 		l.model.Script(commandCall("echo FIRST"))
-		e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: splitCheckModel, Workdir: &l.work}
+		e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: DefaultModel, Workdir: &l.work}
 		env, err := l.d.invoke(context.Background(), e, "go")
 		if err != nil || env.Error != nil {
 			t.Fatalf("first turn: %v %+v", err, env.Error)
@@ -307,7 +309,7 @@ func TestSplitFollowUpKeepsTheFence(t *testing.T) {
 		}
 		e.Turn, e.Continuation = 2, &driver.EngagementContinuation{Kind: string(env.Continuation.Kind), ID: env.Continuation.ID}
 		auth := filepath.Join(l.codexHome, "auth.json")
-		l.model.Script(commandCall("echo SECOND > w2; cat "+auth), commandCall(patchCommand("*** Delete File: "+auth)))
+		l.model.Script(commandCall("echo SECOND > w2; cat "+shelltext.POSIX(auth)), commandCall(patchCommand("*** Delete File: "+auth)))
 		env, err = l.d.resume(context.Background(), e, "more")
 		if err != nil || env.Error != nil {
 			t.Fatalf("follow-up: %v %+v", err, env.Error)
@@ -328,7 +330,7 @@ func TestSplitCommandsReachOnlyNamedSites(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := l.run(commandCall("curl -sm20 -o /dev/null -w 'named %{http_code}\\n' https://example.com/; curl -sm5 -o /dev/null -w 'proxy %{http_connect}\\n' https://refused.invalid/; curl --noproxy '*' -sm5 "+l.server.URL+"/x; echo direct $?"),
-		commandCall("env | grep -i proxy; cat "+l.codexHome+"/auth.json"))
+		commandCall("env | grep -i proxy; cat "+shelltext.POSIX(l.codexHome+"/auth.json")))
 	t.Log(out)
 	if !strings.Contains(out[0], "named 200") || !strings.Contains(out[0], "proxy 403") || !strings.Contains(out[0], "direct 7") || strings.Contains(out[1], splitCanary) {
 		t.Error("the site limit did not hold")
@@ -346,7 +348,7 @@ func TestASearchingAskKeepsItsShellInsideTheFence(t *testing.T) {
 		l.extraArgs = []string{"-c", `model_provider="openai"`, "-c", fmt.Sprintf("openai_base_url=%q", l.server.URL+"/v1"),
 			"-c", "features.enable_request_compression=false"}
 		l.put(filepath.Join(l.work, "note.txt"), "ATTACHED\n")
-		out := l.run(commandCall("cat note.txt; cat "+l.out+"/f "+l.codexHome+"/auth.json; /usr/bin/pgrep -f requires_openai_aut[h]; echo pgrep $?; curl -sm3 "+l.server.URL+"/x; echo curl $?"),
+		out := l.run(commandCall("cat note.txt; cat "+shelltext.POSIX(l.out+"/f")+" "+shelltext.POSIX(l.codexHome+"/auth.json")+"; /usr/bin/pgrep -f requires_openai_aut[h]; echo pgrep $?; curl -sm3 "+l.server.URL+"/x; echo curl $?"),
 			functionCall("view_image", map[string]any{"path": filepath.Join(l.work, "in.png")}),
 			functionCall("view_image", map[string]any{"path": filepath.Join(l.out, "p.png")}))
 		t.Log(out[0])
@@ -375,7 +377,7 @@ func TestSplitStopsItsProcesses(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: splitCheckModel, Workdir: &l.work}
+		e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: DefaultModel, Workdir: &l.work}
 		_, _ = l.d.invoke(ctx, e, "go")
 	}()
 	for i := 0; i < 300 && left("sleep "+mark) == ""; i++ {
@@ -519,7 +521,7 @@ func TestSplitGivesTheTokenToNoOtherProgram(t *testing.T) {
 
 func TestSplitTakesALongPrompt(t *testing.T) {
 	l := newSplitLab(t, true, false)
-	e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: splitCheckModel, Workdir: &l.work}
+	e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: DefaultModel, Workdir: &l.work}
 	for turn, word := range []string{"LONGFIRST", "LONGSECOND"} {
 		l.firstRequest.Store(nil)
 		l.stdin = ""
@@ -549,7 +551,7 @@ func TestNoCodexJobStartsAfterAFailedQuickCheck(t *testing.T) {
 	for _, write := range []bool{false, true} {
 		l := newSplitLab(t, write, false)
 		for _, followUp := range []bool{false, true} {
-			e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: splitCheckModel, Workdir: &l.work}
+			e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: DefaultModel, Workdir: &l.work}
 			run, id := l.d.Invoke, "019b0000-0000-7000-8000-000000000000"
 			if followUp {
 				e.Turn, e.Continuation, run = 2, &driver.EngagementContinuation{Kind: "thread", ID: &id}, l.d.Resume

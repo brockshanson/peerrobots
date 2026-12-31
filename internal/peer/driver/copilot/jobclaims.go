@@ -12,7 +12,7 @@ const (
 func (d *Driver) claimJob(ceiling fence.Ceiling) {
 	secrets := copilotHireSecretsProfile(d.hireEnvRehearsal())
 	if secrets.Enforcement == fence.Enforced {
-		secrets.Summary = "Enforced: the seat gets only an allowlist of environment variables, and its commands cannot read your other programs' variables or command lines."
+		secrets.Summary = "Enforced: the agent gets only an allowlist of environment variables, and its commands cannot read your other programs' variables or command lines."
 		secrets.How += "; " + jobHow
 		secrets.Detail = fence.Detail(jobDetail)
 	}
@@ -22,7 +22,7 @@ func (d *Driver) claimJob(ceiling fence.Ceiling) {
 	ceiling[fence.SlatServices] = fence.SlatProfile{Mode: "deny", Enforcement: fence.Enforced, Detail: fence.Detail(jobDetail),
 		Summary: "Enforced: the hire shell cannot connect to services on this machine.", How: jobHow}
 	ceiling[fence.SlatLedger] = fence.SlatProfile{Mode: "write", Enforcement: fence.Brokered, Detail: fence.Detail(jobDetail),
-		Summary: "Brokered: the seat proposes ledger changes; peer applies them.", How: jobHow}
+		Summary: "Brokered: the agent proposes ledger changes; peer applies them.", How: jobHow}
 	net := copilotDarwinHireNetProfile()
 	net.How, net.Detail = jobHow, fence.Detail(jobDetail)
 	for i, sub := range net.SubClaims {

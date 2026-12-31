@@ -22,7 +22,10 @@ type Error struct {
 	Code      string
 	Uncertain bool
 	Job       string
+	Cause     error
 }
+
+func (e *Error) Unwrap() error { return e.Cause }
 
 func (e *Error) Error() string {
 	if e.Job != "" {

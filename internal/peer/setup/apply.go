@@ -305,7 +305,7 @@ func applyPluginEmit(env Env, s Step, e Entry, j *journal, opts ApplyOptions, pl
 		return e
 	}
 
-	if err := j.backup(outDir); err != nil {
+	if err := j.lockedBackup(outDir, LockBridgeOutput); err != nil {
 		e.Outcome = OutcomeFailed
 		e.State = StateUnknown
 		e.Provenance.Method = MethodNotVerified
@@ -440,7 +440,7 @@ func applyPluginTree(env Env, s Step, e Entry, j *journal, opts ApplyOptions, pl
 		return e
 	}
 
-	if err := j.backup(outDir); err != nil {
+	if err := j.lockedBackup(outDir, LockBridgeOutput); err != nil {
 		e.Outcome = OutcomeFailed
 		e.State = StateUnknown
 		e.Provenance.Method = MethodNotVerified
@@ -540,8 +540,10 @@ func DriftBetween(planned, observed Detection) []Drift {
 }
 
 type journal struct {
-	dir     string
-	entries []journalEntry
+	seatPath string
+	locks    map[string]func()
+	dir      string
+	entries  []journalEntry
 }
 
 type journalEntry struct {
@@ -560,6 +562,21 @@ func (j *journal) ensureDir() error {
 	}
 	j.dir = d
 	return nil
+}
+
+// Different receipts can cover the same target. Keep its lock until compensation finishes.
+func (j *journal) lockedBackup(target string, lock func(string) (func(), error)) error {
+	if j.locks == nil {
+		j.locks = make(map[string]func())
+	}
+	if j.locks[target] == nil {
+		unlock, err := lock(target)
+		if err != nil {
+			return err
+		}
+		j.locks[target] = unlock
+	}
+	return j.backup(target)
 }
 
 func (j *journal) backup(target string) error {
@@ -607,6 +624,14 @@ func (j *journal) rollback() error {
 			}
 			continue
 		}
+		if e.target == j.seatPath {
+			raw, err := os.ReadFile(e.saved)
+			if err == nil {
+				err = writeOwnerOnly(e.target, "seat-paths", raw)
+			}
+			note(err)
+			continue
+		}
 		if err := os.RemoveAll(e.target); err != nil && !os.IsNotExist(err) {
 			note(fmt.Errorf("clear %s: %w", e.target, err))
 			continue
@@ -630,6 +655,9 @@ func (j *journal) rollback() error {
 }
 
 func (j *journal) cleanup() {
+	for _, unlock := range j.locks {
+		unlock()
+	}
 	if j.dir != "" {
 		os.RemoveAll(j.dir)
 	}
@@ -698,10 +726,7 @@ func copyTreeFrom(src fs.FS, dst string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		return os.WriteFile(target, data, pluginpkg.EmittedFileMode(p))
+		return fsutil.WriteFile(target, data, pluginpkg.EmittedFileMode(p))
 	})
 }
 
@@ -867,7 +892,7 @@ func loadedCopyMismatch(bridgeDir string, inst pluginpkg.HostInstaller) string {
 }
 
 func readPayloadDigest(docPath string) string {
-	raw, err := os.ReadFile(docPath)
+	raw, err := fsutil.ReadFile(docPath)
 	if err != nil {
 		return ""
 	}
@@ -888,11 +913,12 @@ func orNone(s string) string {
 func applySeatPaths(s Step, e Entry, j *journal, d Detection) Entry {
 	if len(s.Targets) != 1 {
 		e.Outcome = OutcomeFailed
-		e.Message = "seat path step requires exactly one frozen target"
+		e.Message = "agent path step requires exactly one frozen target"
 		return e
 	}
 	path := s.Targets[0]
-	if err := j.backup(path); err != nil {
+	j.seatPath = path
+	if err := j.lockedBackup(path, seatpaths.Lock); err != nil {
 		e.Outcome = OutcomeFailed
 		e.Message = err.Error()
 		return e
@@ -908,6 +934,6 @@ func applySeatPaths(s Step, e Entry, j *journal, d Detection) Entry {
 	e.Outcome = outcomeFor(before, after)
 	e.State = StatePresent
 	e.Provenance.Method = MethodChecksum
-	e.Provenance.Detail = "recorded detected absolute seat executables; PATH remains fallback"
+	e.Provenance.Detail = "recorded detected absolute agent executables; PATH remains fallback"
 	return e
 }

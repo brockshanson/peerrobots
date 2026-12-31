@@ -8,12 +8,11 @@ import (
 	"testing"
 )
 
-// It asserts the EXIT CODE, not the error string, because the exit code is
-// the only thing Claude Code reads: exit 2 blocks a PreToolUse; every
-// other non-zero exit is a non-blocking hook error whose stderr is shown
-// while the tool call PROCEEDS. If either failure path returned
-// exitTransactionError (5) instead, a malformed payload or an unwritable
-// registry would let an Agent launch through unminted and unfenced.
+// It asserts the EXIT CODE, not the error string, because the exit code is the only thing Claude
+// Code reads: exit 2 blocks a PreToolUse; every other non-zero exit is a non-blocking hook error
+// whose stderr is shown while the tool call PROCEEDS. If either failure path returned
+// exitTransactionError (5) instead, a malformed payload or an unwritable registry would let an
+// Agent launch through unminted and unfenced.
 func TestRunHarnessPreToolUse_FailsClosed(t *testing.T) {
 	validPayload := func(cwd string) string {
 		b, err := json.Marshal(map[string]interface{}{
@@ -195,7 +194,7 @@ func TestRunHarnessWorkflowHooks(t *testing.T) {
 	if out := readFile(t, stdout.Name()); strings.TrimSpace(out) != "" {
 		t.Fatalf("workflow pre must not rewrite the script through updatedInput, stdout = %q", out)
 	}
-	if got := readFile(t, stderr.Name()); !strings.Contains(got, "limits are not enforced inside a workflow run") {
+	if got := readFile(t, stderr.Name()); !strings.Contains(got, "peer does not sandbox agents inside a workflow run") {
 		t.Fatalf("workflow pre success must say the run is not limited, stderr = %q", got)
 	}
 

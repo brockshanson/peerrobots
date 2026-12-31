@@ -164,11 +164,11 @@ func (p *policy) stops(tested bool) error {
 	case len(p.folders) > 0:
 		why = "a company policy lets Claude read " + strings.Join(p.folders, ", ") + ", and peer can't test here that it closed that again"
 	case p.unknown != "":
-		why = p.unknown + ", and it can't test here that its limits hold under that company policy"
+		why = p.unknown + ", and it can't test here that its sandbox holds under that company policy"
 	default:
 		return nil
 	}
-	return fmt.Errorf("peer did not start this job because %s. Use another seat", why)
+	return fmt.Errorf("peer did not start this job because %s. Use another agent", why)
 }
 
 func (p *policy) close(home, work, project string) ([]string, error) {

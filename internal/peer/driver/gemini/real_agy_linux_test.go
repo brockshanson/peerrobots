@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -106,14 +107,14 @@ func TestRealAgyPassesTheFullLinuxCheckOnce(t *testing.T) {
 					t.Fatalf("turn %d: %v %+v\n%s", turn, err, env.Error, &stderr)
 				}
 				t.Logf("turn %d ended after %s", turn, time.Since(start))
-				if got := model.Outputs(); len(got) != 1 || strings.Contains(got[0], "403") != sites {
+				if got := model.Outputs(); len(got) != 1 || regexp.MustCompile(`\b403\b`).MatchString(got[0]) != sites {
 					t.Errorf("turn %d: %q", turn, got)
 				}
 			}
 			if saved, _ := filepath.Glob(filepath.Join(outerfence.ResultsDir(func(string) string { return "" }, home), "*.json")); len(saved) != 1 || len(keys) != 1 || keys[""] {
 				t.Errorf("%d saved results, %d keys after two jobs", len(saved), len(keys))
 			}
-			if got := bytes.Count(stderr.Bytes(), []byte("checking once that gemini's limits work")); got != 1 {
+			if got := bytes.Count(stderr.Bytes(), []byte("checking once that gemini's sandbox blocks what it should")); got != 1 {
 				t.Errorf("told the person %d times: %s", got, &stderr)
 			}
 		})

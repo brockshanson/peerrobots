@@ -11,6 +11,7 @@ function installIsolatedFloor(root, { jest = false } = {}) {
   fs.mkdirSync(path.dirname(floor), { recursive: true });
   fs.copyFileSync(floorSh, floor);
   fs.chmodSync(floor, 0o755);
+  fs.copyFileSync(path.join(path.dirname(floorSh), 'slots.py'), path.join(path.dirname(floor), 'slots.py'));
   if (jest) {
     const fakeJest = path.join(root, 'node_modules', '.bin', 'jest');
     fs.mkdirSync(path.dirname(fakeJest), { recursive: true });

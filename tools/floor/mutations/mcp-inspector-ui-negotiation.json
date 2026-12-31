@@ -15,8 +15,8 @@
   {
     "label": "inspector tools are listed only by an experimental server",
     "file": "internal/peer/mcpserver/inspector.go",
-    "find": "\tif !s.experimental() {\n\t\treturn nil\n\t}\n\tinspect := peerInspectTool",
-    "replace": "\tinspect := peerInspectTool",
+    "find": "\tif !s.experimental() {\n\t\treturn nil\n\t}\n\tdefs := inspectorToolDefinitions()",
+    "replace": "\tdefs := inspectorToolDefinitions()",
     "specs": [
       "internal/peer/mcpserver/inspector_test.go"
     ],
@@ -54,8 +54,8 @@
   {
     "label": "the inspector callback reads only status or result",
     "file": "internal/peer/mcpserver/inspector.go",
-    "find": "\treturn nil, errors.New(\"only status or result reads are allowed\")",
-    "replace": "\treturn []string{a.Operation, \"--json\", a.ID}, nil",
+    "find": "\treturn nil, \"\", errors.New(\"only status or result reads are allowed\")",
+    "replace": "\treturn []string{a.Operation, \"--json\", a.ID}, a.ID, nil",
     "specs": [
       "internal/peer/mcpserver/inspector_test.go"
     ],
@@ -87,6 +87,19 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/mcpinspector.TestPinnedAppsSchemaAndContract"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "the inspector view falls back to usage for list-equivalent, losing the cost object's own estimate-withheld reason when usage carries no list-equivalent figure of its own",
+    "file": "internal/peer/mcpinspector/view.html",
+    "find": "const c=got?.cost;",
+    "replace": "const c=got?.usage;",
+    "specs": [
+      "internal/peer/mcpinspector/view_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinspector.TestViewBridgeSafetyAndPaging"
     ],
     "runner": "go"
   }

@@ -150,16 +150,22 @@ func TestAskBudgetSchemaCopies(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		var value interface{}
-		json.Unmarshal(raw, &value)
+		var value map[string]interface{}
+		if e := json.Unmarshal(raw, &value); e != nil {
+			t.Fatal(e)
+		}
 		hits := 0
 		var walk func(interface{})
 		walk = func(v interface{}) {
 			switch x := v.(type) {
 			case map[string]interface{}:
 				if v, ok := x["budget"]; ok {
-					variants := v.(map[string]interface{})["anyOf"].([]interface{})
-					if !reflect.DeepEqual(variants[1], canonical) {
+					schema := v.(map[string]interface{})
+					if ref, ok := schema["$ref"].(string); ok {
+						schema, _ = value["$defs"].(map[string]interface{})[strings.TrimPrefix(ref, "#/$defs/")].(map[string]interface{})
+					}
+					variants, _ := schema["anyOf"].([]interface{})
+					if len(variants) != 2 || !reflect.DeepEqual(variants[1], canonical) {
 						t.Errorf("schema drift %s", name)
 					}
 					hits++

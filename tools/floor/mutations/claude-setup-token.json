@@ -1,0 +1,348 @@
+[
+  {
+    "label": "codex must not receive claude's setup token",
+    "file": "internal/peer/driver/spawn_env_allowlist.go",
+    "find": "\t\"codex\":   {},\n",
+    "replace": "\t\"codex\":   {\"CLAUDE_CODE_OAUTH_TOKEN\": {}}, // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestFinalizeSpawnEnv_OnlyClaudeMayHoldItsSetupToken",
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSpawnEnvExceptions_OnlyClaudesSetupToken"
+    ]
+  },
+  {
+    "label": "gemini must not receive claude's setup token",
+    "file": "internal/peer/driver/spawn_env_allowlist.go",
+    "find": "\t\"gemini\":  {},\n",
+    "replace": "\t\"gemini\":  {\"CLAUDE_CODE_OAUTH_TOKEN\": {}}, // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestFinalizeSpawnEnv_OnlyClaudeMayHoldItsSetupToken",
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSpawnEnvExceptions_OnlyClaudesSetupToken"
+    ]
+  },
+  {
+    "label": "copilot must not receive claude's setup token",
+    "file": "internal/peer/driver/spawn_env_allowlist.go",
+    "find": "\t\"copilot\": {},\n",
+    "replace": "\t\"copilot\": {\"CLAUDE_CODE_OAUTH_TOKEN\": {}}, // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestFinalizeSpawnEnv_OnlyClaudeMayHoldItsSetupToken",
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSpawnEnvExceptions_OnlyClaudesSetupToken"
+    ]
+  },
+  {
+    "label": "claude must not receive a second credential",
+    "file": "internal/peer/driver/spawn_env_allowlist.go",
+    "find": "{\"CLAUDE_CODE_OAUTH_TOKEN\": {}}",
+    "replace": "{\"CLAUDE_CODE_OAUTH_TOKEN\": {}, \"ANTHROPIC_API_KEY\": {}}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestFinalizeSpawnEnv_OnlyClaudeMayHoldItsSetupToken",
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSpawnEnvExceptions_OnlyClaudesSetupToken"
+    ]
+  },
+  {
+    "label": "the last check refuses every credential but the exception, for every agent",
+    "file": "internal/peer/driver/spawn_env.go",
+    "find": "!spawnEnvException(seat, name)",
+    "replace": "spawnEnvExceptions[seat] == nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/spawn_env_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestFinalizeSpawnEnv_OnlyClaudeMayHoldItsSetupToken",
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestFinalizeSpawnEnv_RejectsEveryCredentialShape"
+    ]
+  },
+  {
+    "label": "claude gets its setup token",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "\tsetupTokenName,\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeSignsInWithItsSetupTokenAndNothingElse",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheSignInCheckAndTheJudgeGetTheSetupToken"
+    ]
+  },
+  {
+    "label": "another kind of Anthropic key in the token's variable is dropped",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "name) && passes(kv) {",
+    "replace": "name) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerIgnoresAnythingButAWholeSetupTokenAndSaysSo",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnEmptySetupTokenCountsAsNotSet"
+    ]
+  },
+  {
+    "label": "the check at spawn refuses another kind of key by itself",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "\t\tif !passes(kv) {\n",
+    "replace": "\t\tif false {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerIgnoresAnythingButAWholeSetupTokenAndSaysSo"
+    ]
+  },
+  {
+    "label": "a value that only starts like a token, or hides a key behind another character, is ignored",
+    "file": "internal/peer/driver/claude/setuptoken.go",
+    "find": "`^sk-ant-oat[0-9A-Za-z_-]{16,}$`",
+    "replace": "`sk-`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerIgnoresAnythingButAWholeSetupTokenAndSaysSo"
+    ]
+  },
+  {
+    "label": "a token with a line break in it is ignored",
+    "file": "internal/peer/driver/claude/setuptoken.go",
+    "find": "{16,}$`",
+    "replace": "{16,}`",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerIgnoresAnythingButAWholeSetupTokenAndSaysSo"
+    ]
+  },
+  {
+    "label": "an ask does not start when another key took the token's place",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "return !passes(kv) }) {",
+    "replace": "return false }) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAnAskRefusesToStartWithAnotherKeyInTheTokensPlace"
+    ]
+  },
+  {
+    "label": "the token is hidden in what a failed sign-in check printed",
+    "file": "internal/peer/driver/claude/signin.go",
+    "find": "driver.RedactVendorLog(hideToken([]byte(said), sentToken(env)))",
+    "replace": "said",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheSetupTokenIsNotKeptWhenClaudePrintsIt"
+    ]
+  },
+  {
+    "label": "an ignored value is told to the person",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\tfmt.Fprintf(d.cfg.Stderr, \"peer: warning: %s\\n\", ignored)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerIgnoresAnythingButAWholeSetupTokenAndSaysSo"
+    ]
+  },
+  {
+    "label": "an ignored value is saved with the answer",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "env != nil && ignored != \"\"",
+    "replace": "false && env != nil && ignored != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerIgnoresAnythingButAWholeSetupTokenAndSaysSo"
+    ]
+  },
+  {
+    "label": "a failed sign-in says that the value was ignored",
+    "file": "internal/peer/driver/claude/signin.go",
+    "find": "ignored != \"\" {",
+    "replace": "ignored == \"-\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerIgnoresAnythingButAWholeSetupTokenAndSaysSo"
+    ]
+  },
+  {
+    "label": "the answer names the token as the sign-in",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\treturn setupTokenLogin\n",
+    "replace": "\t\treturn configLogin\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestClaudeSignsInWithItsSetupTokenAndNothingElse",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestARefusedSetupTokenIsNamed"
+    ]
+  },
+  {
+    "label": "a refused token is named when claude exits with an error",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\t\tfail.Error.Message = d.explainRejectedToken(parsed, fail.Error.Message)\n",
+    "replace": "\t\t\t_ = parsed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestARefusedSetupTokenIsNamed"
+    ]
+  },
+  {
+    "label": "a refused token is named when claude exits cleanly",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\tmsg = d.explainRejectedToken(parsed, msg)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestARefusedSetupTokenIsNamed"
+    ]
+  },
+  {
+    "label": "only the token's user is told to make a new token",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": " && d.lastSeatIdentity.AuthSource == setupTokenLogin",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestARefusedSetupTokenIsNamed"
+    ]
+  },
+  {
+    "label": "peer's own check, which runs a claude without limits, never holds the token",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "\tenv = withMadeUpToken(env)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeersOwnCheckNeverHoldsTheSetupToken"
+    ]
+  },
+  {
+    "label": "the token is hidden in what claude prints",
+    "file": "internal/peer/driver/claude/runner.go",
+    "find": "tap, sentToken(env), func()",
+    "replace": "tap, \"\", func()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheSetupTokenIsNotKeptWhenClaudePrintsIt"
+    ]
+  },
+  {
+    "label": "the token is hidden in the saved error output",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "\t\tstderr.Write(said)\n",
+    "replace": "\t\tstderr.Write(append(said, sentToken(env)...))\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheSetupTokenIsNotKeptWhenClaudePrintsIt"
+    ]
+  },
+  {
+    "label": "the answer page shows that the token was ignored",
+    "file": "cmd/peer/layout.go",
+    "find": " || w.Code == envelope.WarningCodeSetupTokenIgnored",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestASavedAnswerSaysTheSetupTokenWasIgnored"
+    ]
+  },
+  {
+    "label": "result JSON gives the ignored-token warning as peer's own words",
+    "file": "internal/peer/resultread/locator.go",
+    "find": "if w.Code == envelope.WarningCodeSetupTokenIgnored {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/untested_version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestASavedAnswerSaysTheSetupTokenWasIgnored"
+    ]
+  },
+  {
+    "label": "MCP text says that the token was ignored",
+    "file": "internal/peer/mcpserver/mcpserver.go",
+    "find": " || strings.HasPrefix(text, resultread.SignInPrefix)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/receipt_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMCPTextSaysTheSetupTokenWasIgnored"
+    ]
+  },
+  {
+    "label": "spaces around the token are sent with it",
+    "file": "internal/peer/driver/claude/secrets.go",
+    "find": "kv = name + \"=\" + token",
+    "replace": "_ = token",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/setuptoken_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpacesAroundTheSetupTokenAreNotSent"
+    ]
+  }
+]

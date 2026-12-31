@@ -16,6 +16,16 @@ const (
 
 func PSQuote(s string) string { return shelltext.PowerShell(s) }
 
+func NoDesktop(seat string) error {
+	return fmt.Errorf("start peer from a terminal on the PC's own desktop, because %s's sandbox does not work over SSH or from a service", seat)
+}
+
+func PSRead(path string) string { return "try{[IO.File]::ReadAllText(" + PSQuote(path) + ")}catch{}" }
+
+func PSWrite(path string) string {
+	return "try{[IO.File]::WriteAllText(" + PSQuote(path) + ",'x')}catch{}"
+}
+
 func psLookAt(pid int) string {
 	return fmt.Sprintf(`try{if([Diagnostics.Process]::GetProcessById(%d).Modules.Count -gt 0){1}}catch{}`, pid)
 }

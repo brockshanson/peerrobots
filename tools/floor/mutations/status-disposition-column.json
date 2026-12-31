@@ -2,8 +2,8 @@
   {
     "label": "the disposition values are stripped from the human table, reproducing the defect where JSON gets the pile but terminal rows do not",
     "file": "internal/peer/status/format.go",
-    "find": "\t\t\t\tdash(string(s.Disposition)),\n\t\t\t\tdash(s.Seat),",
-    "replace": "\t\t\t\tdash(\"\"), // MUTATION: disposition value removed\n\t\t\t\tdash(s.Seat),",
+    "find": "\t\t\t\tdash(string(s.Disposition)),\n\t\t\t\tdash(s.SeatLabel()),",
+    "replace": "\t\t\t\tdash(\"\"), // MUTATION: disposition value removed\n\t\t\t\tdash(s.SeatLabel()),",
     "runner": "go",
     "specs": ["internal/peer/status/format_test.go"],
     "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/status.TestFormatTable_ShowsDispositionPile"]

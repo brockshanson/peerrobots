@@ -88,7 +88,7 @@ func TestOnlyASavedPassIsReused(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if want := "peer: checking once that " + testKey().Seat + "'s limits work on this computer; this takes a few seconds\n"; told.String() != want {
+	if want := "peer: checking once that " + testKey().Seat + "'s sandbox blocks what it should; this takes a few seconds\n"; told.String() != want {
 		t.Errorf("two jobs told the person %q, want %q", told, want)
 	}
 	file := filepath.Join(t.TempDir(), "file")

@@ -75,6 +75,17 @@ type BriefRef struct {
 	Bytes  int64  `json:"bytes"`
 }
 
+func (b BriefRef) Read() ([]byte, error) {
+	data, err := fsutil.ReadLimited(b.Path, fsutil.MaxSaved)
+	if err == nil && (int64(len(data)) != b.Bytes || hashutil.SHA256Hex(data) != b.SHA256) {
+		err = fmt.Errorf("%s is not the request that was saved for this job", b.Path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
 // Source is the caller tree evidence captured when an engagement is minted.
 // Head is nil when the caller directory is not in a Git repository.
 type Source struct {
@@ -169,6 +180,16 @@ type RoleRecord struct {
 	Name   string `json:"name"`
 	SHA256 string `json:"sha256"`
 	Text   string `json:"text"`
+	// DefinedBy is "caller" for a role written for this launch by whoever
+	// started it, and empty for one the operator keeps.
+	DefinedBy string `json:"defined_by,omitempty"`
+}
+
+// Widest covers every turn. Grant stays the first turn's, because it caps what the run may pass on.
+type Widest struct {
+	Grant     map[string]string `json:"grant"`
+	NotHeld   []string          `json:"not_held,omitempty"`
+	HireReads []string          `json:"hire_reads,omitempty"`
 }
 
 // Row mirrors schemas/engagement.v1.json's required shape (the subset this
@@ -176,12 +197,18 @@ type RoleRecord struct {
 // carried as pointers so a zero Row omits them rather than emitting nulls
 // the schema does not expect).
 type Row struct {
-	Role                    *RoleRecord                `json:"role,omitempty"`
-	ReadLimit               string                     `json:"read_limit,omitempty"`
-	SecretsLimit            string                     `json:"secrets_limit,omitempty"`
-	Project                 *project.Place             `json:"project,omitempty"`
-	WebSearch               bool                       `json:"web_search,omitempty"`
-	NetSites                []string                   `json:"net_sites,omitempty"`
+	Role         *RoleRecord       `json:"role,omitempty"`
+	ReadLimit    string            `json:"read_limit,omitempty"`
+	SecretsLimit string            `json:"secrets_limit,omitempty"`
+	Project      *project.Place    `json:"project,omitempty"`
+	WebSearch    bool              `json:"web_search,omitempty"`
+	NetSites     []string          `json:"net_sites,omitempty"`
+	HireReads    []string          `json:"hire_reads,omitempty"`
+	Grant        map[string]string `json:"grant,omitempty"`
+	Widest       *Widest           `json:"widest,omitempty"`
+	// CallerEngagementID names the run whose peer started this one. It is not
+	// parent_engagement_id, which binds a panel or hire voice to its plan.
+	CallerEngagementID      string                     `json:"caller_engagement_id,omitempty"`
 	ParentKind              string                     `json:"parent_kind,omitempty"`
 	Attachments             []envelope.Attachment      `json:"attachments,omitempty"`
 	Source                  *Source                    `json:"source,omitempty"`
@@ -191,6 +218,7 @@ type Row struct {
 	mcpAdmission            *MCPAdmission
 	mcpExtras               map[string]json.RawMessage
 	newerVersion            string
+	foreign                 bool
 	EngagementSchemaVersion string        `json:"engagement_schema_version"`
 	EngagementID            string        `json:"engagement_id"`
 	Name                    string        `json:"name"`
@@ -234,11 +262,13 @@ type Row struct {
 	// MintPID and MintHost record the process that made the first durable
 	// minting row. They are optional: a row with no evidence here must
 	// remain non-destructive when it has no lease.
-	MintPID      *int    `json:"mint_pid,omitempty"`
-	MintHost     string  `json:"mint_host,omitempty"`
-	LastTurnAt   *string `json:"last_turn_at,omitempty"`
-	RetiredAt    *string `json:"retired_at,omitempty"`
-	RetireReason *string `json:"retire_reason,omitempty"`
+	MintPID    *int    `json:"mint_pid,omitempty"`
+	MintHost   string  `json:"mint_host,omitempty"`
+	LastTurnAt *string `json:"last_turn_at,omitempty"`
+	// Timing is the most recent turn whose provider was seen to start.
+	Timing       *TurnTiming `json:"timing,omitempty"`
+	RetiredAt    *string     `json:"retired_at,omitempty"`
+	RetireReason *string     `json:"retire_reason,omitempty"`
 
 	// HarvestedAt is the RFC3339 UTC instant at which a human acknowledged
 	// this row — both "I took the result" and "I saw the failure",
@@ -390,7 +420,12 @@ func (r *Row) SkipsSharedLedger() bool {
 // 3.11.0: MINOR bump for the additive optional base_branch.
 //
 // 3.12.0: MINOR bump for the additive optional role record.
-const SchemaVersion = "3.12.0"
+//
+// 3.13.0 adds optional timestamps for the latest observed turn.
+// 3.14.0 adds the grant, caller_engagement_id, role.defined_by and agent-judge.
+// An older row moves to this version once it holds one of these fields. v1.0.1
+// reads a newer row, but takes unknown fields in its own version for damage.
+const SchemaVersion = "3.14.0"
 
 // ErrExists is returned by Create when the engagement_id already has a row —
 // the atomic-create-keyed-on-engagement_id guarantee is the uniqueness
@@ -481,14 +516,17 @@ func acquireLockPath(ctx context.Context, path string, attempts int, ops registr
 		}
 		f, err := ops.openFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
-			_, werr := fmt.Fprintf(f, "%s\n", token)
-			cerr := f.Close()
-			if werr != nil || cerr != nil {
+			if _, err := fmt.Fprintf(f, "%s\n", token); err != nil {
+				_ = f.Close()
 				_ = ops.remove(path)
-				return nil, fmt.Errorf("registry: lock %s: write token: %w", path, errors.Join(werr, cerr))
+				return nil, fmt.Errorf("registry: lock %s: write token: %w", path, err)
 			}
+			_, _ = ops.hold(f)
 			acquired := time.Now()
-			return func() { releaseLockWith(path, token, acquired, ops) }, nil
+			return func() {
+				_ = f.Close()
+				releaseLockWith(path, token, acquired, ops)
+			}, nil
 		}
 		exists := errors.Is(err, os.ErrExist)
 		retryOpen := !exists && lockfile.RetryExclusiveOpen(err)
@@ -571,7 +609,7 @@ func releaseLockWith(path, token string, acquired time.Time, ops registryLockOps
 		return
 	}
 	if held > staleLockAfter {
-		fmt.Fprintf(os.Stderr, "registry: lock %s held %s, past the %s stale threshold: a contender was free to break it\n", path, held.Round(time.Second), staleLockAfter)
+		fmt.Fprintf(os.Stderr, "registry: lock %s held %s, past the %s stale threshold: an older version of peer was free to break it\n", path, held.Round(time.Second), staleLockAfter)
 	}
 	_ = ops.remove(path)
 }
@@ -592,9 +630,28 @@ func breakStaleLockWith(path string, ops registryLockOps) (bool, error) {
 	return breakStaleLockInfoWith(path, info, ops)
 }
 
+// writerAlive reports whether the process that made an old lock still runs. A
+// slow writer keeps its lock, because it would save over a second one's change.
+// Older versions of peer don't hold their locks, so theirs still end by age.
+func writerAlive(path string, info os.FileInfo, ops registryLockOps) bool {
+	if !info.Mode().IsRegular() {
+		return false
+	}
+	f, err := fsutil.OpenShared(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	if current, err := f.Stat(); err != nil || !os.SameFile(info, current) {
+		return true
+	}
+	free, err := ops.hold(f)
+	return err == nil && !free
+}
+
 func breakStaleLockInfoWith(path string, info os.FileInfo, ops registryLockOps) (bool, error) {
 	age := time.Since(info.ModTime())
-	if age <= staleLockAfter {
+	if age <= staleLockAfter || writerAlive(path, info, ops) {
 		return false, nil
 	}
 	if beforeStaleRenameHook != nil {
@@ -795,6 +852,11 @@ func Create(root string, row *Row) error {
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("registry: close %s: %w", tmp, err)
 	}
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		if err := markOwn(root, row.EngagementID, asLoaded(row, data)); err != nil {
+			return err
+		}
+	}
 	if beforeCreatePublishHook != nil {
 		beforeCreatePublishHook()
 	}
@@ -844,9 +906,16 @@ func stampMintOrigin(row *Row) {
 }
 
 // Load reads the row for engagementID. It refuses a row that a later peer
-// saved, so a command that changes a job stops before it does anything.
+// or someone else saved, so a command that changes a job stops before it does anything.
 func Load(root, engagementID string) (*Row, error) {
-	return loadRow(root, engagementID, DecodeStoredRow)
+	row, err := loadRow(root, engagementID, DecodeStoredRow)
+	if err != nil {
+		return nil, err
+	}
+	if err := row.RefuseChange(); err != nil {
+		return nil, fmt.Errorf("registry: %s: %w", engagementID, err)
+	}
+	return row, nil
 }
 
 // LoadForReading is Load for a command that only shows the job.
@@ -866,7 +935,16 @@ func loadRow(root, engagementID string, decode func([]byte) (*Row, error)) (*Row
 	if (row.mcpAdmission != nil || row.AskPlanGrant != nil) && row.EngagementID != engagementID {
 		return nil, ErrStorageImmutable
 	}
+	row.foreign = !isOwn(root, engagementID, row)
 	return row, nil
+}
+
+func DecodeForReading(root, id string, data []byte) (*Row, error) {
+	row, err := DecodeStoredRowForReading(data)
+	if err == nil {
+		row.foreign = !isOwn(root, id, row)
+	}
+	return row, err
 }
 
 // IsRowFileName reports whether name can identify a registry row. Registry
@@ -956,9 +1034,13 @@ func replaceStoredRow(root, engagementID string, row *Row, operation string, aft
 	if err := checkStoredReplacement(root, engagementID, row); err != nil {
 		return err
 	}
+	row.raiseVersion()
 	data, err := EncodeStoredRow(row)
 	if err != nil {
 		return fmt.Errorf("%s marshal: %w", operation, err)
+	}
+	if err := claim(root, engagementID, asLoaded(row, data)); err != nil {
+		return err
 	}
 	path := rowPath(root, engagementID)
 	tmp := tmpPath(path)
@@ -1035,4 +1117,33 @@ func Update(root, engagementID string, mutate func(*Row) error) (*Row, error) {
 		return nil, err
 	}
 	return row, nil
+}
+
+func (r *Row) raiseVersion() {
+	if r.Timing != nil || r.Grant != nil || r.CallerEngagementID != "" || (r.Role != nil && r.Role.DefinedBy != "") || (r.GateSource != nil && *r.GateSource == "agent-judge") {
+		r.EngagementSchemaVersion = SchemaVersion
+	}
+}
+
+// PlannedVoiceIDs preserves admission order, including reservations with no
+// child row, without reading the brief or any answer blob.
+func (parent *Row) PlannedVoiceIDs() ([]string, map[string]string) {
+	roles := map[string]string{}
+	if parent.AskPlanGrant == nil || parent.ParentEngagementID != nil {
+		return append([]string(nil), parent.VoiceEngagementIDs...), roles
+	}
+	ids := make([]string, 0, len(parent.AskPlanGrant.Slots)+len(parent.VoiceEngagementIDs))
+	present := make(map[string]bool, cap(ids))
+	for _, requested := range parent.AskPlanGrant.Slots {
+		roles[requested.ID] = requested.Role
+		ids = append(ids, requested.ID)
+		present[requested.ID] = true
+	}
+	for _, id := range parent.VoiceEngagementIDs {
+		if !present[id] {
+			ids = append(ids, id)
+			present[id] = true
+		}
+	}
+	return ids, roles
 }

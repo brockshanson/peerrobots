@@ -2,8 +2,21 @@
   {
     "label": "only a Codex without its package gets the advice",
     "file": "internal/peer/driver/codex/split.go",
-    "find": "errors.Is(err, fs.ErrNotExist) {\n\t\t\tr.Settled",
-    "replace": "!errors.Is(err, fs.ErrInvalid) {\n\t\t\tr.Settled",
+    "find": "if gone(\"../codex-package.json\") && gone(",
+    "replace": "if gone(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/single_file_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestASingleFileCodexIsToldHowToGetItsHelpers"
+    ]
+  },
+  {
+    "label": "a Codex with its helper beside it is not called incomplete",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": " && gone(codexHelperName+filepath.Ext(p.program)) {",
+    "replace": " {",
     "runner": "go",
     "specs": [
       "internal/peer/driver/codex/single_file_test.go"
@@ -49,6 +62,40 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestASingleFileCodexIsToldHowToGetItsHelpers"
+    ]
+  },
+  {
+    "label": "a single-file Codex is copied with its helper",
+    "file": "internal/peer/driver/spawn_pin.go",
+    "find": "case len(resolved.Beside) > 0:",
+    "replace": "case false: // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestASingleFileCodexKeepsItsHelper"
+    ],
+    "goos": [
+      "linux",
+      "darwin"
+    ]
+  },
+  {
+    "label": "a saved single-file Codex keeps its helper",
+    "file": "internal/peer/driver/store_source.go",
+    "find": "\t\tsrc.Beside = r.Beside\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestASingleFileCodexKeepsItsHelper"
+    ],
+    "goos": [
+      "linux",
+      "darwin"
     ]
   }
 ]

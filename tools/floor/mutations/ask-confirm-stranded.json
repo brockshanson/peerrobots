@@ -58,8 +58,8 @@
   {
     "label": "F-01: confirmed stranding must re-check both the turn and lease under the registry lock.",
     "file": "internal/peer/engage/ask_kill.go",
-    "find": "\t\tif current.Turns != snapTurns {\n\t\t\treturn fmt.Errorf(\"turn count changed from %d to %d\", snapTurns, current.Turns)\n\t\t}\n\t\tcurrentLease, err := supervisor.LoadLease(opts.RegistryRoot, engagementID)\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"reload lease under registry lock: %w\", err)\n\t\t}\n\t\tif currentLease != nil && leaseSignalAuthority(currentLease, time.Now()) == nil {\n\t\t\treturn fmt.Errorf(\"engagement has a live local lease; run peer ask kill without --confirm-stranded to signal it\")\n\t\t}\n",
-    "replace": "\t\tif current.Turns != snapTurns && false { // MUTATION: accept a newer turn\n\t\t\treturn fmt.Errorf(\"turn count changed from %d to %d\", snapTurns, current.Turns)\n\t\t}\n\t\tcurrentLease, err := supervisor.LoadLease(opts.RegistryRoot, engagementID)\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"reload lease under registry lock: %w\", err)\n\t\t}\n\t\tif currentLease != nil && false { // MUTATION: accept a reclaimed live lease\n\t\t\treturn fmt.Errorf(\"engagement has a live local lease; run peer ask kill without --confirm-stranded to signal it\")\n\t\t}\n",
+    "find": "\t\tif current.Turns != snapTurns {\n\t\t\treturn fmt.Errorf(\"turn count changed from %d to %d\", snapTurns, current.Turns)\n\t\t}\n\t\tif currentLease != nil && leaseSignalAuthority(currentLease, time.Now()) == nil {\n\t\t\treturn fmt.Errorf(\"engagement has a live local lease; run peer ask kill without --confirm-stranded to signal it\")\n\t\t}\n",
+    "replace": "\t\tif current.Turns != snapTurns && false { // MUTATION: accept a newer turn\n\t\t\treturn fmt.Errorf(\"turn count changed from %d to %d\", snapTurns, current.Turns)\n\t\t}\n\t\tif currentLease != nil && false { // MUTATION: accept a reclaimed live lease\n\t\t\treturn fmt.Errorf(\"engagement has a live local lease; run peer ask kill without --confirm-stranded to signal it\")\n\t\t}\n",
     "runner": "go",
     "specs": [
       "internal/peer/engage/ask_kill_test.go"

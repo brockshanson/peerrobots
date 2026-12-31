@@ -1,0 +1,404 @@
+[
+  {
+    "label": "judge: a reply with two verdict blocks is read by its first instead of refused",
+    "file": "internal/peer/judge/judge.go",
+    "find": "\tcase 1:\n\tdefault:\n",
+    "replace": "\tdefault:\n\tcase -1:\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/judge/judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/judge.TestParseRefusesRatherThanGuessing"
+    ]
+  },
+  {
+    "label": "judge: an unreadable reply is reported as parsed",
+    "file": "internal/peer/judge/judge.go",
+    "find": "d.Status, d.Error = StatusUnparseable, err.Error()",
+    "replace": "d.Status, d.Error = StatusParsed, err.Error()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/judge/judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/judge.TestBuildNeverReadsAFailureAsAnAccept"
+    ]
+  },
+  {
+    "label": "judge: an unreadable verdict exits 0",
+    "file": "cmd/peer/judge_output.go",
+    "find": "\tcase judge.StatusUnparseable:\n\t\treturn exitTransactionError",
+    "replace": "\tcase judge.StatusUnparseable:\n\t\treturn exitOK",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeUnreadableReplyIsNeverAnAccept"
+    ]
+  },
+  {
+    "label": "judge: a verdict can be judged",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "\tcase link != nil:\n",
+    "replace": "\tcase link != nil && row.Verb == \"\":\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeRefusesBeforeSpending"
+    ]
+  },
+  {
+    "label": "judge: the default judge may share the vendor of the answer",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "ready[seat] && judge.SeatFamily(seat) != family",
+    "replace": "ready[seat]",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeRefusesBeforeSpending"
+    ]
+  },
+  {
+    "label": "judge: the end mark no longer carries the answer's digest, so an answer can close its own quote",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "fmt.Fprintf(&b, \"<<<END ANSWER sha256=%s>>>\\n\\n## Your reply\\n\", s.env.Response.SHA256)",
+    "replace": "b.WriteString(\"<<<END ANSWER sha256=0>>>\\n\\n## Your reply\\n\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeAnswerCannotCloseItsOwnQuote"
+    ]
+  },
+  {
+    "label": "judge: the first seat's scratch paths reach the judge",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "engage.OriginalRequest(row, string(brief))",
+    "replace": "string(brief), \"\", nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeGivesAnotherVendorTheRequestAnswerAndFiles"
+    ]
+  },
+  {
+    "label": "judge: acking the verdict alone settles an open revise",
+    "file": "internal/peer/judge/store.go",
+    "find": "*judged.HarvestedAt == \"\" {\n\t\treturn true\n",
+    "replace": "*judged.HarvestedAt == \"\" {\n\t\treturn !judgeSeen\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestOpenVerdictStaysListedUntilTheAnswerIsAcked"
+    ]
+  },
+  {
+    "label": "peer_judge: an unreadable verdict is headed like a verdict",
+    "file": "internal/peer/mcpserver/judge_tool.go",
+    "find": "doc[\"status\"] != \"parsed\"",
+    "replace": "doc[\"status\"] == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/judge_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerJudgeNeverReadsAsAnAcceptWithoutAVerdict"
+    ]
+  },
+  {
+    "label": "peer_judge: a refused start is waited on",
+    "file": "internal/peer/mcpserver/judge_tool.go",
+    "find": "\tif !launched {\n",
+    "replace": "\tif !launched && id == \"\" {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/judge_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerJudgeRefusals"
+    ]
+  },
+  {
+    "label": "judge.v1.json: an unparseable document may leave out why",
+    "file": "schemas/judge.v1.json",
+    "find": "      \"else\": {\n        \"required\": [\n          \"error\"\n        ],",
+    "replace": "      \"else\": {\n        \"required\": [\n          \"verdict\"\n        ],",
+    "specs": [
+      "tests/unit/judge-schema.test.js"
+    ],
+    "expect_fail": [
+      "judge.v1.json a failed parse can never carry a verdict"
+    ]
+  },
+  {
+    "label": "judge: the author's role is handed on as if it were part of the request",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "strings.TrimPrefix(brief, ran.Compose(\"\")), ran.Persona, nil",
+    "replace": "brief, ran.Persona, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestOriginalRequestDropsWhatPeerPutInFront"
+    ]
+  },
+  {
+    "label": "judge: where the first agent found the project stays in the request",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "\t\tbrief = strings.TrimPrefix(brief, projectPreamble(row.Project, row.ReadLimit))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestOriginalRequestDropsWhatPeerPutInFront"
+    ]
+  },
+  {
+    "label": "judge: attachment text put in the first agent's prompt stays in the request",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "for _, inPrompt := range []bool{true, false} {",
+    "replace": "for _, inPrompt := range []bool{false} {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/attachments_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestOriginalRequestDropsWhatPeerPutInFront"
+    ]
+  },
+  {
+    "label": "judge: the judge isn't told that the role was the author's",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "if s.persona != \"\" {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeIsToldTheAuthorsRoleAndProjectNotGivenThem"
+    ]
+  },
+  {
+    "label": "judge: the judge reads the folder it was started in, not the answer's project",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "projectDir = subject.row.Project.Dir",
+    "replace": "projectDir = \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeIsToldTheAuthorsRoleAndProjectNotGivenThem"
+    ]
+  },
+  {
+    "label": "judge: the judge isn't told which commit the author saw",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "if !atCommit && s.row.Source",
+    "replace": "if atCommit && s.row.Source",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeIsToldTheAuthorsRoleAndProjectNotGivenThem"
+    ]
+  },
+  {
+    "label": "judge: the footer marks whichever turn is newest, not the one judged",
+    "file": "cmd/peer/judge_output.go",
+    "find": "text: resultjson.AckCommand(judgedID, doc.Judged.Turn)",
+    "replace": "text: \"peer ack \" + judgedID",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeTerminalViewLeadsWithTheVerdict"
+    ]
+  },
+  {
+    "label": "judge: a refused hire isn't pointed at peer hire land",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "look at its attempts with peer hire land \" + id",
+    "replace": "it cannot be judged\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeRefusesBeforeSpending"
+    ]
+  },
+  {
+    "label": "judge: reading an older turn offers to judge it, though the judge would get the newest one",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "o.Verb == \"ask\" && !o.superseded",
+    "replace": "o.Verb == \"ask\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/next_release2_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAckReviewedTurnAgainstRealCLI"
+    ]
+  },
+  {
+    "label": "judge: choosing the default judge runs every agent's sandbox checks first, up to two silent minutes",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "defaultJudgeSeat(family, collectSeatsFn())",
+    "replace": "defaultJudgeSeat(family, collectDoctorFn())",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeSeatChoiceAndEffort"
+    ]
+  },
+  {
+    "label": "peer result --long: a line of code is printed in the help",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "without opening their text\n",
+    "replace": "without opening their text\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wave_h_cli_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaveHFirstRun"
+    ]
+  },
+  {
+    "label": "judge: text after the verdict that withdraws it is ignored",
+    "file": "internal/peer/judge/judge.go",
+    "find": "case strings.TrimSpace(after) != \"\":",
+    "replace": "case after == \"-\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/judge/judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/judge.TestParseRefusesRatherThanGuessing"
+    ]
+  },
+  {
+    "label": "judge: a second verdict outside the block is ignored",
+    "file": "internal/peer/judge/judge.go",
+    "find": "case verdictKey.MatchString(before):",
+    "replace": "case before == \"-\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/judge/judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/judge.TestParseRefusesRatherThanGuessing"
+    ]
+  },
+  {
+    "label": "judge: a verdict block that gives a key twice is read by its last value",
+    "file": "internal/peer/judge/judge.go",
+    "find": "\t\t\tif seen[name] {",
+    "replace": "\t\t\tif seen[name] && name == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/judge/judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/judge.TestParseRefusesRatherThanGuessing"
+    ]
+  },
+  {
+    "label": "judge: an accept without a single check counts",
+    "file": "internal/peer/judge/judge.go",
+    "find": "case v.Verdict == Accept && len(v.Checks) == 0:",
+    "replace": "case v.Verdict == \"\" && len(v.Checks) == 0:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/judge/judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/judge.TestParseRefusesRatherThanGuessing"
+    ]
+  },
+  {
+    "label": "judge: status calls a verdict it can't read settled",
+    "file": "internal/peer/status/judge.go",
+    "find": "unseen && (doc.Unreadable || ",
+    "replace": "unseen && (",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAVerdictThatCannotBeReadStaysListedUntilItIsAcked"
+    ]
+  },
+  {
+    "label": "judge: a verdict that can't be read stays listed after its ack",
+    "file": "internal/peer/status/judge.go",
+    "find": "unseen && (doc",
+    "replace": "(unseen || doc.Unreadable) && (doc",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAVerdictThatCannotBeReadStaysListedUntilItIsAcked"
+    ]
+  },
+  {
+    "label": "judge over MCP: the criteria file is read again after its check",
+    "file": "internal/peer/mcpserver/judge_tool.go",
+    "find": "\t\targv[len(argv)-1] = \"--criteria=\" + file\n",
+    "replace": "\t\t_ = file\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/judge_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerJudgeCriteriaIsAFile"
+    ]
+  },
+  {
+    "label": "judge over MCP: a start that may have worked reads as a plain failure",
+    "file": "internal/peer/mcpserver/judge_tool.go",
+    "find": "if askErrorCode(structured) == \"\" {",
+    "replace": "if askErrorCode(structured) == \"-\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/judge_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerJudgeRefusals"
+    ]
+  },
+  {
+    "label": "judge over MCP: the headline repeats the judge's words",
+    "file": "internal/peer/mcpserver/judge_tool.go",
+    "find": "return \"No verdict: \" + why + \".",
+    "replace": "return \"No verdict: \" + why + fmt.Sprint(doc[\"error\"]) + \".",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/judge_tool_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPeerJudgeNeverReadsAsAnAcceptWithoutAVerdict"
+    ]
+  }
+]

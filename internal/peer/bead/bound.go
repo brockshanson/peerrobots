@@ -48,6 +48,9 @@ func (r CLIRunner) runBound(parent context.Context, args ...string) (string, err
 	if ctx.Err() != nil {
 		return "", errors.New("ledger_canceled")
 	}
+	if err := CheckTrust(ctx, r.bound.root); err != nil {
+		return "", err
+	}
 	cmd := exec.CommandContext(ctx, r.bound.executable, append([]string{"-C", r.bound.root}, args...)...)
 	cmd.Dir = r.bound.root
 	cmd.Env = boundLedgerEnv(os.Environ())
@@ -120,6 +123,10 @@ func (r CLIRunner) ProbeLedger(ctx context.Context) error {
 		return errors.New("ledger_unavailable")
 	}
 	out, err := r.runBound(ctx, "context", "--json")
+	var untrusted *UntrustedError
+	if errors.As(err, &untrusted) {
+		return err
+	}
 	if err != nil {
 		return errors.New("ledger_unavailable")
 	}

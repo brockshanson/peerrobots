@@ -541,6 +541,9 @@ func TestKillParentHire_RefusesParentlessNonHireRow(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("make non-hire row: %v", err)
 	}
+	if _, err := registry.TrustAll(opts.RegistryRoot); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := KillParentHire(context.Background(), opts, newTestEvents(t, opts), id, false); err == nil || !strings.Contains(err.Error(), "not hire") {
 		t.Fatalf("non-hire parentless kill error = %v", err)
 	}

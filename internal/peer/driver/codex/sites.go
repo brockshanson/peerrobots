@@ -145,7 +145,24 @@ func (d *Driver) recordMissedSites(result *envelope.Envelope, stdout []byte) {
 		return
 	}
 	result.Warnings = append(result.Warnings, d.helper.Missed(ranCommand(stdout), d.sites,
-		"Try again, and use another peer if it happens twice.")...)
+		"Try again, and use another agent if it happens twice.")...)
+}
+
+func tellOutput(e *driver.Engagement, stdout []byte) {
+	if e.CommandOutput == nil {
+		return
+	}
+	for line := range bytes.Lines(stdout) {
+		var event struct {
+			Item struct {
+				Type   string `json:"type"`
+				Output string `json:"aggregated_output"`
+			} `json:"item"`
+		}
+		if json.Unmarshal(line, &event) == nil && event.Item.Type == "command_execution" && event.Item.Output != "" {
+			e.CommandOutput(event.Item.Output)
+		}
+	}
 }
 
 func ranCommand(stdout []byte) bool {

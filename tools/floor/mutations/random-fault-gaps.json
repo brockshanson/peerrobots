@@ -1,0 +1,145 @@
+[
+ {
+  "label": "a deny rule also matches in the middle of a path",
+  "file": "internal/peer/denygate/denygate.go",
+  "find": "\tout.WriteByte('^')\n",
+  "replace": "",
+  "runner": "go",
+  "specs": [
+   "internal/peer/denygate/glob_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/denygate.TestDenyRulesMatchWholePaths"
+  ]
+ },
+ {
+  "label": "a deny rule loses the character after a backslash",
+  "file": "internal/peer/denygate/denygate.go",
+  "find": "\t\t\ti++\n\t\t\tout.WriteString(regexp.QuoteMeta(string(pattern[i])))\n",
+  "replace": "\t\t\ti++\n",
+  "runner": "go",
+  "specs": [
+   "internal/peer/denygate/glob_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/denygate.TestDenyRulesMatchWholePaths"
+  ]
+ },
+ {
+  "label": "an attachment may be named ..",
+  "file": "internal/peer/envelope/envelope.go",
+  "find": " || a.Name == \".\" || a.Name == \"..\" {",
+  "replace": " {",
+  "runner": "go",
+  "specs": [
+   "internal/peer/envelope/attachment_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/envelope.TestAttachmentNamesAndDigestsAreChecked"
+  ]
+ },
+ {
+  "label": "an attachment digest may be any 64 characters",
+  "file": "internal/peer/envelope/envelope.go",
+  "find": "\tif !hashutil.ValidSHA256Hex(a.SHA256) {\n\t\treturn fmt.Errorf(\"envelope: invalid attachment digest\")\n\t}\n",
+  "replace": "",
+  "runner": "go",
+  "specs": [
+   "internal/peer/envelope/attachment_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/envelope.TestAttachmentNamesAndDigestsAreChecked"
+  ]
+ },
+ {
+  "label": "a hire over MCP accepts a row that is not part of it",
+  "file": "internal/peer/hireauth/runtime.go",
+  "find": "\tif !ok || !member || !reflect.DeepEqual(a, expected) || row.Verb != \"hire\" || row.BeadID == nil",
+  "replace": "\tif _, _ = ok, member; !reflect.DeepEqual(expected, expected) || row.BeadID == nil || a.Origin == \"never\"",
+  "runner": "go",
+  "specs": [
+   "internal/peer/hireauth/binding_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/hireauth.TestABindingRefusesARowOutsideItsHire"
+  ]
+ },
+ {
+  "label": "a deny list that is not root's is trusted",
+  "file": "internal/peer/denygate/denylist_unix.go",
+  "find": "if !ok || stat.Uid != 0 {",
+  "replace": "if !ok || stat == nil {",
+  "runner": "go",
+  "specs": [
+   "internal/peer/denygate/denylist_unix_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/denygate.TestTheDenyListMustBelongToRoot"
+  ]
+ },
+ {
+  "label": "a hire's parent record may name another admission",
+  "file": "internal/peer/hireauth/runtime.go",
+  "find": " || !reflect.DeepEqual(pa.Grant, a.Grant)",
+  "replace": "",
+  "runner": "go",
+  "specs": [
+   "internal/peer/hireauth/recover_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/hireauth.TestRecoverRefusesRecordsThatDisagree/parent_admission"
+  ]
+ },
+ {
+  "label": "a hire's parent record may name another repository setting",
+  "file": "internal/peer/hireauth/runtime.go",
+  "find": " || pa.Execution != a.Execution",
+  "replace": "",
+  "runner": "go",
+  "specs": [
+   "internal/peer/hireauth/recover_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/hireauth.TestRecoverRefusesRecordsThatDisagree/parent_repository_settings"
+  ]
+ },
+ {
+  "label": "a hire's voice record may name another admission",
+  "file": "internal/peer/hireauth/runtime.go",
+  "find": " || !reflect.DeepEqual(va.Grant, a.Grant)",
+  "replace": "",
+  "runner": "go",
+  "specs": [
+   "internal/peer/hireauth/recover_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/hireauth.TestRecoverRefusesRecordsThatDisagree/voice_admission"
+  ]
+ },
+ {
+  "label": "a hire's voice record may name another repository setting",
+  "file": "internal/peer/hireauth/runtime.go",
+  "find": " || va.Execution != a.Execution",
+  "replace": "",
+  "runner": "go",
+  "specs": [
+   "internal/peer/hireauth/recover_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/hireauth.TestRecoverRefusesRecordsThatDisagree/voice_repository_settings"
+  ]
+ },
+ {
+  "label": "a Copilot total hides a turn without cache or thinking counts",
+  "file": "internal/peer/ledger/ledger.go",
+  "find": "\tif value == nil {\n\t\tquantity.unmeasured()\n\t\treturn",
+  "replace": "\tif value == nil {\n\t\treturn",
+  "runner": "go",
+  "specs": [
+   "internal/peer/ledger/ledger_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/ledger.TestACopilotTurnWithoutCacheOrThinkingCountsLeavesTheTotalsIncomplete"
+  ]
+ }
+]

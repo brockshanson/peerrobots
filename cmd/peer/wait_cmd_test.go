@@ -89,6 +89,39 @@ func TestRunWait_TimeoutHasDistinctExitCode(t *testing.T) {
 	}
 }
 
+func TestRunWait_DeadlineRechecksProducerBoundary(t *testing.T) {
+	savedReadiness := queryWaitReadiness
+	savedStatus := queryWaitStatus
+	t.Cleanup(func() {
+		queryWaitReadiness = savedReadiness
+		queryWaitStatus = savedStatus
+	})
+
+	reads, reports := 0, 0
+	queryWaitReadiness = func(status.Options) (status.Snapshot, error) {
+		reads++
+		if reads == 1 {
+			for start := time.Now(); time.Since(start) <= 0; {
+				time.Sleep(time.Millisecond)
+			}
+			return status.Snapshot{State: registry.StateInvoking, LeaseState: supervisor.StateInvoking}, nil
+		}
+		return status.Snapshot{State: registry.StateIdle, LeaseState: supervisor.StateIdle}, nil
+	}
+	queryWaitStatus = func(status.Options) (*status.Report, error) {
+		reports++
+		return &status.Report{Snapshots: []status.Snapshot{{State: registry.StateIdle, LeaseState: supervisor.StateIdle}}}, nil
+	}
+
+	stdout, stderr := withFakeStdio(t, t.TempDir(), "")
+	if got := runWait([]string{"eng_wait_deadline_boundary", "--timeout=1ns"}, stdout, stderr); got != exitOK {
+		t.Fatalf("wait exit=%d, want terminal success; stderr=%s", got, readFile(t, stderr.Name()))
+	}
+	if reads != 1 || reports != 1 {
+		t.Fatalf("readiness reads=%d full reports=%d, want one of each at the deadline", reads, reports)
+	}
+}
+
 func TestRunWait_ReturnsForTerminalRowWithoutEventLog(t *testing.T) {
 	root := t.TempDir()
 	registryRoot := filepath.Join(root, "registry")
@@ -264,5 +297,27 @@ func TestWaitTerminalRequiresTerminalRowAndReleasedLease(t *testing.T) {
 func TestWaitArgs_RejectsNonPositiveTimeout(t *testing.T) {
 	if _, _, err := waitArgs([]string{"eng_wait_timeout", "--timeout=0s"}); err == nil {
 		t.Fatal("waitArgs accepted a zero timeout as an unbounded wait")
+	}
+}
+
+func TestWaitRechecksTheFullReportAfterARacingNudge(t *testing.T) {
+	beforeProbe, beforeStatus := queryWaitReadiness, queryWaitStatus
+	t.Cleanup(func() { queryWaitReadiness, queryWaitStatus = beforeProbe, beforeStatus })
+	probes, reports := 0, 0
+	queryWaitReadiness = func(status.Options) (status.Snapshot, error) {
+		probes++
+		return status.Snapshot{State: registry.StateIdle}, nil
+	}
+	queryWaitStatus = func(status.Options) (*status.Report, error) {
+		reports++
+		s := status.Snapshot{State: registry.StateIdle}
+		if reports == 1 {
+			s.State = registry.StateInvoking
+		}
+		return &status.Report{Snapshots: []status.Snapshot{s}}, nil
+	}
+	report, err := waitForReport(status.Options{}, time.Second)
+	if err != nil || probes != 2 || reports != 2 || report.Wait.Ended != "terminal" {
+		t.Fatalf("returned the stale terminal probe: probes=%d reports=%d err=%v", probes, reports, err)
 	}
 }

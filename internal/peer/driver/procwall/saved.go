@@ -19,7 +19,7 @@ func windowsClaim(p fence.SlatProfile) fence.SlatProfile {
 		return p
 	}
 	p.Enforcement, p.HonorReason = fence.Honor, fence.ReasonUnbuilt
-	p.Summary = fence.UnenforcedSummary(fence.SlatSecrets, "a command the seat runs on Windows can read the environment variables saved for your Windows account, such as with setx")
+	p.Summary = fence.UnenforcedSummary(fence.SlatSecrets, "a command the agent runs on Windows can read the environment variables saved for your Windows account, such as with setx")
 	p.How += "; " + err.Error()
 	return p
 }

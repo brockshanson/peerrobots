@@ -5,7 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/peerrobots/peerrobots/internal/peer/hireauth"
 )
 
 func assertRefusedBeforeAdmission(t *testing.T, code int, out plannedHireStart, wantCode string, spawned []string, ledger *plannedLedger) {
@@ -71,5 +75,32 @@ func TestPlannedHireCapableRepositoryIsListed(t *testing.T) {
 	plannedHireFixture(t, nil)
 	if !plannedHireAvailable(os.Getenv) {
 		t.Fatal("a capable repository is not listed")
+	}
+}
+
+func TestPlannedHireSaysThatItsCheckRanOutOfTime(t *testing.T) {
+	spawned, ledger := plannedHireFixtureLedger(t, nil)
+	old := plannedHireCheckLimit
+	t.Cleanup(func() { plannedHireCheckLimit = old })
+	plannedHireCheckLimit = time.Nanosecond
+	if !plannedHireAvailable(os.Getenv) {
+		t.Error("a slow check reads as a server that can't hire")
+	}
+	if _, err := readyPlannedHire(t.Context(), &plannedHireAuthority{BaseRef: "HEAD", Executable: os.Args[0], Config: hireauth.Config{RepositoryRoot: t.TempDir()}}); err == nil || err.Error() != plannedHireTimedOut {
+		t.Errorf("a slow second check: %v", err)
+	}
+	code, out := runPlannedHireJSON(t, "--planned", "--json", "--model", "gpt-6.1-terra", "codex", "--", "do the thing")
+	assertRefusedBeforeAdmission(t, code, out, plannedHireTimedOut, *spawned, ledger)
+	if !strings.Contains(out.Warnings[0], "ran out of time") {
+		t.Errorf("the refusal gives another reason: %q", out.Warnings)
+	}
+	plannedHireCheckLimit = old
+	if _, err := readyPlannedHire(t.Context(), &plannedHireAuthority{TimedOut: true}); err == nil || err.Error() != plannedHireTimedOut {
+		t.Errorf("a slow search for the repository: %v", err)
+	}
+	plannedHireCheckLimit = time.Nanosecond
+	t.Setenv("PEER_MCP_HIRE_BASE", "")
+	if plannedHireAvailable(os.Getenv) {
+		t.Error("a server without a base can hire")
 	}
 }

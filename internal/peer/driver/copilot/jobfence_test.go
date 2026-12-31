@@ -16,6 +16,8 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/testutil/elftest"
+	"github.com/peerrobots/peerrobots/internal/testutil/oddfolder"
 )
 
 func init() {
@@ -332,6 +334,28 @@ func TestLinuxStillStartsNPMsCopilotWithNode(t *testing.T) {
 	}
 }
 
+func TestLinuxStartsNPMsCopilotItselfWhenNodeNeedsItsFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a Linux Node is not a program that Windows finds on PATH")
+	}
+	npm, node := newNPMCopilot(t, "linux"), elftest.Needing(t, "libpeer-node.so.1", "$ORIGIN")
+	if err := os.WriteFile(filepath.Join(filepath.Dir(node), "libpeer-node.so.1"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Dir(node))
+	if got, err := nativeCopilot("linux", npm.entry, "amd64"); err != nil || got != npm.entry {
+		t.Errorf("without npm's program package: %q, %v; want npm's script", got, err)
+	}
+	npm.write(t, npm.native, "copilot")
+	want, err := filepath.EvalSymlinks(npm.native)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := nativeCopilot("linux", npm.entry, "amd64"); err != nil || got != want {
+		t.Errorf("program = %q, %v; want %q", got, err, want)
+	}
+}
+
 func TestAHireNoticesAnUpdatedNPMCopilot(t *testing.T) {
 	npm := newNPMCopilot(t, "darwin")
 	installs := map[string]bool{}
@@ -418,5 +442,18 @@ func TestASecondTryOfATurnIsSignedInToo(t *testing.T) {
 	}
 	if len(seen) != 2 || !seen[0] || !seen[1] {
 		t.Errorf("signed in at each try: %v", seen)
+	}
+}
+
+func TestTheCheckWorksInAFolderWithAnOddName(t *testing.T) {
+	dir := oddfolder.New(t)
+	secret, made, script := filepath.Join(dir, "config.json"), filepath.Join(dir, "made"), filepath.Join(dir, "check.sh")
+	oddfolder.Read(t, readCommand("cat", secret), secret)
+	oddfolder.Marks(t, markCommand(made), made)
+	if err := os.WriteFile(script, []byte("echo started"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := oddfolder.Run(t, runCommand(script)); got != "started\n" {
+		t.Errorf("the script did not start: %q", got)
 	}
 }

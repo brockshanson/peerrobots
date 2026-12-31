@@ -42,6 +42,17 @@ func TestFoldersOfReplacedSignInsAreCoveredOnLinux(t *testing.T) {
 	}
 }
 
+func TestFilesForOneTurnAreAddedOnce(t *testing.T) {
+	root := realTemp(t)
+	write(t, filepath.Join(root, "keys", "npmrc"), "")
+	write(t, filepath.Join(root, "pip.conf"), "")
+	listed := Files{Paths: []string{filepath.Join(root, "keys")}}
+	got := listed.With([]string{filepath.Join(root, "pip.conf"), filepath.Join(root, "keys", "npmrc")}).Paths
+	if want := []string{filepath.Join(root, "keys"), filepath.Join(root, "pip.conf")}; !slices.Equal(got, want) || len(listed.Paths) != 1 {
+		t.Errorf("got %q, want %q; the list itself is %q", got, want, listed.Paths)
+	}
+}
+
 func TestAFolderIsNotCoveredForAnOpenedSignInOrAWholeHome(t *testing.T) {
 	home, getenv := world(t, "hidden: {open: [~/.claude/.credentials.json]}\n", nil)
 	write(t, filepath.Join(home, ".claude", ".credentials.json"), "made-up")

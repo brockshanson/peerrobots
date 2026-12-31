@@ -9,7 +9,7 @@
       "internal/peer/engage/hire_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_CompetingVoices_ShareOneDelegationID"
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHire_EveryEventOfOneAttemptCarriesItsDelegationID"
     ]
   }
 ]

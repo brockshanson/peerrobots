@@ -309,7 +309,10 @@ func TestHireRoleRefusalLeavesNothing(t *testing.T) {
 					} else {
 						opts.Role = testRole(t, limits, "")
 					}
-					_, err := Hire(context.Background(), opts, launcher)
+					_, err := MintHire(context.Background(), opts, launcher)
+					if voices == 1 {
+						_, err = Hire(context.Background(), opts, launcher)
+					}
 					wantRefusal(t, err, code, subject)
 					wantAbsent(t, opts.RegistryRoot, opts.WorktreeRoot, opts.BlobRoot, opts.EnvelopeRoot, opts.LogDir)
 					if ledger.creates+ledger.claims+launcher.starts != 0 {
@@ -400,7 +403,12 @@ func TestRedispatchKeepsTheRecordedRoleAndMeetsTodaysPolicy(t *testing.T) {
 
 func TestAHireAndANudgeReportAPolicySavedWithTheRoles(t *testing.T) {
 	home := t.TempDir()
-	getenv := func(string) string { return home }
+	getenv := func(name string) string {
+		if strings.HasPrefix(name, "PEER_") {
+			return ""
+		}
+		return home
+	}
 	dir, err := role.Dir(getenv)
 	if err != nil {
 		t.Fatal(err)
@@ -504,6 +512,7 @@ type readLimitLauncher struct {
 	holds   bool
 	limited bool
 	unread  int
+	caller  role.Caller
 }
 
 func (l *readLimitLauncher) ResetLimits() {
@@ -519,6 +528,7 @@ func (l *readLimitLauncher) LimitReads() bool {
 }
 
 func (l *readLimitLauncher) Invoke(ctx context.Context, e *driver.Engagement, brief string) (*envelope.Envelope, error) {
+	l.caller = e.Caller
 	if !l.limited {
 		l.unread++
 	}
@@ -720,7 +730,7 @@ func TestTheFenceIsReadAfterReadsAreLimited(t *testing.T) {
 		t.Fatalf("ask read the fence %d times before limiting reads, err %v", asked.early, err)
 	}
 	shown := fresh()
-	LaunchReach("ask", shown, opts.Role, nil)
+	LaunchReach("ask", shown, opts.Role, nil, nil)
 	if shown.early != 0 {
 		t.Fatal("role check read the fence before limiting reads")
 	}
@@ -810,6 +820,11 @@ func TestABackgroundWorkerFollowsAPolicyTightenedSinceItsStart(t *testing.T) {
 			}
 			if askErr != nil || asked.starts != 1 || asked.unread != 0 || hireErr != nil || hired.starts != 1 || hired.unread != 0 {
 				t.Errorf("ask: starts %d without the limit %d err %v; hire: starts %d without it %d err %v", asked.starts, asked.unread, askErr, hired.starts, hired.unread, hireErr)
+			}
+			for id, caller := range map[string]role.Caller{minted.EngagementID: asked.caller, job.EngagementID: hired.caller} {
+				if caller.ID != id || caller.Limits["read"] != role.ReadWorktree {
+					t.Errorf("worker %s inherited the wrong read limit: %+v", id, caller)
+				}
 			}
 			for root, id := range map[string]string{ask.RegistryRoot: minted.EngagementID, hire.RegistryRoot: job.EngagementID} {
 				if row, err := registry.Load(root, id); err != nil || row.ReadLimit != role.ReadWorktree {

@@ -4,11 +4,31 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/hashutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/pluginpkg"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
+
+// LockBridgeOutput keeps the lock outside the tree that setup can remove.
+// Claude's CLI output is nested inside the marketplace owned by setup.
+func LockBridgeOutput(dir string) (func(), error) {
+	out, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	nested := string(filepath.Separator) + filepath.FromSlash(pluginpkg.Installers["claude"].PluginDirRel)
+	if root, ok := strings.CutSuffix(out, nested); ok && filepath.Base(root) == BridgePluginName && filepath.Base(filepath.Dir(root)) == pluginsSubdir {
+		out = root
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o700); err != nil {
+		return nil, err
+	}
+	return lockfile.Acquire(out+".peer-emit.lock", 2*time.Minute)
+}
 
 // ReplacedRelPath is outside every host's plugins folder, where a saved copy would be detected as a second bridge.
 const ReplacedRelPath = ".peerrobots/replaced"

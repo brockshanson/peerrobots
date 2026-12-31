@@ -110,6 +110,13 @@ func TestMCPTextSaysAnAnswerHadNoSandbox(t *testing.T) {
 	}
 }
 
+func TestMCPTextSaysTheSetupTokenWasIgnored(t *testing.T) {
+	facts := receiptFactsFromStructured(map[string]interface{}{"warnings": []interface{}{resultread.SignInPrefix + "peer ignored it"}})
+	if text := answerReceipt(resultjson.ReceiptForSeat("claude"), "m", "eng_x", 0, facts); !strings.Contains(text, "Warning: sign-in: peer ignored it") {
+		t.Errorf("MCP text = %q", text)
+	}
+}
+
 func TestMCPTextSaysThatLimitsWereNotCompared(t *testing.T) {
 	structured := map[string]interface{}{"engagement_id": "eng_x", "turn": float64(0), "status": "success", "digest_verified": true, "warnings": []interface{}{resultread.NoComparisonPrefix + "a policy stops it"}}
 	for _, text := range []string{answerReceipt(resultjson.ReceiptForSeat("codex"), "m", "eng_x", 0, receiptFactsFromStructured(structured)), metadataText(structured)} {

@@ -1,0 +1,197 @@
+[
+  {
+    "label": "a role wins over the environment",
+    "file": "cmd/peer/role_cmd.go",
+    "find": "model == \"\" && named != \"\"",
+    "replace": "model == \"\" && named != \"\" && false",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWhoChoosesTheModel"
+    ]
+  },
+  {
+    "label": "the call's model wins over the role",
+    "file": "cmd/peer/role_cmd.go",
+    "find": "model == \"\" && named != \"\"",
+    "replace": "named != \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWhoChoosesTheModel"
+    ]
+  },
+  {
+    "label": "the call's effort wins over the role",
+    "file": "cmd/peer/role_cmd.go",
+    "find": "effort == \"\" && named != \"\"",
+    "replace": "named != \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWhoChoosesTheModel"
+    ]
+  },
+  {
+    "label": "a model that policy does not list is refused",
+    "file": "internal/peer/role/choice.go",
+    "find": "len(c.list) == 0 || slices.Contains(c.list, c.word)",
+    "replace": "len(c.list) == 0 || c.word == \"\" || slices.Contains(c.list, c.word)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/choice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestPolicyListsModelsAndEfforts"
+    ]
+  },
+  {
+    "label": "policy caps effort as well as model",
+    "file": "internal/peer/role/choice.go",
+    "find": "{keyEffort, effort, r.EffortFor(seat), a.Effort[seat]}",
+    "replace": "{keyEffort, effort, r.EffortFor(seat), nil}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/choice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestPolicyListsModelsAndEfforts"
+    ]
+  },
+  {
+    "label": "an effort for an agent without one is refused",
+    "file": "internal/peer/role/choice.go",
+    "find": "if key == keyEffort && !seats.TakesEffort(seat) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/choice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestAChoiceThatPeerCannotUseIsRefused"
+    ]
+  },
+  {
+    "label": "a wildcard in a model name is refused",
+    "file": "internal/peer/role/choice.go",
+    "find": "if strings.ContainsAny(word, \"*?\") {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/choice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestPolicyListsModelsAndEfforts"
+    ]
+  },
+  {
+    "label": "a role's hash covers its model",
+    "file": "internal/peer/role/role.go",
+    "find": "parts = append(parts, r.Model, r.Effort)",
+    "replace": "parts = append(parts, r.Model)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/choice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestARoleNamesAModelForEachAgent"
+    ]
+  },
+  {
+    "label": "an ask's model is checked against policy",
+    "file": "internal/peer/engage/role.go",
+    "find": "rules.checkModel(\"ask\", string(launcher.Seat()), opts.ModelRequested, opts.EffortRequested); err != nil",
+    "replace": "rules.checkModel(\"ask\", string(launcher.Seat()), opts.ModelRequested, opts.EffortRequested); false && err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/model_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPolicyCapsTheModelOfEveryLaunch"
+    ]
+  },
+  {
+    "label": "a hire's model is checked against policy",
+    "file": "internal/peer/engage/role.go",
+    "find": "rules.checkHireModels(opts, launcher); err != nil",
+    "replace": "rules.checkHireModels(opts, launcher); false && err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/model_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPolicyCapsTheModelOfEveryLaunch"
+    ]
+  },
+  {
+    "label": "a background worker's model is checked again",
+    "file": "internal/peer/engage/role.go",
+    "find": "rules.checkModel(row.Verb, row.Seat, row.ModelRequested, row.EffortRequested); err != nil",
+    "replace": "rules.checkModel(row.Verb, row.Seat, row.ModelRequested, row.EffortRequested); false && err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/model_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPolicyCapsTheModelOfEveryLaunch"
+    ]
+  },
+  {
+    "label": "a follow-up's model is checked again",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "rules.checkModel(row.Verb, row.Seat, model, effort); err != nil",
+    "replace": "rules.checkModel(row.Verb, row.Seat, model, effort); false && err != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/model_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPolicyCapsTheModelOfEveryLaunch"
+    ]
+  },
+  {
+    "label": "a hire's default judge is capped too",
+    "file": "internal/peer/engage/role.go",
+    "find": "refusal := r.allowed.Check(nil, \"hire\", judge.Seat, judge.Model, \"\"); refusal != nil",
+    "replace": "refusal := r.allowed.Check(nil, \"hire\", judge.Seat, judge.Model, \"\"); refusal != nil && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/model_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPolicyCapsTheModelOfEveryLaunch"
+    ]
+  },
+  {
+    "label": "a borrowed search helper is capped too",
+    "file": "internal/peer/engage/borrow.go",
+    "find": "ModelRequested: model, EffortRequested: effort, Role: researcher",
+    "replace": "ModelRequested: \"big\" + model[:0], EffortRequested: effort, Role: researcher",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/model_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABorrowedSearchFollowsThePolicysModels"
+    ]
+  },
+  {
+    "label": "a server's limits file refuses policy settings",
+    "file": "internal/peer/role/role.go",
+    "find": "if m.values[key] != nil {\n\t\t\treturn nil, &LoadError{path, fmt.Errorf(\"%s belongs",
+    "replace": "if false {\n\t\t\treturn nil, &LoadError{path, fmt.Errorf(\"%s belongs",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/choice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestAServersLimitsFileTakesOnlyLimits"
+    ]
+  }
+]

@@ -9,12 +9,12 @@ import (
 	"slices"
 )
 
-var ErrNoNPMCopilot = errors.New("the npm package of Copilot starts a second package with its program (such as @github/copilot-darwin-arm64), which is not installed, so Copilot cannot start. Run `npm install -g @github/copilot`, or use another seat")
+var ErrNoNPMCopilot = errors.New("the npm package of Copilot starts a second package with its program (such as @github/copilot-darwin-arm64), which is not installed, so Copilot cannot start. Run `npm install -g @github/copilot`, or use another agent")
 
 const npmCopilotLoader = "npm-loader.js"
 
 // NPMCopilotProgram returns the program behind npm's Copilot loader, because a
-// private copy of Homebrew's Node.js can't find the libraries kept beside it.
+// private copy of Homebrew's or conda's Node.js can't find the libraries kept beside it.
 func NPMCopilotProgram(path, platform string) (string, error) {
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {

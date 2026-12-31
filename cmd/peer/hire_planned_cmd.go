@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,11 +20,17 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/askseat"
 	"github.com/peerrobots/peerrobots/internal/peer/bead"
 	"github.com/peerrobots/peerrobots/internal/peer/denygate"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
 	"github.com/peerrobots/peerrobots/internal/peer/hireauth"
 	"github.com/peerrobots/peerrobots/internal/peer/idgen"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/reporoot"
+	"github.com/peerrobots/peerrobots/internal/peer/role"
+	"github.com/peerrobots/peerrobots/internal/peer/seats"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"github.com/peerrobots/peerrobots/internal/peer/status"
 )
 
@@ -75,9 +82,15 @@ type plannedHireAuthority struct {
 	Config     hireauth.Config
 	BaseRef    string
 	Executable string
+	TimedOut   bool
 }
 
+var plannedHireCheckLimit = 10 * time.Second
+
+const plannedHireTimedOut = "hire_check_timed_out"
+
 var spawnPlannedHireWorker = startPlannedHireWorker
+var outsideTemp = gemini.OutsideTemp
 
 var resolvePlannedHireLauncher = askseat.ResolveHireLauncher
 
@@ -95,6 +108,9 @@ func hireAuthorityFromEnv(getenv func(string) string) *plannedHireAuthority {
 		return nil
 	}
 	repo, err := hireRepositoryRoot(cwd)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &plannedHireAuthority{TimedOut: true}
+	}
 	if err != nil {
 		return nil
 	}
@@ -112,34 +128,51 @@ func hireAuthorityFromEnv(getenv func(string) string) *plannedHireAuthority {
 		}
 		return a
 	}
-	cfg := hireauth.Config{RepositoryRoot: repo, RegistryRoot: abs(registryRootFromEnv(getenv)), BlobRoot: abs(blobRootFromEnv(getenv)), EnvelopeRoot: abs(envelopeRootFromEnv(getenv)), LogDir: abs(logDirFromEnv(getenv)), WorktreeRoot: abs(worktreeRootFromEnv(getenv)), ArchiveRoot: abs(archiveRootFromEnv(getenv))}
+	cfg := hireauth.Config{RepositoryRoot: repo, RegistryRoot: abs(registryRootFromEnv(getenv)), BlobRoot: abs(blobRootFromEnv(getenv)), EnvelopeRoot: abs(envelopeRootFromEnv(getenv)), LogDir: abs(cmp.Or(logDirFromEnv(getenv), stateroot.Path("events"))), WorktreeRoot: abs(worktreeRootFromEnv(getenv)), ArchiveRoot: abs(archiveRootFromEnv(getenv))}
 	cfg.Dependencies = plannedHireDependencies
 	return &plannedHireAuthority{Config: cfg, BaseRef: base, Executable: exe}
 }
 
 func hireRepositoryRoot(dir string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), plannedHireCheckLimit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel")
+	cmd := standin.Git(ctx, "rev-parse", "--show-toplevel")
 	cmd.Dir = dir
 	out, err := cmd.Output()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
 	if err != nil || len(out) > 4096 {
 		return "", errors.New("not inside a repository")
 	}
-	return filepath.EvalSymlinks(strings.TrimSpace(string(out)))
+	top := strings.TrimSpace(string(out))
+	if !reporoot.Holds(top, dir) {
+		return "", errors.New("this folder isn't in the checkout that Git's setting core.worktree names")
+	}
+	return filepath.EvalSymlinks(top)
 }
 
+// plannedHireAvailable also says yes when the check ran out of time: peer hire checks again before it starts anything, and then says so.
 func plannedHireAvailable(getenv func(string) string) bool {
 	if hireNoBead(getenv, false) {
 		return false
 	}
-	_, err := preparePlannedHire(context.Background(), hireAuthorityFromEnv(getenv))
-	return err == nil
+	_, err := readyPlannedHire(context.Background(), hireAuthorityFromEnv(getenv))
+	var refusal *hireauth.Refusal
+	return err == nil || errors.As(err, &refusal) && refusal.Code == plannedHireTimedOut
+}
+
+func readyPlannedHire(ctx context.Context, a *plannedHireAuthority) (*hireauth.Runtime, error) {
+	ctx, cancel := context.WithTimeout(ctx, plannedHireCheckLimit)
+	defer cancel()
+	runtime, err := preparePlannedHire(ctx, a)
+	if a != nil && (a.TimedOut || err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded)) {
+		return nil, hireauth.Refuse(plannedHireTimedOut)
+	}
+	return runtime, err
 }
 
 func preparePlannedHire(ctx context.Context, a *plannedHireAuthority) (*hireauth.Runtime, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
 	if a == nil || a.BaseRef == "" || !filepath.IsAbs(a.Executable) {
 		return nil, hireauth.Refuse("hire_configuration_unavailable")
 	}
@@ -153,7 +186,7 @@ func preparePlannedHire(ctx context.Context, a *plannedHireAuthority) (*hireauth
 	if err != nil {
 		return nil, hireauth.Refuse("hire_configuration_unavailable")
 	}
-	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--verify", "--end-of-options", a.BaseRef+"^{commit}")
+	cmd := standin.Git(ctx, "rev-parse", "--verify", "--end-of-options", a.BaseRef+"^{commit}")
 	cmd.Dir = repo
 	cmd.WaitDelay = 100 * time.Millisecond
 	var out bytes.Buffer
@@ -188,7 +221,7 @@ func (w *boundedHireOutput) Write(p []byte) (int, error) {
 	return w.b.Write(p)
 }
 
-const plannedHireUsage = `usage: peer hire --planned --json [--voices <1-4>] [--model <name>] [--effort <level>] [--parent <bead-id>] <seat> [--] <brief>`
+const plannedHireUsage = `usage: peer hire --planned --json [--voices <1-4>] [--model <name>] [--effort <level>] [--parent <bead-id>] [--role <name>] [--define-role=<text>] <agent> [--] <brief>`
 
 func writePlannedHire(stdout *os.File, out plannedHireStart) {
 	if out.Members == nil {
@@ -209,6 +242,12 @@ func plannedHireRefusal(id, code string) plannedHireStart {
 	case "hire_ledger_unavailable":
 		out.Failure.Precondition = "configured_repository_has_beads_ledger"
 		out.Warnings = []string{"Not started, not charged: the repository has no beads ledger (bd -C <repo> context failed). Run bd init there, or point the server at a repository that has one."}
+	case "hire_beads_untrusted":
+		out.Failure.Precondition = "user_turned_beads_on_for_repository"
+		out.Warnings = []string{"Not started, not charged: bd can run this project's own scripts outside the sandbox, so its user turns Beads on once per project. Ask them to run this in it, if they trust it: " + bead.TrustCommand}
+	case plannedHireTimedOut:
+		out.Failure.Precondition = "hire_check_finished_in_time"
+		out.Warnings = []string{"Not started, not charged: peer ran out of time while it checked the repository and its beads ledger. The computer may be busy; try again."}
 	case "git_unsupported":
 		out.Failure.Precondition = "git_2_40_or_newer"
 		out.Warnings = []string{"Not started, not charged: a hire needs Git 2.40 or newer. Run peer doctor to see which Git peer finds."}
@@ -223,9 +262,21 @@ func plannedHireRefusal(id, code string) plannedHireStart {
 	return out
 }
 
+func plannedRoleRefusal(id, code string, err error) plannedHireStart {
+	out := plannedHireRefusal(id, code)
+	out.Failure.Precondition = "launch_allowed_by_policy"
+	out.Warnings = []string{"Not started, not charged: " + strings.TrimPrefix(err.Error(), "engage: hire: ")}
+	return out
+}
+
 func runPlannedHire(args []string, stdout, stderr *os.File) int {
 	jsonOut, voices := false, 1
 	actorFlag, args, err := extractActorFlag(args)
+	if err != nil {
+		fmt.Fprintf(stderr, "peer hire: %v\n%s\n", err, plannedHireUsage)
+		return exitUsage
+	}
+	roles, args, err := extractRoleFlags(args)
 	if err != nil {
 		fmt.Fprintf(stderr, "peer hire: %v\n%s\n", err, plannedHireUsage)
 		return exitUsage
@@ -274,17 +325,36 @@ func runPlannedHire(args []string, stdout, stderr *os.File) int {
 		fmt.Fprintln(stderr, plannedHireUsage)
 		return exitUsage
 	}
-	seat, brief := positional[0], positional[1]
+	seat, brief := seats.Canonical(positional[0]), positional[1]
 	if !utf8.ValidString(brief) || strings.TrimSpace(brief) == "" || len(brief) > 16384 || strings.ContainsRune(brief, 0) || (parent != "" && !plannedHireIDPattern.MatchString(parent)) {
 		fmt.Fprintln(stderr, "peer hire: --planned needs a non-empty brief of at most 16 KiB and a well-formed --parent")
 		return exitUsage
 	}
-	out, code := plannedHire(context.Background(), os.Getenv, seat, model, effort, parent, brief, actorFlag, voices)
+	hireRole, err := loadOneRole(roles, os.Getenv)
+	if err == nil {
+		err = checkComposedRole(hireRole, brief)
+	}
+	if err != nil {
+		out := plannedRoleRefusal("", roleInvalidCode, err)
+		writePlannedHire(stdout, out)
+		return exitUsage
+	}
+	out, code := plannedHire(context.Background(), os.Getenv, seat, model, effort, parent, brief, actorFlag, voices, hireRole)
 	writePlannedHire(stdout, out)
 	return code
 }
 
-func plannedHire(ctx context.Context, getenv func(string) string, seat, modelArg, effortArg, parent, brief, actorFlag string, voices int) (plannedHireStart, int) {
+func plannedJudgeRefusal(id string, voices int, getenv func(string) string) *plannedHireStart {
+	judge := strings.TrimSpace(getenv(hireJudgeEnv))
+	if voices < 2 || judge == "" || judge == engage.DefaultHireJudge {
+		return nil
+	}
+	out := plannedHireRefusal(id, "hire_configuration_unavailable")
+	out.Warnings = []string{fmt.Sprintf("Not started, not charged: over MCP only claude can judge, and %s asks for %s. Ask for one voice, or start this hire in a terminal.", hireJudgeEnv, judge)}
+	return &out
+}
+
+func plannedHire(ctx context.Context, getenv func(string) string, seat, modelArg, effortArg, parent, brief, actorFlag string, voices int, hireRole *role.Role) (plannedHireStart, int) {
 	if refusal := denygate.Check("", nil); refusal != nil {
 		return plannedDenyRefusal(refusal), exitRefused
 	}
@@ -301,7 +371,10 @@ func plannedHire(ctx context.Context, getenv func(string) string, seat, modelArg
 		return plannedHireRefusal("", "hire_identity_unavailable"), exitTransactionError
 	}
 	authority := hireAuthorityFromEnv(getenv)
-	runtime, err := preparePlannedHire(ctx, authority)
+	if authority != nil && seat == "gemini" {
+		authority.Config.WorktreeRoot = outsideTemp(authority.Config.WorktreeRoot, getenv)
+	}
+	runtime, err := readyPlannedHire(ctx, authority)
 	if err != nil {
 		var r *hireauth.Refusal
 		if errors.As(err, &r) {
@@ -313,8 +386,11 @@ func plannedHire(ctx context.Context, getenv func(string) string, seat, modelArg
 	if err != nil {
 		return plannedHireRefusal(id, "budget_config_invalid"), exitUsage
 	}
+	if out := plannedJudgeRefusal(id, voices, getenv); out != nil {
+		return *out, exitRefused
+	}
 	var diag bytes.Buffer
-	launcher, model, effort, err := resolvePlannedHireLauncher(seat, modelArg, effortArg, getenv, &diag)
+	launcher, model, effort, err := resolveRoleLauncher(resolvePlannedHireLauncher, hireRole, seat, modelArg, effortArg, getenv, &diag)
 	if err != nil || launcher == nil {
 		return plannedHireRefusal(id, "hire_seat_unavailable"), exitUsage
 	}
@@ -343,7 +419,7 @@ func plannedHire(ctx context.Context, getenv func(string) string, seat, modelArg
 	}
 	cfg := runtime.Config()
 	x := runtime.Execution()
-	opts := engage.HireOptions{MCPConfig: &cfg, Brief: brief, Seat: string(launcher.Seat()), ModelRequested: model, EffortRequested: effort, Voices: voices, ParentBeadID: parent, RepoRoot: cfg.RepositoryRoot, BaseRef: x.BaseRef, RegistryRoot: cfg.RegistryRoot, BlobRoot: cfg.BlobRoot, EnvelopeRoot: cfg.EnvelopeRoot, LogDir: cfg.LogDir, WorktreeRoot: cfg.WorktreeRoot, ArchiveRoot: cfg.ArchiveRoot, SessionID: sessionIDFromEnv(getenv), RunID: runIDFromEnv(getenv), Stderr: &diag, BeadActor: actor, Getenv: getenv}
+	opts := engage.HireOptions{MCPConfig: &cfg, Brief: brief, Seat: string(launcher.Seat()), ModelRequested: model, EffortRequested: effort, Voices: voices, ParentBeadID: parent, RepoRoot: cfg.RepositoryRoot, BaseRef: x.BaseRef, RegistryRoot: cfg.RegistryRoot, BlobRoot: cfg.BlobRoot, EnvelopeRoot: cfg.EnvelopeRoot, LogDir: cfg.LogDir, WorktreeRoot: cfg.WorktreeRoot, ArchiveRoot: cfg.ArchiveRoot, SessionID: sessionIDFromEnv(getenv), RunID: runIDFromEnv(getenv), Stderr: &diag, BeadActor: actor, Getenv: getenv, Role: hireRole}
 	minted, mintErr := engage.MintPlannedHire(ctx, opts, launcher, engage.PlannedHireRequest{Plan: plan, Service: askbudget.Service{}, Policy: policy, PrepareRuntime: func(c context.Context, in engage.PlannedHireContext) (*hireauth.Runtime, error) {
 		if in.Execution != x {
 			return nil, hireauth.Refuse("hire_authority_invalid")
@@ -359,10 +435,7 @@ func plannedHire(ctx context.Context, getenv func(string) string, seat, modelArg
 			return plannedHireRefusal(id, refusal.Code), exitRefused
 		}
 		if exit, code, ok := roleErrorFacts(mintErr); ok {
-			out := plannedHireRefusal(id, code)
-			out.Failure.Precondition = "launch_allowed_by_policy"
-			out.Warnings = []string{"Not started, not charged: " + strings.TrimPrefix(mintErr.Error(), "engage: hire: ")}
-			return out, exit
+			return plannedRoleRefusal(id, code, mintErr), exit
 		}
 		return plannedHireRefusal(id, "hire_preparation_failed"), exitTransactionError
 	}

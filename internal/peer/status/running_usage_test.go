@@ -154,7 +154,7 @@ func TestRunningUsage_CheckpointCreditsReachJSONAndDetail(t *testing.T) {
 	if len(wire.Rows) != 1 || wire.Rows[0].RunningUsage.NanoAIU == nil || *wire.Rows[0].RunningUsage.NanoAIU != 35310000 || wire.Rows[0].RunningUsage.PremiumRequests == nil || *wire.Rows[0].RunningUsage.PremiumRequests != 1 || wire.Rows[0].RunningUsage.Source != "checkpoint" {
 		t.Fatalf("status JSON running_usage = %+v", wire.Rows)
 	}
-	if detail := FormatDetail(report); !strings.Contains(detail, "credits nano_aiu=35310000 premium_requests=1 (as reported by the seat, source checkpoint, running total)") {
+	if detail := FormatDetail(report); !strings.Contains(detail, "credits nano_aiu=35310000 premium_requests=1 (as reported by the agent, source checkpoint, running total)") {
 		t.Fatalf("status detail omits checkpoint credit composition:\n%s", detail)
 	}
 	if detail := FormatDetail(report); strings.Contains(detail, "in=0") || strings.Contains(detail, "cache_write=0") {

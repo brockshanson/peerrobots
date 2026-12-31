@@ -46,6 +46,7 @@ const versionDigestBytes = 8
 // "unchanged" through. The exclusion rule above targets continuously
 // varying freshness quantities, not state classifications; a version that
 // hid a lease going abandoned would be worse than no version.
+// Include stale and stuck transitions, never age or a reason containing age.
 func (s *Snapshot) StatusVersion() string {
 	var b strings.Builder
 
@@ -60,6 +61,12 @@ func (s *Snapshot) StatusVersion() string {
 
 	writeField(&b, "harvested", strconv.FormatBool(s.Harvested))
 	writeField(&b, "harvested_at", s.HarvestedAt)
+
+	writeField(&b, "disposition", string(s.Disposition))
+	if s.Judge != nil {
+		writeField(&b, "judge_verdict", s.Judge.Verdict)
+		writeField(&b, "judge_open", strconv.FormatBool(s.Judge.Open))
+	}
 
 	writeField(&b, "lease_state", string(s.LeaseState))
 	writeField(&b, "lease_present", strconv.FormatBool(s.LeasePresent))
@@ -124,6 +131,44 @@ func (s *Snapshot) StatusVersion() string {
 	writeField(&b, "lifecycle_workflow_terminated", strconv.FormatBool(s.Lifecycle.WorkflowTerminated))
 	writeField(&b, "lifecycle_workflow_terminated_at", s.Lifecycle.WorkflowTerminatedAt)
 	writeField(&b, "lifecycle_workflow_enriched_at", s.Lifecycle.WorkflowEnrichedAt)
+
+	writePanelVersion(&b, s.Panel)
+	writeTimingVersion(&b, s.Timing)
+	if s.FailureReason != "" {
+		writeField(&b, "failure_reason", s.FailureReason)
+	}
+	writeField(&b, "hire_parent_present", strconv.FormatBool(s.HireParent != nil))
+	if hp := s.HireParent; hp != nil {
+		writeField(&b, "hire_parent_voices", strconv.Itoa(hp.Voices))
+		writeField(&b, "hire_parent_gate_claimed_by", hp.GateClaimedBy)
+		writeField(&b, "hire_parent_gate_claimed_at", hp.GateClaimedAt)
+		writeField(&b, "hire_parent_winner", hp.WinnerEngagementID)
+		writeField(&b, "hire_parent_gate_source", hp.GateSource)
+		writeField(&b, "hire_parent_stuck", strconv.FormatBool(hp.Stuck))
+		writeField(&b, "hire_parent_stuck_voice_id", hp.StuckVoiceID)
+		writeField(&b, "hire_parent_voice_engagement_ids", strconv.Itoa(len(hp.VoiceEngagementIDs)))
+		for _, id := range hp.VoiceEngagementIDs {
+			writeField(&b, "hire_parent_voice_engagement_id", id.EngagementID)
+		}
+		writeField(&b, "hire_parent_voice_detail_count", strconv.Itoa(len(hp.VoiceDetail)))
+		for _, vd := range hp.VoiceDetail {
+			writeField(&b, "hire_parent_voice_id", vd.EngagementID)
+			writeField(&b, "hire_parent_voice_seat", vd.Seat)
+			writeTimingVersion(&b, vd.Timing)
+			writeField(&b, "hire_parent_voice_state", string(vd.State))
+			writeField(&b, "hire_parent_voice_terminal", strconv.FormatBool(vd.Terminal))
+			writeField(&b, "hire_parent_voice_branch", vd.Branch)
+			writeField(&b, "hire_parent_voice_lease_state_known", strconv.FormatBool(vd.LeaseStateKnown))
+			writeField(&b, "hire_parent_voice_lease_state", vd.LeaseState)
+			writeField(&b, "hire_parent_voice_pid_known", strconv.FormatBool(vd.PIDKnown))
+			if vd.PIDKnown {
+				writeField(&b, "hire_parent_voice_pid", strconv.Itoa(vd.PID))
+			}
+			writeField(&b, "hire_parent_voice_has_output", strconv.FormatBool(vd.HasOutput))
+			writeField(&b, "hire_parent_voice_failure_reason", vd.FailureReason)
+		}
+	}
+
 	if s.HireAdmission != nil {
 		admissionVersionFields(s.HireAdmission, func(key, value string) { writeField(&b, key, value) })
 		return "v2:" + strings.TrimPrefix(digest(b.String()), versionPrefix)

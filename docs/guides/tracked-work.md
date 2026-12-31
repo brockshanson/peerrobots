@@ -13,7 +13,10 @@ If something is missing, it says what and starts nothing. Tracking needs:
 
 1. `bd` (Beads) on PATH,
 2. a reachable Beads server,
-3. a **clean, tagged** build of `peer` itself. Any build can run a local hire.
+3. a **clean, tagged** build of `peer` itself. Any build can run a local hire,
+4. your yes for this project: run `peer trust beads` in it once. `bd` can run scripts
+   that a project brings along, outside every sandbox, so peer never starts it in a
+   project that you haven't named. `peer trust beads --remove` takes the yes back.
 
 About the actor:
 
@@ -39,7 +42,7 @@ bd context                        # backend, database, reachability
 
 ## Managed-host start denial
 
-An operator can stop new seat starts without changing a project: put
+An operator can stop new agent starts without changing a project: put
 `.peerrobots.deny` in a working directory (or any ancestor), or configure one
 absolute glob per line in `/etc/peerrobots/deny.conf` on Unix or
 `%ProgramData%\peerrobots\deny.conf` on Windows. `**` crosses directories.
@@ -61,12 +64,16 @@ peer-setup plan --preset all-hosts --out "$HOME/.peerrobots/plan.json" &&
 export PEER_HIRE_ACTOR=you/peer-hire       # or --actor on each call
 peer hire codex "Port the event writer's rotation logic to the new schema."
 peer hire codex "…" --parent <issue-id>     # the flag is --parent, NOT --bead-id
-peer hire codex "…" --voices 3 --base-ref main  # Claude picks from the final reports, not the code
+peer hire codex "…" --voices 3 --base-ref main  # one id for all three; Claude reads the changes and suggests one
+peer hire codex "…" --voices 3 --judge gemini   # or another agent, or set PEER_HIRE_JUDGE
 peer watch <engagement-id>                  # advisory control lines
 peer promote <engagement-id> --parent <issue-id>
 peer nudge <engagement-id> "narrow to the retry path"
 peer hire reap                              # archive + remove harvested worktrees
 ```
+
+The judge gets the attempts' code changes, and long ones are cut. If peer can't read
+any attempt's changes, the judge reads the written reports alone.
 
 Host hooks are optional. MCP registration uses a host bridge ([Claude Code](claude-code.md), [Codex](codex.md)) or
 manual instructions:
@@ -89,7 +96,7 @@ Raise the floor whenever you change what the hooks invoke.
 |---|---|
 | `no beads database found` | set `BEADS_DIR`, or run from a repo with `.beads/` |
 | `hire_actor_required` / `hire_actor_is_operator` | pass `--actor you/peer-hire` or set `PEER_HIRE_ACTOR`; for a local hire, leave out `--parent` too |
-| hire refuses with `fence_unenforced` | peer can't limit this seat's writes here, and the refusal says why. Fix that, or pass `--unfenced --confirm-unfenced`. An untested CLI version alone doesn't cause this |
+| hire refuses with `fence_unenforced` | peer can't limit this agent's writes here, and the refusal says why. Fix that, or pass `--unfenced --confirm-unfenced`. An untested CLI version alone doesn't cause this |
 | a tracked hire refuses on the build stamp | `git checkout <tag> && make install`, or leave out the actor for a local hire |
 | `peer harness` refuses on the floor | reinstall `peer` at or above the version `.peer-floor` names |
 | worktrees piling up | `peer hire reap`; it keeps the ones with uncommitted or unmerged work |

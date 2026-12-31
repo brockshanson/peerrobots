@@ -366,7 +366,7 @@ func TestResumeRefusesAReopenedCopyThatNoLongerMatchesFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Continuation = &driver.EngagementContinuation{Kind: "session", ID: env.Continuation.ID}
-	if err := second.PreflightSignIn(context.Background(), e); err == nil || !strings.Contains(err.Error(), "refused the seat's own copy") {
+	if err := second.PreflightSignIn(context.Background(), e); err == nil || !strings.Contains(err.Error(), "refused the agent's own copy") {
 		t.Fatalf("sign-in check ran a copy that no longer matches Fence: %v", err)
 	}
 	resumed, err := second.Resume(context.Background(), e, "second")
@@ -2485,7 +2485,7 @@ func TestInvoke_HireDarwinUsesCopilotSandboxAndPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantSettings, err := hireSandboxSettings(home.root, append(d.jobTools(home, canonicalWorktree, e.BaseCommit), jobplaces.Existing([]string{home.cacheDir})...)...)
+	wantSettings, err := hireSandboxSettings(home.root, append(d.jobTools(home, canonicalWorktree, e.BaseCommit, nil), jobplaces.Existing([]string{home.cacheDir})...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -13,9 +12,11 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 var _ driver.ReadLimiter = (*Driver)(nil)
@@ -25,6 +26,7 @@ var _ driver.ProjectReader = (*Driver)(nil)
 type jobReads struct {
 	dir, base, program string
 	project            *project.View
+	also, closed       []string
 }
 
 func (d *Driver) CanLimitReads() bool {
@@ -89,7 +91,11 @@ func (d *Driver) limitedProfileArgs(write bool, job jobReads, files hidden.Files
 	for _, p := range slices.Compact(closed) {
 		rules = append(rules, strconv.Quote(p)+`="deny"`)
 	}
-	args := append(d.namedProfile(extends, rules), "-c", `shell_environment_policy.set.GIT_CONFIG_NOSYSTEM="1"`)
+	args := d.namedProfile(extends, rules)
+	if d.targetPlatform() == "darwin" {
+		return append(args, closedGitArgs()...), nil
+	}
+	args = append(args, "-c", `shell_environment_policy.set.GIT_CONFIG_NOSYSTEM="1"`)
 	if d.targetPlatform() == "windows" {
 		if jobplaces.RunsOwnScripts() {
 			args = append(args, "-c", "shell_environment_policy.set."+jobplaces.ScriptPolicy+`="Bypass"`)
@@ -99,12 +105,20 @@ func (d *Driver) limitedProfileArgs(write bool, job jobReads, files hidden.Files
 	return append(args, "-c", `shell_environment_policy.set.GIT_CONFIG_GLOBAL="/dev/null"`), nil
 }
 
+func closedGitArgs() (args []string) {
+	for _, kv := range outerfence.ClosedGitConfig() {
+		name, value, _ := strings.Cut(kv, "=")
+		args = append(args, "-c", fmt.Sprintf("shell_environment_policy.set.%s=%q", name, value))
+	}
+	return args
+}
+
 // Git for Windows sets core.autocrlf in the system file that a limited job does
 // not read. Without it every file checked out with CRLF shows as changed.
 func lineEndingArgs(dir string) []string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	out, _ := exec.CommandContext(ctx, "git", "-c", seatfile.NoHooks, "-C", dir, "config", "--get", "core.autocrlf").Output()
+	out, _ := standin.Git(ctx, "-c", seatfile.NoHooks, "-C", dir, "config", "--get", "core.autocrlf").Output()
 	value := strings.ToLower(strings.TrimSpace(string(out)))
 	if !slices.Contains([]string{"true", "false", "input"}, value) {
 		return nil
@@ -130,6 +144,7 @@ func (d *Driver) readPlaces(dir string, job jobReads, program string) (places []
 	case d.jobReads:
 		gitDir = jobplaces.GitCommonDir(dir)
 		places = append(places, jobplaces.ModuleFolders(modules, dir, job.base)...)
+		places = append(places, job.also...)
 	}
 	return places, gitDir, nil
 }

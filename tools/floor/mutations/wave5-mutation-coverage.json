@@ -2,8 +2,8 @@
   {
     "label": "an ask worker must reject a harness row before resolving a provider launcher; resolving it would spend a seat against the wrong workflow",
     "file": "cmd/peer/main.go",
-    "find": "\tif row.Verb != \"ask\" {\n\t\tfmt.Fprintf(stderr, \"peer: detached worker refuses to resolve a non-ask row (verb %q) as an ask seat\\n\", row.Verb)\n\t\treturn exitTransactionError\n\t}\n",
-    "replace": "\tif false { // MUTATION: a non-ask row reaches provider resolution\n\t\tfmt.Fprintf(stderr, \"peer: detached worker refuses to resolve a non-ask row (verb %q) as an ask seat\\n\", row.Verb)\n\t\treturn exitTransactionError\n\t}\n",
+    "find": "\tif row.Verb != \"ask\" {\n\t\tfmt.Fprintf(stderr, \"peer: detached worker refuses to resolve a non-ask row (verb %q) as an ask agent\\n\", row.Verb)\n\t\treturn exitTransactionError\n\t}\n",
+    "replace": "\tif false { // MUTATION: a non-ask row reaches provider resolution\n\t\tfmt.Fprintf(stderr, \"peer: detached worker refuses to resolve a non-ask row (verb %q) as an ask agent\\n\", row.Verb)\n\t\treturn exitTransactionError\n\t}\n",
     "runner": "go",
     "specs": [
       "cmd/peer/ask_worker_harness_guard_test.go"

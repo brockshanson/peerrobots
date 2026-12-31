@@ -204,12 +204,6 @@ func leaseKillTree(t *testing.T, wrapped bool) {
 			t.Errorf("%s (pid %d) still alive after the lease kill", p.name, p.pid)
 		}
 	}
-	if !wrapped {
-		time.Sleep(200 * time.Millisecond)
-		if s := procs[4]; !reapAlive(s.pid) {
-			t.Errorf("%s (pid %d) died: the bare-spawn known gap has closed; require it to die above", s.name, s.pid)
-		}
-	}
 }
 
 func maybeRunReapWorker() {

@@ -55,6 +55,7 @@ type Seat struct {
 	Warning    string `json:"warning"`
 	SandboxFix string `json:"-"`
 	SandboxWhy string `json:"-"`
+	SignIn     string `json:"-"`
 	// HonorReason names a collapsed Gemini fence class, not every warning.
 	HonorReason string `json:"honor_reason"`
 	// Caveat limits what the reported local evidence can establish. It is not
@@ -385,17 +386,10 @@ func Collect(ctx context.Context, deps Dependencies) Report {
 		}
 		geminiOAuthEvidence := false
 		geminiProvisioningCaveat := false
-		if seat == "codex" {
-			s.Fix = "npm install -g @openai/codex"
-		}
-		if seat == "claude" {
-			s.Fix = "npm install -g @anthropic-ai/claude-code"
-		}
+		s.Fix = InstallCommand(deps.Platform, seat)
 		if seat == "copilot" {
-			s.Fix = copilot.CopilotInstallFix
 			s.Executable, s.Version, s.Note = copilot.DetectCopilotForSetupWithProbe(deps.Getenv, deps.LookPath, setupProbe)
 		} else if seat == "gemini" {
-			s.Fix = InstallCommand(deps.Platform)
 			agyEvidence := gemini.DetectAgyForSetupEvidenceWithProbeForPlatform(deps.Getenv, deps.LookPath, setupProbe, deps.Platform)
 			s.Executable, s.Version, s.Note, s.Source = agyEvidence.Path, agyEvidence.Version, agyEvidence.Note, agyEvidence.Source
 			if s.Version != "" {
@@ -550,6 +544,12 @@ func Collect(ctx context.Context, deps Dependencies) Report {
 					}
 					scopedEnv = withEnvValue(scopedEnv, "USER", u)
 				}
+				if s.SignIn = claude.IgnoredSetupToken(scopedEnv); claude.UsesSetupToken(scopedEnv) {
+					s.SignIn = claude.SetupTokenUsed
+				}
+				if s.SignIn != "" {
+					s.Note = joinDoctorNote(s.Note, s.SignIn)
+				}
 				status, err := probeScoped(claude.ScopedEnv(scopedEnv), s.Executable, "auth", "status")
 				var auth struct {
 					LoggedIn   *bool  `json:"loggedIn"`
@@ -594,16 +594,9 @@ func Collect(ctx context.Context, deps Dependencies) Report {
 					s.Note = ""
 				}
 				s.Fix = ShellCommand(deps.Platform, s.Executable, []string{"login"}...)
-				// Linux keeps the narrower, privacy-first behaviour (PeerRobots
-				// lane R, TestCollectCopilotLinuxDoesNotInspectCredentialConfig):
-				// no Home()/config read for a roster that only asks about
-				// copilot. Lane X's zero-quota status-verb preflight below is
-				// real, tested capability (TestCollectCopilotWithoutStatusVerb*)
-				// but it fundamentally reads local login config/keychain state,
-				// which is exactly what the Linux guard forbids — reconciling
-				// that is a product decision, not a merge mechanics one; see the
-				// integration report. darwin and any other non-Linux platform
-				// get the fuller preflight.
+				// Linux reads no home folder or config for a roster that only asks about
+				// copilot, for privacy (TestCollectCopilotLinuxDoesNotInspectCredentialConfig).
+				// The status check below reads both, so it runs on other systems only.
 				if deps.Platform == "linux" {
 					s.Status = "unknown"
 					s.Note = joinDoctorNote(s.Note, "Copilot sign-in is checked only when the provider starts; peer does not inspect credential config")
@@ -620,10 +613,8 @@ func Collect(ctx context.Context, deps Dependencies) Report {
 					s.Note = joinDoctorNote(s.Note, "Copilot local login config is malformed or unreadable")
 					break
 				}
-				// The driver copies config.json to the root of its private HOME.
-				// Its source config directory is the no-write doctor analogue of
-				// that HOME, so status sees the same config rather than a system
-				// keyring or ambient COPILOT_HOME.
+				// The driver copies config.json into its private HOME, so status must
+				// read that file, not a system keyring or the caller's COPILOT_HOME.
 				scopedEnv := copilot.ScopedStatusEnv(deps.Environ(), filepath.Dir(configPath), filepath.Dir(s.Executable))
 				help, err := probeScoped(scopedEnv, s.Executable, "--help", "--no-auto-update")
 				if err != nil {
@@ -794,9 +785,7 @@ func Collect(ctx context.Context, deps Dependencies) Report {
 					}
 				}
 				if !geminiOAuthEvidence {
-					// A separate line keeps the sign-in command independently
-					// runnable. Any preceding line is an operator instruction,
-					// not shell syntax to splice before this command.
+					// The sign-in command has its own line, so it can be copied and run.
 					if s.Fix == "" {
 						s.Fix = signInFix
 					} else {
@@ -805,16 +794,16 @@ func Collect(ctx context.Context, deps Dependencies) Report {
 				}
 				if s.Executable != "" && s.Version != "" {
 					models, err := probe(s.Executable, "models")
-					switch available := parseAgyModelSlugs(models); {
+					switch available := gemini.ListedModels(models); {
 					case err != nil || len(available) == 0:
 						s.Note = joinDoctorNote(s.Note, "could not list agy models; the default model is unchecked")
-					case !agyOffersModel(available, geminiRequestedModel(deps.Getenv)):
+					case !agyOffersModel(available, geminiRequestedModel(deps.Getenv, available)):
 						previousFix := s.Fix
 						if s.Warning != "" {
 							s.Note = joinDoctorNote(s.Note, s.Warning)
 						}
 						s.Status = "not ready"
-						model := geminiRequestedModel(deps.Getenv)
+						model := geminiRequestedModel(deps.Getenv, available)
 						s.Warning = fmt.Sprintf("agy does not offer the model peer requests for gemini (%s); `peer ask gemini` would fail at spawn", model)
 						s.Fix = geminiModelFix(model, available)
 						if previousFix != "" {
@@ -869,7 +858,7 @@ func Collect(ctx context.Context, deps Dependencies) Report {
 				}
 			}
 			if s.Status == "ready" && s.Executable != "" && (deps.Platform == "linux" || deps.Platform == "windows") && (seat == "codex" || seat == "claude" || seat == "copilot") {
-				s.Note = joinDoctorNote(s.Note, "runtime seat-integrity posture on this platform: detect changed seat bytes with SHA-256 verification before and after each provider run")
+				s.Note = joinDoctorNote(s.Note, "runtime agent-integrity posture on this platform: detect changed agent bytes with SHA-256 verification before and after each provider run")
 			}
 		}
 		r.Seats = append(r.Seats, s)
@@ -898,7 +887,7 @@ func platformNote(platform string, wslInfo wsl.Info) string {
 	if platform != "linux" || !wslInfo.Detected {
 		return ""
 	}
-	note := "Peer refuses Windows-side seat binaries, removes WSL interop environment variables, and masks /run/WSL when that interop directory is reachable in peer-authored bubblewrap fences."
+	note := "Peer refuses Windows-side agent binaries, removes WSL interop environment variables, and masks /run/WSL when that interop directory is reachable in peer-authored bubblewrap fences."
 	if strings.Contains(wslInfo.InteropBinfmtFlags, "F") {
 		note += " WSLInterop has binfmt F, so an /init bind would be ineffective and is not claimed as a guard."
 	}
@@ -991,9 +980,10 @@ func joinDoctorNote(existing, addition string) string {
 	return existing + "; " + addition
 }
 
-func geminiRequestedModel(getenv func(string) string) string {
+func geminiRequestedModel(getenv func(string) string, available []string) string {
+	chosen, _ := gemini.ChooseModel(available)
 	model, err := askseat.ResolveModel(askseat.ModelOptions{
-		Seat: "gemini", Getenv: getenv, Default: gemini.DefaultModel,
+		Seat: "gemini", Getenv: getenv, Default: chosen,
 	})
 	if err == nil {
 		return model
@@ -1004,18 +994,7 @@ func geminiRequestedModel(getenv func(string) string) string {
 	if model := getenv("GEMINI_MODEL"); model != "" {
 		return model
 	}
-	return gemini.DefaultModel
-}
-
-func parseAgyModelSlugs(raw string) []string {
-	var models []string
-	for _, line := range strings.Split(raw, "\n") {
-		slug, _, ok := strings.Cut(line, "\t")
-		if ok && slug != "" {
-			models = append(models, slug)
-		}
-	}
-	return models
+	return chosen
 }
 
 func agyOffersModel(models []string, requested string) bool {
@@ -1113,14 +1092,27 @@ func isAgySetupDriftNote(note string, drift gemini.AgyVersionDrift) bool {
 
 func exitOne(err error) bool { e, ok := err.(*exec.ExitError); return ok && e.ExitCode() == 1 }
 
-func InstallCommand(platform string) string {
-	switch platform {
-	case "darwin":
-		return "open https://antigravity.google/cli"
-	case "windows":
-		return "powershell -NoProfile -Command Start-Process https://antigravity.google/cli"
+var installPages = map[string]string{
+	"claude":  "https://code.claude.com/docs/en/setup",
+	"codex":   "https://developers.openai.com/codex/cli",
+	"copilot": copilot.InstallPage,
+	"gemini":  "https://antigravity.google/cli",
+}
+
+// InstallCommand opens the vendor's own page, because a command kept here goes out of date.
+func InstallCommand(platform, seat string) string {
+	page := installPages[seat]
+	switch {
+	case page == "":
+		return ""
+	case platform == "windows" && seat == "copilot":
+		return copilot.CopilotInstallFix
+	case platform == "windows":
+		return "powershell -NoProfile -Command Start-Process " + page
+	case platform == "darwin":
+		return "open " + page
 	default:
-		return "open https://antigravity.google/cli in a browser (xdg-open is not on every headless Linux host)"
+		return "see " + page
 	}
 }
 

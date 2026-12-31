@@ -795,6 +795,34 @@ describe('contract conditionals reject contradictions', () => {
 });
 
 describe('peer status and result output contracts', () => {
+  test('hire details accept v1 rows and type-check seat and observed timing when present', () => {
+    const validate = validators['https://peerrobots/schemas/peer-status.v1.json'];
+    const report = clone(peerStatusFixtures[1]);
+    const detail = {
+      engagement_id: 'eng_voice', state: 'idle', terminal: true, branch: 'hire/eng_voice',
+      lease_state: null, pid: null, has_output: true, failure_reason: null, age_seconds: 23
+    };
+    Object.assign(report.rows[0], {
+      engagement_id: 'eng_parent', name: 'hire-parent', seat: 'orchestrator', verb: 'hire', turns: 0,
+      hire_parent: {
+        voices: 1, voice_engagement_ids: [detail.engagement_id], voice_detail: [detail],
+        gate_claimed_by: detail.engagement_id, winner_engagement_id: detail.engagement_id, stuck: false
+      }
+    });
+    expect(validate(report)).toBe(true);
+    detail.seat = 'codex';
+    detail.timing = { turn: 1, started_at: '2026-12-20T01:00:00Z' };
+    expect(validate(report)).toBe(true);
+    detail.seat = null;
+    expect(validate(report)).toBe(false);
+    detail.seat = 'codex';
+    delete detail.timing.started_at;
+    expect(validate(report)).toBe(false);
+    delete detail.timing;
+    delete detail.state;
+    expect(validate(report)).toBe(false);
+  });
+
   test('checked-in output examples validate, retaining admission only for fan-out rows', () => {
     const validateAsk = validators['https://peerrobots/schemas/peer-ask-output.v1.json'];
     const validateStatus = validators['https://peerrobots/schemas/peer-status.v1.json'];

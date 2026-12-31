@@ -7,6 +7,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/askbudget"
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
 func askErrorFacts(err error) (int, string, string, *engage.AskBudget) {
@@ -89,7 +90,7 @@ func reportAskTransaction(stdout, stderr *os.File, jsonOut bool, err error) int 
 			message = askNotCounted(err, message)
 		}
 	}
-	if kind == "transaction_failed" {
+	if kind == "transaction_failed" || errors.As(err, new(*stateroot.LinkedError)) {
 		message = cliErrorMessage(message, err)
 	}
 	fmt.Fprintf(stderr, "peer ask: %s\n", message)

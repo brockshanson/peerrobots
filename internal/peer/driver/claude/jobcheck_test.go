@@ -19,6 +19,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/testutil/oddfolder"
 )
 
 func TestTheFullCheckJudgesEveryAttempt(t *testing.T) {
@@ -318,4 +319,9 @@ func TestAClaudeThatRefusesToStartIsNotSaidToOfferATool(t *testing.T) {
 	if err != nil || mismatch == nil || mismatch.Error() != "claude did not start: Unknown option" {
 		t.Fatalf("got %v %v", mismatch, err)
 	}
+}
+
+func TestTheCheckWorksInAFolderWithAnOddName(t *testing.T) {
+	made := filepath.Join(oddfolder.New(t), "made")
+	oddfolder.Marks(t, markCommand(made), made)
 }

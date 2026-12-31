@@ -118,7 +118,7 @@ func rewrite(in io.Reader, out io.Writer, seat, self, pipe string) error {
 			answer = map[string]any{"overwrite": map[string]any{"CommandLine": changed}}
 		}
 	default:
-		return errors.New("unknown seat " + seat)
+		return errors.New("unknown agent " + seat)
 	}
 	e := json.NewEncoder(out)
 	e.SetEscapeHTML(false)

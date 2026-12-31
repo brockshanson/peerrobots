@@ -62,6 +62,14 @@ func (r Resolver) Resolve() string {
 	return filepath.Join(cwd, ".peerrobots")
 }
 
+// WorkerDir repeats PEERROBOTS_DIR in a worker's environment when peer, not the user, chose the folder.
+const WorkerDir = "PEER_WORKER_STATE_DIR"
+
+func Chosen(getenv func(string) string) bool {
+	dir := getenv("PEERROBOTS_DIR")
+	return dir != "" && dir != getenv(WorkerDir)
+}
+
 func Resolve() string                           { return (Resolver{}).Resolve() }
 func FromEnv(getenv func(string) string) string { return (Resolver{Getenv: getenv}).Resolve() }
 func Path(name string) string                   { return filepath.Join(Resolve(), name) }
@@ -80,6 +88,9 @@ var (
 // Ensure creates the active state root and its private Git ignore rule.
 func Ensure() error {
 	root := Resolve()
+	if err := refuseLinks(root, root); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return fmt.Errorf("create state root %s: %w", root, err)
 	}
@@ -153,6 +164,9 @@ func MkdirAll(path string, perm os.FileMode) error {
 	}
 	if withinStateRoot(stateRoot, target) {
 		if err := Ensure(); err != nil {
+			return err
+		}
+		if err := refuseLinks(stateRoot, target); err != nil {
 			return err
 		}
 	}

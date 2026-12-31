@@ -60,7 +60,7 @@ func (d *Driver) buildJobSpawn(ctx context.Context, sh *scopedHome, addDir strin
 	if open.project != "" {
 		paths.Readable = append(paths.Readable, open.project)
 	}
-	for _, tool := range jobplaces.Tools(d.cfg.Getenv, "darwin") {
+	for _, tool := range slices.Concat(jobplaces.Tools(d.cfg.Getenv, "darwin"), open.also) {
 		if real, err := jobplaces.Resolve(tool); err == nil {
 			paths.Readable = append(paths.Readable, real)
 		}

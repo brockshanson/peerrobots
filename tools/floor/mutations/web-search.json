@@ -249,8 +249,8 @@
   {
     "label": "claude forgets its last launch's limits",
     "file": "internal/peer/driver/claude/websearch.go",
-    "find": "{ d.web, d.projectReads = false, false }",
-    "replace": "{ d.projectReads = false }",
+    "find": "{ d.web, d.projectReads, d.jobReads = false, false, false }",
+    "replace": "{ d.projectReads, d.jobReads = false, false }",
     "runner": "go",
     "specs": [
       "internal/peer/driver/claude/reset_test.go"
@@ -496,8 +496,8 @@
   {
     "label": "plain output does not say who searched for Copilot",
     "file": "cmd/peer/main.go",
-    "find": "if warning.Code == envelope.WarningCodeSearchedThroughPeer ||",
-    "replace": "if",
+    "find": "shown := []string{envelope.WarningCodeSearchedThroughPeer, ",
+    "replace": "shown := []string{",
     "runner": "go",
     "specs": [
       "cmd/peer/untested_version_test.go"
@@ -582,6 +582,19 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotSaysWhyItCannotSearch"
+    ]
+  },
+  {
+    "label": "the note on a hire's web search says it has no shell",
+    "file": "internal/peer/driver/claude/websearch.go",
+    "find": "\tif d.cfg.WorkspaceWrite {\n\t\twithout",
+    "replace": "\tif d.cfg.WorkspaceWrite && !d.web {\n\t\twithout",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/websearch_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheWebSearchNoteFitsTheJob"
     ]
   }
 ]

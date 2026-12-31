@@ -35,9 +35,8 @@ func TestApplyWithNoCheckoutInstallsFromTheEmbeddedCopy(t *testing.T) {
 	if !strings.Contains(detail, "from this peer-setup binary's embedded copy") {
 		t.Errorf("provenance detail does not say the payload came from the binary:\n%s", detail)
 	}
-	// The SOURCE half of the line must name the binary, not a scratch
-	// directory. (The destination naturally sits under the test's temp
-	// home, so this looks only at the text before " into ".)
+	// The SOURCE half of the line must name the binary, not a scratch directory. (The destination
+	// naturally sits under the test's temp home, so this looks only at the text before " into ".)
 	source := detail
 	if i := strings.Index(detail, " into "); i >= 0 {
 		source = detail[:i]

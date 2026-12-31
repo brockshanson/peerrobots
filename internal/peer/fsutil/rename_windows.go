@@ -128,7 +128,5 @@ func posixRenameUnsupported(err error) bool {
 }
 
 func transientLock(err error) bool {
-	return errors.Is(err, windows.ERROR_ACCESS_DENIED) ||
-		errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||
-		errors.Is(err, windows.ERROR_LOCK_VIOLATION)
+	return heldOpen(err) || transientDenial(err)
 }

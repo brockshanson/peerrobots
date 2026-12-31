@@ -1,6 +1,6 @@
 ---
-description: Consult one peer seat or a panel (codex, gemini, claude, or copilot) and return a bounded answer inline
-argument-hint: <seat>[,<seat>...] "<request>"
+description: Consult one agent or a panel (codex, gemini, claude, or copilot) and return a bounded answer inline
+argument-hint: <agent>[,<agent>...] "<request>"
 disable-model-invocation: true
 allowed-tools: Bash
 ---
@@ -21,26 +21,26 @@ If `peer` resolves, pass the request literally through quoted-heredoc stdin.
 Choose a delimiter absent from the request; never interpolate its contents:
 
 ```bash
-peer ask <seat> - <<'PEER_BRIEF'
+peer ask <agent> - <<'PEER_BRIEF'
 <request>
 PEER_BRIEF
 ```
 
-By default the seat can read this project, except credential files that peer
+By default the agent can read this project, except credential files that peer
 hides, and what it reads goes to its provider. It cannot change the project, and
 it does not know this conversation. When the request names a file, or cannot be
 answered without one, add `--attach <path>` for each before the heredoc, such
-as `peer ask <seat> - --attach internal/fetch/retry.go <<'PEER_BRIEF'`. Attach
+as `peer ask <agent> - --attach internal/fetch/retry.go <<'PEER_BRIEF'`. Attach
 files inside this project, not folders, and only what the request needs.
 
-Use the literal seat from `$ARGUMENTS`; preserve quotes, backticks, `$()` and
-other text in the body. The seat `<seat>` is `codex`, `gemini`,
-`claude`, or `copilot`.
+Use the literal agent from `$ARGUMENTS`; preserve quotes, backticks, `$()` and
+other text in the body. The agent `<agent>` is `codex`, `gemini`,
+`claude`, or `copilot`. `agy` also means `gemini`.
 
-Several seats joined by commas with no spaces, such as `codex,gemini`, are a
-panel: pass the list as one word in place of `<seat>`. Each seat answers without
-seeing the others, and stdout carries every answer under its seat's name. Relay
-all of them, and do not merge them into one. A panel can finish with some seats
+Several agents joined by commas with no spaces, such as `codex,gemini`, are a
+panel: pass the list as one word in place of `<agent>`. Each agent answers without
+seeing the others, and stdout carries every answer under its agent's name. Relay
+all of them, and do not merge them into one. A panel can finish with some agents
 unanswered; stderr and stdout name them, so say which.
 
 For installation or sign-in troubleshooting, `peer doctor` reports offline
@@ -68,6 +68,6 @@ To stop a detached ask, confirm the engagement ID and run `peer ask kill <id>`
 on the worker's host. A stale lease prevents signalling. Check the recorded
 outcome with `peer status <id> --json` before reporting the ask as cancelled.
 
-This command never teaches the caller a transport flag: seat, request and the
+This command never teaches the caller a transport flag: agent, request and the
 files it names are the whole surface. No `--model`, timeout, or capture-path detail belongs in
 this command's own vocabulary — those are `peer ask`'s, not this wrapper's.

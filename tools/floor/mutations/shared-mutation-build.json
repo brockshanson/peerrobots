@@ -143,5 +143,96 @@
     "expect_fail": [
       "whole-table mutation anchors type-checks a large table in one pass and still reports the mutant that does not build"
     ]
+  },
+  {
+    "label": "nobody hears that a test failed in the shared build and passed later.",
+    "file": "tools/floor/shared_build.py",
+    "find": "c['result']['failed_first'] = ",
+    "replace": "_ = ",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build gives every mutant the verdict a rebuild gives it"
+    ]
+  },
+  {
+    "label": "a baseline that failed under load gets no second try in the shared build",
+    "file": "tools/floor/shared_build.py",
+    "find": "if slots.in_a_round() and key not in self.retried:",
+    "replace": "if False:",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build tries a test that failed under load again once the tests have ended"
+    ]
+  },
+  {
+    "label": "the shared build waits for the tests before it compiles",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "slots.turn((slots.count() or 0) // 2, spare=True)",
+    "replace": "slots.turn((slots.count() or 0) // 2)",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build tries a test that failed under load again once the tests have ended"
+    ]
+  },
+  {
+    "label": "a test that failed under load may run in a spare turn again",
+    "file": "tools/floor/shared_build.py",
+    "find": "spare=job.key not in self.retried",
+    "replace": "spare=True",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build gives a test that failed under load a full turn next"
+    ]
+  },
+  {
+    "label": "the shared build goes off without a word when the tree changed",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "return all_contexts, shared_build_off(clean_error)",
+    "replace": "return all_contexts, None",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build says so when a changed tree turns the shared build off"
+    ]
+  },
+  {
+    "label": "a shared build that failed doesn't say it is off",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "    if not killed:\n        summary.update(",
+    "replace": "    if False:\n        summary.update(",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build says so when the shared build fails"
+    ]
+  },
+  {
+    "label": "asking for separate builds goes unmentioned",
+    "file": "tools/floor/mutate_engine.py",
+    "find": "return all_contexts, shared_build_off('FLOOR_MUTATION_REBUILD is set to 1')",
+    "replace": "return all_contexts, None",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mutate-engine-shared-build.test.js"
+    ],
+    "expect_fail": [
+      "shared mutation build gives every mutant the verdict a rebuild gives it"
+    ]
   }
 ]

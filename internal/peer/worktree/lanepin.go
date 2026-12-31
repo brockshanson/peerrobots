@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 type lanePin struct {
@@ -62,7 +62,7 @@ func LinkedWorktreeIndexLockPath(ctx context.Context, repoRoot, path string) (st
 func trustedAdminDir(ctx context.Context, repoRoot, path string) (admin, common string, err error) {
 	admin, common, err = findAdminDir(ctx, repoRoot, path)
 	if err == nil && !settingsCopied(ctx, admin, common) {
-		return "", "", fmt.Errorf("worktree: pin lane: refusing %s/config.worktree, which a seat can write on some fences and which differs from the repository's own", admin)
+		return "", "", fmt.Errorf("worktree: pin lane: refusing %s/config.worktree, which an agent can write on some fences and which differs from the repository's own", admin)
 	}
 	return admin, common, err
 }
@@ -76,7 +76,7 @@ func settingsCopied(ctx context.Context, admin, common string) bool {
 		if err != nil {
 			return nil, err
 		}
-		cmd := exec.CommandContext(ctx, "git", "config", "--file", "-", "--no-includes", "--list", "-z")
+		cmd := standin.Git(ctx, "config", "--file", "-", "--no-includes", "--list", "-z")
 		cmd.Dir, cmd.Env, cmd.Stdin = common, seatfile.WithoutGitEnv(os.Environ()), strings.NewReader(text+"\n")
 		out, err := cmd.Output()
 		return splitNUL(string(out)), err
@@ -135,7 +135,7 @@ func findAdminDir(ctx context.Context, repoRoot, path string) (admin, common str
 }
 
 func runBootstrapGit(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := standin.Git(ctx, args...)
 	cmd.Dir = dir
 	cmd.Env = append(seatfile.WithoutGitEnv(os.Environ()), "LC_ALL=C", "GIT_GRAFT_FILE="+os.DevNull)
 	cmd.Env = append(cmd.Env, seatfile.NoFetch...)

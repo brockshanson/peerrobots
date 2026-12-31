@@ -20,6 +20,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/mcpserver"
 
 	codexdriver "github.com/peerrobots/peerrobots/internal/peer/driver/codex"
+	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 )
 
 // This test builds the real peer executable and gives it a filesystem-only
@@ -305,9 +306,9 @@ func TestMCPDetachedLifecycleAndReadSurface(t *testing.T) {
 	}
 	limits := "every requested limit enforced; file reads"
 	if runtime.GOOS == "darwin" {
-		limits = "not enforced on secrets (unbuilt); the seat was only asked to keep to these limits. File reads"
+		limits = "not enforced on secrets (unbuilt); the agent was only asked to keep to these limits. File reads"
 	}
-	metadataWant := fmt.Sprintf("Metadata only; an answer is recorded (not opened). Read it with peer_result id %s turn %d. Fence: %s are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy. Warning: untested version: peer has not tested codex-cli 0.154.0, only %s; it still applies the same limits.", receipt.ID, int(metadataTurn), limits, codexdriver.CodexVersionMeasured())
+	metadataWant := fmt.Sprintf("Metadata only; an answer is recorded (not opened). Read it with peer_result id %s turn %d. Fence: %s are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy. Warning: untested version: peer has not tested codex-cli 0.154.0, only %s; it still gets the same sandbox settings.", receipt.ID, int(metadataTurn), limits, codexdriver.CodexVersionMeasured())
 	if got := resultText(oneModel[2]); got != metadataWant {
 		t.Fatalf("metadata-only MCP text = %q, want %q", got, metadataWant)
 	}
@@ -359,7 +360,16 @@ func TestMCPDetachedLifecycleAndReadSurface(t *testing.T) {
 	}
 }
 
+type nativeSeatReply struct {
+	When   string
+	Text   string
+	File   string
+	Change string
+}
+
 type nativeSeatConfig struct {
+	CallLog          string
+	Replies          []nativeSeatReply
 	PIDFile          string
 	EnteredFile      string
 	WaitForFile      string
@@ -396,6 +406,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strconv"
@@ -406,6 +417,8 @@ import (
 var configBase64 string
 
 type config struct {
+	CallLog string
+	Replies []struct{When, Text, File, Change string}
 	PIDFile          string
 	EnteredFile      string
 	WaitForFile      string
@@ -468,7 +481,36 @@ func main() {
 		return
 	}
 	brief := args[len(args)-1]
+	if brief == "-" {
+		b, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			os.Exit(92)
+		}
+		brief = string(b)
+	}
 	write(cfg.BriefFile, brief)
+	matched := ""
+	for _, rule := range cfg.Replies {
+		if strings.Contains(brief, rule.When) {
+			matched = rule.When
+			cfg.ArtifactText, cfg.ResponseText = rule.Text, rule.Text
+			cfg.WorktreeFile, cfg.WorktreeText = rule.File, rule.Change
+			break
+		}
+	}
+	if cfg.CallLog != "" {
+		log, err := os.OpenFile(cfg.CallLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY,0600)
+		if err != nil { os.Exit(93) }
+		diff,_:=os.ReadFile("attached/review.diff")
+		dir,_:=os.Getwd()
+		call:=map[string]string{"match":matched,"id":os.Getenv("PEER_PARENT_ENGAGEMENT_ID"),"limits":os.Getenv("PEER_CALLER_LIMITS"),"dir":dir,"diff":string(diff)}
+		if err:=json.NewEncoder(log).Encode(call); err!=nil { os.Exit(94) }
+		if err:=log.Close();err!=nil { os.Exit(95) }
+	}
+	if len(cfg.Replies)>0 && matched=="" {
+		fmt.Fprintln(os.Stderr,"unrecognized fixture turn")
+		os.Exit(96)
+	}
 	for _, line := range strings.Split(brief, "\n") {
 		path := strings.TrimSpace(line)
 		if strings.HasSuffix(path, ".result") && strings.HasPrefix(path, "/") {
@@ -504,10 +546,11 @@ func waitForLeaseReleased(t *testing.T, registryRoot, id string) {
 	leasePath := filepath.Join(registryRoot, id+".lease.json")
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, err := os.Stat(leasePath); os.IsNotExist(err) {
+		stopped, err := supervisor.LoadWorkerStopped(registryRoot, id)
+		if _, lease := os.Stat(leasePath); os.IsNotExist(lease) && err == nil && stopped != nil {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("worker lease %s never released", leasePath)
+	t.Fatalf("worker lease %s never released, or its stop never recorded", leasePath)
 }

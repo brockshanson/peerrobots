@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 )
@@ -150,16 +151,7 @@ func (c *askKeyClaim) write(rec askKeyRecord) {
 	if err != nil {
 		return
 	}
-	nonce := make([]byte, 8)
-	_, _ = rand.Read(nonce)
-	tmp := c.path + ".tmp-" + hex.EncodeToString(nonce)
-	if os.WriteFile(tmp, raw, 0o600) != nil {
-		_ = os.Remove(tmp)
-		return
-	}
-	if fsutil.RenameReplace(tmp, c.path) != nil {
-		_ = os.Remove(tmp)
-	}
+	_ = fsutil.WriteFile(c.path, raw, 0o600)
 }
 
 const maxAskKeyTakeoverAttempts = 100
@@ -170,6 +162,11 @@ func claimAskKey(root, key, argsDigest string) (askKeyOutcome, error) {
 	}
 	sum := sha256.Sum256([]byte(key))
 	path := filepath.Join(root, hex.EncodeToString(sum[:])+".json")
+	unlock, err := lockfile.Acquire(path+".lock", 10*time.Second)
+	if err != nil {
+		return askKeyOutcome{}, err
+	}
+	defer unlock()
 	for attempt := 0; attempt < maxAskKeyTakeoverAttempts; attempt++ {
 		outcome, torn, err := tryClaimAskKey(path, argsDigest)
 		if err != nil {
@@ -185,15 +182,8 @@ func claimAskKey(root, key, argsDigest string) (askKeyOutcome, error) {
 func tryClaimAskKey(path, argsDigest string) (outcome askKeyOutcome, torn bool, err error) {
 	claim := askKeyRecord{Version: 1, ArgsSHA256: argsDigest, ClaimantPID: os.Getpid()}
 	raw, _ := json.Marshal(claim)
-	f, ferr := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	ferr := fsutil.WriteNewFile(path, raw, 0o600)
 	if ferr == nil {
-		_, werr := f.Write(raw)
-		if cerr := f.Close(); werr == nil {
-			werr = cerr
-		}
-		if werr != nil {
-			return askKeyOutcome{}, false, werr
-		}
 		return askKeyOutcome{Claim: &askKeyClaim{path: path, argsDigest: argsDigest}}, false, nil
 	}
 	if !errors.Is(ferr, os.ErrExist) {

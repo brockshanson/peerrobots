@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -28,6 +27,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
@@ -76,7 +76,7 @@ func runEnvInput(ctx context.Context, dir string, extraEnv []string, input []byt
 		// A hooks folder kept in the repository would hold the hire's version of the hooks.
 		args = append([]string{"-c", seatfile.NoHooks}, args...)
 	}
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := standin.Exec(ctx, name, args...)
 	cmd.Dir = dir
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)

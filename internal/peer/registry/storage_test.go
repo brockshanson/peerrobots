@@ -388,6 +388,9 @@ func TestStoredMCPFilenameIdentity(t *testing.T) {
 	if e := os.WriteFile(path, b, 0600); e != nil {
 		t.Fatal(e)
 	}
+	if e := markOwn(root, alias, original); e != nil {
+		t.Fatal(e)
+	}
 	if got, e := Load(root, alias); e == nil || got != nil {
 		t.Error("Load accepted mismatched MCP filename", e)
 	}
@@ -415,6 +418,9 @@ func TestStoredMCPFilenameIdentity(t *testing.T) {
 	raw, _ := EncodeStoredRow(plain)
 	if e := os.WriteFile(rowPath(root, "eng_plain_alias"), raw, 0600); e != nil {
 		t.Fatal(e)
+	}
+	if _, err := TrustAll(root); err != nil {
+		t.Fatal(err)
 	}
 	if got, e := Load(root, "eng_plain_alias"); e != nil || got.EngagementID != plain.EngagementID {
 		t.Fatal("plain compatibility", e)

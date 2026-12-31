@@ -23,12 +23,12 @@ func classifyCLITokens(args []string, verb string) (jsonOut bool, rest []string,
 	jsonAllowed := verb != "hire"
 	switch verb {
 	case "ask":
-		values = []string{"--model", "--effort", "--role", "--net", "--brief-file", "--timeout", "--at", "--attach", "--review", "--seats", "--voice", "--voice-file", "--context", "--answer-format", "--synthesize", "--synthesis-brief", "--idempotency-key"}
+		values = []string{"--model", "--effort", "--role", "--define-role", "--net", "--brief-file", "--timeout", "--at", "--attach", "--review", "--seats", "--voice", "--voice-file", "--context", "--answer-format", "--synthesize", "--synthesis-brief", "--idempotency-key"}
 		equals = values
 		switches = []string{"--detach", "--findings", "--review-diff-only", "--unfenced", "--confirm-unfenced"}
 	case "hire":
-		values = []string{"--model", "--effort", "--role", "--base-ref", "--brief-file", "--voices", "--parent", "--actor"}
-		equals = []string{"--model", "--effort", "--role", "--base-ref", "--brief-file", "--actor"}
+		values = []string{"--model", "--effort", "--role", "--define-role", "--base-ref", "--brief-file", "--voices", "--parent", "--actor", "--judge"}
+		equals = []string{"--model", "--effort", "--role", "--define-role", "--base-ref", "--brief-file", "--actor", "--judge"}
 		switches = []string{"--detach", "--unfenced", "--confirm-unfenced"}
 	case "ledger":
 		values = []string{"--dir", "--since"}
@@ -102,10 +102,21 @@ type askCLIError struct {
 	Budget *engage.AskBudget `json:"budget"`
 	Kind   string            `json:"kind"`
 	Error  struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
+		Code      string  `json:"code"`
+		Message   string  `json:"message"`
+		Setting   string  `json:"setting,omitempty"`
+		Fix       string  `json:"fix,omitempty"`
+		AskPerson string  `json:"ask_person,omitempty"`
+		RunsOn    []jobOn `json:"runs_on,omitempty"`
 	} `json:"error"`
 	EngagementID string `json:"engagement_id,omitempty"`
+}
+
+func writeRefusedStart(stdout *os.File, message, id string, facts refusalFacts) {
+	out := askCLIError{Kind: "cli_error", EngagementID: id}
+	out.Error.Code, out.Error.Message, out.Error.Setting = facts.Code, message, facts.Setting
+	out.Error.Fix, out.Error.AskPerson, out.Error.RunsOn = facts.Fix, facts.AskPerson, facts.RunsOn
+	json.NewEncoder(stdout).Encode(out)
 }
 
 func writeAskCLIError(stdout *os.File, code, message, id string, budgets ...*engage.AskBudget) {

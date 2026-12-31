@@ -6,6 +6,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
@@ -43,7 +44,7 @@ func (r *launchRules) startWithProject(launcher driver.Launcher, request fence.R
 		r.notes = append(r.notes, "it can read only this ask's own folder and what you attach, because peer cannot open your project to it on this system")
 		return
 	}
-	note := "peer cannot keep this seat's reads inside your project here, so it can read files outside it"
+	note := "peer cannot keep this agent's reads inside your project here, so it can read files outside it"
 	if r.workdir == "" {
 		note += "; it starts in this ask's own folder and is not shown your project, so attach the files it needs"
 	}
@@ -64,9 +65,38 @@ func (r *launchRules) openProject(opts AskOptions, launcher driver.Launcher) {
 		return
 	}
 	r.view, r.notes = view, append(r.notes, view.Notes...)
+	r.sayHistoryIsCopied(launcher)
+}
+
+func (r *launchRules) nameProject(opts AskOptions, launcher driver.Launcher) {
+	if opts.Workdir != "" || r.policy["read"] != "anything" || launchReach(launcher).OpensNoFiles {
+		return
+	}
+	if !canOpenProject(launcher) {
+		r.notes = append(r.notes, "policy.yaml says read: anything, but peer cannot open your project to it on this system, so attach the files it needs")
+		return
+	}
+	if place, err := findPlace(opts, budgetEnv(opts)); err == nil && r.hidden.Holds(place.Dir) == "" {
+		r.named = place
+	}
+}
+
+func canOpenProject(launcher driver.Launcher) bool {
+	if opener, ok := launcher.(driver.ProjectOpener); ok {
+		return opener.OpenProject()
+	}
+	return !ownFolderOnly(launcher)
 }
 
 func findProject(opts AskOptions, getenv func(string) string) (*project.View, error) {
+	place, err := findPlace(opts, getenv)
+	if err != nil {
+		return nil, err
+	}
+	return lookAt(*place, getenv)
+}
+
+func findPlace(opts AskOptions, getenv func(string) string) (*project.Place, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return nil, err
@@ -95,7 +125,7 @@ func findProject(opts AskOptions, getenv func(string) string) (*project.View, er
 	case place == nil:
 		return nil, errors.New("your home folder is inside it")
 	}
-	return lookAt(*place, getenv)
+	return place, nil
 }
 
 func lookAt(place project.Place, getenv func(string) string) (*project.View, error) {
@@ -103,15 +133,22 @@ func lookAt(place project.Place, getenv func(string) string) (*project.View, err
 	if err != nil {
 		return nil, err
 	}
-	view, err := project.Look(place, stateroot.FromEnv(getenv), append(files.Named(), files.Paths...)...)
+	lenders, err := lendersIn(getenv)
+	if err != nil {
+		return nil, err
+	}
+	view, err := project.LookUnder(place, stateroot.FromEnv(getenv), project.Rules{Patterns: files.Patterns, Credentials: append(files.Named(), files.Paths...), Lenders: lenders})
 	if err != nil {
 		return nil, err
 	}
 	return &view, nil
 }
 
-func projectView(row *registry.Row, limit string, getenv func(string) string) (*project.View, error) {
+func projectView(row *registry.Row, limit string, launcher driver.Launcher, getenv func(string) string) (*project.View, error) {
 	if limit != role.ReadProject {
+		if opener, ok := launcher.(driver.ProjectOpener); ok && limit == "" && row.Verb == "ask" && row.Project != nil && opener.OpenProject() {
+			return &project.View{Place: *row.Project, Found: *row.Project}, nil
+		}
 		return nil, nil
 	}
 	if row.Project == nil {
@@ -126,15 +163,19 @@ func projectView(row *registry.Row, limit string, getenv func(string) string) (*
 
 func (r launchRules) place() *project.Place {
 	if r.view == nil {
-		return nil
+		return r.named
 	}
 	place := r.view.Found
 	return &place
 }
 
-func projectPreamble(place *project.Place) string {
+func projectPreamble(place *project.Place, limit string) string {
 	if place == nil {
 		return ""
 	}
-	return "The project is at " + strconv.Quote(place.Dir) + ". You may read it, not change it. Files that look like credentials are closed to you. If you can run commands, its Git history is open to them unless it holds a credential, so try `git log` before you say that it is closed.\n\n"
+	at := "The project is at " + strings.ReplaceAll(strconv.Quote(place.Dir), `\\`, `\`) + ". You may read it, not change it."
+	if limit != role.ReadProject {
+		return at + "\n\n"
+	}
+	return at + " Files that look like credentials are closed to you. If you can run commands, its Git history is open to them, so try `git log` before you say that it is closed. When your own folder holds `" + historyFolder + "`, use that instead, as in `git --git-dir=" + historyFolder + " log`: it is the history without the contents of credential files.\n\n"
 }

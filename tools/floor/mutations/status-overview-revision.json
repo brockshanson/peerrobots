@@ -1,0 +1,41 @@
+[
+  {
+    "label": "a disposition transition (active -> stale) must move the status_version",
+    "file": "internal/peer/status/version.go",
+    "find": "\twriteField(&b, \"disposition\", string(s.Disposition))\n",
+    "replace": "\t// MUTATION: disposition digestion removed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/version_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestStaleTransitionDoesChangeTheVersion"
+    ]
+  },
+  {
+    "label": "a voice-only change on a detached hire parent must move the parent's status_version",
+    "file": "internal/peer/status/version.go",
+    "find": "\twriteField(&b, \"hire_parent_present\", strconv.FormatBool(s.HireParent != nil))\n\tif hp := s.HireParent; hp != nil {\n\t\twriteField(&b, \"hire_parent_voices\", strconv.Itoa(hp.Voices))\n\t\twriteField(&b, \"hire_parent_gate_claimed_by\", hp.GateClaimedBy)\n\t\twriteField(&b, \"hire_parent_gate_claimed_at\", hp.GateClaimedAt)\n\t\twriteField(&b, \"hire_parent_winner\", hp.WinnerEngagementID)\n\t\twriteField(&b, \"hire_parent_gate_source\", hp.GateSource)\n\t\twriteField(&b, \"hire_parent_stuck\", strconv.FormatBool(hp.Stuck))\n\t\twriteField(&b, \"hire_parent_stuck_voice_id\", hp.StuckVoiceID)\n\t\twriteField(&b, \"hire_parent_voice_engagement_ids\", strconv.Itoa(len(hp.VoiceEngagementIDs)))\n\t\tfor _, id := range hp.VoiceEngagementIDs {\n\t\t\twriteField(&b, \"hire_parent_voice_engagement_id\", id.EngagementID)\n\t\t}\n\t\twriteField(&b, \"hire_parent_voice_detail_count\", strconv.Itoa(len(hp.VoiceDetail)))\n\t\tfor _, vd := range hp.VoiceDetail {\n\t\t\twriteField(&b, \"hire_parent_voice_id\", vd.EngagementID)\n\t\t\twriteField(&b, \"hire_parent_voice_seat\", vd.Seat)\n\t\t\twriteTimingVersion(&b, vd.Timing)\n\t\t\twriteField(&b, \"hire_parent_voice_state\", string(vd.State))\n\t\t\twriteField(&b, \"hire_parent_voice_terminal\", strconv.FormatBool(vd.Terminal))\n\t\t\twriteField(&b, \"hire_parent_voice_branch\", vd.Branch)\n\t\t\twriteField(&b, \"hire_parent_voice_lease_state_known\", strconv.FormatBool(vd.LeaseStateKnown))\n\t\t\twriteField(&b, \"hire_parent_voice_lease_state\", vd.LeaseState)\n\t\t\twriteField(&b, \"hire_parent_voice_pid_known\", strconv.FormatBool(vd.PIDKnown))\n\t\t\tif vd.PIDKnown {\n\t\t\t\twriteField(&b, \"hire_parent_voice_pid\", strconv.Itoa(vd.PID))\n\t\t\t}\n\t\t\twriteField(&b, \"hire_parent_voice_has_output\", strconv.FormatBool(vd.HasOutput))\n\t\t\twriteField(&b, \"hire_parent_voice_failure_reason\", vd.FailureReason)\n\t\t}\n\t}\n\n",
+    "replace": "\t// MUTATION: hire_parent digestion removed\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hire_parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHireParentChildOnlyChangeMovesTheParentsVersion"
+    ]
+  },
+  {
+    "label": "StuckReason bakes AgeSeconds into prose and must stay excluded from the digest",
+    "file": "internal/peer/status/version.go",
+    "find": "\t\twriteField(&b, \"hire_parent_stuck_voice_id\", hp.StuckVoiceID)\n",
+    "replace": "\t\twriteField(&b, \"hire_parent_stuck_voice_id\", hp.StuckVoiceID)\n\t\twriteField(&b, \"hire_parent_stuck_reason\", hp.StuckReason) // MUTATION: reintroduce clock-derived prose\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/hire_parent_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestHireParentAgeOnlyChangeDoesNotMoveTheParentsVersion"
+    ]
+  }
+]

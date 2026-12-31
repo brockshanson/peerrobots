@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 )
 
@@ -69,5 +70,21 @@ func TestAProjectAskNamesTheProjectAndItsClosedFiles(t *testing.T) {
 	}
 	if w := New(Config{Platform: "windows"}); w.ReadProject() || !w.ReadsOnlyOwnFolder() {
 		t.Error("Windows offers a limit that was not measured there")
+	}
+}
+
+func TestAnAskThatMayReadAnythingOpensItsProjectButNoHiddenFile(t *testing.T) {
+	own := t.TempDir()
+	files := func() (hidden.Files, error) { return hidden.Files{Paths: []string{"/w/repo/keys"}}, nil }
+	d := New(Config{Runner: &fakeRunner{}, BlobRoot: t.TempDir(), Platform: "darwin", Hidden: files})
+	if !d.OpenProject() {
+		t.Fatal("the project was refused")
+	}
+	out, err := d.turnArgs(&driver.Engagement{Workdir: &own, Project: &project.View{Place: project.Place{Dir: "/w/repo"}}}, "m", "--session-id", "s", "q")
+	if got := strings.Join(out, " "); err != nil || !strings.Contains(got, "--add-dir=/w/repo ") || !strings.Contains(got, "Read(//w/repo/keys)") {
+		t.Errorf("%s %v", got, err)
+	}
+	if New(Config{Platform: "windows"}).OpenProject() {
+		t.Error("Windows opens a project that was not measured there")
 	}
 }

@@ -132,7 +132,7 @@
   {
     "label": "Claude hands its runner the verified copy, not the mutable command name",
     "file": "internal/peer/driver/claude/claude.go",
-    "find": "d.cfg.Runner.Run(ctx, pinned.Path(), args, resolveDir(e), env, stderr, d.cfg.ProviderPidCallback)",
+    "find": "d.cfg.Runner.Run(ctx, program, args, resolveDir(e), env, stderr, d.cfg.ProviderPidCallback)",
     "replace": "d.cfg.Runner.Run(ctx, name, args, resolveDir(e), env, stderr, d.cfg.ProviderPidCallback) // MUTATION: run mutable Claude command",
     "runner": "go",
     "specs": ["internal/peer/driver/claude/claude_test.go", "internal/peer/driver/claude/setup_path_test.go"],
@@ -150,8 +150,8 @@
   {
     "label": "Linux and Windows doctor output names the hash posture as detection, not prevention",
     "file": "internal/peer/doctor/doctor.go",
-    "find": "runtime seat-integrity posture on this platform: detect changed seat bytes with SHA-256 verification before and after each provider run",
-    "replace": "runtime seat-integrity posture on this platform: prevent changed seat bytes with SHA-256 verification before and after each provider run",
+    "find": "runtime agent-integrity posture on this platform: detect changed agent bytes with SHA-256 verification before and after each provider run",
+    "replace": "runtime agent-integrity posture on this platform: prevent changed agent bytes with SHA-256 verification before and after each provider run",
     "runner": "go",
     "specs": ["internal/peer/doctor/doctor_test.go"],
     "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/doctor.TestCollectLinuxSeatIntegrityWordingSaysDetect"]

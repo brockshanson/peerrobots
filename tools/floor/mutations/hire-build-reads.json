@@ -1,0 +1,587 @@
+[
+  {
+    "label": "hire reads: a hire starts with no limit",
+    "file": "internal/peer/engage/role.go",
+    "find": "\t\trules.startWithBuild(launcher, request)\n\t}\n\trules.apply(\"hire\", launcher)",
+    "replace": "\t}\n\trules.apply(\"hire\", launcher)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireReadsItsWorktreeAndWhatBuildsNeed"
+    ]
+  },
+  {
+    "label": "hire reads: an agent's role opens everything",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "if !r.role.ByCaller {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireReadsItsWorktreeAndWhatBuildsNeed"
+    ]
+  },
+  {
+    "label": "hire reads: read: anything in the policy is ignored",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": " || r.policy[\"read\"] == \"anything\"",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireReadsItsWorktreeAndWhatBuildsNeed"
+    ]
+  },
+  {
+    "label": "hire reads: a limit the agent cannot hold is recorded",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "\tr.limit = \"\"\n\tr.notes",
+    "replace": "\tr.notes",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireReadsItsWorktreeAndWhatBuildsNeed"
+    ]
+  },
+  {
+    "label": "hire reads: the hire is not told its limit",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "\treturn buildBrief\n",
+    "replace": "\treturn \"\"\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireReadsItsWorktreeAndWhatBuildsNeed"
+    ]
+  },
+  {
+    "label": "hire reads: a hidden cache opens",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "\tif b.hidden.Holds(place) == \"\" {",
+    "replace": "\tif true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireReadsOpensAFolderAndNothingHidden"
+    ]
+  },
+  {
+    "label": "hire reads: hire_reads opens a folder with a file hidden by a pattern",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "if match, err := hiddenIn(files, place); err != nil || match != \"\" {\n\t\t\t\treason",
+    "replace": "if match, err := hiddenIn(files, place); err != nil {\n\t\t\t\treason",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireReadsOpensAFolderAndNothingHidden"
+    ]
+  },
+  {
+    "label": "hire reads: the checkout's packages open over a hidden pattern",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "err != nil || match != \"\" {\n\t\t\t\tfmt",
+    "replace": "err != nil {\n\t\t\t\tfmt",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireReadsOpensAFolderAndNothingHidden"
+    ]
+  },
+  {
+    "label": "hire reads: the record leaves out what was opened",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\tturn.saveTo(current)\n",
+    "replace": "\t\t_ = turn // MUTATION\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireReadsOpensAFolderAndNothingHidden"
+    ]
+  },
+  {
+    "label": "hire reads: a follow-up ignores a policy that opens reads",
+    "file": "internal/peer/engage/role.go",
+    "find": "\tcase row.ReadLimit == role.ReadBuild && r.policy[\"read\"] == \"anything\":\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpSeesWhatThePolicyOpenedSince"
+    ]
+  },
+  {
+    "label": "hire reads: a follow-up opens nothing",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "openForBuild(e, rules.limit,",
+    "replace": "openForBuild(e, \"\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpSeesWhatThePolicyOpenedSince"
+    ]
+  },
+  {
+    "label": "hire reads: the result does not name the closed path",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\treads.warn(env, row)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireSaysWhichPathWasClosed"
+    ]
+  },
+  {
+    "label": "hire reads: the result names a hidden file",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "err != nil || b.hidden.Holds(path) != \"\" || len",
+    "replace": "err != nil || len",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireSaysWhichPathWasClosed"
+    ]
+  },
+  {
+    "label": "hire reads: a closed path below a home folder with a space goes unnoticed",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "pathInText.FindAllString(b.shortHome(line), -1)",
+    "replace": "pathInText.FindAllString(line, -1)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireSaysWhichPathWasClosed"
+    ]
+  },
+  {
+    "label": "hire reads: a workspace link is not explained",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "\tif len(linked) > 0 {",
+    "replace": "\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireSaysWhichPathWasClosed"
+    ]
+  },
+  {
+    "label": "hire reads: a link named node_modules opens what it leads to",
+    "file": "internal/peer/driver/jobplaces/build.go",
+    "find": "err != nil || !Within(real, want) {",
+    "replace": "err != nil || real == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/build_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestBuildFollowsTheUsersLinksAndNoneFromTheCheckout"
+    ]
+  },
+  {
+    "label": "hire reads: a settings file with a token opens",
+    "file": "internal/peer/driver/jobplaces/settings.go",
+    "find": "err != nil || secretWord.Match(text) ||",
+    "replace": "err != nil ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/settings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestASettingThatLooksLikeASignInClosesTheFile"
+    ]
+  },
+  {
+    "label": "hire reads: the home folder itself opens",
+    "file": "internal/peer/driver/jobplaces/build.go",
+    "find": "err != nil || Within(whole, real) {",
+    "replace": "err != nil || whole == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/build_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestBuildFollowsTheUsersLinksAndNoneFromTheCheckout"
+    ]
+  },
+  {
+    "label": "hire reads: Codex is not given the opened folders",
+    "file": "internal/peer/driver/codex/readlimit.go",
+    "find": "\t\tplaces = append(places, job.also...)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAHireOpensWhatPeerListedAndKeepsHiddenFilesClosed"
+    ]
+  },
+  {
+    "label": "hire reads: Codex's command output is not passed on",
+    "file": "internal/peer/driver/codex/sites.go",
+    "find": "\t\t\te.CommandOutput(event.Item.Output)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestWhatCommandsPrintedIsPassedOn"
+    ]
+  },
+  {
+    "label": "hire reads: Copilot is not given the opened folders",
+    "file": "internal/peer/driver/copilot/readlimit.go",
+    "find": "range also {",
+    "replace": "range also[:0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestAHireOpensWhatPeerListedWhereItsLinksLead"
+    ]
+  },
+  {
+    "label": "hire reads: Copilot's command output is dropped",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "result.outputs = append(result.outputs, text)",
+    "replace": "_ = text",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestWhatToolsPrintedIsKept"
+    ]
+  },
+  {
+    "label": "hire reads: Gemini claims the limit for an ask",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "return !d.cfg.Ask && d.cfg.WorkspaceWrite && (",
+    "replace": "return d.cfg.WorkspaceWrite && (",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestOnlyAHireKeepsItsReadsToItsWorktree"
+    ]
+  },
+  {
+    "label": "hire reads: Gemini's fence is not given the opened folders",
+    "file": "internal/peer/driver/gemini/project.go",
+    "find": "\t\to.also = e.ReadAlso\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAHiresOpenedFoldersReachPeersFence"
+    ]
+  },
+  {
+    "label": "hire reads: a role can state the build level",
+    "file": "internal/peer/role/role.go",
+    "find": "words := LimitWords(key)",
+    "replace": "words := limitWords(key)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestHireReadsIsAListInPolicyAlone"
+    ]
+  },
+  {
+    "label": "hire reads: hire_reads passes beside read: worktree",
+    "file": "internal/peer/role/role.go",
+    "find": "len(p.hireReads) > 0 && (read",
+    "replace": "false && (read",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestHireReadsIsAListInPolicyAlone"
+    ]
+  },
+  {
+    "label": "hire reads: peer help seats leaves out hires",
+    "file": "cmd/peer/help.go",
+    "find": "err == nil && slices.Contains(askseat.HireSeats, seat) {",
+    "replace": "false && err == nil {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsIsMeasuredNotWritten"
+    ]
+  },
+  {
+    "label": "hire reads: a pattern passes over the history of a lender",
+    "file": "internal/peer/project/project.go",
+    "find": "look(repo.git, slices.Concat(dirs, repo.dirs)); path != \"\" || err != nil {\n\t\t\treturn path, err\n\t\t}\n\t}\n\t_, repos",
+    "replace": "look(git, slices.Concat(dirs, repo.dirs)); path != \"\" || err != nil {\n\t\t\treturn path, err\n\t\t}\n\t}\n\t_, repos",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/lender_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestHiddenFilesOfALenderCount"
+    ]
+  },
+  {
+    "label": "hire reads: a path passes over the history of a lender",
+    "file": "internal/peer/project/project.go",
+    "find": "look(repo.git, slices.Concat(dirs, repo.dirs)); path != \"\" || err != nil {\n\t\t\treturn path, err\n\t\t}\n\t}\n\treturn",
+    "replace": "look(git, slices.Concat(dirs, repo.dirs)); path != \"\" || err != nil {\n\t\t\treturn path, err\n\t\t}\n\t}\n\treturn",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/lender_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestHiddenFilesOfALenderCount"
+    ]
+  },
+  {
+    "label": "hire reads: a lender without refs passes",
+    "file": "internal/peer/project/project.go",
+    "find": "err != nil || len(refs) == 0 {",
+    "replace": "err != nil && len(refs) < 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/lender_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestALenderThatCannotBeReadIsNotPassed"
+    ]
+  },
+  {
+    "label": "hire reads: a repository inside an opened folder is passed over",
+    "file": "internal/peer/project/project.go",
+    "find": "\t\tgit, err := check(path)\n",
+    "replace": "\t\tgit, err := false, error(nil)\n\t\t_ = path\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/lender_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAHiddenFileInTheHistoryOfAFolderIsFound"
+    ]
+  },
+  {
+    "label": "hire reads: a folder inside a repository is passed over",
+    "file": "internal/peer/project/project.go",
+    "find": "found == \"\" && !os.IsPathSeparator(at[len(at)-1])",
+    "replace": "false && at == \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/lender_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAHiddenFileInTheHistoryOfAFolderIsFound"
+    ]
+  },
+  {
+    "label": "hire reads: hire_reads opens a repository with a hidden file in its history",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "match, err = project.CommittedUnder(real, files.Named(), files.Patterns); match != \"\"",
+    "replace": "match, err = project.CommittedUnder(real, nil, nil); match != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestHireReadsOpensAFolderAndNothingHidden"
+    ]
+  },
+  {
+    "label": "hire reads: a settings file with an unknown setting opens",
+    "file": "internal/peer/driver/jobplaces/settings.go",
+    "find": "return ok && !slices.ContainsFunc(names,",
+    "replace": "return ok && len(known) > 0 || !slices.ContainsFunc(names,",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/settings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestASettingsFileOpensOnlyWhenEverySettingIsKnown"
+    ]
+  },
+  {
+    "label": "hire reads: a settings file with a random word opens",
+    "file": "internal/peer/driver/jobplaces/settings.go",
+    "find": " || slices.ContainsFunc(longWord.FindAll(text, -1), looksRandom)",
+    "replace": "  || looksRandom(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/settings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestASettingThatLooksLikeASignInClosesTheFile"
+    ]
+  },
+  {
+    "label": "hire reads: pip.conf of another Python is not found",
+    "file": "internal/peer/driver/jobplaces/settings.go",
+    "find": "\"pip.conf\", \"pip.ini\", \"npmrc\"",
+    "replace": "\"pip.ini\", \"npmrc\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/settings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestSignInsFindsTheSettingsOfEachInstalledTool"
+    ]
+  },
+  {
+    "label": "hire reads: npm's own npmrc is not found",
+    "file": "internal/peer/driver/jobplaces/settings.go",
+    "find": "\t\t\tadd(filepath.Join(path, \"npm\", \"npmrc\"))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/settings_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestSignInsFindsTheSettingsOfEachInstalledTool"
+    ]
+  },
+  {
+    "label": "hire reads: the sign-ins in opened folders are not passed on",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "\t\te.CloseAlso = append(e.CloseAlso, found...)\n",
+    "replace": "\t\t_ = found\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHiresOpenedFoldersKeepTheirSignInsClosed"
+    ]
+  },
+  {
+    "label": "hire reads: Codex keeps a sign-in open",
+    "file": "internal/peer/driver/codex/codex.go",
+    "find": "\tfiles = files.With(job.closed)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAHireOpensWhatPeerListedAndKeepsHiddenFilesClosed"
+    ]
+  },
+  {
+    "label": "hire reads: peer's sandbox for Codex keeps a sign-in open",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "\tfiles = files.With(plan.job.closed)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestPeersSandboxForCodexClosesWhatPeerFound"
+    ]
+  },
+  {
+    "label": "hire reads: Copilot keeps a sign-in open",
+    "file": "internal/peer/driver/copilot/copilot.go",
+    "find": "\tfiles = files.With(e.CloseAlso)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestASignInThatPeerFoundIsClosedToCopilot"
+    ]
+  },
+  {
+    "label": "hire reads: peer's sandbox for Copilot keeps a sign-in open",
+    "file": "internal/peer/driver/copilot/jobfence.go",
+    "find": "\tfiles = files.With(plan.closed)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestASignInThatPeerFoundIsClosedToCopilot"
+    ]
+  },
+  {
+    "label": "hire reads: Gemini keeps a sign-in open",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "\tfiles = files.With(closed)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/buildreads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestASignInThatPeerFoundIsHiddenForTheTurn"
+    ]
+  },
+  {
+    "label": "hire reads: a policy must state read",
+    "file": "internal/peer/role/role.go",
+    "find": "\treturn mayLeaveOut\n",
+    "replace": "\treturn []string{\"secrets\"}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/role_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestPolicyThatDoesNotLoadIsAnError"
+    ]
+  },
+  {
+    "label": "hire reads: a project that is a Python environment opens whole",
+    "file": "internal/peer/driver/jobplaces/build.go",
+    "find": "add(filepath.Join(venv, name))",
+    "replace": "add(filepath.Dir(filepath.Join(venv, name)))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/jobplaces/build_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces.TestBuildFollowsTheUsersLinksAndNoneFromTheCheckout"
+    ]
+  }
+]

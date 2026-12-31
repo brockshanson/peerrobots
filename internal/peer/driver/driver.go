@@ -16,6 +16,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
+	"github.com/peerrobots/peerrobots/internal/peer/role"
 )
 
 // SeatID names a seat (codex, gemini, claude, ...). Deliberately a string,
@@ -32,6 +33,8 @@ const (
 	TierProcess Tier = "process"
 	TierSession Tier = "session"
 )
+
+type AgentsLink struct{ Outer, Inner string }
 
 // Engagement is the minimal view of a registry row a driver needs to act:
 // enough to invoke, capture, and fence, without giving the driver write
@@ -67,12 +70,18 @@ type Engagement struct {
 	// OwnScratch marks Workdir as the private folder peer made for this ask,
 	// not a git worktree: a driver may write its own control files there.
 	OwnScratch bool
+	Caller     role.Caller
 	// BaseCommit is the commit a hire's worktree started from. The job cannot
 	// change what it lists. Empty for an ask.
 	BaseCommit string
+	AgentsLink AgentsLink
 	// Project is what an ask may read outside Workdir, or nil. A launcher set
 	// to read the project must not start without it.
 	Project *project.View
+	// ReadAlso can hold links and hidden files. Drivers follow the first and close the second.
+	ReadAlso      []string
+	CloseAlso     []string
+	CommandOutput func(string)
 	// Continuation is the prior turn's handle, when this call is a Resume
 	// rather than a fresh Invoke. Nil for a first turn. A Launcher's Resume
 	// implementation reads this to address the provider's own thread/
@@ -203,7 +212,7 @@ type LimitAdvisor interface {
 
 // UntestedVersionAdvice is the shared wording behind LimitAdvice.
 func UntestedVersionAdvice(program, installed, tested, fix string) string {
-	return fmt.Sprintf("this machine has %s %s, and peer tested its limits on %s. %s", program, installed, tested, fix)
+	return fmt.Sprintf("this machine has %s %s, and peer tested its sandbox on %s. %s", program, installed, tested, fix)
 }
 
 // LaunchReach is what a launch can do before any limit is applied to it.
@@ -229,6 +238,9 @@ type ProjectReader interface {
 	ReadProject() bool
 }
 
+// ProjectOpener opens Engagement.Project to the file tools of an ask without a read limit. False means they cannot open it.
+type ProjectOpener interface{ OpenProject() bool }
+
 // JobReadLimiter is ReadLimiter for a hire, which also writes and runs
 // commands. After LimitJobReads returns true, a launch that cannot hold the
 // limit must not start.
@@ -236,6 +248,12 @@ type JobReadLimiter interface {
 	CanLimitJobReads() bool
 	LimitJobReads() bool
 }
+
+// BuildReader keeps a hire to its worktree and build tools without LimitJobReads, which also changes its network rules.
+type BuildReader interface{ KeepsJobReads() bool }
+
+// BuildOpener is a launcher that may leave ReadAlso out, because the program's own sandbox runs the job.
+type BuildOpener interface{ OpensBuildReads() bool }
 
 type SecretsLimiter interface {
 	LimitSecrets() bool
@@ -248,7 +266,7 @@ type OwnFencer interface {
 }
 
 // OwnFenceOff ends the reason a job did not start in peer's fence, when nothing asked for that fence.
-const OwnFenceOff = ". To use the seat's own sandbox instead, set `secrets: anything` in policy.yaml. Its commands could then read the environment variables of your other programs"
+const OwnFenceOff = ". To use the agent's own sandbox instead, set `secrets: anything` in policy.yaml. Its commands could then read the environment variables of your other programs"
 
 type LimitResetter interface {
 	ResetLimits()

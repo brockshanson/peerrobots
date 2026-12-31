@@ -102,10 +102,10 @@ func readGatedStream(r io.Reader, want []string, taps ...*provstream.Tap) (lines
 	if len(taps) > 0 {
 		tap = taps[0]
 	}
-	return readGatedStreamObserved(r, want, tap, nil)
+	return readGatedStreamObserved(r, want, tap, "", nil)
 }
 
-func readGatedStreamObserved(r io.Reader, want []string, tap *provstream.Tap, admitted func()) (lines [][]byte, mismatch *RosterMismatchError, readErr error) {
+func readGatedStreamObserved(r io.Reader, want []string, tap *provstream.Tap, token string, admitted func()) (lines [][]byte, mismatch *RosterMismatchError, readErr error) {
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 
@@ -115,7 +115,7 @@ func readGatedStreamObserved(r io.Reader, want []string, tap *provstream.Tap, ad
 		}
 		return nil, nil, errNoStreamOutput
 	}
-	first := append([]byte(nil), scanner.Bytes()...)
+	first := hideToken(scanner.Bytes(), token)
 
 	var rec struct {
 		Type       string            `json:"type"`
@@ -151,7 +151,7 @@ func readGatedStreamObserved(r io.Reader, want []string, tap *provstream.Tap, ad
 	lines = append(lines, first)
 	tap.Line(first)
 	for scanner.Scan() {
-		line := append([]byte(nil), scanner.Bytes()...)
+		line := hideToken(scanner.Bytes(), token)
 		lines = append(lines, line)
 		tap.Line(line)
 	}

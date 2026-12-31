@@ -36,5 +36,5 @@
     "test:gate": "jest \u0026\u0026 node scripts/harness-gate.mjs"
   },
   "type": "module",
-  "version": "1.0.1"
+  "version": "1.1.0"
 }

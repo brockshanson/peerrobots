@@ -2,8 +2,8 @@
   {
     "label": "Native-Windows Copilot hire is withheld before provider resolution because its v1 command would run without a sandbox. Removing the platform predicate must make both the advertised roster and resolver test fail.",
     "file": "internal/peer/seats/seats.go",
-    "find": "\tif seat == \"copilot\" && platform == \"windows\" {\n",
-    "replace": "\tif false && seat == \"copilot\" && platform == \"windows\" { // MUTATION: unfenced native-Windows hire is re-admitted\n",
+    "find": "\tif (seat == \"copilot\" || seat == \"claude\") && platform == \"windows\" {\n",
+    "replace": "\tif seat == \"claude\" && platform == \"windows\" { // MUTATION: unfenced native-Windows hire is re-admitted\n",
     "runner": "go",
     "specs": [
       "internal/peer/seats/seats_test.go",

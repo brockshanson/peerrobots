@@ -34,23 +34,27 @@ func TestToolsListGolden(t *testing.T) {
 	if strings.TrimSpace(string(actual)) != strings.TrimSpace(string(expected)) {
 		t.Fatalf("tools/list contract drift:\n%s", actual)
 	}
-	var walk func(interface{})
-	walk = func(v interface{}) {
+	var walk func(interface{}, bool)
+	walk = func(v interface{}, properties bool) {
 		switch x := v.(type) {
 		case map[string]interface{}:
 			for k, v := range x {
-				if k == "description" && strings.Contains(v.(string), "PeerRobots-") {
-					t.Errorf("public description leaks tracker id: %s", v)
+				if k == "description" && !properties {
+					if text, ok := v.(string); !ok {
+						t.Errorf("public description has type %T, want string", v)
+					} else if strings.Contains(text, "PeerRobots-") {
+						t.Errorf("public description leaks tracker id: %s", text)
+					}
 				}
-				walk(v)
+				walk(v, k == "properties")
 			}
 		case []interface{}:
 			for _, v := range x {
-				walk(v)
+				walk(v, false)
 			}
 		}
 	}
-	walk(responses[0]["result"])
+	walk(responses[0]["result"], false)
 }
 
 func TestServerInfoUsesBuildVersion(t *testing.T) {
@@ -84,7 +88,7 @@ func TestToolPresentationMetadataIsOnTheWire(t *testing.T) {
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"peer_status","arguments":{},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}`,
 	)
 	info := responses[0]["result"].(map[string]interface{})["serverInfo"].(map[string]interface{})
-	if info["title"] != "PeerRobots" || info["description"] != "Ask and coordinate bounded peer-model work." {
+	if info["title"] != "PeerRobots" || info["description"] != "Ask and coordinate bounded work by other agents." {
 		t.Fatalf("serverInfo presentation = %#v", info)
 	}
 	if _, hasWebsite := info["websiteUrl"]; hasWebsite {
@@ -108,12 +112,15 @@ func TestToolPresentationMetadataIsOnTheWire(t *testing.T) {
 		title                                        string
 		destructive, idempotent, requiresInteraction bool
 	}{
-		"peer_ask":            {title: "Ask a peer model", destructive: false, idempotent: false},
+		"peer_ask":            {title: "Ask a peer or a panel", destructive: false, idempotent: false},
 		"peer_status":         {title: "Check peer status", destructive: false, idempotent: true},
-		"peer_result":         {title: "Read a peer answer", destructive: false, idempotent: true},
-		"peer_steer":          {title: "Steer a peer", destructive: false, idempotent: false},
+		"peer_result":         {title: "Read a peer or panel answer", destructive: false, idempotent: true},
+		"peer_steer":          {title: "Steer an agent", destructive: false, idempotent: false},
+		"peer_ack":            {title: "Mark a reviewed turn as seen", destructive: false, idempotent: true},
+		"peer_judge":          {title: "Check a peer's answer", destructive: false, idempotent: false},
+		"peer_access":         {title: "See what an agent may do", destructive: false, idempotent: true},
 		"peer_doctor":         {title: "Check peer setup", destructive: false, idempotent: true},
-		"peer_hire":           {title: "Hire a peer", destructive: false, idempotent: false, requiresInteraction: true},
+		"peer_hire":           {title: "Hire an agent", destructive: false, idempotent: false, requiresInteraction: true},
 		"peer_hire_review":    {title: "Review hired work", destructive: false, idempotent: true},
 		"peer_inspect":        {title: "Inspect a peer engagement", destructive: false, idempotent: true},
 		"peer_inspector_read": {title: "Read peer inspector data", destructive: false, idempotent: true},
@@ -299,5 +306,32 @@ func TestCLIResultTruncationIsExplicit(t *testing.T) {
 	}
 	if !strings.HasPrefix(text, "body") || !strings.Contains(text, "RESPONSE TRUNCATED") || !strings.Contains(text, "peer_result structuredContent") || len(text) > 1500 {
 		t.Fatalf("unannounced or oversized output: %d bytes %q", len(text), text)
+	}
+}
+
+func TestAckToolRequiresOneTurnAndReportsChange(t *testing.T) {
+	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+	calls := 0
+	srv.cfg.RunCLI = func(_ context.Context, args []string) ([]byte, []byte, error) {
+		if args[0] == "status" {
+			return []byte(`{"rows":[]}`), nil, nil
+		}
+		calls++
+		if !reflect.DeepEqual(args, []string{"ack", attnEngA, "--turn", "1", "--json"}) {
+			t.Fatalf("unbound ack: %v", args)
+		}
+		return nil, []byte("peer ack: job changed from turn 1 to turn 2"), errors.New("exit status 5")
+	}
+	for _, args := range []string{`{}`, `{"turn":1}`, `{"id":"--all","turn":1}`, `{"id":"eng_a"}`, `{"id":"eng_a","turn":null}`, `{"id":"eng_a","turn":-1}`, `{"id":"eng_a","turn":1,"all":true}`} {
+		if _, err := srv.cliArgv("peer_ack", json.RawMessage(args)); err == nil {
+			t.Errorf("peer_ack accepted %s", args)
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("invalid requests made %d calls", calls)
+	}
+	res := callTool(t, srv, "peer_ack", `{"id":"`+attnEngA+`","turn":1}`)
+	if !res.IsError || len(res.Content) == 0 || !strings.Contains(res.Content[0].Text, "job changed") || calls != 1 {
+		t.Fatalf("ack: %+v, calls=%d", res, calls)
 	}
 }

@@ -13,10 +13,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/authloc"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/filepattern"
 	"github.com/peerrobots/peerrobots/internal/peer/role"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 )
@@ -29,12 +31,12 @@ type Files struct {
 	Paths []string
 	// Also is what the operator added. A seat that cannot hide files must
 	// refuse to start while it is not empty.
-	Also []string
-	// Opened is what the operator opened.
-	Opened []string
-	copies []string
-	covers []Cover
-	named  []string
+	Also     []string
+	Opened   []string
+	copies   []string
+	covers   []Cover
+	named    []string
+	Patterns filepattern.List
 }
 
 // Source returns the current list. It is read again for every turn, so a
@@ -49,7 +51,6 @@ func (s Source) Get() (Files, error) {
 	return s()
 }
 
-// From is the Source for this machine.
 func From(getenv func(string) string) Source {
 	return func() (Files, error) { return Load(getenv, runtime.GOOS) }
 }
@@ -81,7 +82,7 @@ var inHomeOn = map[string][]string{
 
 var machineWide = map[string][]string{
 	"darwin": {"/Library/Application Support/pip/pip.conf", "/opt/homebrew/share/pip/pip.conf", "/usr/local/share/pip/pip.conf"},
-	"linux":  {"/etc/pip.conf", "/etc/xdg/pip/pip.conf"},
+	"linux":  {"/etc/pip.conf", "/etc/xdg/pip/pip.conf", "/mnt/wslg/distro"},
 }
 
 var inAppData = []struct {
@@ -101,10 +102,12 @@ var inAppData = []struct {
 var inEnv = []struct{ name, file string }{
 	{"AWS_SHARED_CREDENTIALS_FILE", ""}, {"AWS_CONFIG_FILE", ""}, {"CLOUDSDK_CONFIG", ""}, {"GH_CONFIG_DIR", ""},
 	{"AZURE_CONFIG_DIR", ""}, {"DOCKER_CONFIG", ""}, {"GNUPGHOME", ""}, {"NETRC", ""}, {"NPM_CONFIG_USERCONFIG", ""},
-	{"npm_config_userconfig", ""}, {"NPM_CONFIG_GLOBALCONFIG", ""}, {"npm_config_globalconfig", ""}, {"PIP_CONFIG_FILE", ""},
+	{"npm_config_userconfig", ""}, {"NPM_CONFIG_PREFIX", "etc/npmrc"}, {"npm_config_prefix", "etc/npmrc"}, {"NPM_CONFIG_GLOBALCONFIG", ""}, {"npm_config_globalconfig", ""}, {"PIP_CONFIG_FILE", ""},
 	{"CARGO_HOME", "credentials.toml"}, {"CARGO_HOME", "credentials"},
 	{"CODEX_HOME", "auth.json"}, {"CLAUDE_CONFIG_DIR", ".credentials.json"}, {"COPILOT_HOME", "config.json"},
 }
+
+var movedFolders = []struct{ name, usual string }{{"XDG_CONFIG_HOME", ".config"}, {"XDG_DATA_HOME", ".local/share"}}
 
 var besideTools = []struct {
 	program, file string
@@ -174,6 +177,13 @@ func places(home, goos string, getenv func(string) string) []string {
 		}
 	}
 	out = append(out, toolSettings(goos, getenv)...)
+	for _, m := range movedFolders {
+		for _, r := range rel {
+			if name, ok := strings.CutPrefix(r, m.usual+"/"); ok && filepath.IsAbs(getenv(m.name)) {
+				out = append(out, filepath.Join(getenv(m.name), filepath.FromSlash(name)))
+			}
+		}
+	}
 	for _, e := range inEnv {
 		if v := getenv(e.name); filepath.IsAbs(v) && v != os.DevNull {
 			out = append(out, filepath.Join(v, e.file))
@@ -191,6 +201,18 @@ func places(home, goos string, getenv func(string) string) []string {
 // Load reads the policy and returns the list for one operating system. A
 // setting that names no usable path is a role.LoadError.
 func Load(getenv func(string) string, goos string) (Files, error) {
+	files, _, err := load(getenv, goos, true)
+	return files, err
+}
+
+// LoadDraft reads a policy that nobody saved. It looks at no file the draft names, because its answer goes to whoever wrote
+// the draft, who may not be allowed to know which files exist. unsure lists the entries that depend on that.
+func LoadDraft(getenv func(string) string, goos string) (files Files, unsure []string, err error) {
+	return load(getenv, goos, false)
+}
+
+func load(getenv func(string) string, goos string, look bool) (Files, []string, error) {
+	var unsure []string
 	if getenv == nil {
 		getenv = os.Getenv
 	}
@@ -202,30 +224,55 @@ func Load(getenv func(string) string, goos string) (Files, error) {
 	if home == "" {
 		h, err := os.UserHomeDir()
 		if err != nil {
-			return Files{}, fmt.Errorf("find the home folder whose credentials peer hides: %w", err)
+			return Files{}, nil, fmt.Errorf("find the home folder whose credentials peer hides: %w", err)
 		}
 		home = h
 	}
 	dir, err := role.Dir(getenv)
 	if err != nil {
-		return Files{}, err
+		return Files{}, nil, err
 	}
 	policy, file, err := role.LoadHidden(dir)
 	if err != nil {
-		return Files{}, err
+		return Files{}, nil, err
 	}
-	fail := func(setting, path, why string) (Files, error) {
-		return Files{}, &role.LoadError{Path: file, Err: fmt.Errorf("hidden.%s: %q %s", setting, path, why)}
+	fail := func(setting, path, why string) (Files, []string, error) {
+		return Files{}, nil, &role.LoadError{Path: file, Err: fmt.Errorf("hidden.%s: %q %s", setting, path, why)}
 	}
 	list := places(home, goos, getenv)
 	var out Files
 	for _, p := range policy.Also {
 		full, err := expand(p, home)
+		exists := err == nil
+		if exists && look {
+			_, lerr := os.Lstat(full)
+			exists = lerr == nil
+		}
+		if filepattern.Is(p) {
+			pattern, perr := parsePattern(p, home, goos)
+			if perr == nil {
+				out.Patterns, out.Also = append(out.Patterns, pattern), append(out.Also, p)
+				continue
+			}
+			// A file can really have such a name, and then the entry means that file.
+			if !exists {
+				return fail("also", p, perr.Error())
+			}
+			if !look {
+				unsure = append(unsure, p)
+			}
+		}
 		if err != nil {
 			return fail("also", p, err.Error())
 		}
+		if !exists && strings.ContainsAny(p, "[]{}") {
+			return fail("also", p, "does not exist, and [ ] { } have no special meaning here; a pattern can use only *, ? and **")
+		}
 		if within(home, full) {
 			return fail("also", p, "holds your whole home folder; name something inside it")
+		}
+		if !look && strings.ContainsAny(p, "[]{}") && !slices.Contains(unsure, p) {
+			unsure = append(unsure, p)
 		}
 		list = append(list, full)
 		out.Also = append(out.Also, p)
@@ -235,6 +282,9 @@ func Load(getenv func(string) string, goos string) (Files, error) {
 		full, err := expand(p, home)
 		if err != nil {
 			return fail("open", p, err.Error())
+		}
+		if pattern, hides := out.Patterns.Under(filepath.Dir(full), filepath.Base(full)); hides {
+			return fail("open", p, "is also hidden by "+strconv.Quote(pattern.Text)+" under hidden.also; peer cannot do both")
 		}
 		for _, l := range list {
 			if !same(l, full) && within(full, l) {
@@ -247,12 +297,35 @@ func Load(getenv func(string) string, goos string) (Files, error) {
 		list = slices.DeleteFunc(list, func(l string) bool { return within(l, full) })
 		out.Opened = append(out.Opened, p)
 	}
+	if !look {
+		for _, pattern := range out.Patterns {
+			unsure = append(unsure, pattern.Text)
+		}
+		return out, unsure, nil
+	}
+	for _, pattern := range out.Patterns {
+		found, err := pattern.Find()
+		if err != nil {
+			return fail("also", pattern.Text, err.Error())
+		}
+		for _, f := range found {
+			for _, real := range spellings(f, "") {
+				if within(home, real) {
+					return fail("also", pattern.Text, "matches "+f+", a link to a folder that holds your whole home folder")
+				}
+			}
+			// bubblewrap cannot cover a file in a folder that it covers already.
+			if !slices.ContainsFunc(list, func(l string) bool { return within(f, l) }) {
+				list = append(list, f)
+			}
+		}
+	}
 	if goos == "linux" {
 		out.covers = coversFor(list, home, getenv)
 	}
 	made, err := copies(home, goos, getenv)
 	if err != nil {
-		return Files{}, err
+		return Files{}, nil, err
 	}
 	for _, l := range made {
 		out.copies = append(out.copies, spellings(l, goos)...)
@@ -265,7 +338,7 @@ func Load(getenv func(string) string, goos string) (Files, error) {
 	}
 	slices.Sort(out.Paths)
 	out.Paths = slices.Compact(out.Paths)
-	return out, nil
+	return out, nil, nil
 }
 
 const UnsafeCharacters = "()[]{}*?!\"\\\n\r"
@@ -286,7 +359,7 @@ func (f Files) Rules(misread string) ([]string, error) {
 			if slices.Contains(f.copies, p) {
 				start = "it can hold a copy of a sign-in, so point PEERROBOTS_DIR and TMPDIR at folders with plainer names"
 			}
-			return nil, fmt.Errorf("%q cannot be hidden from this seat, because its settings would misread the name; %s", p, start)
+			return nil, fmt.Errorf("%q cannot be hidden from this agent, because its settings would misread the name; %s", p, start)
 		}
 		out = append(out, rule)
 	}
@@ -300,6 +373,24 @@ func Pattern(rule string) string {
 		}
 		return r
 	}, rule)
+}
+
+func parsePattern(p, home, goos string) (filepattern.Pattern, error) {
+	if goos == "windows" {
+		return filepattern.Pattern{}, errors.New("is a pattern, and patterns do not work on native Windows; list whole paths, or run peer in WSL2")
+	}
+	if strings.HasPrefix(p, "~/") {
+		full, err := expand(p, home)
+		if err != nil {
+			return filepattern.Pattern{}, err
+		}
+		p = full
+	}
+	folder, _, _ := strings.Cut(p, "*")
+	if filepath.IsAbs(p) && strings.Contains(p, "**") && within(home, filepath.Dir(folder+"x")) {
+		return filepattern.Pattern{}, errors.New("would search your whole home folder; name a folder inside it")
+	}
+	return filepattern.Parse(p)
 }
 
 func expand(p, home string) (string, error) {
@@ -340,7 +431,6 @@ func within(p, dir string) bool {
 	return same(p+string(filepath.Separator), dir) || len(p) > len(dir) && same(p[:len(dir)], dir)
 }
 
-// Holds returns the hidden place that dir is in, or "".
 func (f Files) Holds(dir string) string {
 	if dir == "" {
 		return ""
@@ -359,7 +449,41 @@ func (f Files) Holds(dir string) string {
 	return ""
 }
 
+func (f Files) With(more []string) Files {
+	f.Paths = slices.Clone(f.Paths)
+	for _, p := range more {
+		if f.Holds(p) == "" {
+			f.Paths = append(f.Paths, spellings(p, runtime.GOOS)...)
+		}
+	}
+	slices.Sort(f.Paths)
+	f.Paths = slices.Compact(f.Paths)
+	return f
+}
+
 func (f Files) Named() []string { return slices.Clone(f.named) }
+
+// Added returns the entry of hidden.also that hides path, or "". Names without a folder are about folder.
+func (f Files) Added(folder, path string) string {
+	for _, p := range f.named {
+		if within(path, p) {
+			return p
+		}
+	}
+	for _, base := range []string{folder, string(filepath.Separator)} {
+		patterns := f.Patterns
+		rel, err := filepath.Rel(base, path)
+		if err != nil || !filepath.IsLocal(rel) {
+			patterns, rel = f.Patterns.Names(), filepath.Base(path)
+		} else if base != folder {
+			patterns = slices.DeleteFunc(slices.Clone(patterns), filepattern.Pattern.NameOnly)
+		}
+		if p, hides := patterns.Under(base, filepath.ToSlash(rel)); hides {
+			return p.Text
+		}
+	}
+	return ""
+}
 
 func (f Files) NamedIn(dir string) string {
 	names := []string{filepath.Clean(dir)}

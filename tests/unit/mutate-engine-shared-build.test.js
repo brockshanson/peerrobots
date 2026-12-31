@@ -18,6 +18,22 @@ describe('shared mutation build', () => {
     proves('test_every_verdict_matches_a_rebuild');
   }, 180000);
 
+  test('says so when a changed tree turns the shared build off', () => {
+    proves('test_a_changed_tree_turns_the_shared_build_off_and_says_so');
+  }, 180000);
+
+  test('says so when the shared build fails', () => {
+    proves('test_a_build_that_fails_says_the_shared_build_is_off');
+  }, 180000);
+
+  test('tries a test that failed under load again once the tests have ended', () => {
+    proves('test_a_test_that_failed_under_load_is_tried_again_in_the_shared_build');
+  }, 180000);
+
+  test('gives a test that failed under load a full turn next', () => {
+    proves('test_a_test_that_failed_under_load_gets_a_full_turn_next');
+  });
+
   test('credits only a clean kill', () => {
     proves('test_only_a_clean_kill_is_credited');
   });

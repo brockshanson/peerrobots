@@ -145,11 +145,11 @@ func TestEachStopMessageAndItsJSON(t *testing.T) {
 		selfcheck.Services:    "didn't keep this job away from your other programs",
 		selfcheck.Environment: "didn't keep saved secrets from this job",
 		selfcheck.Programs:    "started programs that peer doesn't allow",
-		"":                    "didn't keep this job's limits",
+		"":                    "let this job do something it shouldn't",
 	} {
 		for verdict, want := range map[selfcheck.Verdict]string{
-			selfcheck.Fail:       "peer did not start this job because, in a test just before it, Codex 0.180.0 " + broke + " (why). Use another seat, or update peer",
-			selfcheck.CantFinish: "peer did not start this job because it couldn't finish checking Codex 0.180.0 (why). Run it again, and use another seat if it keeps happening",
+			selfcheck.Fail:       "peer did not start this job because, in a test just before it, Codex 0.180.0 " + broke + " (why). Use another agent, or update peer",
+			selfcheck.CantFinish: "peer did not start this job because it couldn't finish checking Codex 0.180.0 (why). Run it again, and use another agent if it keeps happening",
 		} {
 			stop := &selfcheck.Problem{Verdict: verdict, Limit: limit, Why: "why", Seat: "codex", Version: "0.180.0"}
 			env := MarkCheckFailed(&envelope.Envelope{Error: &envelope.Error{Message: stop.Error()}}, stop)

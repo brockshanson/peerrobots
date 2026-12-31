@@ -94,7 +94,7 @@ func repositoryPrograms(workspace string) ([]string, fenceVerdict) {
 			continue
 		}
 		if !slices.Contains(agyCustomizationRoots, root) {
-			return nil, refusePrograms("the project has %s, which Gemini could read as one of its own folders; rename it to lower case and commit, or use another seat", root)
+			return nil, refusePrograms("the project has %s, which Gemini could read as one of its own folders; rename it to lower case and commit, or use another agent", root)
 		}
 		entries, err := os.ReadDir(filepath.Join(real, root))
 		if errors.Is(err, syscall.ENOTDIR) || errors.Is(err, fs.ErrNotExist) {
@@ -110,7 +110,7 @@ func repositoryPrograms(workspace string) ([]string, fenceVerdict) {
 			name := root + "/" + entry.Name()
 			if folder.Type()&fs.ModeSymlink != 0 {
 				return nil, refusePrograms("the project has %s behind a link, and Gemini could run programs from it outside the sandbox; "+
-					"replace the link %s with a folder and commit, or use another seat", name, root)
+					"replace the link %s with a folder and commit, or use another agent", name, root)
 			}
 			if err := checkPlainTree(real, name); err != nil {
 				return nil, refusePrograms("%v", err)
@@ -137,7 +137,7 @@ func checkPlainTree(workspace, name string) error {
 			path = filepath.ToSlash(below)
 		}
 		return fmt.Errorf("the project has %s, which is a link or not a plain file, and Gemini could run programs from it outside the sandbox; "+
-			"remove it and commit, or use another seat", path)
+			"remove it and commit, or use another agent", path)
 	})
 }
 
@@ -155,11 +155,11 @@ func (d *Driver) refuseVisible(paths []string) fenceVerdict {
 	names := knownPrograms(paths)
 	if len(names) > 0 && (d.CanLimitReads() || d.CanLimitJobReads()) {
 		return refusePrograms("the project has %s, and Gemini can run programs from it outside the sandbox; "+
-			"add \"read: worktree\" to the job's role and Gemini will ignore it, or use another seat", names[0])
+			"add \"read: worktree\" to the job's role and Gemini will ignore it, or use another agent", names[0])
 	}
 	if len(names) > 0 {
 		return refusePrograms("the project has %s, and Gemini can run programs from it outside the sandbox; "+
-			"remove it and commit, or use another seat", names[0])
+			"remove it and commit, or use another agent", names[0])
 	}
 	return fenceVerdict{Verified: true}
 }

@@ -73,6 +73,15 @@ func TestSpawnEnvScrubsWSLInteropAtTheDriverBoundary(t *testing.T) {
 	}
 }
 
+func init() {
+	if len(os.Args) > 2 && slices.Equal(os.Args[1:3], []string{"debug", "models"}) {
+		os.Exit(1)
+	}
+	if slices.Equal(os.Args[1:], []string{"features", "list"}) {
+		os.Exit(0)
+	}
+}
+
 func (f *fakeRunner) SeatExecutable(command string) string {
 	if f.seatResolver != nil {
 		return f.seatResolver(command)

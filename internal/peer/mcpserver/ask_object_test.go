@@ -166,7 +166,7 @@ func TestMetadataOnlyUnverifiedDigestDoesNotClaimStoredAnswer(t *testing.T) {
 	}
 	responses := runLines(t, srv, stdout, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"peer_result","arguments":{"id":"eng_0123456789abcdefghjkmnpqr","metadata_only":true}}}`)
 	text := contentText(t, responseResult(t, responses[0]))
-	want := "No verified answer text (status: success, digest not verified). Inspect with peer_status id eng_0123456789abcdefghjkmnpqr turn 4."
+	want := "No verified answer text (status: success, digest not verified). Inspect with peer_status id eng_0123456789abcdefghjkmnpqr."
 	if text != want {
 		t.Fatalf("metadata-only unverified text = %q, want %q", text, want)
 	}

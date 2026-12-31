@@ -100,7 +100,7 @@
   {
     "label": "G1: exit table names the dedicated offline-readiness failure",
     "file": "cmd/peer/help.go",
-    "find": "\t\t{exitDoctorNotReady, \"doctor found no installed seat, or a seat that is not ready\"},\n",
+    "find": "\t\t{exitDoctorNotReady, \"doctor found no installed agent, or an agent that is not ready\"},\n",
     "replace": "",
     "runner": "go",
     "specs": [

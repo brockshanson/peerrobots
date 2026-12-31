@@ -1,0 +1,41 @@
+[
+  {
+    "label": "status recovery discovers an id from the production rows array, not a fictitious top-level field",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "decodeErr == nil && statusRowsContainEngagement(structured, id) {\n",
+    "replace": "decodeErr == nil && false && statusRowsContainEngagement(structured, id) { // MUTATION: ignore production status rows\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestRestartLookupResolvesAnUnboundIDFoundInExactlyOneProject"
+    ]
+  },
+  {
+    "label": "synchronous admitted ask failures keep the same no-redispatch receipt as detached asks",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\t\treturn detachAskFailureResult(detachArgv, structured, diag, err, decodeErr)\n",
+    "replace": "\t\treturn errorResult(cliFailureText(peerAskTool.Name, detachArgv, structured, diag, err)) // MUTATION: discard the admission receipt\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_wait_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAskWaitAdmissionFailureKeepsDetachedFailureReceipt"
+    ]
+  },
+  {
+    "label": "a nonzero panel launch exit remains an MCP admission-failure receipt even when voices are running",
+    "file": "internal/peer/mcpserver/panel.go",
+    "find": "\tif err != nil {\n\t\treturn panelAdmissionFailureResult(detachArgv, panel, diag, err)\n\t}\n",
+    "replace": "\tif false && err != nil { // MUTATION: present failed panel admission as detached success\n\t\treturn panelAdmissionFailureResult(detachArgv, panel, diag, err)\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPanelAdmissionFailureReturnsAnIDBearingReceipt"
+    ]
+  }
+]

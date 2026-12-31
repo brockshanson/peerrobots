@@ -16,8 +16,8 @@
   {
     "label": "A Codex binary selected from npm or a cask must retain its codex-resources and codex-path siblings. Pinning only bin/codex makes the runner execute an apparently verified file with a different sandbox/runtime layout.",
     "file": "internal/peer/driver/spawn_pin.go",
-    "find": "\tif resolved.LayoutRoot == \"\" {\n",
-    "replace": "\tif true { // MUTATION: discard the Codex sibling layout\n",
+    "find": "\tcase resolved.LayoutRoot != \"\":\n",
+    "replace": "\tcase false: // MUTATION: discard the Codex sibling layout\n",
     "runner": "go",
     "specs": [
       "internal/peer/driver/codex/codex_test.go",

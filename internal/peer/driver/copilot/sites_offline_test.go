@@ -5,11 +5,14 @@ package copilot
 import (
 	"bytes"
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 )
+
+var status502 = regexp.MustCompile(`\b502\b`)
 
 func TestHireCommandsReachOnlyNamedSites(t *testing.T) {
 	l := newJobLab(t)
@@ -47,7 +50,7 @@ func TestHireCommandsReachOnlyNamedSites(t *testing.T) {
 		}
 		for i, text := range out {
 			t.Logf("turn %d call %d: %.300s", turn, i, text)
-			reached := strings.Contains(text, "502")
+			reached := status502.MatchString(text) // a temporary folder's name can hold 502 too
 			if i < 11 && i < 5 != reached {
 				t.Errorf("turn %d call %d: reached the named site's address lookup %v", turn, i, reached)
 			}

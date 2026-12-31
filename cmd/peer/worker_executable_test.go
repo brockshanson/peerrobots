@@ -71,7 +71,7 @@ func TestRelativePeerDetachedAskLifecycle(t *testing.T) {
 	if got := string(run("result", minted.EngagementID, "--raw")); got != "relative invocation answer\n" {
 		t.Fatalf("detached result unavailable after parent exit: %q", got)
 	}
-	row, err := registry.Load(filepath.Join(state, "registry"), minted.EngagementID)
+	row, err := registry.LoadForReading(filepath.Join(state, "registry"), minted.EngagementID)
 	if err != nil {
 		t.Fatal(err)
 	}

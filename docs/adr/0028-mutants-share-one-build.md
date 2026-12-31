@@ -36,6 +36,10 @@ it rejects or cannot judge is compiled as before.
 `FLOOR_MUTATION_REBUILD=1` proves every mutant the old way, to compare the two. The
 receipt names how each entry was proven (`proof`, `rebuilt_because`).
 
+Without the shared build a run is right but many times slower, so it never goes off
+quietly. The log says `shared-build OFF` with the reason, the receipt keeps it in
+`shared_build.off`, and a round repeats it at once as a warning.
+
 A constant, a type or an embedded file cannot be switched at run time. Such a mutant
 gets test binaries of its own from the same warm build tree. Entries with build tags
 or their own `cwd` always take the old path.

@@ -9,16 +9,25 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/seatpaths"
 )
 
-// CopilotInstallFix is deliberately pinned: installing a newer binary would
-// otherwise look like a remedy while weakening the measured-version claim.
+// CopilotInstallFix is for native Windows, where peer's limits hold only on the
+// version it measured. Elsewhere any version may run once it passes peer's checks.
 const CopilotInstallFix = "npm i -g @github/copilot@" + copilotVersionMeasured
+
+const InstallPage = "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli"
+
+func notInstalled() string {
+	if runtime.GOOS == "windows" {
+		return "copilot not installed; " + CopilotInstallFix
+	}
+	return "copilot not installed; see " + InstallPage
+}
 
 // LocateCopilotForSetup resolves only the configured executable. It never
 // runs a host CLI, so peer-setup detect can remain a lookup-only operation.
 func LocateCopilotForSetup(getenv func(string) string, lookPath func(string) (string, error)) (path, note string) {
 	path, err := resolveCopilotForSetup(getenv, lookPath)
 	if err != nil {
-		return "", fmt.Sprintf("copilot not installed; %s or brew install copilot-cli", CopilotInstallFix)
+		return "", notInstalled()
 	}
 	return path, ""
 }
@@ -35,7 +44,7 @@ func DetectCopilotForSetup(getenv func(string) string, lookPath func(string) (st
 func DetectCopilotForSetupWithProbe(getenv func(string) string, lookPath func(string) (string, error), probe func(string, ...string) (string, error)) (path, version, note string) {
 	path, err := resolveCopilotForSetup(getenv, lookPath)
 	if err != nil {
-		return "", "", fmt.Sprintf("copilot not installed; %s or brew install copilot-cli", CopilotInstallFix)
+		return "", "", notInstalled()
 	}
 	if probe != nil {
 		if raw, err := probe(path, "--version"); err == nil {

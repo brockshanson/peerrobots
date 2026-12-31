@@ -85,5 +85,39 @@
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestMeasurementFor_ReturnsPlatformPin"
     ]
+  },
+  {
+    "label": "the test with the real Codex tries to change Copilot's own copy without the fence too. Needs Codex and a Copilot that has unpacked itself.",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "d.moreToTry(fenced)",
+    "replace": "d.moreToTry(true)",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/driver/codex/copilot_copy_windows_test.go",
+      "internal/peer/driver/codex/jobcheck_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestRealCodexPassesTheFullCheckOnce"
+    ]
+  },
+  {
+    "label": "the test with the real agy tries to change Copilot's own copy without the fence too. Needs agy and a Copilot that has unpacked itself.",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "d.moreToTry(fenced)",
+    "replace": "d.moreToTry(true)",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/driver/gemini/copilot_copy_windows_test.go",
+      "internal/peer/driver/gemini/real_agy_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestRealAgyPassesTheFullWindowsCheck"
+    ]
   }
 ]

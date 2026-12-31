@@ -41,7 +41,7 @@ func TestAnAskThatWaitedTooLongIsNotCounted(t *testing.T) {
 	root := t.TempDir()
 	release := holdBudget(t, root)
 	s := service(100)
-	s.duration = 50 * time.Millisecond
+	s.duration = time.Second
 	_, err := s.Admit(t.Context(), root, req("eng_one"), policy(24))
 	requireCode(t, err, "budget_locked")
 	if err.(*Error).Uncertain {
@@ -88,4 +88,27 @@ func TestASlowAskSaysWhatItWaitsFor(t *testing.T) {
 		hear("waiting for another ask")
 	}()
 	admit(t, s, root, "eng_one", policy(24))
+}
+
+func TestASlowDiskIsNotBlamedOnAnotherAsk(t *testing.T) {
+	r, _, err := openRoot(t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	_, err = acquire(ctx, r, time.Second)
+	requireCode(t, err, "budget_deadline_exceeded")
+
+	free, err := acquire(t.Context(), r, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer free.Close()
+	defer unlock(free)
+	ctx, cancel = context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	_, err = acquire(ctx, r, time.Minute)
+	requireCode(t, err, "budget_locked")
 }

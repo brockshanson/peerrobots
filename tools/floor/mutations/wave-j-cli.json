@@ -80,8 +80,8 @@
   {
     "label": "J3/J4: parent result returns every child rather than hire winner",
     "file": "cmd/peer/result_cmd.go",
-    "find": "if row.ParentKind == \"ask\" {",
-    "replace": "if false && row.ParentKind == \"ask\" {",
+    "find": "if row.ParentKind == \"ask\" {\n\t\treturn printAskChildren(stdout, stderr, parsed.jsonOut, id, registryRoot, envelopeRoot)",
+    "replace": "if false && row.ParentKind == \"ask\" {\n\t\treturn printAskChildren(stdout, stderr, parsed.jsonOut, id, registryRoot, envelopeRoot)",
     "runner": "go",
     "specs": [
       "cmd/peer/ask_multi_test.go"

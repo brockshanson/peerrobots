@@ -84,6 +84,9 @@ describe('whole-table mutation anchors', () => {
     try {
       writeFixtureTable(repoRoot, false);
       const dir = path.join(repoRoot, 'tools/floor/mutations');
+      fs.mkdirSync(path.join(repoRoot, 'tests'));
+      fs.writeFileSync(path.join(repoRoot, 'tests/a.test.js'), "test('assertion A', () => {});");
+      fs.writeFileSync(path.join(repoRoot, 'tests/b.test.js'), "test('assertion B', () => {});");
       const original = {
         label: 'same label',
         file: 'src/guarded.js',
@@ -113,6 +116,113 @@ describe('whole-table mutation anchors', () => {
       fs.rmSync(repoRoot, { recursive: true, force: true });
     }
   });
+
+  test('checks expected test names in the runner’s packages and suites without executing them', () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-names-'));
+    try {
+      writeFixtureTable(repoRoot, false);
+      const file = (name, text) => fs.writeFileSync(path.join(repoRoot, name), text);
+      const go = { runner: 'go', specs: ['src/guard_test.go'] };
+      const jest = { runner: 'jest', specs: ['src/guard.test.js'] };
+      const entry = (label, spec, ...names) => ({
+        file: 'src/guarded.js', find: 'export const guarded = "anchor";',
+        ...spec, label, expect_fail: names,
+      });
+      file('go.mod', 'module "example.com/names"\n\ngo 1.24\n');
+      fs.mkdirSync(path.join(repoRoot, 'src', 'status'));
+      file('src/status/state.go', 'package status\n type State string\n const Ready State = "ready"\n const Gone State = "gone"\n');
+      file('src/control.go', 'package guard\n type Action string\n const Continue Action = "continue"\n');
+      file('src/guard_test.go', `package guard
+import "testing"
+import "example.com/names/src/status"
+func TestReal(t *testing.T) { t.Run("two words", func(t *testing.T){}) }
+func TestState(t *testing.T) {
+  for _, state := range []status.State{status.Ready, status.Gone} { t.Run(string(state),func(t *testing.T){}) }
+}
+func TestAction(t *testing.T) {
+  for _, action := range []Action{Continue} { t.Run(string(action),func(t *testing.T){}) }
+}
+func TestComputed(t *testing.T) { t.Run(unknown(), func(t *testing.T){}) }
+func TestTable(t *testing.T) {
+  for _, item := range []struct{title string}{{"case one"}, {title: "case two"}} {
+    t.Run(item.title, func(t *testing.T){})
+  }
+} // func TestComment(t *testing.T) {}
+var sample = "func TestString(t *testing.T) {}"
+type harness struct{}
+func (harness) TestMethod(t *testing.T) {}
+func TestWrongSignature() {}
+`);
+      file('src/other_windows_test.go', `//go:build windows && special
+
+package guard_test
+import tt "testing"
+func TestSibling(t *tt.T) { panic("do not run the suite") }
+`);
+      fs.mkdirSync(path.join(repoRoot, 'schemas'));
+      file('schemas/current.json', '{}');
+      file('schemas/ignored.txt', '');
+      file('src/guard.test.js', `throw Error("the guard must never evaluate specs");
+const repoRoot = path.resolve(process.cwd());
+const schemasDir = path.join(repoRoot, 'schemas');
+const files = fs.readdirSync(schemasDir).filter(f => f.endsWith('.json')).sort();
+test.each(files)('schema %s exists', () => {});
+describe('outer', () => {
+  describe('inner', () => { it('kept', () => {}); });
+  test.each(['one','two'])('case %s', () => {});
+  const describeSeats = enabled ? describe : describe.skip;
+  describeSeats('group', () => { for (const seat of ['first', 'second']) test(\`seat \${seat}\`, () => {}); });
+  const choices = ['red', 'blue'];
+  test.each(choices)('color %s', () => {});
+  test.each(computed())('computed %s', () => {});
+  test(\`both \${choices.join(' and ')}\`, () => {}); // test('lost', () => {})
+});`);
+      const pkg = 'example.com/names/src.';
+      const good = [
+        entry('generated states', go, pkg + 'TestState/ready', pkg + 'TestAction/continue'),
+        entry('listed file', jest, 'schema current.json exists'),
+        entry('package siblings', go, pkg + 'TestSibling', pkg + 'TestReal/two_words', pkg + 'TestTable/case_two'),
+        entry('suite path', jest, 'outer inner kept', 'outer case one', 'outer color blue', 'outer group seat second', 'outer both red and blue'),
+      ];
+      const bad = [
+        ...['TestGone','TestString','TestComment','TestMethod','TestWrongSignature','TestReal/gone'].map(name => entry(name, go, pkg + name)),
+        entry('wrong package', go, 'example.com/elsewhere.TestReal'),
+        entry('one of two missing', go, pkg + 'TestReal', pkg + 'TestRenamed'),
+        entry('wrong suite', jest, 'outer kept'),
+        entry('renamed enum', go, pkg + 'TestState/waiting'),
+        entry('renamed action', go, pkg + 'TestAction/run'),
+        entry('absent schema', jest, 'schema renamed.json exists'),
+        entry('filtered case', jest, 'schema ignored.txt exists'),
+        entry('missing title in loop', jest, 'outer group seat third'),
+        entry('missing named row', jest, 'outer color black'),
+        entry('missing joined value', jest, 'outer both red and green'),
+        entry('missing case', jest, 'outer case three'),
+        entry('missing row', go, pkg + 'TestTable/case_three'),
+        entry('unresolved Go', go, pkg + 'TestComputed/unknown'),
+        entry('unresolved Jest', jest, 'outer computed unknown'),
+        entry('comment', jest, 'outer lost'),
+        entry('absent spec', { ...jest, specs: ['src/gone.test.js'] }, 'outer inner kept'),
+      ];
+      const run = entries => {
+        file('tools/floor/mutations/names.json', JSON.stringify(entries));
+        return checkWithEnv(repoRoot, { GOCACHE: process.env.GOCACHE || '' }, '--json');
+      };
+      const mixed = run([...good, ...bad]);
+      expect(mixed.status).toBe(1);
+      const receipt = JSON.parse(mixed.stdout);
+      expect(receipt.compile).toBe(false);
+      expect(receipt.rotted.map(item => item.label).sort()).toEqual(bad.map(item => item.label).sort());
+      expect(mixed.stderr).toContain('names.json [one of two missing]');
+      expect(mixed.stderr).toContain(pkg + 'TestRenamed');
+      expect(mixed.stderr).toContain('outer kept');
+      expect(mixed.stderr).toContain('cannot resolve generated test');
+      expect(mixed.stderr).toContain('TestComputed/unknown');
+      expect(mixed.stderr).toContain('outer computed unknown');
+      expect(run(good).status).toBe(0);
+    } finally {
+      fs.rmSync(repoRoot, { recursive: true, force: true });
+    }
+  }, 90000);
 
   test('reports a rotted entry by table filename and label, while a clean sibling does not mask it', () => {
     const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-anchor-check-'));

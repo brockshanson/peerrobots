@@ -28,33 +28,33 @@ var resourceTemplates = []map[string]interface{}{
 	},
 }
 
-func resourceArgv(raw string) ([]string, error) {
+func resourceArgv(raw string) ([]string, string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "peer" || u.Host != "engagements" {
-		return nil, fmt.Errorf("unsupported resource")
+		return nil, "", fmt.Errorf("unsupported resource")
 	}
 	parts := strings.Split(strings.TrimPrefix(u.EscapedPath(), "/"), "/")
 	for i := range parts {
 		if parts[i], err = url.PathUnescape(parts[i]); err != nil {
-			return nil, fmt.Errorf("unsupported resource")
+			return nil, "", fmt.Errorf("unsupported resource")
 		}
 	}
 	if len(parts) < 2 || !resultread.ValidID(parts[0]) {
-		return nil, fmt.Errorf("unsupported resource")
+		return nil, "", fmt.Errorf("unsupported resource")
 	}
 	id := parts[0]
 	switch {
 	case len(parts) == 2 && parts[1] == "status" && u.RawQuery == "":
-		return []string{"status", "--json", id}, nil
+		return []string{"status", "--json", id}, id, nil
 	case len(parts) == 4 && parts[1] == "turns" && parts[3] == "result":
 		turn, err := strconv.Atoi(parts[2])
 		if err != nil || turn < 1 {
-			return nil, fmt.Errorf("unsupported resource")
+			return nil, "", fmt.Errorf("unsupported resource")
 		}
 		q := u.Query()
 		for key := range q {
 			if key != "offset" && key != "max_bytes" && key != "expected_sha256" {
-				return nil, fmt.Errorf("unsupported resource query %q", key)
+				return nil, "", fmt.Errorf("unsupported resource query %q", key)
 			}
 		}
 		argv := []string{"result", "--json", id, "--turn", strconv.Itoa(turn)}
@@ -69,9 +69,9 @@ func resourceArgv(raw string) ([]string, error) {
 		if v := q.Get("expected_sha256"); v != "" {
 			argv = append(argv, "--expected-sha256", v)
 		}
-		return argv, nil
+		return argv, id, nil
 	}
-	return nil, fmt.Errorf("unsupported resource")
+	return nil, "", fmt.Errorf("unsupported resource")
 }
 
 func (s *Server) readResource(ctx context.Context, params json.RawMessage) (interface{}, *rpcError) {
@@ -84,16 +84,20 @@ func (s *Server) readResource(ctx context.Context, params json.RawMessage) (inte
 	if res, ok := readOutputSchema(req.URI); ok {
 		return res, nil
 	}
-	argv, err := resourceArgv(req.URI)
+	argv, id, err := resourceArgv(req.URI)
 	if err != nil {
 		return nil, &rpcError{Code: -32602, Message: fmt.Sprintf("%v: %s", err, req.URI)}
 	}
 	if s.cfg.RunCLI == nil {
 		return nil, &rpcError{Code: -32603, Message: "peer: CLI read boundary unavailable"}
 	}
-	out, diag, runErr := s.cfg.RunCLI(ctx, argv)
+	dir, resolveErr := s.resolveProjectForID(id)
+	if resolveErr != nil {
+		return nil, &rpcError{Code: -32002, Message: "Peer resource unavailable: " + resolveErr.Error()}
+	}
+	out, diag, runErr := s.cfg.RunCLI(withCLIDir(ctx, dir), argv)
 	structured, decodeErr := decodeCLIJSON(out)
-	failedReport := argv[0] == "result" && structured["engagement_id"] == argv[2] && verifiedCaptureReport(structured) && recordedResult(structured, runErr)
+	failedReport := argv[0] == "result" && structured["engagement_id"] == id && verifiedCaptureReport(structured) && recordedResult(structured, runErr)
 	if decodeErr != nil || (runErr != nil && !failedReport) {
 		return nil, &rpcError{Code: -32002, Message: "Peer resource unavailable: " + cliFailureText("resources/read", argv, structured, diag, fmt.Errorf("%v", runErr))}
 	}

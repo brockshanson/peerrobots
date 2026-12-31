@@ -8,6 +8,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/procwall"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/gate"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
@@ -15,21 +16,25 @@ import (
 )
 
 type launchRules struct {
-	role    *role.Role
-	policy  role.Limits
-	hidden  hidden.Files
-	checked bool
-	limit   string
-	fence   string
-	workdir string
-	view    *project.View
-	notes   []string
+	role      *role.Role
+	policy    role.Limits
+	allowed   role.Allowed
+	caller    role.Caller
+	hidden    hidden.Files
+	checked   bool
+	limit     string
+	fence     string
+	workdir   string
+	view      *project.View
+	named     *project.Place
+	notes     []string
+	hireReads []string
 }
 
-func (r launchRules) empty() bool { return r.role == nil && r.policy == nil }
+func (r launchRules) empty() bool { return r.role == nil && r.policy == nil && r.caller.Limits == nil }
 
 func (r launchRules) states(limit, word string) bool {
-	return r.role != nil && r.role.Limits[limit] == word || r.policy[limit] == word
+	return r.role != nil && r.role.Limits[limit] == word || r.policy[limit] == word || r.caller.Limits[limit] == word
 }
 
 func (r launchRules) readLimit(verb string) string {
@@ -127,6 +132,7 @@ func (r *launchRules) follow(row *registry.Row) {
 	limit := r.readLimit(row.Verb)
 	switch {
 	case limit == role.ReadWorktree:
+	case row.ReadLimit == role.ReadBuild && r.policy["read"] == "anything":
 	case row.ReadLimit != "":
 		limit = row.ReadLimit
 	case limit != "" && row.Project == nil:
@@ -153,6 +159,9 @@ func applyRow(row *registry.Row, launcher driver.Launcher) error {
 
 func limitReads(verb string, launcher driver.Launcher, word string) bool {
 	if verb == "hire" {
+		if keeper, ok := launcher.(driver.BuildReader); ok && word == role.ReadBuild {
+			return keeper.KeepsJobReads()
+		}
 		limiter, ok := launcher.(driver.JobReadLimiter)
 		return ok && limiter.LimitJobReads()
 	}
@@ -181,11 +190,54 @@ func loadLaunchRules(getenv func(string) string, r *role.Role) (launchRules, err
 	if err != nil {
 		return launchRules{}, err
 	}
+	allowed, err := role.LoadAllowed(dir)
+	if err != nil {
+		return launchRules{}, err
+	}
+	hireReads, err := role.LoadHireReads(dir)
+	if err != nil {
+		return launchRules{}, err
+	}
+	caller, err := role.CallerFrom(getenv)
+	if err != nil {
+		return launchRules{}, err
+	}
+	if caller.Limits == nil && r != nil && r.ByCaller {
+		caller.Limits = role.UnstatedLimits()
+	}
 	files, err := hidden.From(getenv).Get()
 	if err != nil {
 		return launchRules{}, err
 	}
-	return launchRules{role: r, policy: policy, hidden: files, checked: true}, nil
+	return launchRules{role: r, policy: policy, allowed: allowed, caller: caller, hidden: files, hireReads: hireReads, checked: true}, nil
+}
+
+func (r launchRules) checkModel(verb, seat, model, effort string) error {
+	if refusal := r.allowed.Check(r.role, verb, seat, model, effort); refusal != nil {
+		return refusal
+	}
+	return nil
+}
+
+func (r launchRules) checkHireModels(opts HireOptions, launcher driver.Launcher) error {
+	if err := r.checkModel("hire", string(launcher.Seat()), opts.ModelRequested, opts.EffortRequested); err != nil || opts.Voices < 2 {
+		return err
+	}
+	judge := HireJudge{Seat: DefaultHireJudge}
+	if opts.JudgeChoice != nil {
+		judge = *opts.JudgeChoice
+	}
+	if judge.Seat != DefaultHireJudge {
+		return nil
+	}
+	if judge.Model == "" {
+		judge.Model = gate.DefaultJudgeModel
+	}
+	if refusal := r.allowed.Check(nil, "hire", judge.Seat, judge.Model, ""); refusal != nil {
+		refusal.Reason += "; it would judge the attempts, so ask for one attempt, or choose a judge with --judge"
+		return refusal
+	}
+	return nil
 }
 
 func (r launchRules) checkJobFolder(row *registry.Row, launcher driver.Launcher) error {
@@ -198,27 +250,39 @@ func (r launchRules) checkJobFolder(row *registry.Row, launcher driver.Launcher)
 	}
 	if place := r.hidden.NamedIn(dir); place != "" {
 		return &role.Refusal{Code: role.CodePolicyNotHeld, Seat: row.Seat, Verb: row.Verb, Subject: "hidden", Policy: r.policy,
-			Reason: "policy.yaml hides " + place + ", which is inside this job's own folder, and not every seat can keep a file hidden where it may write; keep that file somewhere else"}
+			Reason: "policy.yaml hides " + place + ", which is inside this job's own folder, and not every agent can keep a file hidden where it may write; keep that file somewhere else"}
 	}
-	return nil
+	path, err := r.hidden.Patterns.In(dir)
+	if err == nil && path == "" {
+		return nil
+	}
+	reason := "policy.yaml hides " + path + " by a pattern, and it is inside this job's own folder, where not every agent can keep a file hidden; move or delete that file"
+	if err != nil {
+		reason = "policy.yaml hides files by a pattern, and peer could not look for them in this job's own folder: " + err.Error()
+	}
+	return &role.Refusal{Code: role.CodePolicyNotHeld, Seat: row.Seat, Verb: row.Verb, Subject: "hidden", Policy: r.policy, Reason: reason}
 }
 
 func (r launchRules) checkCommitted(seat, repo, commit string) error {
-	named := r.hidden.Named()
-	if len(named) == 0 {
+	named, patterns := r.hidden.Named(), r.hidden.Patterns
+	if len(named) == 0 && len(patterns) == 0 {
 		return nil
 	}
 	var commits []string
 	if commit != "" {
 		commits = []string{commit}
 	}
-	path, err := project.Committed(project.GitOf(repo), named, commits...)
+	git := project.GitOf(repo)
+	path, err := project.Committed(git, named, commits...)
+	if err == nil && path == "" {
+		path, err = project.CommittedMatch(git, patterns, commits...)
+	}
 	reason := ""
 	switch {
 	case err != nil:
 		reason = "policy.yaml hides more files, and a hire can read every commit of this repository: " + err.Error()
 	case path != "":
-		reason = "policy.yaml hides " + path + ", but a commit in this repository holds it, and a hire can read every commit; to hire here, take that path out of hidden.also"
+		reason = "policy.yaml hides " + path + ", but this repository's Git history, or that of one it borrows from, holds it, and a hire can read every commit; to hire here, take that entry out of hidden.also"
 	default:
 		return nil
 	}
@@ -234,17 +298,22 @@ func (r launchRules) checkHidden(verb string, launcher driver.Launcher, dir stri
 	}
 	if coverer, ok := launcher.(hidden.Coverer); ok && coverer.HidesWithMounts() {
 		if c, in := r.hidden.CoverOver(dir); in {
-			return refuse(role.CodeFolderHidden, "the job's folder is inside "+c.Folder+", which peer hides from this seat because "+c.SignIn+" is there; use another folder, or to let peers read that file, list it under hidden.open in policy.yaml")
+			return refuse(role.CodeFolderHidden, "the job's folder is inside "+c.Folder+", which peer hides from this agent because "+c.SignIn+" is there; use another folder, or to let agents read that file, list it under hidden.open in policy.yaml")
 		}
 	}
 	if len(r.hidden.Also) == 0 {
 		return nil
 	}
 	if hider, ok := launcher.(hidden.Hider); !ok || !hider.HidesFiles() {
-		return refuse(role.CodePolicyNotHeld, "policy.yaml lists more files to hide, and nothing tested keeps this seat from reading them here")
+		return refuse(role.CodePolicyNotHeld, "policy.yaml lists more files to hide, and nothing tested keeps this agent from reading them here")
 	}
 	if granted, _ := launcher.Fence(launchRequest(verb)); granted[fence.SlatFS].Enforcement != fence.Enforced {
-		return refuse(role.CodePolicyNotHeld, "policy.yaml lists more files to hide, and this seat's limits were not tested on the installed version")
+		return refuse(role.CodePolicyNotHeld, "policy.yaml lists more files to hide, and this agent's sandbox was not tested on the installed version")
+	}
+	if names := r.hidden.Patterns.Names(); len(names) > 0 {
+		if limit := r.readLimit(verb); limit == "" || !limitReads(verb, launcher, limit) {
+			return refuse(role.CodePolicyNotHeld, fmt.Sprintf("policy.yaml hides %s in the project, and this %s can read files anywhere, where peer does not look for them; add read: project to policy.yaml, or start the pattern with a folder, such as ~/work/**/%s", names[0].Text, verb, names[0].Text))
+		}
 	}
 	return nil
 }
@@ -260,19 +329,21 @@ func (r launchRules) check(verb string, launcher driver.Launcher, request fence.
 	if r.empty() {
 		return nil
 	}
-	if refusal := role.Check(r.role, r.policy, r.reach(verb, launcher, request, granted)); refusal != nil {
+	if refusal := role.CheckFor(r.role, r.policy, r.caller.Limits, r.reach(verb, launcher, request, granted)); refusal != nil {
 		return refusal
 	}
 	return nil
 }
 
 // LaunchReach reports what one launch under r and policy can touch, without a model call.
-func LaunchReach(verb string, launcher driver.Launcher, r *role.Role, policy role.Limits) role.Reach {
+func LaunchReach(verb string, launcher driver.Launcher, r *role.Role, policy, caller role.Limits) role.Reach {
 	request := launchRequest(verb)
-	rules := launchRules{role: r, policy: policy}
+	rules := launchRules{role: r, policy: policy, caller: role.Caller{Limits: caller}}
 	rules.startInOwnFence(launcher)
 	if verb == "ask" {
 		rules.startWithProject(launcher, request)
+	} else {
+		rules.startWithBuild(launcher, request)
 	}
 	rules.apply(verb, launcher)
 	granted, _ := launcher.Fence(request)
@@ -288,6 +359,24 @@ func (r launchRules) reach(verb string, launcher driver.Launcher, request fence.
 		reach.NoSecrets = err.Error()
 	}
 	return reach
+}
+
+func (r launchRules) grant(verb string, launcher driver.Launcher, request fence.Request, granted fence.Profile) role.Limits {
+	return reachOf(verb, launcher, request, granted, r.readLimit(verb)).Grant()
+}
+
+// The policy may have tightened since this run was admitted, so the narrower limits win.
+func callerForTurn(row *registry.Row, launcher driver.Launcher, granted fence.Profile, read string) role.Caller {
+	current := reachOf(row.Verb, launcher, row.FenceRequest, granted, read).Grant()
+	return role.Caller{ID: row.EngagementID, Limits: role.Narrower(row.Grant, current)}
+}
+
+func reachOfTurn(row *registry.Row, launcher driver.Launcher, granted fence.Profile, read string, reads *buildReads) turnReach {
+	t := turnReach{reach: reachOf(row.Verb, launcher, row.FenceRequest, granted, read), granted: granted}
+	if reads != nil && opensBuildReads(launcher) {
+		t.hireReads = reads.listed
+	}
+	return t
 }
 
 // CheckAsk refuses an ask that its role or the operator's policy does not
@@ -344,7 +433,7 @@ func reachOf(verb string, launcher driver.Launcher, request fence.Request, grant
 			}
 		case fence.SubNetMediated:
 			word := "off"
-			if !held {
+			if !held && (half.Mode != "deny" || request[fence.SlatNet] != "deny") {
 				word = "on"
 			}
 			reach.Bounds["web"] = role.Bound{Word: word, Held: held}
@@ -360,11 +449,16 @@ func checkAskLaunch(opts AskOptions, launcher driver.Launcher) (launchRules, err
 	if err != nil {
 		return rules, err
 	}
+	if err := rules.checkModel("ask", string(launcher.Seat()), opts.ModelRequested, opts.EffortRequested); err != nil {
+		return rules, err
+	}
 	rules.startInOwnFence(launcher)
 	rules.workdir = opts.Workdir
 	rules.startWithProject(launcher, opts.FenceRequest)
 	if rules.readLimit("ask") == role.ReadProject {
 		rules.openProject(opts, launcher)
+	} else if rules.readLimit("ask") == "" {
+		rules.nameProject(opts, launcher)
 	}
 	rules.apply("ask", launcher)
 	if err := rules.checkHidden("ask", launcher, opts.Workdir); err != nil || rules.empty() {
@@ -399,17 +493,30 @@ func checkHireLaunch(opts HireOptions, launcher driver.Launcher) (launchRules, e
 	if err != nil {
 		return rules, err
 	}
+	if err := rules.checkHireModels(opts, launcher); err != nil {
+		return rules, err
+	}
+	request := defaultHireRequest()
 	if !opts.Unfenced {
 		rules.startInOwnFence(launcher)
+		rules.startWithBuild(launcher, request)
 	}
 	rules.apply("hire", launcher)
 	if err := rules.checkHidden("hire", launcher, opts.RepoRoot); err != nil {
 		return rules, err
 	}
-	if err := rules.checkCommitted(string(launcher.Seat()), opts.RepoRoot, opts.BaseRef); err != nil || rules.empty() {
+	if err := rules.checkCommitted(string(launcher.Seat()), opts.RepoRoot, opts.BaseRef); err != nil {
 		return rules, err
 	}
-	request := defaultHireRequest()
+	if err := rules.checkBorrowed(string(launcher.Seat()), opts.RepoRoot, opts.Getenv); err != nil {
+		return rules, err
+	}
+	if opts.Stderr != nil {
+		rules.tellNotes(string(launcher.Seat()), opts.Stderr)
+	}
+	if rules.empty() {
+		return rules, nil
+	}
 	if opts.Unfenced {
 		request[fence.SlatFS] = "live"
 	}
@@ -427,6 +534,9 @@ func recheckLaunch(getenv func(string) string, row *registry.Row, launcher drive
 	if err != nil {
 		return nil, err
 	}
+	if err := rules.checkModel(row.Verb, row.Seat, row.ModelRequested, row.EffortRequested); err != nil {
+		return nil, err
+	}
 	rules.follow(row)
 	row.ReadLimit = rules.limit
 	row.SecretsLimit = rules.secretsLimitFor(row)
@@ -436,6 +546,9 @@ func recheckLaunch(getenv func(string) string, row *registry.Row, launcher drive
 	}
 	if row.Verb == "hire" {
 		if err := rules.checkCommitted(row.Seat, repo, row.BaseCommit); err != nil {
+			return nil, err
+		}
+		if err := rules.checkBorrowed(row.Seat, repo, getenv); err != nil {
 			return nil, err
 		}
 	}
@@ -458,7 +571,11 @@ func roleRecord(r *role.Role) *registry.RoleRecord {
 	if r == nil {
 		return nil
 	}
-	return &registry.RoleRecord{Name: r.Name, SHA256: r.SHA256, Text: r.Text}
+	record := &registry.RoleRecord{Name: r.Name, SHA256: r.SHA256, Text: r.Text}
+	if r.ByCaller {
+		record.DefinedBy = "caller"
+	}
+	return record
 }
 
 func recordedRole(row *registry.Row) (*role.Role, error) {
@@ -472,6 +589,7 @@ func recordedRole(row *registry.Row) (*role.Role, error) {
 	if r.Name != row.Role.Name || r.SHA256 != row.Role.SHA256 {
 		return nil, fmt.Errorf("recorded role %q does not match its hash", row.Role.Name)
 	}
+	r.ByCaller = row.Role.DefinedBy == "caller"
 	return r, nil
 }
 

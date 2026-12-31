@@ -7,6 +7,7 @@ package resultjson
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,6 +15,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/findings"
+	"github.com/peerrobots/peerrobots/internal/peer/judge"
 	"github.com/peerrobots/peerrobots/internal/peer/pricing"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/resultread"
@@ -46,6 +48,29 @@ type HonorSlat struct {
 	Slat        fence.Slat        `json:"slat"`
 	HonorReason fence.HonorReason `json:"honor_reason"`
 	Detail      *string           `json:"detail,omitempty"`
+}
+
+// WaitOutcome reports how a timed wait ended, independent of the
+// engagement's worker/lease state, receipt availability and digest
+// integrity. Ended is "deadline" (the caller's own wait budget ran out),
+// "changed" (a material status change ended the wait before any terminal
+// producer boundary; reserved for a future readiness implementation) or
+// "terminal" (the engagement reached a terminal producer boundary during
+// the wait). This is the one definition of the shape: the CLI's own
+// `peer result --wait` / `peer wait` JSON and the MCP peer_status /
+// peer_result wait_seconds projection both serialize this type, so the two
+// surfaces cannot drift into two different "wait" shapes.
+type WaitOutcome struct {
+	Ended    string `json:"ended"`
+	WaitedMS int64  `json:"waited_ms"`
+}
+
+// Map re-expresses the outcome as the generic JSON value a decoded CLI
+// object holds, for a caller that must set it onto a map[string]interface{}
+// in place (an already-decoded structured result) rather than onto this
+// package's own Output type.
+func (w WaitOutcome) Map() map[string]interface{} {
+	return map[string]interface{}{"ended": w.Ended, "waited_ms": w.WaitedMS}
 }
 
 type Output struct {
@@ -92,18 +117,29 @@ type Output struct {
 	Selection          *Selection               `json:"selection,omitempty"`
 	Receipt            Receipt                  `json:"receipt"`
 	Fence              *FenceSummary            `json:"fence,omitempty"`
-	// trust and warnings are on every object; page, next and retrieval_uri
-	// only on a bounded page.
+	// Wait is set only when this read itself performed a timed wait
+	// (peer result --wait); absent on an ordinary read, so existing objects
+	// stay byte-identical.
+	Wait *WaitOutcome `json:"wait,omitempty"`
+	// trust and warnings are on every object; page, next, next_call,
+	// next_actions and retrieval_uri only on a bounded page.
 	Trust        string             `json:"trust"`
 	Warnings     []string           `json:"warnings"`
 	Page         *Page              `json:"page,omitempty"`
 	Next         *Next              `json:"next,omitempty"`
+	NextCall     *NextCall          `json:"next_call,omitempty"`
+	NextActions  []NextCall         `json:"next_actions,omitempty"`
 	RetrievalURI string             `json:"retrieval_uri,omitempty"`
 	Findings     *findings.Document `json:"findings,omitempty"`
+	// Judge is set when this engagement is itself a verdict; LatestVerdict
+	// when another engagement gave one on it.
+	Judge         *judge.Document `json:"judge,omitempty"`
+	LatestVerdict *LatestVerdict  `json:"latest_verdict,omitempty"`
 	// Hosts that hand the model only structuredContent never see stderr hints.
 	NextSteps      []NextStep `json:"next_steps,omitempty"`
 	systemWarnings []string
 	resumable      bool
+	superseded     bool
 }
 
 type NextStep struct {
@@ -117,6 +153,42 @@ type MCPCall struct {
 	Arguments map[string]string `json:"arguments"`
 }
 
+// LatestVerdict points at the newest verdict on an answer. Current is false
+// when it was given on another turn than the one shown.
+type LatestVerdict struct {
+	JudgeEngagementID string  `json:"judge_engagement_id"`
+	JudgedTurn        int     `json:"judged_turn"`
+	Current           bool    `json:"current"`
+	Seat              string  `json:"seat"`
+	Model             *string `json:"model"`
+	SameFamily        *bool   `json:"same_family"`
+	Verdict           string  `json:"verdict"`
+	Confidence        string  `json:"confidence"`
+	Checked           int     `json:"checked"`
+	Disputed          int     `json:"disputed"`
+	Unverifiable      int     `json:"unverifiable"`
+	Missed            int     `json:"missed"`
+}
+
+// LatestVerdictOf summarizes a parsed verdict for the answer in turn.
+func LatestVerdictOf(doc *judge.Document, turn int) *LatestVerdict {
+	if doc == nil || doc.Verdict == nil {
+		return nil
+	}
+	return &LatestVerdict{
+		JudgeEngagementID: doc.Judge.EngagementID, JudgedTurn: doc.Judged.Turn, Current: doc.Judged.Turn == turn,
+		Seat: doc.Judge.Seat, Model: doc.Judge.Model, SameFamily: doc.Judge.SameFamily,
+		Verdict: *doc.Verdict, Confidence: *doc.Confidence, Checked: len(doc.Checks),
+		Disputed: doc.Count(judge.Disputed), Unverifiable: doc.Count(judge.Unverifiable), Missed: len(doc.Missed),
+	}
+}
+
+// JudgeNextStep is offered only on an ask's own answer; a verdict cannot be
+// judged, and a hire is checked by its gates.
+func JudgeNextStep(cliID, engagementID string) NextStep {
+	return NextStep{Why: "have another agent check this answer", CLI: "peer judge " + cliID, MCP: &MCPCall{Tool: "peer_judge", Arguments: map[string]string{"id": engagementID}}}
+}
+
 const FollowUpPlaceholder = "<message>"
 
 // Without a recorded session the seat would not remember the answer, so the
@@ -126,18 +198,29 @@ func AnswerNextSteps(seat, delegationID, engagementID string, resumable bool, tu
 	if cliID == "" {
 		cliID = engagementID
 	}
-	followUp := NextStep{Why: "new ask; the seat won't see this answer, so quote what it needs", CLI: "peer ask " + seat + " -- '" + FollowUpPlaceholder + "'", MCP: &MCPCall{Tool: "peer_ask", Arguments: map[string]string{"seat": seat, "request": FollowUpPlaceholder}}}
+	followUp := NextStep{Why: "new ask; the agent won't see this answer, so quote what it needs", CLI: "peer ask " + seat + " -- '" + FollowUpPlaceholder + "'", MCP: &MCPCall{Tool: "peer_ask", Arguments: map[string]string{"seat": seat, "request": FollowUpPlaceholder}}}
 	if resumable {
-		followUp = NextStep{Why: "reply in the same session; the seat remembers this answer", CLI: "peer nudge " + cliID + " -- '" + FollowUpPlaceholder + "'", MCP: &MCPCall{Tool: "peer_steer", Arguments: map[string]string{"id": engagementID, "message": FollowUpPlaceholder}}}
+		followUp = NextStep{Why: "reply in the same session; the agent remembers this answer", CLI: "peer nudge " + cliID + " -- '" + FollowUpPlaceholder + "'", MCP: &MCPCall{Tool: "peer_steer", Arguments: map[string]string{"id": engagementID, "message": FollowUpPlaceholder}}}
 	}
 	return []NextStep{
 		followUp,
 		{Why: "read this answer again", CLI: "peer result " + cliID, MCP: &MCPCall{Tool: "peer_result", Arguments: map[string]string{"id": engagementID}}},
-		{Why: "mark only this turn as seen after review", CLI: AckCommand(cliID, turn)},
+		AckStep("mark only this turn as seen after review", cliID, engagementID, turn),
 	}
 }
 
+func (a *Admission) PanelID(member string) string {
+	if a != nil && a.Role == "child" && resultread.ValidID(a.PlanID) && a.PlanID != member {
+		return a.PlanID
+	}
+	return ""
+}
+
 func AckCommand(id string, turn int) string { return fmt.Sprintf("peer ack %s --turn=%d", id, turn) }
+
+func AckStep(why, cliID, engagementID string, turn int) NextStep {
+	return NextStep{Why: why, CLI: AckCommand(cliID, turn), MCP: &MCPCall{Tool: "peer_ack", Arguments: map[string]string{"id": engagementID, "turn": fmt.Sprint(turn)}}}
+}
 
 func Resumable(row *registry.Row) bool {
 	if row == nil || row.RefuseChange() != nil || !row.Continuation.Usable() {
@@ -190,14 +273,30 @@ type Page struct {
 	TotalBytes int64 `json:"total_bytes"`
 }
 
-// Next is the exact argument set that reads the following page.
-type Next struct {
+// NextArguments is the exact peer_result argument set that reads the
+// following page. It deliberately excludes URI locators, which are not
+// peer_result arguments under the strict MCP decoder.
+type NextArguments struct {
 	ID             string `json:"id"`
 	Turn           int    `json:"turn"`
 	Offset         int64  `json:"offset"`
 	MaxBytes       int    `json:"max_bytes"`
 	ExpectedSHA256 string `json:"expected_sha256"`
-	URI            string `json:"uri"`
+}
+
+// NextCall is a typed recovery operation that an MCP client can invoke
+// unchanged. Text advice and next_actions are both derived from this value.
+type NextCall struct {
+	Tool      string        `json:"tool"`
+	Arguments NextArguments `json:"arguments"`
+}
+
+// Next remains the compatibility continuation metadata. It is not the exact
+// peer_result argument set because it also carries a peer:// locator; use
+// NextCall for a callable operation.
+type Next struct {
+	NextArguments
+	URI string `json:"uri"`
 }
 
 // Selection is present only when the caller selected by recency. The
@@ -334,6 +433,7 @@ func Base(id string, row *registry.Row, env *envelope.Envelope, turn int, select
 		Synthesis:          row.PanelSynthesis,
 		Receipt:            receipt,
 		resumable:          Resumable(row),
+		superseded:         row != nil && row.Turns > env.Turn,
 	}
 	if selectedByLatest {
 		out.Selection = &Selection{Mode: "latest_guess", Message: LatestSelectionSummary}
@@ -424,17 +524,21 @@ func (o *Output) ApplyPage(page *resultread.Page) {
 	}
 	o.RetrievalURI = resultread.ResultURI(o.EngagementID, page.Turn, page.Offset, page.MaxBytes, digest)
 	if page.NextOffset != nil {
-		o.Next = &Next{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset, MaxBytes: page.MaxBytes, ExpectedSHA256: env.Response.SHA256}
+		operation := NextCall{Tool: "peer_result", Arguments: NextArguments{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset, MaxBytes: page.MaxBytes, ExpectedSHA256: env.Response.SHA256}}
+		o.NextCall = &operation
+		o.NextActions = []NextCall{operation}
+		o.Next = &Next{NextArguments: operation.Arguments}
 		o.Next.URI = resultread.ResultURI(o.Next.ID, o.Next.Turn, o.Next.Offset, o.Next.MaxBytes, o.Next.ExpectedSHA256)
 		o.Truncated = true
-		o.Hint = TruncatedHint(o.Page, o.Next)
+		o.Hint = TruncatedHint(o.Page, operation)
 	}
 }
 
 // TruncatedHint is the one-line continuation notice a bounded page carries.
 // It names the MCP tool and the CLI verb, because the same object is the
 // answer on both surfaces.
-func TruncatedHint(page *Page, next *Next) string {
+func TruncatedHint(page *Page, operation NextCall) string {
+	next := operation.Arguments
 	return fmt.Sprintf("RESPONSE TRUNCATED: response_text is bytes %d-%d of %d, not the whole answer. Read the rest with peer_result id %s turn %d offset %d expected_sha256 %s (CLI: peer result %s --turn %d --offset %d --expected-sha256 %s).",
 		page.Offset, page.EndOffset, page.TotalBytes,
 		next.ID, next.Turn, next.Offset, next.ExpectedSHA256,
@@ -450,6 +554,16 @@ func (o *Output) Finish(env *envelope.Envelope) {
 	o.NextSteps = nil
 	if o.ResponseText != nil && o.Status == string(envelope.StatusSuccess) {
 		o.NextSteps = AnswerNextSteps(o.Seat, o.DelegationID, o.EngagementID, o.resumable, o.Turn)
+		if o.Verb == "ask" && !o.superseded {
+			cliID := o.DelegationID
+			if cliID == "" {
+				cliID = o.EngagementID
+			}
+			o.NextSteps = slices.Insert(o.NextSteps, 1, JudgeNextStep(cliID, o.EngagementID))
+		}
+	}
+	if parent := o.Admission.PanelID(o.EngagementID); parent != "" {
+		o.NextSteps = append(o.NextSteps, NextStep{Why: "see the whole panel", CLI: "peer status " + parent, MCP: &MCPCall{Tool: "peer_status", Arguments: map[string]string{"id": parent}}})
 	}
 	o.Warnings = append(resultread.Warnings(env), o.systemWarnings...)
 	o.Fence = HonorSummary(env.Fence)

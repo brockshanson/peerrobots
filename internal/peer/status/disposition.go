@@ -66,6 +66,9 @@ func deriveDisposition(s *Snapshot, logMissing bool) Disposition {
 		if s.State == registry.StateError && !s.Harvested {
 			return DispositionNeedsYou
 		}
+		if s.Judge != nil && s.Judge.Open {
+			return DispositionNeedsYou
+		}
 		return DispositionRecent
 	}
 

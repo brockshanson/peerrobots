@@ -26,7 +26,7 @@ peer) or GitHub Copilot (`copilot`).
 1. **Install peer** on macOS, Linux or WSL2:
 
    ```sh
-   curl -fsSLO https://github.com/brockshanson/peerrobots/releases/download/v1.0.1/install.sh
+   curl -fsSLO https://github.com/brockshanson/peerrobots/releases/download/v1.1.0/install.sh
    bash install.sh
    export PATH="$HOME/.local/bin:$PATH"
    ```
@@ -41,7 +41,7 @@ peer) or GitHub Copilot (`copilot`).
      Ubuntu and Debian, run `peer-setup ubuntu`. It installs both and adds the AppArmor
      permission that newer Ubuntu versions require, and it asks first. On other
      distributions, install the two packages yourself.
-   - **Windows:** use WSL2. Native Windows isn't supported in v1.0.1.
+   - **Windows:** use WSL2. Native Windows isn't supported in v1.1.0.
 
 3. **Check that you're ready.** `peer doctor` finds your agents, looks for their sign-ins,
    and checks that the sandbox blocks what it should. It prints the fix for anything
@@ -140,7 +140,11 @@ peer result <id>
 peer status --all    # list every run, with its id
 ```
 
+Not sure about an answer? `peer judge <id>` asks another agent to check it. You get a
+verdict (accept, revise or reject) and the reasons.
+
 After a panel, use the id beside one agent's name to continue with that agent.
+`peer result <id> --overview` shows which agents answered without opening the answers.
 [More you can do from a terminal](docs/guides/standalone.md)
 
 ## Hire
@@ -152,20 +156,26 @@ until you land the work.
 
 ```sh
 peer hire codex "Fix the failing retry test. Change nothing else."
-peer hire harvest <id>                    # see each attempt and the size of its change
-peer hire harvest <id> --diff-voice <id>  # read the diff
-peer hire land <id> --preview             # see what would land, and get a preview id
-peer hire land <id> --apply <preview-id>  # fast-forward your branch; never pushes
+peer hire land <id>  # read the changes, then answer y to add them to your branch
 ```
 
-To compare attempts, sign in to `claude` and add `--voices 3 --detach`. peer prints one id
-for all three and returns while they work, so run `peer wait <id>` first. Three copies do
-the same task in separate worktrees, and Claude picks one from their written reports.
-Claude doesn't read the code, so read the diffs before you land one: `--diff-voice` takes
-the id beside an attempt. With a single copy, both ids are the same.
+Nothing is pushed. `peer hire land` needs a terminal; a script uses `--preview`, then
+`--apply <preview-id>`.
 
-Hires need Git 2.40 or newer. A `codex` or `copilot` hire can also read files outside
-your project unless you [set a limit](#what-a-seat-can-touch).
+To compare attempts, add `--voices 3`. Three copies do the same task at the same time in
+separate worktrees, under one id. To compare agents instead, name them:
+`peer hire codex,gemini "<brief>"` gives each of them the same task. A judge then reads
+their code changes and suggests one. The judge is Claude unless you choose another agent
+with `--judge codex`, `--judge gemini` or `--judge copilot`. The judge's provider receives
+the code changes. It can be wrong, so read the changes before you land one.
+`peer hire land <id>` shows the suggested attempt and lists the others; add
+`--voice <attempt>` to see and land another.
+
+Hires need Git 2.40 or newer. A `claude` hire needs a [sign-in token](docs/install.md#seat-notes).
+
+A [team](docs/reference/roles.md#run-a-team) can assign the build, review and
+judgment to different roles. Check the team with `peer team check <name>`
+before spending any starts. You still decide whether to land the change.
 
 ## Use it from your agent
 
@@ -189,7 +199,7 @@ installed it, with the account you signed in to there. It never reads an API key
 | Seat | Agent | Ask | Hire |
 |---|---|---|---|
 | `codex` | OpenAI Codex | yes | yes |
-| `claude` | Anthropic Claude Code | yes | no |
+| `claude` | Anthropic Claude Code | yes | macOS and Linux |
 | `gemini` | Google Antigravity (`agy`) | yes | yes |
 | `copilot` | GitHub Copilot | yes | yes |
 
@@ -201,12 +211,12 @@ installed it, with the account you signed in to there. It never reads an API key
 |---|---|---|---|
 | Ask | your project | a scratch folder | its vendor |
 | Hire: `gemini` | its worktree and Git history | its worktree | its vendor |
-| Hire: `codex`, `copilot` | any file your account can, except known credentials | its worktree | its vendor |
+| Hire: `codex`, `claude`, `copilot` | its worktree, Git history, installed programs and [package caches](docs/reference/roles.md#the-worktree-and-what-builds-need-the-default-for-hires) | its worktree | its vendor |
 
 peer writes these limits as sandbox and permission rules before the agent starts.
 Commands that an agent runs are held by Seatbelt on macOS and `bubblewrap` on Linux.
-`claude` gets tools for reading files and no shell. `peer help seats --why` shows what
-is enforced for each agent on your computer.
+In an ask, `claude` gets tools for reading files and no shell. `peer help seats --why`
+shows what is enforced for each agent on your computer.
 
 - **Credentials in your home folder:** the rules deny a built-in list of paths,
   including `~/.ssh`, `~/.aws`, `~/.netrc`, keychains and browser profiles. You can
@@ -215,12 +225,14 @@ is enforced for each agent on your computer.
   `.env`, private keys and an `.npmrc` with a token, and denies those too. It can't
   spot a password in ordinary code. A hire can read any file you have committed.
 - **Environment variables:** the agent starts with a short allowlist, so tokens you
-  exported in your shell aren't passed on.
+  exported in your shell aren't passed on. Claude can get its own
+  [sign-in token](docs/install.md#seat-notes), and no other agent's jobs do.
 - **Nothing is redacted:** the local record of every run in `.peerrobots/` can hold
   prompts, code and credentials. peer adds a `.gitignore` there. Never commit
   `.peerrobots/` or attach it to an issue.
 
-**A `codex` or `copilot` hire can read outside its worktree until you set a limit.**
+**By default, a hire can read its worktree, the Git history, your installed programs, package caches and the project's installed dependencies.**
+[Which folders that is](docs/reference/roles.md#the-worktree-and-what-builds-need-the-default-for-hires).
 To keep every seat to its own folder, save this as `policy.yaml`:
 
 ```yaml
@@ -255,7 +267,7 @@ You need Go 1.26 or newer and git.
 ```sh
 git clone https://github.com/brockshanson/peerrobots.git peer
 cd peer
-git checkout v1.0.1
+git checkout v1.1.0
 export PATH="$HOME/.local/bin:$PATH"
 make install
 peer version
@@ -264,8 +276,8 @@ peer version
 Expected receipt (the commit, platform and Go version vary):
 
 ```
-peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.0.1, <release commit>)
-peer v1.0.1 (<release commit>, clean) <os>/<arch> go<version>
+peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.1.0, <release commit>)
+peer v1.1.0 (<release commit>, clean) <os>/<arch> go<version>
 ```
 
 </details>
@@ -274,6 +286,7 @@ peer v1.0.1 (<release commit>, clean) <os>/<arch> go<version>
 
 - [Track hires in a shared Beads issue ledger](docs/guides/tracked-work.md)
 - [What is stable and what is experimental](docs/reference/capabilities.md)
+- [What peer defends against, what it doesn't, and the test for each](docs/reference/threat-model.md)
 - [Report a security problem](SECURITY.md)
 - [Development and tests](TESTING.md) and
   [release builds](docs/reference/build-and-release.md)

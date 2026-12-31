@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -35,7 +36,7 @@ const (
 	execServerVar     = "CODEX_EXEC_SERVER_URL"
 	environmentsFile  = "environments.toml"
 	sandboxExecPath   = "/usr/bin/sandbox-exec"
-	codexHelperName   = "codex-code-mode-host"
+	codexHelperName   = driver.CodexHelper
 	serverStartWait   = 20 * time.Second
 	serverStopWait    = 3 * time.Second
 	splitInstructions = "Your commands and file edits run inside a sandbox that peer sets up. They have no network, " +
@@ -69,6 +70,26 @@ func (d *Driver) split() bool {
 	return (d.limitSecrets || d.web || d.ownFence) && d.targetPlatform() == "darwin"
 }
 
+func (d *Driver) splitVariables(tmp, sitesURL string) (out []string) {
+	if d.cfg.WorkspaceWrite {
+		name, cache := outerfence.SwiftCache(tmp)
+		out = append(out, name+"="+cache)
+	}
+	if len(d.sites) > 0 {
+		out = append(out, "HTTPS_PROXY="+sitesURL, "HTTP_PROXY="+sitesURL)
+	}
+	return out
+}
+
+func (d *Driver) serverEnv(env []string, home, dir, sitesURL string) []string {
+	env = scopedEnv(env, "CODEX_HOME", home)
+	for _, kv := range d.splitVariables(filepath.Join(dir, workspaceTmpDirName), sitesURL) {
+		name, value, _ := strings.Cut(kv, "=")
+		env = scopedEnv(env, name, value)
+	}
+	return env
+}
+
 func (d *Driver) splitArgs(dir string) ([]string, error) {
 	if dir == "" {
 		dir = "."
@@ -80,7 +101,7 @@ func (d *Driver) splitArgs(dir string) ([]string, error) {
 	args := []string{"-c", "include_permissions_instructions=false", "-c", fmt.Sprintf("developer_instructions=%q", splitInstructions),
 		"-c", `approval_policy="never"`, "-c", fmt.Sprintf(`projects={%q={trust_level="untrusted"}}`, real)}
 	if d.limitReads {
-		args = append(args, "-c", `shell_environment_policy.set.GIT_CONFIG_NOSYSTEM="1"`, "-c", `shell_environment_policy.set.GIT_CONFIG_GLOBAL="/dev/null"`)
+		args = append(args, closedGitArgs()...)
 	}
 	return args, nil
 }
@@ -92,7 +113,7 @@ const splitHow = "peer runs codex in two parts: the part that runs commands and 
 func (d *Driver) claimSplit(ceiling fence.Ceiling) {
 	secrets := codexSecretsSlat(d.envRehearsal(), d.cfg.WorkspaceWrite)
 	if secrets.Enforcement == fence.Enforced {
-		secrets.Summary = "Enforced: the seat gets only an allowlist of environment variables, and its commands cannot read your other programs' variables or command lines."
+		secrets.Summary = "Enforced: the agent gets only an allowlist of environment variables, and its commands cannot read your other programs' variables or command lines."
 	}
 	ceiling[fence.SlatSecrets] = secrets
 	for _, slat := range []fence.Slat{fence.SlatFS, fence.SlatNet, fence.SlatServices, fence.SlatSecrets} {
@@ -123,22 +144,52 @@ type launchPlan struct {
 	sha       string
 	followUp  bool
 	args, env []string
+	off       []string
 	job       jobReads
 	write     bool
+	model     string
+	models    []byte
+	offered   []string
+	refuse    func(model string)
 }
 
 var errNoScript = errors.New("Codex's JavaScript tool did not run, so peer could not test it")
 
 func (p launchPlan) advise(r selfcheck.Report) selfcheck.Report {
+	if errors.Is(r.Stopped, errUnknownTool) {
+		r.Fix = "Choose another model with --model, update peer, or use another agent"
+		if len(p.offered) > 0 {
+			r.Settled, r.Fix = true, fmt.Sprintf("Codex's own list has no model %q, and Codex gives an unlisted model other tools. Choose one it lists with --model: %s", p.model, strings.Join(p.offered, ", "))
+		} else if p.refuse != nil {
+			p.refuse(p.model)
+		}
+	}
 	if errors.Is(r.Stopped, errNoScript) {
-		if _, err := os.Stat(filepath.Join(filepath.Dir(p.program), "..", "codex-package.json")); errors.Is(err, fs.ErrNotExist) {
-			r.Settled, r.Fix = true, "This Codex is a single file without its helper programs, so running it again won't help. Delete that file, then run `npm install -g @openai/codex`"
+		gone := func(path string) bool {
+			_, err := os.Stat(filepath.Join(filepath.Dir(p.program), path))
+			return errors.Is(err, fs.ErrNotExist)
+		}
+		if gone("../codex-package.json") && gone(codexHelperName+filepath.Ext(p.program)) {
+			r.Settled, r.Fix = true, "This Codex is a single file, and Codex can't work without its helper program. Put "+codexHelperName+" from the same Codex release beside "+p.source+", or delete that file and run `npm install -g @openai/codex`"
 		}
 	}
 	return r
 }
 
 func (d *Driver) prepareLaunch(ctx context.Context, plan launchPlan) (launch, error) {
+	if d.split() || d.checksJobs() {
+		if why := widenedBy(d.settings, d.web, len(d.sites) > 0); why != "" {
+			return launch{}, fmt.Errorf("codex: peer did not start this job because %s. %s", why, d.policyFix())
+		}
+		var servers []string
+		servers, d.toolServers = toolServersOff(ctx, plan.program, plan.env, d.settings)
+		if d.toolServers != "" {
+			fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", d.toolServers)
+		}
+		plan.off = append(toolsOff(ctx, plan.program, plan.env), servers...)
+		plan.args = append(slices.Clone(plan.off), plan.args...)
+		d.addModelList(ctx, &plan)
+	}
 	if d.split() {
 		run, err := d.startSplit(ctx, d, plan)
 		if err != nil && policyRefused(err.Error()) {
@@ -151,6 +202,9 @@ func (d *Driver) prepareLaunch(ctx context.Context, plan launchPlan) (launch, er
 		return run, err
 	}
 	if d.checksJobs() {
+		if err := plan.useModelList(d.resultsDir(plan)); err != nil {
+			return launch{}, fmt.Errorf("codex: %w", err)
+		}
 		if err := d.checkJob(ctx, d, plan); err != nil {
 			return launch{}, fmt.Errorf("codex: %w", err)
 		}
@@ -173,6 +227,8 @@ type splitRun struct {
 	main    outerfence.CodexMain
 	paths   outerfence.JobPaths
 	env     []string
+	off     []string
+	model   string
 	closers []func()
 }
 
@@ -185,7 +241,7 @@ func (s *splitRun) close() {
 var errNoSignInFile = errors.New("peer cannot use a sign-in that Codex keeps in the macOS keychain. Set `cli_auth_credentials_store = \"file\"` in Codex's config.toml and run `codex login`, which saves it in a file instead. The file is missing")
 
 func startSplit(ctx context.Context, d *Driver, plan launchPlan) (_ launch, err error) {
-	s := &splitRun{d: d}
+	s := &splitRun{d: d, model: plan.model}
 	defer func() {
 		if err != nil {
 			s.close()
@@ -195,13 +251,19 @@ func startSplit(ctx context.Context, d *Driver, plan launchPlan) (_ launch, err 
 	if err := s.start(plan); err != nil {
 		return launch{}, err
 	}
+	if err := plan.useModelList(filepath.Join(s.root, "codex")); err != nil {
+		return launch{}, err
+	}
+	s.off = plan.off
 	if err := s.quickCheck(ctx, plan); err != nil {
 		return launch{}, err
 	}
 	key, results := s.key(plan), s.saved(plan)
 	program := driver.CheckedProgram{Install: key.Install, Version: d.lastSeatVersion, Program: plan.program, Results: results.Dir, Getenv: d.cfg.Getenv, Stderr: d.cfg.Stderr}
 	if err := d.Checked("codex", program, func() error {
-		return results.Once(ctx, key, func(ctx context.Context) selfcheck.Report { return plan.advise(s.report(ctx)) }, checkedLimits...)
+		return results.Once(ctx, key, func(ctx context.Context) selfcheck.Report {
+			return s.ifUnchanged(key, plan, plan.advise(s.report(ctx)))
+		}, checkedLimits...)
 	}); err != nil {
 		return launch{}, err
 	}
@@ -276,15 +338,7 @@ func (s *splitRun) start(plan launchPlan) error {
 	if err != nil {
 		return err
 	}
-	serverEnv := scopedEnv(plan.env, "CODEX_HOME", serverHome)
-	if plan.write {
-		name, cache := outerfence.SwiftCache(filepath.Join(dir, workspaceTmpDirName))
-		serverEnv = scopedEnv(serverEnv, name, cache)
-	}
-	if sitesURL != "" {
-		serverEnv = append(serverEnv, "HTTPS_PROXY="+sitesURL, "HTTP_PROXY="+sitesURL)
-	}
-	relay, err := s.serve(paths, serverEnv, dir)
+	relay, err := s.serve(paths, s.d.serverEnv(plan.env, serverHome, dir, sitesURL), dir)
 	if err != nil {
 		return err
 	}
@@ -348,6 +402,7 @@ func (s *splitRun) commandFence(plan launchPlan, dir, program, codexHome, signIn
 	if err != nil {
 		return outerfence.JobPaths{}, "", fmt.Errorf("list the files to hide: %w", err)
 	}
+	files = files.With(plan.job.closed)
 	paths := outerfence.JobPaths{
 		Worktree: dir, Home: serverHome, Keychains: serverHome, Program: program,
 		LogFile: filepath.Join(serverHome, "log"), ProxyPort: 1,

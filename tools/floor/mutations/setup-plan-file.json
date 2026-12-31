@@ -225,5 +225,18 @@
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/setup.TestReadPlanFileRefusesAHardLink"
     ]
+  },
+  {
+    "label": "a plan that was just replaced is tried again without a pause",
+    "file": "internal/peer/setup/planfile.go",
+    "find": "\t\ttime.Sleep(5 * time.Millisecond << retries)\n",
+    "replace": "\t\ttime.Sleep(0)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/planfile_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestAPlanThatWasJustReplacedIsOpenedAgain"
+    ]
   }
 ]

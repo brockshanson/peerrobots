@@ -68,8 +68,8 @@
   {
     "label": "plain output hides that peer was the author",
     "file": "cmd/peer/main.go",
-    "find": " || warning.Code == envelope.WarningCodeNoGitIdentity {",
-    "replace": " { // MUTATION",
+    "find": " envelope.WarningCodeNoGitIdentity, envelope.WarningCodeReadsClosed,",
+    "replace": " envelope.WarningCodeReadsClosed,",
     "runner": "go",
     "specs": [
       "cmd/peer/untested_version_test.go"
@@ -81,8 +81,8 @@
   {
     "label": "the author note is called provider text",
     "file": "internal/peer/resultread/locator.go",
-    "find": " || w.Code == envelope.WarningCodeNoGitIdentity {",
-    "replace": " { // MUTATION",
+    "find": " || w.Code == envelope.WarningCodeNoGitIdentity || w.Code == envelope.WarningCodeReadsClosed ||",
+    "replace": " || w.Code == envelope.WarningCodeReadsClosed ||",
     "runner": "go",
     "specs": [
       "cmd/peer/untested_version_test.go"

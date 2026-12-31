@@ -6,12 +6,13 @@ import "strings"
 const (
 	ReadsLabel   = "reads"
 	ReadsLimit   = "not limited"
-	ReadsSummary = "Not limited, apart from the credential files that the secrets line says are hidden: assume the seat can open any other file your account can read. Every byte it reads goes to its provider."
+	ReadsSummary = "Not limited, apart from the credential files that the secrets line says are hidden: assume the agent can open any other file your account can read. Every byte it reads goes to its provider."
 )
 
 var limitedReads = map[string][2]string{
-	"project":  {"your project", "Enforced: the seat can open only the project (not files there that look like credentials), its own folder, attachments, installed programs and system files. Every byte it reads goes to its provider."},
-	"worktree": {"its own folder", "Enforced: the seat can open only its own folder, what you attach, installed programs and system files. Every byte it reads goes to its provider."},
+	"project":  {"your project", "Enforced: the agent can open only the project (not files there that look like credentials), its own folder, attachments, installed programs and system files. Every byte it reads goes to its provider."},
+	"worktree": {"its own folder", "Enforced: the agent can open only its own folder, what you attach, installed programs and system files. Every byte it reads goes to its provider."},
+	"build":    {"its worktree and build tools", "Enforced: the agent can open only its worktree, the repository's Git history, installed programs, package caches, this checkout's installed dependencies, folders that policy.yaml lists under hire_reads, and system files. Every byte it reads goes to its provider."},
 }
 
 // ReadWords names a role's read limit and says what it holds.

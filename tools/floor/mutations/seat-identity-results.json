@@ -351,10 +351,10 @@
     "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/envelope.TestMarshalJSON_OmitsUnavailableSeatIdentity"]
   },
   {
-    "label": "Claude reports config login after dropping a caller OAuth credential",
+    "label": "Claude reports config login after dropping a caller's other Anthropic credentials",
     "file": "internal/peer/driver/claude/claude.go",
-    "find": "func claudeAuthSource(_ []string) string {\n\treturn \"claude_config_login\"\n}\n",
-    "replace": "func claudeAuthSource(_ []string) string {\n\treturn \"env_oauth_token\" // MUTATION: report a credential the seat did not receive\n}\n",
+    "find": "\treturn configLogin\n}\n",
+    "replace": "\treturn \"env_oauth_token\" // MUTATION: report a credential the seat did not receive\n}\n",
     "runner": "go",
     "specs": ["internal/peer/driver/claude/claude_test.go"],
     "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeDropsEachOAuthConfigCredentialAndRetainsConfigLogin"]
@@ -434,8 +434,8 @@
   {
     "label": "Claude reports config login after dropping a caller API key",
     "file": "internal/peer/driver/claude/claude.go",
-    "find": "func claudeAuthSource(_ []string) string {\n\treturn \"claude_config_login\"\n}\n",
-    "replace": "func claudeAuthSource(_ []string) string {\n\treturn \"env_api_key\" // MUTATION: report a credential the seat did not receive\n}\n",
+    "find": "\treturn configLogin\n}\n",
+    "replace": "\treturn \"env_api_key\" // MUTATION: report a credential the seat did not receive\n}\n",
     "runner": "go",
     "specs": ["internal/peer/driver/claude/claude_test.go"],
     "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeRecordsSpawnIdentityInsteadOfFenceIdentity"]
@@ -489,7 +489,7 @@
     "label": "Claude drops caller credential variables before the seat starts",
     "file": "internal/peer/driver/claude/secrets.go",
     "find": "var secretsAllowlistSet = envallow.NewSet(secretsAllowlist...)\n",
-    "replace": "var secretsAllowlistSet = envallow.NewSet(append(secretsAllowlist, \"ANTHROPIC_API_KEY\", \"CLAUDE_CODE_OAUTH_TOKEN\", \"ANTHROPIC_AUTH_TOKEN\")...) // MUTATION: forward caller credentials\n",
+    "replace": "var secretsAllowlistSet = envallow.NewSet(append(secretsAllowlist, \"ANTHROPIC_API_KEY\", \"ANTHROPIC_AUTH_TOKEN\")...) // MUTATION: forward caller credentials\n",
     "runner": "go",
     "specs": ["internal/peer/driver/claude/secrets_test.go", "internal/peer/driver/claude/secrets_forge_test.go", "internal/peer/driver/claude/claude_test.go"],
     "expect_fail": ["github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSecretsVerdict_RehearsalMatchesInvokeConstruction", "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestSpawnEnv_DropsForgedLoaderVariables", "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestInvokeDropsEachOAuthConfigCredentialAndRetainsConfigLogin"]

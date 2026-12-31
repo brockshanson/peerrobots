@@ -10,10 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	"github.com/peerrobots/peerrobots/internal/peer/reporoot"
+	"github.com/peerrobots/peerrobots/internal/peer/resultread"
 	"github.com/peerrobots/peerrobots/internal/peer/worktree"
 )
 
@@ -22,8 +24,11 @@ const workdirArg = "workdir"
 var workdirTools = map[string]bool{
 	peerAskTool.Name:    true,
 	peerStatusTool.Name: true,
+	peerAckTool.Name:    true,
 	peerResultTool.Name: true,
 	peerSteerTool.Name:  true,
+	peerJudgeTool.Name:  true,
+	peerAccessTool.Name: true,
 }
 
 type cliDirKey struct{}
@@ -80,6 +85,8 @@ func within(child, parent string) bool {
 	}
 	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel))
 }
+
+func sameProject(a, b string) bool { return within(a, b) || within(b, a) }
 
 func clipRoots(roots, allow []string) []string {
 	var out []string
@@ -153,13 +160,16 @@ func (s *Server) canonicalAllowlist() []string {
 			fmt.Fprintf(s.cfg.Stderr, "peer mcp-serve: --allow-workdir %v; skipped\n", err)
 			continue
 		}
-		out = append(out, c)
+		if !slices.Contains(out, c) {
+			out = append(out, c)
+		}
 	}
 	return out
 }
 
 func (s *Server) takeWorkdir(name string, raw json.RawMessage, era requestEra) (json.RawMessage, string, error) {
 	requested := ""
+	id := ""
 	if len(raw) > 0 && workdirTools[name] {
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(raw, &fields) == nil {
@@ -174,10 +184,30 @@ func (s *Server) takeWorkdir(name string, raw json.RawMessage, era requestEra) (
 				}
 				raw = rest
 			}
+			if value, ok := fields["id"]; ok {
+				_ = json.Unmarshal(value, &id)
+			}
 		}
 	}
 	if !workdirTools[name] {
 		return raw, "", nil
+	}
+	s.mu.Lock()
+	hasAllowlist := len(s.allow) > 0
+	s.mu.Unlock()
+	if id != "" && hasAllowlist {
+		if requested == "" {
+			resolved, err := s.resolveProjectForID(id)
+			if err != nil {
+				return nil, "", err
+			}
+			return raw, resolved, worktree.CheckCaller(context.Background(), cmp.Or(resolved, "."))
+		}
+		if asked, err := canonicalDir(expandHome(requested)); err == nil {
+			if recorded, ok := s.projectForEngagement(id); ok && !sameProject(recorded, asked) {
+				return nil, "", fmt.Errorf("engagement %s belongs to a different project (%s); this call asked for %s", id, recorded, asked)
+			}
+		}
 	}
 	s.mu.Lock()
 	roots := append([]string(nil), s.roots...)
@@ -192,7 +222,7 @@ func (s *Server) takeWorkdir(name string, raw json.RawMessage, era requestEra) (
 func (s *Server) workdirProperty() map[string]interface{} {
 	return map[string]interface{}{
 		"type":        "string",
-		"description": "Absolute path of the project folder this call is about, inside one of: " + listDirs(s.allow) + ". Optional when only one is allowed. Pass the same value to peer_status, peer_result and peer_steer as to the peer_ask that started the engagement.",
+		"description": "Absolute path of the project folder this call is about, inside one of: " + listDirs(s.allow) + ". Optional when only one is allowed. Pass the same value to peer_status, peer_result, peer_ack, peer_steer and peer_judge as to the peer_ask that started the engagement.",
 	}
 }
 
@@ -450,6 +480,156 @@ func (s *Server) freezeAttachments(paths []string, dir string) ([]engage.FrozenA
 		return nil, outside
 	}
 	return frozen, err
+}
+
+func (s *Server) bindEngagementProject(id, dir string) error {
+	return s.bindEngagementProjects([]string{id}, dir)
+}
+
+func (s *Server) bindEngagementProjects(ids []string, dir string) error {
+	if dir == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, id := range ids {
+		if existing, known := s.engagementProject[id]; known && !sameProject(existing, dir) {
+			return fmt.Errorf("engagement %s is already bound to a different project (%s); refusing to rebind it to %s", id, existing, dir)
+		}
+	}
+	for _, id := range ids {
+		if _, known := s.engagementProject[id]; id != "" && !known {
+			s.engagementProject[id] = dir
+		}
+	}
+	return nil
+}
+
+func (s *Server) projectForEngagement(id string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dir, ok := s.engagementProject[id]
+	return dir, ok
+}
+
+func statusRowsContainEngagement(structured map[string]interface{}, id string) bool {
+	return statusRowForID(structured, id) != nil
+}
+
+func statusRowForID(structured map[string]any, id string) map[string]any {
+	rows, _ := structured["rows"].([]any)
+	for _, r := range rows {
+		row, _ := r.(map[string]any)
+		if row["engagement_id"] == id {
+			return row
+		}
+	}
+	return nil
+}
+
+func recordedVoiceIDs(parent string, raw any) []string {
+	ids := []string{parent}
+	voices, _ := raw.([]any)
+	for _, entry := range voices {
+		voice, _ := entry.(map[string]any)
+		id, _ := voice["engagement_id"].(string)
+		switch voice["state"] {
+		case "minting", "invoking", "idle", "error", "retired":
+			if resultread.ValidID(id) && id != parent {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+func (s *Server) bindExplicitRead(name string, raw json.RawMessage, dir string, res *toolResult) error {
+	if dir == "" || res == nil {
+		return nil
+	}
+	structured, ok := res.StructuredContent.(map[string]interface{})
+	if !ok || (res.IsError && !verifiedCaptureReport(structured)) {
+		return nil
+	}
+	var args struct {
+		ID      string `json:"id"`
+		Workdir string `json:"workdir"`
+	}
+	if json.Unmarshal(raw, &args) != nil || args.ID == "" || args.Workdir == "" {
+		return nil
+	}
+	switch name {
+	case peerStatusTool.Name:
+		if row := statusRowForID(structured, args.ID); row != nil {
+			var voices any
+			if panel, ok := row["panel"].(map[string]any); ok {
+				voices = panel["voices"]
+			} else if hire, ok := row["hire_parent"].(map[string]any); ok {
+				voices = hire["voice_detail"]
+			}
+			return s.bindEngagementProjects(recordedVoiceIDs(args.ID, voices), dir)
+		}
+	case peerResultTool.Name, peerSteerTool.Name, peerAckTool.Name:
+		if structured["engagement_id"] == args.ID {
+			if name == peerResultTool.Name && structured["kind"] == "metadata_overview" {
+				return s.bindEngagementProjects(recordedVoiceIDs(args.ID, structured["slots"]), dir)
+			}
+			return s.bindEngagementProject(args.ID, dir)
+		}
+		if parent, ids := panelIDs(structured); parent == args.ID {
+			return s.bindEngagementProjects(append([]string{parent}, ids...), dir)
+		}
+	}
+	return nil
+}
+
+func (s *Server) projectsRecording(id string, dirs []string) []string {
+	var found []string
+	for _, dir := range dirs {
+		if slices.ContainsFunc(found, func(f string) bool { return sameProject(f, dir) }) {
+			continue
+		}
+		out, _, runErr := s.cfg.RunCLI(withCLIDir(context.Background(), dir), []string{"status", "--json", id})
+		structured, decodeErr := decodeCLIJSON(out)
+		if runErr == nil && decodeErr == nil && statusRowsContainEngagement(structured, id) {
+			found = append(found, dir)
+		}
+	}
+	return found
+}
+
+func (s *Server) resolveProjectForID(id string) (string, error) {
+	if dir, ok := s.projectForEngagement(id); ok {
+		return dir, nil
+	}
+	s.mu.Lock()
+	allow := append([]string(nil), s.allow...)
+	roots := clipRoots(s.roots, allow)
+	s.mu.Unlock()
+	if len(allow) == 0 {
+		return "", nil
+	}
+	if len(allow) == 1 {
+		return allow[0], nil
+	}
+	if s.cfg.RunCLI == nil {
+		return "", fmt.Errorf("engagement %s: CLI observation boundary unavailable", id)
+	}
+	found := s.projectsRecording(id, roots)
+	if len(found) == 0 {
+		found = s.projectsRecording(id, allow)
+	}
+	switch len(found) {
+	case 1:
+		if err := s.bindEngagementProject(id, found[0]); err != nil {
+			return "", err
+		}
+		return found[0], nil
+	case 0:
+		return "", fmt.Errorf("engagement %s is not recorded in any allowed project (%s)", id, listDirs(allow))
+	default:
+		return "", fmt.Errorf("engagement %s is recorded in more than one allowed project (%s); pass \"workdir\" to choose", id, strings.Join(found, ", "))
+	}
 }
 
 func (s *Server) reviewWorkdirAllowed(dir string) error {

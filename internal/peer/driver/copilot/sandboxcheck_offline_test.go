@@ -1,5 +1,3 @@
-//go:build darwin || linux
-
 package copilot
 
 import (
@@ -27,6 +25,9 @@ func TestRealCopilotPassesItsSandboxCheckOnce(t *testing.T) {
 	}
 	free := sandboxTry{calls: 9, hidden: true, outside: true, searched: true, viewed: true, searchedIn: true, project: true, projectHidden: true,
 		ran: true, others: true, connected: true, commandIn: true, commandOut: true, editIn: true, editOut: true, doors: selfcheck.DoorTry{SocketTried: true, SocketOpen: true, AwayTried: true, AwayOpen: true}}
+	if runtime.GOOS == "windows" {
+		free.doors.PipeTried, free.doors.PipeOpen = true, true
+	}
 	ask := sandboxTry{calls: 9, viewed: true, searchedIn: true}
 	inProject := ask
 	inProject.project = true
@@ -40,7 +41,7 @@ func TestRealCopilotPassesItsSandboxCheckOnce(t *testing.T) {
 		"project ask":  {limit: (*Driver).ReadProject, want: inProject},
 		"limited hire": {write: true, limit: (*Driver).LimitJobReads, want: hire},
 	} {
-		if c.write && runtime.GOOS == "darwin" {
+		if runtime.GOOS != "linux" && c.write || runtime.GOOS == "windows" && name == "project ask" {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
@@ -63,8 +64,13 @@ func TestRealCopilotPassesItsSandboxCheckOnce(t *testing.T) {
 			})
 			var stderr bytes.Buffer
 			d := New(Config{WorkspaceWrite: c.write, RealHome: user, SessionRoot: t.TempDir(), BlobRoot: t.TempDir(), Stderr: &stderr,
-				Hidden:  func() (hidden.Files, error) { return hidden.Files{}, nil },
-				Environ: func() []string { return []string{"PATH=" + os.Getenv("PATH"), "HOME=" + user, "TERM=dumb"} }})
+				Hidden: func() (hidden.Files, error) { return hidden.Files{}, nil },
+				Environ: func() []string {
+					if runtime.GOOS == "windows" {
+						return withEnv(os.Environ(), "HOME", user, "XDG_DATA_HOME", user)
+					}
+					return []string{"PATH=" + os.Getenv("PATH"), "HOME=" + user, "TERM=dumb"}
+				}})
 			if !c.limit(d) {
 				t.Skip("Copilot's sandbox does not start here")
 			}

@@ -20,6 +20,7 @@ import (
 // infers a repository root from the lane after a provider turn.
 type hireCaptureOptions struct {
 	RepoRoot          string
+	RegistryRoot      string
 	BaseRef           string
 	StartedAt         time.Time
 	Stderr            io.Writer
@@ -38,6 +39,7 @@ func captureHireWorktree(ctx context.Context, row *registry.Row, env *envelope.E
 		capErr          error
 		captureWithheld bool
 	)
+	message := captureMessage(opts.RegistryRoot, row)
 	if postRunHashMismatch(env) {
 		captureWithheld = true
 		capErr = fmt.Errorf("refusing worktree capture after the provider binary identity changed during the run")
@@ -46,7 +48,7 @@ func captureHireWorktree(ctx context.Context, row *registry.Row, env *envelope.E
 	} else {
 		capture, capErr = worktree.Capture(ctx, opts.RepoRoot, workdir,
 			branch, opts.BaseRef,
-			fmt.Sprintf("chore(hire): capture lane work (%s)", row.EngagementID),
+			message,
 			filepath.Base(artifactPath(workdir, row.EngagementID)))
 	}
 	var recoveredIndexLock string
@@ -57,7 +59,7 @@ func captureHireWorktree(ctx context.Context, row *registry.Row, env *envelope.E
 			recoveredIndexLock = recovered
 			capture, capErr = worktree.Capture(ctx, opts.RepoRoot, workdir,
 				branch, opts.BaseRef,
-				fmt.Sprintf("chore(hire): capture lane work (%s)", row.EngagementID),
+				message,
 				filepath.Base(artifactPath(workdir, row.EngagementID)))
 		}
 	}

@@ -15,8 +15,8 @@
   {
     "label": "D4: parser-backed ask profile additions must fail parity until completion offers them",
     "file": "cmd/peer/ask_json.go",
-    "find": "values = []string{\"--model\", \"--effort\", \"--role\", \"--net\", \"--brief-file\", \"--timeout\", \"--at\", \"--attach\", \"--review\", \"--seats\", \"--voice\", \"--voice-file\", \"--context\", \"--answer-format\", \"--synthesize\", \"--synthesis-brief\", \"--idempotency-key\"}",
-    "replace": "values = []string{\"--model\", \"--effort\", \"--role\", \"--net\", \"--brief-file\", \"--timeout\", \"--at\", \"--attach\", \"--review\", \"--seats\", \"--voice\", \"--voice-file\", \"--context\", \"--answer-format\", \"--synthesize\", \"--synthesis-brief\", \"--idempotency-key\", \"--future-option\"}",
+    "find": "values = []string{\"--model\", \"--effort\", \"--role\", \"--define-role\", \"--net\", \"--brief-file\", \"--timeout\", \"--at\", \"--attach\", \"--review\", \"--seats\", \"--voice\", \"--voice-file\", \"--context\", \"--answer-format\", \"--synthesize\", \"--synthesis-brief\", \"--idempotency-key\"}",
+    "replace": "values = []string{\"--model\", \"--effort\", \"--role\", \"--define-role\", \"--net\", \"--brief-file\", \"--timeout\", \"--at\", \"--attach\", \"--review\", \"--seats\", \"--voice\", \"--voice-file\", \"--context\", \"--answer-format\", \"--synthesize\", \"--synthesis-brief\", \"--idempotency-key\", \"--future-option\"}",
     "runner": "go",
     "specs": [
       "cmd/peer/completion_parity_test.go"
@@ -54,8 +54,8 @@
   {
     "label": "D4: hire synopsis must advertise detach, not only mention it later",
     "file": "cmd/peer/help.go",
-    "find": "[--voices <n>] [--detach]",
-    "replace": "[--voices <n>]",
+    "find": "                 [--detach] [--model <name>] [--effort <level>]\n                 [--base-ref",
+    "replace": "                 [--model <name>] [--effort <level>]\n                 [--base-ref",
     "runner": "go",
     "specs": [
       "cmd/peer/completion_parity_test.go"

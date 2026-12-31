@@ -191,6 +191,16 @@ func uninstallBridge(env Env, r Receipt, host string, opts UninstallOptions) Ent
 		return e
 	}
 
+	recorded, claim := recordedBridgeTarget(r, host, dir)
+	if opts.Apply && claim != claimNone {
+		unlock, err := LockBridgeOutput(dir)
+		if err != nil {
+			e.Outcome, e.State, e.Provenance.Method = OutcomeFailed, StateUnknown, MethodNotVerified
+			e.Message = err.Error()
+			return e
+		}
+		defer unlock()
+	}
 	current := hashTarget(dir)
 	e.Targets = append(e.Targets, current)
 
@@ -201,7 +211,6 @@ func uninstallBridge(env Env, r Receipt, host string, opts UninstallOptions) Ent
 		e.Message = message
 		return e
 	}
-	recorded, claim := recordedBridgeTarget(r, host, dir)
 	switch {
 	case claim == claimNone && !receiptClaimsBridge(r, host):
 		e.Outcome = OutcomeUnchanged

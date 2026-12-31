@@ -337,6 +337,34 @@ func TestUbuntuInstallsWhatClaudeNeeds(t *testing.T) {
 	}
 }
 
+func TestPackagesComeFromTheManagerThisLinuxHas(t *testing.T) {
+	for manager, want := range map[string]string{
+		"apt-get": "apt-get install", "dnf": "dnf install", "zypper": "zypper install", "pacman": "pacman -S --needed", "apk": "apk add", "": "",
+	} {
+		h := newUbuntuHost(t, "claude")
+		delete(h.have, "bwrap")
+		delete(h.have, "apt-get")
+		h.write(h.path(restrictSysctl), "0\n")
+		if manager != "" {
+			h.have[manager] = "/usr/bin/" + manager
+		}
+		pl := PlanUbuntu(h.AppArmorEnv, "/p/peer-setup")
+		if want == "" {
+			if len(pl.Steps) != 0 || !strings.Contains(pl.Blocked, "bubblewrap and socat") {
+				t.Errorf("no package manager: %+v", pl)
+			}
+			continue
+		}
+		if len(pl.Steps) != 1 || pl.Steps[0].Command() != "sudo "+want+" bubblewrap socat" {
+			t.Errorf("%s: %+v", manager, pl)
+		}
+		h.EUID = 0
+		if pl := PlanUbuntu(h.AppArmorEnv, "/p/peer-setup"); len(pl.Steps) != 0 || !strings.HasSuffix(pl.Blocked, "with: "+want+" bubblewrap socat") {
+			t.Errorf("%s as root: %+v", manager, pl)
+		}
+	}
+}
+
 func (h *ubuntuHost) ubuntu2604(profile string) {
 	h.write(h.path("/etc/apparmor.d/bwrap-userns-restrict"), profile)
 	h.write(h.path("/sys/kernel/security/apparmor/policy/profiles/bwrap.16/name"), "bwrap")
@@ -374,7 +402,8 @@ func TestUbuntuNeverAddsASecondBubblewrapProfile(t *testing.T) {
 		starts, noAuto bool
 		want           []string
 	}{
-		"26.04, claude and codex":            {seats: []string{"claude", "codex"}, other: restrictProfile, starts: true},
+		"26.04, codex":                       {seats: []string{"codex"}, other: restrictProfile, starts: true},
+		"26.04, claude and codex":            {seats: []string{"claude", "codex"}, other: restrictProfile, starts: true, want: []string{copyBwrap, "tee ours", "apparmor_parser -r ours"}},
 		"26.04, gemini":                      {seats: []string{"agy"}, other: restrictProfile, starts: true, want: []string{copyBwrap, "copy agy", "tee ours", "apparmor_parser -r ours", ""}},
 		"26.04, copilot":                     {seats: []string{"copilot"}, other: restrictProfile, starts: true, want: []string{copyBwrap, "tee ours", "apparmor_parser -r ours"}},
 		"26.04, codex, set up before":        {seats: []string{"codex"}, other: restrictProfile, ours: old, want: []string{"apparmor_parser -R ours", "rm ours"}},

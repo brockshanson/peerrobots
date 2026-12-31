@@ -51,9 +51,9 @@ func TestUntestedVersionWarningOnlyWhenTheVersionIsTheOnlyProblem(t *testing.T) 
 			advice := d.LimitAdvice()
 			fix, wrong := "Run agy update", "newer peer"
 			if tc.name == "newer version" {
-				fix, wrong = "Use another seat, or look for a newer peer release", "agy update"
+				fix, wrong = "Use another agent, or look for a newer peer release", "agy update"
 			}
-			if (advice != "") != tc.want || tc.want && (!strings.Contains(advice, fix) || !strings.Contains(advice, "tested its limits on "+pin) || strings.Contains(advice, wrong)) {
+			if (advice != "") != tc.want || tc.want && (!strings.Contains(advice, fix) || !strings.Contains(advice, "tested its sandbox on "+pin) || strings.Contains(advice, wrong)) {
 				t.Errorf("advice %q", advice)
 			}
 			if (got != "") != tc.want {

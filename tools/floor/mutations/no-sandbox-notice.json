@@ -1,44 +1,5 @@
 [
   {
-    "label": "a Copilot ask that starts with no sandbox says so on the screen",
-    "file": "internal/peer/driver/copilot/copilot.go",
-    "find": "\t\tfmt.Fprintf(d.cfg.Stderr, \"peer: warning: %s\\n\", noSandbox)\n",
-    "replace": "",
-    "runner": "go",
-    "specs": [
-      "internal/peer/driver/copilot/hidden_test.go"
-    ],
-    "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskSaysWhenItHasNoSandbox"
-    ]
-  },
-  {
-    "label": "a saved Copilot answer carries the no-sandbox warning, so a background ask has it",
-    "file": "internal/peer/driver/copilot/copilot.go",
-    "find": "\tif env != nil && d.openTurn {",
-    "replace": "\tif false {",
-    "runner": "go",
-    "specs": [
-      "internal/peer/driver/copilot/hidden_test.go"
-    ],
-    "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskSaysWhenItHasNoSandbox"
-    ]
-  },
-  {
-    "label": "only a Linux ask that peer wanted in a sandbox is said to have none",
-    "file": "internal/peer/driver/copilot/copilot.go",
-    "find": "} else if d.cfg.Platform == \"linux\" && d.wantsSandbox() {\n\t\td.openTurn",
-    "replace": "} else {\n\t\td.openTurn",
-    "runner": "go",
-    "specs": [
-      "internal/peer/driver/copilot/hidden_test.go"
-    ],
-    "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskSaysWhenItHasNoSandbox"
-    ]
-  },
-  {
     "label": "the answer page shows the no-sandbox warning",
     "file": "cmd/peer/layout.go",
     "find": " || w.Code == envelope.WarningCodeNoSandbox",

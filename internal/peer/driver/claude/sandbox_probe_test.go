@@ -107,17 +107,11 @@ func runSandboxProbeOnce(t *testing.T, arm sandboxArm, prompt string) sandboxPro
 		"--verbose",
 		"--permission-mode", "bypassPermissions",
 	}
-	// The shipped closure has no shell-bearing tool, so under it no arm
-	// can reach the sandbox and every cell is absent. The arms re-add
-	// Monitor, the residue tool this suite measures through.
+	// The shipped tools include no shell, so no arm would reach the sandbox. The arms add Monitor, which starts one.
 	//
-	// --restricted is left OFF the arms, MEASURED on linux, CLI 2.1.291.
-	// It refuses bypassPermissions outright ("not supported in restricted
-	// mode"), and the substitute (default mode, --allowedTools=Monitor)
-	// confounds the isolation arm: an unlisted domain then becomes a
-	// permission ask that --print auto-denies, so the bare sandbox read
-	// REMOTE:000:56 and the policy could no longer be told apart from the
-	// prompt. Without --restricted the arms match the measured posture.
+	// --restricted is left off, measured on Linux with CLI 2.1.291: it refuses bypassPermissions. In the default mode with
+	// --allowedTools=Monitor, an unlisted domain becomes a permission ask that --print refuses, so the bare sandbox
+	// looks the same as the policy.
 	args = append(args, "--tools="+toolsFlagValue+",Monitor", "--strict-mcp-config")
 	args = append(args, "--settings", arm.settings, prompt)
 

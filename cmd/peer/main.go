@@ -14,11 +14,13 @@ import (
 	"errors"
 	"fmt"
 	"github.com/peerrobots/peerrobots/internal/peer/sitepipe"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +33,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/brewpath"
 	"github.com/peerrobots/peerrobots/internal/peer/buildinfo"
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
 	harnessdriver "github.com/peerrobots/peerrobots/internal/peer/driver/harness"
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
@@ -97,7 +100,7 @@ func main() {
 var trailingHelpValueFlags = map[string]bool{
 	"--model": true, "--effort": true, "--brief-file": true, "--attach": true, "--context": true, "--answer-format": true,
 	"--review": true, "--at": true, "--timeout": true, "--seats": true, "--voice": true,
-	"--voices": true, "--parent": true, "--role": true, "--base-ref": true, "--actor": true,
+	"--voices": true, "--parent": true, "--role": true, "--define-role": true, "--base-ref": true, "--actor": true, "--judge": true,
 }
 
 func run(args []string, stdout, stderr *os.File) (code int) {
@@ -148,10 +151,14 @@ func run(args []string, stdout, stderr *os.File) (code int) {
 		return runHireWorker(args[1:], stdout, stderr)
 	case "hire":
 		return runHire(args[1:], stdout, stderr)
+	case "trust":
+		return runTrust(args[1:], stdout, stderr)
 	case "promote":
 		return runPromote(args[1:], stdout, stderr)
 	case "nudge":
 		return withJSONErrorGuard("nudge", args[1:], stdout, stderr, func(a []string, o, e *os.File) int { return runNudge(a, o, e) })
+	case "judge":
+		return withJSONErrorGuard("judge", args[1:], stdout, stderr, func(a []string, o, e *os.File) int { return runJudge(a, o, e) })
 	case "mcp-serve":
 		return runMCPServe(args[1:], stdout, stderr)
 	case "install":
@@ -172,6 +179,10 @@ func run(args []string, stdout, stderr *os.File) (code int) {
 		return runReap("reap", args[1:], stdout, stderr)
 	case "role":
 		return runRole(args[1:], stdout, stderr)
+	case "access":
+		return withJSONErrorGuard("access", args[1:], stdout, stderr, func(a []string, o, e *os.File) int { return runAccess(a, o, e) })
+	case "team":
+		return runTeam(args[1:], stdout, stderr)
 	case "seat":
 		return runSeat(args[1:], stdout, stderr)
 	case "result":
@@ -260,7 +271,7 @@ func refuseNetFlag(args []string) error {
 			break
 		}
 		if arg == "--net" || strings.HasPrefix(arg, "--net=") {
-			return errors.New("--net is not a flag: no seat gets an open network; to let commands reach a site, use a role that lists it, such as net: [go.dev]")
+			return errors.New("--net is not a flag: no agent gets an open network; to let commands reach a site, use a role that lists it, such as net: [go.dev]")
 		}
 	}
 	return nil
@@ -386,7 +397,7 @@ func hireLedgerGate(stderr *os.File, local bool) int {
 	if local {
 		return exitOK
 	}
-	exe, lookErr := exec.LookPath("bd")
+	exe, lookErr := standin.Find("bd")
 	if lookErr != nil {
 		exe = ""
 	} else {
@@ -413,7 +424,7 @@ func hireLedgerGate(stderr *os.File, local bool) int {
 		fmt.Fprint(stderr, "peer hire: --actor, --parent and PEER_HIRE_ACTOR record the hire in Beads, and bd is not on PATH\nInstall bd, or leave them out for a local hire. See docs/guides/tracked-work.md.\n")
 		return exitRefused
 	}
-	return exitOK
+	return beadsTrustGate("hire", nil, stderr, false, "")
 }
 
 func runAsk(args []string, stdout, stderr *os.File) int {
@@ -531,7 +542,7 @@ func runAskOutput(args []string, stdout, stderr *os.File, jsonOut bool) int {
 		reportCLIError(stderr, "ask", "command failed", err)
 		return fail(exitUsage, "usage_error", cliErrorMessage("command failed", err), "")
 	}
-	roleName, args, err := extractRoleFlag(args)
+	roleNames, args, err := extractRoleFlags(args)
 	if err != nil {
 		reportCLIError(stderr, "ask", "command failed", err)
 		return fail(exitUsage, "usage_error", cliErrorMessage("command failed", err), "")
@@ -558,7 +569,7 @@ func runAskOutput(args []string, stdout, stderr *os.File, jsonOut bool) int {
 		target, err = resolveAskTarget(positional, seatsFlag, panel.Voices, panel.VoiceFiles, briefFile, panelContext != nil)
 	}
 	if err == nil {
-		err = target.loadRoles(roleName, os.Getenv)
+		err = target.loadRoles(roleNames, os.Getenv)
 	}
 	if err == nil && target.hasRole() && askUnfenced {
 		err = errors.New("a role cannot be combined with --unfenced")
@@ -568,7 +579,7 @@ func runAskOutput(args []string, stdout, stderr *os.File, jsonOut bool) int {
 		return fail(exitUsage, "usage_error", err.Error(), "")
 	}
 	if atRef != "" && (target.Panel || len(target.Voices) != 1) {
-		err := errors.New("--at works with one seat only, not --seats or --voice")
+		err := errors.New("--at works with one agent only, not --seats or --voice")
 		reportCLIError(stderr, "ask", "command failed", err)
 		return fail(exitUsage, "usage_error", err.Error(), "")
 	}
@@ -616,16 +627,16 @@ func runAskOutput(args []string, stdout, stderr *os.File, jsonOut bool) int {
 		if voice.Model != "" {
 			voiceModel = voice.Model
 		}
-		l, m, ef, e := resolveAskLauncher(voice.Seat, voiceModel, explicitEffort, getenv, stderr)
+		l, m, ef, e := resolveRoleLauncher(resolveAskLauncher, voice.Role, voice.Seat, voiceModel, explicitEffort, getenv, stderr)
 		if e != nil {
 			reportCLIError(stderr, "ask", "command failed", e)
 			return fail(exitUsage, "usage_error", e.Error(), "")
 		}
 		canonical := string(l.Seat())
-		key, what := canonical, "duplicate ask seat "+canonical
+		key, what := canonical, "duplicate ask agent "+canonical
 		if target.Panel {
 			key = canonical + "\x00" + voice.Persona
-			what = fmt.Sprintf("duplicate voice %s:%q; give each voice on one seat its own persona", canonical, voice.Persona)
+			what = fmt.Sprintf("duplicate voice %s:%q; give each voice on one agent its own persona", canonical, voice.Persona)
 		}
 		if seen[key] {
 			return fail(exitUsage, "usage_error", what, "")
@@ -721,7 +732,7 @@ func runAskOutput(args []string, stdout, stderr *os.File, jsonOut bool) int {
 	atWorkdir, atCommit := "", ""
 	retainAtWorkdir := false
 	if atRef != "" {
-		if err := engage.CheckAsk(engage.AskOptions{FenceRequest: engage.DefaultAskRequest(), Role: target.Voices[0].Role}, launcher); err != nil {
+		if err := engage.CheckAsk(engage.AskOptions{ModelRequested: model, EffortRequested: effort, FenceRequest: engage.DefaultAskRequest(), Role: target.Voices[0].Role}, launcher); err != nil {
 			return reportAskTransaction(stdout, stderr, jsonOut, err)
 		}
 		atWorkdir, atCommit, err = createAskAtWorktree(cwd, askAtWorktreeRootFromEnv(getenv), atRef)
@@ -757,7 +768,7 @@ func runAskOutput(args []string, stdout, stderr *os.File, jsonOut bool) int {
 		RegistryRoot:    registryRootFromEnv(getenv),
 		BlobRoot:        blobRootFromEnv(getenv),
 		EnvelopeRoot:    envelopeRootFromEnv(getenv),
-		ScratchRoot:     scratchRootFromEnv(getenv),
+		ScratchRoot:     askScratchRoot(string(launcher.Seat()), getenv),
 		Workdir:         atWorkdir,
 		LogDir:          logDirFromEnv(getenv),
 		SessionID:       sessionIDFromEnv(getenv),
@@ -997,6 +1008,9 @@ func spawnDetachedAskWorker(opts engage.AskOptions, engagementID string) error {
 		return fmt.Errorf("create envelope root: %w", err)
 	}
 	logPath := filepath.Join(opts.EnvelopeRoot, engagementID+".stderr.log")
+	if err := stateroot.RefuseLinks(logPath); err != nil {
+		return err
+	}
 	stderr, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return fmt.Errorf("open detached stderr log %s: %w", logPath, err)
@@ -1053,7 +1067,7 @@ func runAskWorker(args []string, _ *os.File, stderr *os.File) int {
 		return exitTransactionError
 	}
 	if row.Verb != "ask" {
-		fmt.Fprintf(stderr, "peer: detached worker refuses to resolve a non-ask row (verb %q) as an ask seat\n", row.Verb)
+		fmt.Fprintf(stderr, "peer: detached worker refuses to resolve a non-ask row (verb %q) as an ask agent\n", row.Verb)
 		return exitTransactionError
 	}
 	if row.Workdir != nil && isAskAtWorktree(askAtWorktreeRootFromEnv(getenv), *row.Workdir) {
@@ -1070,14 +1084,14 @@ func runAskWorker(args []string, _ *os.File, stderr *os.File) int {
 	launcher, model, effort, err := resolveAskLauncher(row.Seat, row.ModelRequested, row.EffortRequested, getenv, stderr)
 	if err != nil {
 		_ = engage.FailAskStart(registryRoot, engagementID)
-		fmt.Fprintln(stderr, "peer: detached worker could not resolve seat:", err)
+		fmt.Fprintln(stderr, "peer: detached worker could not resolve agent:", err)
 		return exitTransactionError
 	}
 	opts := engage.AskOptions{
 		RegistryRoot:    registryRoot,
 		BlobRoot:        blobRootFromEnv(getenv),
 		EnvelopeRoot:    envelopeRootFromEnv(getenv),
-		ScratchRoot:     scratchRootFromEnv(getenv),
+		ScratchRoot:     askScratchRoot(row.Seat, getenv),
 		LogDir:          logDirFromEnv(getenv),
 		SessionID:       sessionIDFromEnv(getenv),
 		RunID:           runIDFromEnv(getenv),
@@ -1093,7 +1107,7 @@ func runAskWorker(args []string, _ *os.File, stderr *os.File) int {
 	return exitOK
 }
 
-func spawnDetachedHireWorker(opts engage.HireOptions, engagementID string) error {
+func spawnDetachedHireWorker(opts engage.HireOptions, engagementID string, started ...func(*exec.Cmd)) error {
 	if err := refuseRelativeBwrap(); err != nil {
 		return err
 	}
@@ -1109,6 +1123,9 @@ func spawnDetachedHireWorker(opts engage.HireOptions, engagementID string) error
 		return fmt.Errorf("create envelope root: %w", err)
 	}
 	logPath := filepath.Join(opts.EnvelopeRoot, engagementID+".stderr.log")
+	if err := stateroot.RefuseLinks(logPath); err != nil {
+		return err
+	}
 	stderr, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return fmt.Errorf("open detached stderr log %s: %w", logPath, err)
@@ -1134,7 +1151,12 @@ func spawnDetachedHireWorker(opts engage.HireOptions, engagementID string) error
 	if err := startHireWorkerProcess(cmd); err != nil {
 		return fmt.Errorf("start detached worker: %w", err)
 	}
-	releaseDetachedWorkerProcess(cmd)
+	if len(started) == 0 {
+		releaseDetachedWorkerProcess(cmd)
+	}
+	for _, watch := range started {
+		watch(cmd)
+	}
 	return nil
 }
 
@@ -1204,8 +1226,8 @@ func runHireWorker(args []string, _ *os.File, stderr *os.File) int {
 	}
 	launcher, model, effort, err := resolveHireLauncher(row.Seat, row.ModelRequested, row.EffortRequested, getenv, stderr)
 	if err != nil {
-		terminalizeDetachedHireWorkerFailure(workerOpts, engagementID, fmt.Errorf("resolve seat: %w", err), stderr)
-		fmt.Fprintln(stderr, "peer: detached hire worker could not resolve seat:", err)
+		terminalizeDetachedHireWorkerFailure(workerOpts, engagementID, fmt.Errorf("resolve agent: %w", err), stderr)
+		fmt.Fprintln(stderr, "peer: detached hire worker could not resolve agent:", err)
 		return exitTransactionError
 	}
 	repoRoot := recoveredOpts.RepoRoot
@@ -1229,10 +1251,10 @@ func runHireWorker(args []string, _ *os.File, stderr *os.File) int {
 		LogDir:          logDirFromEnv(getenv),
 		SessionID:       sessionIDFromEnv(getenv),
 		RunID:           runIDFromEnv(getenv),
-		Judge:           gate.ClaudeJudge{},
 		Stderr:          stderr,
 		BeadActor:       row.BeadActor,
 	}
+	opts.Judge = savedHireJudge(row, opts, getenv)
 	if recoveredOpts.MCPConfig != nil {
 		opts = recoveredOpts
 		opts.Seat = row.Seat
@@ -1336,7 +1358,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		return exitUsage
 	}
 
-	roleName, args, err := extractRoleFlag(args)
+	roleNames, args, err := extractRoleFlags(args)
 	if err != nil {
 		reportCLIError(stderr, "hire", "command failed", err)
 		return exitUsage
@@ -1347,6 +1369,11 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		return exitUsage
 	}
 	actorFlag, args, err := extractActorFlag(args)
+	if err != nil {
+		reportCLIError(stderr, "hire", "command failed", err)
+		return exitUsage
+	}
+	judgeFlag, args, err := extractJudgeFlag(args)
 	if err != nil {
 		reportCLIError(stderr, "hire", "command failed", err)
 		return exitUsage
@@ -1390,7 +1417,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		}
 	}
 	if !validBriefSources(positional, briefFile) {
-		fmt.Fprintln(stderr, "peer hire: missing brief: peer hire <seat> \"<brief>\", - or --brief-file <path>")
+		fmt.Fprintln(stderr, "peer hire: missing brief: peer hire <agent> \"<brief>\", - or --brief-file <path>")
 		return exitUsage
 	}
 	if parentBead != "" || actorFlag != "" {
@@ -1406,10 +1433,20 @@ func runHire(args []string, stdout, stderr *os.File) int {
 	if startDenyRefusal("hire", stderr, nil) != nil {
 		return exitRefused
 	}
-	seat = positional[0]
+	who, err := parseHireAgents(positional[0], voices, explicitModel, explicitEffort)
+	if err != nil {
+		reportCLIError(stderr, "hire", "command failed", err)
+		return exitUsage
+	}
+	seat = who[0].Seat
 
 	getenv := os.Getenv
-	hireRole, err := loadNamedRole(roleName, getenv)
+	repoRoot, repoErr := reporoot.ResolveStrict()
+	if errors.Is(repoErr, reporoot.ErrNoRepository) {
+		reportCLIError(stderr, "hire", "a hire needs a Git repository", repoErr)
+		return exitTransactionError
+	}
+	hireRole, err := loadOneRole(roleNames, getenv)
 	if err == nil && hireRole != nil && unfenced {
 		err = errors.New("--role and --unfenced cannot be combined")
 	}
@@ -1417,7 +1454,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		reportCLIError(stderr, "hire", "command failed", err)
 		return exitUsage
 	}
-	launcher, model, effort, err := resolveHireLauncher(seat, explicitModel, explicitEffort, getenv, stderr)
+	agents, err := resolveHireAgents(who, hireRole, getenv, stderr)
 	if err != nil {
 		reportCLIError(stderr, "hire", "command failed", err)
 		var refusal *seats.HireRefusal
@@ -1432,6 +1469,10 @@ func runHire(args []string, stdout, stderr *os.File) int {
 	local := hireIsLocal(getenv, devBuild, actorFlag, parentBead)
 	if code := hireLedgerGate(stderr, local); code != exitOK {
 		return code
+	}
+	if repoErr != nil {
+		reportCLIError(stderr, "hire", "a hire needs a Git repository", repoErr)
+		return exitTransactionError
 	}
 	brief, code, inputErr := readBriefInput(positional, briefFile, os.Stdin)
 	if code != exitOK {
@@ -1450,10 +1491,17 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		}
 	}
 
-	repoRoot, err := reporoot.ResolveStrict()
+	launcher, model, effort := agents[0].Launcher, agents[0].ModelRequested, agents[0].EffortRequested
+	if len(agents) == 1 {
+		agents = nil
+	} else {
+		voices, seat = len(agents), hireAgentNames(agents)
+	}
+
+	judge, err := chooseHireJudge(judgeFlag, voices, getenv, stderr)
 	if err != nil {
-		reportCLIError(stderr, "hire", "resolve repo root", err)
-		return exitTransactionError
+		reportCLIError(stderr, "hire", "command failed", err)
+		return exitUsage
 	}
 
 	opts := engage.HireOptions{
@@ -1462,6 +1510,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		ModelRequested:    model,
 		EffortRequested:   effort,
 		Voices:            voices,
+		Agents:            agents,
 		Unfenced:          unfenced,
 		UnfencedConfirmed: confirmUnfenced,
 		ParentBeadID:      parentBead,
@@ -1473,7 +1522,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		LogDir:            logDirFromEnv(getenv),
 		SessionID:         sessionIDFromEnv(getenv),
 		RunID:             runIDFromEnv(getenv),
-		Judge:             gate.ClaudeJudge{},
+		JudgeChoice:       judge,
 		Stderr:            stderr,
 		BeadActor:         actor,
 		Build:             hireBuildRecord(devBuild, local),
@@ -1490,11 +1539,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 	if detach {
 		mint, err := engage.MintHire(context.Background(), opts, launcher)
 		if err != nil {
-			if code, ok := reportRoleError(stdout, stderr, "hire", false, "", err); ok {
-				return code
-			}
-			reportCLIError(stderr, "hire", "hire transaction failed", err)
-			return exitTransactionError
+			return reportHireError(stdout, stderr, err)
 		}
 		if mint.Refused {
 			fmt.Fprintf(stderr, "peer hire: %s was refused\n", seat)
@@ -1508,20 +1553,7 @@ func runHire(args []string, stdout, stderr *os.File) int {
 				return exitTransactionError
 			}
 		} else {
-			spawned := 0
-			for _, v := range mint.Voices {
-				if v.Refused {
-					fmt.Fprintf(stderr, "peer hire: voice %s was refused\n", v.EngagementID)
-					continue
-				}
-				if err := spawnDetachedHireWorker(opts, v.EngagementID); err != nil {
-					reportCLIError(stderr, "hire", fmt.Sprintf("voice %s could not start", v.EngagementID), err)
-					terminalizeDetachedHireSpawnFailure(opts, v.EngagementID, err, stderr)
-					continue
-				}
-				spawned++
-			}
-			if spawned == 0 {
+			if spawnHireVoices(opts, mint, stderr, nil) == 0 {
 				fmt.Fprintln(stderr, "peer hire: no voice could start")
 				return exitTransactionError
 			}
@@ -1531,19 +1563,20 @@ func runHire(args []string, stdout, stderr *os.File) int {
 		return exitOK
 	}
 
-	result, err := engage.Hire(context.Background(), opts, launcher)
+	var result *engage.HireResult
+	if voices > 1 {
+		result, err = hireVoicesAndWait(opts, launcher, stderr)
+	} else {
+		result, err = engage.Hire(context.Background(), opts, launcher)
+	}
 	if err != nil {
-		if code, ok := reportRoleError(stdout, stderr, "hire", false, "", err); ok {
-			return code
-		}
-		reportCLIError(stderr, "hire", "hire transaction failed", err)
-		return exitTransactionError
+		return reportHireError(stdout, stderr, err)
 	}
 
 	if isTerminal(stdout) && isTerminal(stderr) {
-		parentID := result.Voices[0].EngagementID
-		if result.GateDecision != nil {
-			parentID = result.Voices[result.GateDecision.WinnerIndex].EngagementID
+		parentID := result.ParentID
+		if parentID == "" {
+			parentID = result.Voices[0].EngagementID
 		}
 		writeHireHuman(stdout, stderr, result, opts.BlobRoot, hireDisplayBeadID(local, result.BeadID), parentID)
 		return hireExitCode(result.Voices)
@@ -1552,6 +1585,9 @@ func runHire(args []string, stdout, stderr *os.File) int {
 	engagementIDs := make([]string, len(result.Voices))
 	for i, v := range result.Voices {
 		engagementIDs[i] = v.EngagementID
+	}
+	if result.ParentID != "" {
+		fmt.Fprintf(stderr, "peer: hire %s\n", result.ParentID)
 	}
 	fmt.Fprintf(stderr, "peer: delegation %s engagement %s seat=%s voices=%d\n", result.DelegationID, strings.Join(engagementIDs, ","), seat, len(result.Voices))
 
@@ -1661,7 +1697,6 @@ func runHireFinish(args []string, stdout, stderr *os.File) int {
 		LogDir:       logDirFromEnv(getenv),
 		SessionID:    sessionIDFromEnv(getenv),
 		RunID:        runIDFromEnv(getenv),
-		Judge:        gate.ClaudeJudge{},
 		Stderr:       stderr,
 		Build:        hireBuildRecordForRow(row, devBuild),
 	}
@@ -1687,6 +1722,7 @@ func runHireFinish(args []string, stdout, stderr *os.File) int {
 		reportCLIError(stderr, "hire finish", "open event writer", err)
 		return exitTransactionError
 	}
+	opts.Judge = savedHireJudge(row, opts, getenv)
 	result, err := finishParentHire(context.Background(), opts, events, args[0])
 	if err != nil {
 		reportCLIError(stderr, "hire finish", "command failed", err)
@@ -2163,6 +2199,14 @@ func envelopeRootFromEnv(getenv func(string) string) string {
 	return stateroot.Legacy(getenv, "PEER_ENVELOPE_ROOT", "envelopes", nil)
 }
 
+func askScratchRoot(seat string, getenv func(string) string) string {
+	root := scratchRootFromEnv(getenv)
+	if seat == "gemini" {
+		root = gemini.OutsideTemp(root, getenv)
+	}
+	return root
+}
+
 func scratchRootFromEnv(getenv func(string) string) string {
 	return stateroot.Legacy(getenv, "PEER_SCRATCH_ROOT", "scratch", nil)
 }
@@ -2227,13 +2271,18 @@ func runIDFromEnv(getenv func(string) string) string {
 }
 
 func runMCPServe(args []string, stdout, stderr *os.File) int {
-	allow, err := parseMCPServeArgs(args)
+	allow, limitsFile, err := parseMCPServeArgs(args)
+	var limits role.Limits
+	if err == nil {
+		limits, err = setServerLimits(limitsFile)
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "peer mcp-serve: %v\n", err)
 		return exitUsage
 	}
 	srv := mcpserver.New(mcpserver.Config{
 		AllowWorkdirs:   allow,
+		Limits:          limits,
 		Stdin:           os.Stdin,
 		Stdout:          stdout,
 		Stderr:          stderr,
@@ -2375,6 +2424,10 @@ func workerStateEnv(env []string, registryRoot, blobRoot, envelopeRoot, logDir s
 		}
 		values[key] = value
 	}
+	values[stateroot.WorkerDir] = ""
+	if !stateroot.Chosen(os.Getenv) {
+		values[stateroot.WorkerDir] = values["PEERROBOTS_DIR"]
+	}
 	out := inheritedWorkerEnv(env, values)
 	for key, value := range values {
 		out = append(out, key+"="+value)
@@ -2433,8 +2486,9 @@ func writePeerNotes(w io.Writer, env *envelope.Envelope) {
 	if env == nil {
 		return
 	}
+	shown := []string{envelope.WarningCodeSearchedThroughPeer, envelope.WarningCodeNoGitIdentity, envelope.WarningCodeReadsClosed, envelope.WarningCodeEditsRefused}
 	for _, warning := range env.Warnings {
-		if warning.Code == envelope.WarningCodeSearchedThroughPeer || warning.Code == envelope.WarningCodeNoGitIdentity {
+		if slices.Contains(shown, warning.Code) {
 			writeWrapped(w, "peer: ", warning.Message, outputWidth())
 		}
 	}

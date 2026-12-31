@@ -17,8 +17,8 @@
   {
     "label": "D5: public error prefix belongs to the calling verb once",
     "file": "cmd/peer/cli_errors.go",
-    "find": "fmt.Fprintf(stderr, \"peer %s: %s\\n\", verb, seatText(stderr, message))",
-    "replace": "fmt.Fprintf(stderr, \"peer: peer %s: %s\\n\", verb, seatText(stderr, message))",
+    "find": "fmt.Fprintf(stderr, \"peer %s: %s\\n\", verb, strings.ReplaceAll(",
+    "replace": "fmt.Fprintf(stderr, \"peer: peer %s: %s\\n\", verb, strings.ReplaceAll(",
     "runner": "go",
     "specs": [
       "cmd/peer/cli_errors_test.go",

@@ -84,13 +84,13 @@ var windowsGeminiConfirmed = map[fence.Slat]windowsGeminiClaim{
 			"sandboxed shell (Go probe), with the host listener logging 0 " +
 			"accepts during the leg and every one connecting from the host control, 3/3 legs (" + windowsShellCite +
 			"; " + probeStampWindows + ")",
-		summary: "Enforced: the seat cannot connect to localhost TCP ports, host named pipes, or AF_UNIX sockets on Windows.",
-		how:     "agy --sandbox on Windows refuses local connections from the seat's shell; measured on Windows with agy " + agyVersionMeasuredWindows,
+		summary: "Enforced: the agent cannot connect to localhost TCP ports, host named pipes, or AF_UNIX sockets on Windows.",
+		how:     "agy --sandbox on Windows refuses local connections from the agent's shell; measured on Windows with agy " + agyVersionMeasuredWindows,
 	},
 	fence.SlatLedger: {
 		hireOnly:    true,
 		enforcement: fence.Brokered,
-		detail: fmt.Sprintf("seat writes intents to %s; orchestrator applies them on harvest. The seat cannot reach bd's "+
+		detail: fmt.Sprintf("agent writes intents to %s; orchestrator applies them on harvest. The agent cannot reach bd's "+
 			"Dolt server itself: loopback TCP is refused (see services) (%s)", bead.IntentFileName, probeStampWindows),
 		summary: geminiLedgerBrokeredText.summary,
 		how:     geminiLedgerBrokeredText.how + "; measured on Windows with agy " + agyVersionMeasuredWindows,
@@ -99,7 +99,7 @@ var windowsGeminiConfirmed = map[fence.Slat]windowsGeminiClaim{
 		detail: "the driver's own env construction (scopedHome.Env) builds agy's environment from an explicit allowlist, " +
 			"matched case-insensitively on Windows, and verifyEnvAllowlist re-checks the actual env slice at spawn. " +
 			"Measured on the SHIPPED path with a recording stand-in for agy (PEER_AGY_BIN) so no model is called: " +
-			"PEER_CANARY_SECRET and GITHUB_TOKEN set in the caller were absent from the seat's environment for " +
+			"PEER_CANARY_SECRET and GITHUB_TOKEN set in the caller were absent from the agent's environment for " +
 			"`peer ask gemini` and `peer hire gemini` (1/1 each), with USERPROFILE/HOME redirected to the scoped home " +
 			"and TEMP/TMP into it; unit-pinned: TestScopedEnv_WindowsKeepsPathAndSystemDropsCanary. NAMES ONLY ARE " +
 			"FILTERED: PATH is copied through verbatim (" + probeStampWindows + ")",

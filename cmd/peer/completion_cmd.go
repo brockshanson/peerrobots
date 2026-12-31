@@ -27,7 +27,7 @@ import (
 
 const completionUsage = `usage: peer completion <bash|zsh|fish|powershell>
 
-Print a completion script for verbs, flags and seats.
+Print a completion script for verbs, flags and agents.
 
   bash        eval "$(peer completion bash)"
               peer completion bash > /usr/local/etc/bash_completion.d/peer
@@ -39,14 +39,16 @@ Print a completion script for verbs, flags and seats.
 `
 
 var verbFlags = map[string][]string{
-	"ask":        {"--model", "--effort", "--role", "--brief-file", "--detach", "--timeout", "--at", "--json", "--attach", "--review", "--review-diff-only", "--seats", "--voice", "--voice-file", "--context", "--answer-format", "--synthesize", "--synthesis-brief", "--findings", "--unfenced", "--confirm-unfenced", "--idempotency-key", "-h", "--help"},
-	"hire":       {"--actor", "--model", "--effort", "--role", "--voices", "--parent", "--dev-build", "--base-ref", "--unfenced", "--confirm-unfenced", "--detach", "--brief-file", "--remove-worktrees", "--json", "--planned", "--diff-voice", "--max-bytes", "--offset", "--preview", "--apply", "--voice", "--keep-worktree", "--dry-run", "--force", "-h", "--help"},
+	"ask":        {"--model", "--effort", "--role", "--define-role", "--brief-file", "--detach", "--timeout", "--at", "--json", "--attach", "--review", "--review-diff-only", "--seats", "--voice", "--voice-file", "--context", "--answer-format", "--synthesize", "--synthesis-brief", "--findings", "--unfenced", "--confirm-unfenced", "--idempotency-key", "-h", "--help"},
+	"hire":       {"--actor", "--model", "--effort", "--role", "--define-role", "--voices", "--judge", "--parent", "--dev-build", "--base-ref", "--unfenced", "--confirm-unfenced", "--detach", "--brief-file", "--remove-worktrees", "--json", "--planned", "--diff-voice", "--max-bytes", "--offset", "--preview", "--apply", "--voice", "--keep-worktree", "--dry-run", "--force", "-h", "--help"},
 	"promote":    {"--parent"},
+	"trust":      {"--remove", "-h", "--help"},
 	"nudge":      {"--brief-file", "--json", "-h", "--help"},
+	"judge":      {"--criteria", "--timeout", "--detach", "--json", "--unfenced", "--confirm-unfenced", "-h", "--help"},
 	"status":     {"--all", "--json", "--verbose", "--since", "--if-version", "--limit", "--cursor", "--reconcile-line", "--now", "--session-hook", "--help"},
-	"result":     {"--latest", "--turn", "--raw", "--json", "--ack", "--wait", "--offset", "--max-bytes", "--expected-sha256", "--metadata-only", "--findings", "--help"},
+	"result":     {"--latest", "--turn", "--raw", "--json", "--ack", "--wait", "--offset", "--max-bytes", "--expected-sha256", "--metadata-only", "--overview", "--findings", "--critique", "--help"},
 	"receipt":    {"--json", "--help"},
-	"ack":        {"--all", "--undo", "--unack", "--turn", "--help"},
+	"ack":        {"--all", "--undo", "--unack", "--turn", "--json", "--help"},
 	"reap":       {"--dry-run", "--force", "--json", "-h", "--help"},
 	"watch":      {"--control-only", "--once", "--replay", "--interval", "--max-polls", "--help"},
 	"wait":       {"--timeout", "--json"},
@@ -55,9 +57,11 @@ var verbFlags = map[string][]string{
 	"install":    {"--runtime", "--dry-run"},
 	"bridge":     nil,
 	"plugin":     {"--host", "--payload", "--out", "--host-version", "--marketplace", "--marketplace-name", "--marketplace-owner", "--help"},
-	"mcp-serve":  {"--allow-workdir"},
+	"mcp-serve":  {"--allow-workdir", "--limits"},
 	"doctor":     {"--json", "--help"},
-	"role":       {"--json", "-h", "--help"},
+	"team":       {"--json", "--dev-build", "-h", "--help"},
+	accessVerb:   {"--role", "--define-role", "--model", "--effort", "--text", "--wider-than", "--limit", "--all", "--json", "-h", "--help"},
+	"role":       {"--json", "--name", "--save", "-h", "--help"},
 	"seat":       {"--from", "--accept-untested", "--to", "--dry-run", "--json", "-h", "--help"},
 	"completion": {"--help"},
 	"version":    {"--json", "--components", "--help"},
@@ -69,9 +73,12 @@ var verbSubcommands = map[string][]string{
 	"ask":        {"kill"},
 	"ledger":     {"seats", "bead"},
 	"install":    {"mcp"},
+	"trust":      {"jobs", "beads"},
 	"bridge":     {"contract-version"},
 	"plugin":     {"emit"},
-	"role":       {"list", "show", "check"},
+	accessVerb:   {"explain", "check", "audit", "settings"},
+	"role":       {"list", "show", "check", "import"},
+	"team":       {"check", "run"},
 	"seat":       {"list", "add", "upgrade", "rollback", "remove", "gc"},
 	"hire":       {"reap", "finish", "kill", "harvest", "redispatch", "land"},
 	"completion": {"bash", "zsh", "fish", "powershell"},
@@ -122,7 +129,7 @@ func completionScript(shell string) (string, error) {
 func candidatesFor(verb string) []string {
 	out := append([]string{}, verbSubcommands[verb]...)
 	switch verb {
-	case "ask":
+	case "ask", "judge":
 		out = append(out, askseat.AskSeats...)
 	case "hire":
 		out = append(out, askseat.HireSeats...)
@@ -174,9 +181,7 @@ func zshCompletion(verbs []string) string {
 		fmt.Fprintf(&b, "    %s) compadd %s ;;\n", v, strings.Join(c, " "))
 	}
 	b.WriteString("  esac\n}\n")
-	// Emitting the call as well as the definition is what makes
-	// `eval "$(peer completion zsh)"` work in a live shell, which is the
-	// form the smoke test exercises; #compdef alone only works from fpath.
+	// Calling it as well makes `eval "$(peer completion zsh)"` work in a live shell; #compdef alone only works from fpath.
 	b.WriteString("compdef _peer peer\n")
 	return b.String()
 }

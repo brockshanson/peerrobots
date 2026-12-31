@@ -22,6 +22,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
 const (
@@ -59,7 +60,7 @@ func (d *Driver) searcher() (driver.SearchHelper, error) {
 	case d.cfg.Platform == "linux" && len(missingForSites()) > 0:
 		return driver.SearchHelper{}, errors.New("Copilot's sandbox cannot reach its search tool without these, which this machine lacks: " + strings.Join(missingForSites(), ", "))
 	case d.findSearcher == nil:
-		return driver.SearchHelper{}, errors.New("no other peer can search for it")
+		return driver.SearchHelper{}, errors.New("no other agent can search for it")
 	}
 	return d.findSearcher()
 }
@@ -139,7 +140,7 @@ func (d *Driver) startSearch(ctx context.Context, home *scopedHome) (run *search
 		"timeout": (searchTimeout + time.Minute).Milliseconds(),
 	}}})
 	if err == nil {
-		err = os.WriteFile(searchConfig(home), config, 0o600)
+		err = fsutil.WriteFile(searchConfig(home), config, 0o600)
 	}
 	if err != nil {
 		stop()

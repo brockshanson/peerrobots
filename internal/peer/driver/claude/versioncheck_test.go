@@ -84,7 +84,7 @@ func TestAnUntestedClaudeOnWindowsHoldsNoLimit(t *testing.T) {
 	if err := fence.CheckSubClaims(pd); err != nil {
 		t.Error(err)
 	}
-	if w := drift.UntestedVersionWarning(); !strings.Contains(w, "on Windows its limits are not enforced") || match.UntestedVersionWarning() != "" {
+	if w := drift.UntestedVersionWarning(); !strings.Contains(w, "on Windows its sandbox is not enforced") || match.UntestedVersionWarning() != "" {
 		t.Errorf("warning %q", w)
 	}
 	unknown := New(Config{Platform: "windows", VersionProbe: func() string { return "" }})

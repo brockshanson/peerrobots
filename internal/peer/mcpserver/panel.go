@@ -6,12 +6,17 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/peerrobots/peerrobots/internal/peer/role"
+	"github.com/peerrobots/peerrobots/internal/peer/seats"
 )
 
 type panelVoiceArg struct {
 	Seat    string `json:"seat"`
 	Persona string `json:"persona"`
+	Role    string `json:"role"`
 }
 
 const (
@@ -26,16 +31,29 @@ func panelVoiceArgv(voices []panelVoiceArg) ([]string, error) {
 	}
 	seen := map[string]bool{}
 	argv := make([]string, 0, 2*len(voices))
-	for i, v := range voices {
+	for i := range voices {
+		voices[i].Seat = seats.Canonical(voices[i].Seat)
+		v := voices[i]
 		if !validAskSeat(v.Seat) {
 			return nil, fmt.Errorf("voice %d: seat must be one of %s, got %q", i, strings.Join(askSeatEnum, ", "), v.Seat)
 		}
 		if len(v.Persona) > maxPanelPersonaLen || strings.ContainsAny(v.Persona, "\x00\n\r") {
 			return nil, fmt.Errorf("voice %d: persona must be one line of at most %d bytes", i, maxPanelPersonaLen)
 		}
+		if v.Role != "" {
+			if v.Persona != "" {
+				return nil, fmt.Errorf("voice %d: give persona or role, not both", i)
+			}
+			if !role.ValidName(v.Role) {
+				return nil, fmt.Errorf("voice %d: %q is not a role name", i, v.Role)
+			}
+			v.Persona = "@" + v.Role
+		} else if strings.HasPrefix(v.Persona, "@") {
+			return nil, fmt.Errorf("voice %d: a persona may not start with @; name a role with role", i)
+		}
 		key := v.Seat + "\x00" + v.Persona
 		if seen[key] {
-			return nil, fmt.Errorf("voice %d repeats seat %q with the same persona", i, v.Seat)
+			return nil, fmt.Errorf("voice %d repeats agent %q with the same persona", i, v.Seat)
 		}
 		seen[key] = true
 		spec := v.Seat
@@ -62,9 +80,11 @@ func panelIDs(panel map[string]interface{}) (string, []string) {
 }
 
 func (s *Server) cancelPanel(ids []string) {
+	var stops sync.WaitGroup
 	for _, id := range ids {
-		s.CancelAsk(id)
+		stops.Go(func() { s.stopAsk(id) })
 	}
+	stops.Wait()
 }
 
 func (s *Server) callPanelAsk(ctx context.Context, detachArgv []string, detach bool, wait int) *toolResult {
@@ -81,8 +101,11 @@ func (s *Server) callPanelAsk(ctx context.Context, detachArgv []string, detach b
 	}
 	panel, decodeErr := decodeCLIJSON(out)
 	parent, ids := panelIDs(panel)
+	bindErr := s.bindEngagementProjects(append([]string{parent}, ids...), CLIDir(ctx))
 	if s.cancelledByClient(ctx) {
-		s.cancelPanel(ids)
+		if bindErr == nil {
+			s.cancelPanel(ids)
+		}
 		return errorResult("peer: cancelled by the client")
 	}
 	if decodeErr != nil || parent == "" {
@@ -91,10 +114,16 @@ func (s *Server) callPanelAsk(ctx context.Context, detachArgv []string, detach b
 				return errorResult(text)
 			}
 		}
-		return errorResult(cliFailureText(peerAskTool.Name, detachArgv, panel, diag, firstErr(err, decodeErr, fmt.Errorf("no panel object"))))
+		return detachAskFailureResult(detachArgv, panel, diag, firstErr(err, decodeErr, fmt.Errorf("no panel object")), decodeErr)
 	}
-	if detach || err != nil {
-		return panelResult(s, panel, err != nil && panel["state"] == "unstarted")
+	if bindErr != nil {
+		return errorResult("peer_ask: " + bindErr.Error())
+	}
+	if err != nil {
+		return panelAdmissionFailureResult(detachArgv, panel, diag, err)
+	}
+	if detach {
+		return panelResult(s, panel, false)
 	}
 	s.progress(ctx, fmt.Sprintf("Started panel %s with %d voices; waiting up to %ds.", parent, len(ids), wait))
 	remaining := wait - int(time.Since(started)/time.Second)
@@ -119,6 +148,21 @@ func (s *Server) callPanelAsk(ctx context.Context, detachArgv []string, detach b
 	}
 	s.progress(ctx, fmt.Sprintf("Panel %s read after %s.", parent, time.Since(started).Round(time.Second)))
 	return panelResult(s, read, false)
+}
+
+func panelAdmissionFailureResult(args []string, panel map[string]interface{}, diag []byte, runErr error) *toolResult {
+	parent, _ := panel["parent_engagement_id"].(string)
+	failure := make(map[string]interface{}, len(panel)+1)
+	for key, value := range panel {
+		failure[key] = value
+	}
+	failure["engagement_id"] = parent
+	res := detachAskFailureResult(args, failure, diag, runErr, nil)
+	if receipt, ok := res.StructuredContent.(map[string]interface{}); ok {
+		receipt["parent_engagement_id"] = parent
+		receipt["panel"] = panel
+	}
+	return res
 }
 
 func panelResult(s *Server, panel map[string]interface{}, unstarted bool) *toolResult {
@@ -150,6 +194,7 @@ func panelText(panel map[string]interface{}, budget int) string {
 	voices, _ := panel["voices"].([]interface{})
 	var b strings.Builder
 	fmt.Fprintf(&b, "Panel %s · %d voices · %s\n", parent, len(voices), state)
+	b.WriteString(TrustLabelProviderAuthored + "\n")
 	share := budget / 2
 	if len(voices) > 0 {
 		share = share / len(voices)

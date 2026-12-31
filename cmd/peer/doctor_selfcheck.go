@@ -13,6 +13,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/askseat"
 	"github.com/peerrobots/peerrobots/internal/peer/doctor"
+	claudedriver "github.com/peerrobots/peerrobots/internal/peer/driver/claude"
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	"github.com/peerrobots/peerrobots/internal/peer/seats"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
@@ -34,6 +35,10 @@ func rehearseSeat(ctx context.Context, verb, seat string) ([]selfcheck.Limit, st
 	return engage.RehearseChecks(ctx, os.Getenv, verb, launcher, model)
 }
 
+const cantHireClaude = "peer can't hire Claude here: "
+
+var claudeHireBlocked = func(platform string) error { return claudedriver.HireBlocked(platform, os.Getenv) }
+
 func doctorJobs(seat, platform string) (jobs []string) {
 	if slices.Contains(askseat.AskSeats, seat) {
 		jobs = append(jobs, "ask")
@@ -53,8 +58,15 @@ func selfCheckSeats(ctx context.Context, r *doctor.Report, run rehearse) {
 	defer cancel()
 	var all sync.WaitGroup
 	for i := range r.Seats {
-		if s := &r.Seats[i]; s.Status == "ready" && (platform != "windows" || s.Seat == "claude") {
-			all.Go(func() { selfCheckSeat(ctx, s, doctorJobs(s.Seat, platform), run) })
+		if s := &r.Seats[i]; s.Status == "ready" {
+			jobs := doctorJobs(s.Seat, platform)
+			if s.Seat == "claude" && slices.Contains(jobs, "hire") {
+				if err := claudeHireBlocked(platform); err != nil {
+					jobs = slices.DeleteFunc(jobs, func(j string) bool { return j == "hire" })
+					s.Note = strings.TrimPrefix(s.Note+"; ", "; ") + cantHireClaude + err.Error()
+				}
+			}
+			all.Go(func() { selfCheckSeat(ctx, s, jobs, run) })
 		}
 	}
 	all.Wait()
@@ -131,7 +143,7 @@ func selfCheckText(c *doctor.SelfCheck) string {
 	}
 	day := c.CheckedAt.Local().Format(time.DateOnly)
 	if len(c.Jobs) == 0 {
-		return "peer doesn't check this seat here yet"
+		return "peer doesn't check this agent here yet"
 	}
 	text := "checked: " + strings.Join(c.Checked, ", ") + " (" + day + ")"
 	if len(c.NotCovered) > 0 {

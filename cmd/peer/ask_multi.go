@@ -16,6 +16,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/role"
+	"github.com/peerrobots/peerrobots/internal/peer/seats"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 )
 
@@ -36,14 +37,14 @@ func extractSeatsFlag(args []string) (value string, rest []string, err error) {
 		if a == "--seats" {
 			i++
 			if i >= len(args) {
-				return "", nil, fmt.Errorf("--seats requires seats")
+				return "", nil, fmt.Errorf("--seats requires agents")
 			}
 			value = args[i]
 		} else {
 			value = strings.TrimPrefix(a, "--seats=")
 		}
 		if value == "" {
-			return "", nil, fmt.Errorf("--seats requires seats")
+			return "", nil, fmt.Errorf("--seats requires agents")
 		}
 	}
 	return
@@ -51,15 +52,17 @@ func extractSeatsFlag(args []string) (value string, rest []string, err error) {
 func parseAskSeats(raw string) ([]string, error) {
 	parts := strings.Split(raw, ",")
 	if len(parts) > 64 {
-		return nil, fmt.Errorf("ask supports at most 64 seats")
+		return nil, fmt.Errorf("ask supports at most 64 agents")
 	}
 	seen := map[string]bool{}
-	for _, p := range parts {
+	for i, p := range parts {
 		if p == "" || strings.TrimSpace(p) != p {
-			return nil, fmt.Errorf("ask seats must be nonempty names without whitespace")
+			return nil, fmt.Errorf("ask agents must be nonempty names without whitespace")
 		}
+		p = seats.Canonical(p)
+		parts[i] = p
 		if seen[p] {
-			return nil, fmt.Errorf("duplicate ask seat %s", p)
+			return nil, fmt.Errorf("duplicate ask agent %s", p)
 		}
 		seen[p] = true
 	}
@@ -263,7 +266,7 @@ func finishAskPanel(stdout, stderr *os.File, jsonOut bool, parentID string, base
 			reportCLIError(stderr, "ask", "could not record synthesis status", err)
 			return exitTransactionError
 		}
-		stored, _ := readPanelSynthesis(base.RegistryRoot, parentID)
+		stored, _ := registry.LoadPanelSynthesis(base.RegistryRoot, parentID)
 		if stored != nil {
 			current.Synthesis = loadPanelSynthesis(stored, base.RegistryRoot, base.EnvelopeRoot)
 		}
@@ -275,7 +278,7 @@ func finishAskPanel(stdout, stderr *os.File, jsonOut bool, parentID string, base
 		}
 		return exitWaitTimeout
 	}
-	stored, storeErr := readPanelSynthesis(base.RegistryRoot, parentID)
+	stored, storeErr := registry.LoadPanelSynthesis(base.RegistryRoot, parentID)
 	if storeErr != nil {
 		reportCLIError(stderr, "ask", "synthesis record unavailable", storeErr)
 		return exitTransactionError

@@ -400,12 +400,20 @@ const WarningCodeNamedSitesMissing = "named_sites_missing"
 
 const WarningCodeNoGitIdentity = "no_git_identity"
 
+const WarningCodeReadsClosed = "reads_closed"
+
+const WarningCodeEditsRefused = "edits_refused"
+
 const WarningCodeNoSandbox = "no_sandbox"
+
+const WarningCodeSetupTokenIgnored = "setup_token_ignored"
 
 const WarningCodeNoComparison = "limits_not_compared"
 
 // WarningCodeCompanyPolicy marks a turn that a company policy kept out of peer's own sandbox.
 const WarningCodeCompanyPolicy = "company_policy"
+
+const WarningCodeToolServers = "tool_servers"
 
 // FenceDowngradeReason is the closed, machine-readable cause for a fence
 // result that is weaker than the preflight grant.

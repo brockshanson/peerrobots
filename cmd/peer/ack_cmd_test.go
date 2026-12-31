@@ -413,7 +413,7 @@ func TestAckCountsAFollowUpThatDiedWithoutARecord(t *testing.T) {
 	if code, _, stderr := ackRun(t, id, "--turn", "1"); code == exitOK || !strings.Contains(stderr, "now turn 2") || harvestedAt(t, root, id) != "" {
 		t.Fatalf("the answered turn hid the dead one: exit %d, stderr %q", code, stderr)
 	}
-	if l := statusLineOf(&status.Snapshot{EngagementID: id, State: registry.StateError, Turns: 1}, root, envelopes, time.Now()); l.turn != 2 {
+	if l := statusLineOf(&status.Snapshot{EngagementID: id, State: registry.StateError, Turns: 1}, envelopes, time.Now()); l.turn != 2 {
 		t.Errorf("status offers to mark turn %d", l.turn)
 	}
 	if code, stdout, stderr := ackRun(t, id); code != exitOK || stdout != id+" turn 2 marked as seen\n" {

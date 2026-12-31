@@ -59,7 +59,11 @@ func FormatReconcileLine(report *Report) (string, bool) {
 	}
 
 	var live, untriaged []Snapshot
+	verdicts := 0
 	for _, snap := range open {
+		if snap.Judge != nil && snap.Judge.Open {
+			verdicts++
+		}
 		if snap.State.Terminal() {
 			untriaged = append(untriaged, snap)
 		} else {
@@ -78,7 +82,7 @@ func FormatReconcileLine(report *Report) (string, bool) {
 	}
 	var parts []string
 	for _, snap := range named {
-		parts = append(parts, fmt.Sprintf("%s (%s/%s, %s)", snap.EngagementID, snap.Verb, snap.Seat, snap.Disposition))
+		parts = append(parts, fmt.Sprintf("%s (%s/%s, %s)", snap.EngagementID, snap.Verb, snap.SeatLabel(), snap.Disposition))
 	}
 	if remaining := len(live) + len(untriaged) - len(named); remaining > 0 {
 		parts = append(parts, fmt.Sprintf("+%d more", remaining))
@@ -88,8 +92,11 @@ func FormatReconcileLine(report *Report) (string, bool) {
 	if len(live) > 0 {
 		summary = append(summary, fmt.Sprintf("%d running or lost", len(live)))
 	}
-	if len(untriaged) > 0 {
-		summary = append(summary, fmt.Sprintf("%d failed and unread", len(untriaged)))
+	if failed := len(untriaged) - verdicts; failed > 0 {
+		summary = append(summary, fmt.Sprintf("%d failed and unread", failed))
+	}
+	if verdicts > 0 {
+		summary = append(summary, fmt.Sprintf("%d judged and not settled", verdicts))
 	}
 
 	return fmt.Sprintf("peer: %s: %s. List them with `peer status`.",

@@ -14,6 +14,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 // Lane is a hire's checkout, addressed through the repository that made it.
@@ -54,7 +55,7 @@ func insideDir(p, dir string) bool {
 
 func (l Lane) Command(ctx context.Context, args ...string) *exec.Cmd {
 	args, extra := l.pin.apply("", args, nil)
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := standin.Git(ctx, args...)
 	cmd.Dir = l.pin.path
 	cmd.Env = append(append(seatfile.WithoutGitEnv(os.Environ()), "LC_ALL=C"), extra...)
 	return cmd
@@ -112,18 +113,18 @@ func pointerTarget(top string) (string, error) {
 	return target, nil
 }
 
-// CheckLink refuses a link at the top of the lane that base does not hold.
-func (l Lane) CheckLink(ctx context.Context, base, name string) error {
+// CheckLink refuses a link at the top of the lane that base does not hold, and returns where one leads that it does.
+func (l Lane) CheckLink(ctx context.Context, base, name string) (string, error) {
 	target, err := os.Readlink(filepath.Join(l.pin.path, name))
 	if err != nil {
-		return nil
+		return "", nil
 	}
 	entry, treeErr := l.Output(ctx, "ls-tree", base, "--", name)
 	want, blobErr := l.Output(ctx, "cat-file", "blob", base+":"+name)
 	if base == "" || treeErr != nil || blobErr != nil || !strings.HasPrefix(entry, "120000 ") || want != filepath.ToSlash(target) {
-		return fmt.Errorf("worktree: %s: the hire made %s a link to %q", l.pin.path, name, target)
+		return "", fmt.Errorf("worktree: %s: the hire made %s a link to %q. Remove that link and try again, or start a new job", l.pin.path, name, target)
 	}
-	return nil
+	return target, nil
 }
 
 func (p lanePin) apply(attrSource string, args, env []string) ([]string, []string) {
@@ -167,7 +168,7 @@ func CallerGit(ctx context.Context, dir string, args ...string) *exec.Cmd {
 		cmd.Dir = abs
 		return cmd
 	}
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", seatfile.NoHooks}, withoutNestedGit(args)...)...)
+	cmd := standin.Git(ctx, append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", seatfile.NoHooks}, withoutNestedGit(args)...)...)
 	cmd.Env = os.Environ()
 	return cmd
 }

@@ -295,7 +295,7 @@ func TestAFollowUpKeepsPeersFenceUntilThePolicyTurnsItOff(t *testing.T) {
 func TestRoleCheckTurnsTheSecretsLimitOn(t *testing.T) {
 	for word, want := range map[string]bool{"none": true, "anything": false} {
 		l := newSecretsLauncher(t)
-		reach := LaunchReach("hire", l, testRole(t, map[string]string{"secrets": word}, ""), role.Limits{})
+		reach := LaunchReach("hire", l, testRole(t, map[string]string{"secrets": word}, ""), role.Limits{}, nil)
 		if reach.Bounds["secrets"].Held != want {
 			t.Errorf("%s: %+v", word, reach.Bounds["secrets"])
 		}

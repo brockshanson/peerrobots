@@ -13,7 +13,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 )
 
-const newerRecord = "a newer peer saved this job (record 3.14.0)"
+const newerRecord = "a newer peer saved this job (record 3.99.0)"
 
 func saveAsNewerPeer(t *testing.T, registryRoot string) {
 	t.Helper()
@@ -35,10 +35,9 @@ func saveAsNewerPeer(t *testing.T, registryRoot string) {
 		if inner, ok := record["row"].(map[string]any); ok {
 			row = inner
 		}
-		row["engagement_schema_version"] = "3.14.0"
-		row["grant"] = map[string]any{"read": "worktree", "write": "none"}
-		row["caller_engagement_id"] = "eng_0123456789abcdefghjkmnpqr0"
-		row["timing"] = map[string]any{"turn": 1, "started_at": "2026-12-27T00:00:00.000Z"}
+		row["engagement_schema_version"] = "3.99.0"
+		row["future_limits"] = map[string]any{"read": "worktree", "write": "none"}
+		row["future_caller"] = "eng_0123456789abcdefghjkmnpqr0"
 		if data, err = json.MarshalIndent(record, "", "  "); err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +66,7 @@ func savedRows(t *testing.T, registryRoot string) map[string]string {
 
 func TestNewerRecordsAreReadableButNotChanged(t *testing.T) {
 	fx := newCloseoutE2EFixture(t, buildFixturePeer(t), true)
-	r := &commandRun{fx}
+	r := &releaseRun{closeoutE2EFixture: fx}
 	r.initializeModern(t)
 	plan := r.startHire(t, true)
 	r.waitForHire(t, plan, true)

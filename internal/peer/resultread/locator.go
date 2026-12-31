@@ -38,6 +38,8 @@ const PeerRefusalPrefix = "peer refused "
 
 const NoSandboxPrefix = "no sandbox: "
 
+const SignInPrefix = "sign-in: "
+
 const NoComparisonPrefix = "limits not compared: "
 
 const NamedSitesPrefix = "named sites missing: "
@@ -67,11 +69,15 @@ func Warnings(env *envelope.Envelope) []string {
 			out = append(out, ShortDiagnostic(NoSandboxPrefix+w.Message, 1024))
 			continue
 		}
+		if w.Code == envelope.WarningCodeSetupTokenIgnored {
+			out = append(out, ShortDiagnostic(SignInPrefix+w.Message, 1024))
+			continue
+		}
 		if w.Code == envelope.WarningCodeNoComparison {
 			out = append(out, ShortDiagnostic(NoComparisonPrefix+w.Message, 1024))
 			continue
 		}
-		if w.Code == envelope.WarningCodeSearchedThroughPeer || w.Code == envelope.WarningCodeNoGitIdentity {
+		if w.Code == envelope.WarningCodeSearchedThroughPeer || w.Code == envelope.WarningCodeNoGitIdentity || w.Code == envelope.WarningCodeReadsClosed || w.Code == envelope.WarningCodeEditsRefused {
 			out = append(out, ShortDiagnostic(w.Message, 1024))
 			continue
 		}

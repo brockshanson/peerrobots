@@ -37,9 +37,11 @@ type ModelOptions struct {
 	// Warn receives the deprecation message when a legacy var resolves the
 	// model. Pass nil to discard (tests that don't care).
 	Warn func(string)
-	// Default is the driver-owned fallback (each driver's DefaultModel
-	// constant) used when nothing else resolves.
+	// Default is the model when nothing else names one.
 	Default string
+	// Pick replaces Default. It is only called when nothing else names a
+	// model, because it may have to ask the agent for its list.
+	Pick func() string
 }
 
 // ResolveModel is the shared model resolver for every ask seat. Precedence, highest first:
@@ -94,6 +96,8 @@ func ResolveModel(opts ModelOptions) (string, error) {
 			opts.Warn(fmt.Sprintf("peer: %s is deprecated; set %s instead", legacyVar, namespacedVar))
 		}
 		return legacyVal, nil
+	case opts.Pick != nil:
+		return opts.Pick(), nil
 	default:
 		return opts.Default, nil
 	}

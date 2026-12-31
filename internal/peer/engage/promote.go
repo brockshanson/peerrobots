@@ -31,7 +31,7 @@ var ErrNotBounded = fmt.Errorf("promote: engagement is not tenure=bounded")
 // ErrNoContinuation is returned when the row has no continuation handle to
 // resume — promoting an engagement nothing can re-enter would create a
 // resumable row with no way to act on the resumability it claims.
-var ErrNoContinuation = fmt.Errorf("the seat kept no session to resume")
+var ErrNoContinuation = fmt.Errorf("the agent kept no session to resume")
 
 // ErrScopeUnknown is returned when the row has a continuation handle but no
 // recorded continuation.scope. Its engagement_schema_version predates the

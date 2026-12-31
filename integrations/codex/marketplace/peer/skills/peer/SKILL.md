@@ -1,6 +1,6 @@
 ---
 name: peer
-description: Reach for the PeerRobots Peer engagement runtime when a task needs a second model's opinion (consult), delegated implementation with a durable receipt (delegate), a look at an in-flight or completed peer engagement (observe/harvest), or an intervention on one already running (steer). Trigger this skill when the user names "peer", "peer ask", "peer hire", a specific out-of-family seat (gemini, claude, copilot), or explicitly asks for a second opinion, a cross-provider review, or an accountable/receipted delegation — NOT for ordinary same-session work a native Codex subagent can already do without external custody.
+description: Reach for the PeerRobots Peer engagement runtime when a task needs another agent's opinion (consult), delegated implementation with a durable receipt (delegate), a look at an in-flight or completed peer engagement (observe/harvest), or an intervention on one already running (steer). Trigger this skill when the user names "peer", "peer ask", "peer hire", a specific agent from another vendor (gemini, claude, copilot), or explicitly asks for a second opinion, a cross-provider review, or an accountable/receipted delegation — NOT for ordinary same-session work a native Codex subagent can already do without external custody.
 ---
 
 # Peer
@@ -16,12 +16,12 @@ sandboxed host can reason about.
 
 **This skill does not replace Codex's own native subagent/thread delegation.**
 Native delegation is the lower-ceremony default for same-session work that
-does not need to outlive the turn or cross a model family — reach for it
+does not need to outlive the turn or go to another vendor — reach for it
 first. Reach for Peer specifically when the work needs one of these, which
 native delegation structurally cannot provide:
 
-- a **different model family** than the one running this session (Gemini,
-  Claude, Copilot, or a second Codex seat under different routing);
+- an **agent from another vendor** than the one running this session (Gemini,
+  Claude, Copilot, or a second Codex agent under different routing);
 - a **durable receipt** that outlives this session — an engagement id, a
   beads ledger entry, an artifact with a `sha256` digest — because the task's
   accountability needs to survive the conversation;
@@ -38,8 +38,8 @@ advantage is durable custody, not speed.
 
 | Intent | Invocation | Effect | What it does |
 |---|---|---|---|
-| consult | `peer ask <seat> "<question>" [--attach <path>]...` | `engage` | Ask a seat (`codex`, `gemini`, `claude`, `copilot`) a bounded question; returns an inline answer plus an engagement id. No ledger, no bead. |
-| delegate | `peer hire <seat> "<brief>"` | `ledger` | Delegate implementation work in its own worktree; writes a durable engagement receipt. It writes a beads ledger entry only with `PEER_HIRE_ACTOR` set or `--actor <name>`; add that flag only when the user asks for tracking. Use `--voices N` for a competing hire. |
+| consult | `peer ask <agent> "<question>" [--attach <path>]...` | `engage` | Ask an agent (`codex`, `gemini`, `claude`, `copilot`) a bounded question; returns an inline answer plus an engagement id. No ledger, no bead. |
+| delegate | `peer hire <agent> "<brief>"` | `ledger` | Delegate implementation work in its own worktree; writes a durable engagement receipt. It writes a beads ledger entry only with `PEER_HIRE_ACTOR` set or `--actor <name>`; add that flag only when the user asks for tracking. Use `--voices N` for a competing hire. |
 | observe | `peer status [--json]` | `read` | Read the canonical engagement disposition (needs-you / active / stale / recent) — never re-derive this locally. |
 | steer | `peer nudge <engagement-id> "<message>"` or `peer promote <engagement-id>` | `engage` | Persist an intervention into a live engagement's thread (`nudge`), or extend its tenure (`promote`). |
 | harvest | `peer hire harvest <parent-engagement-id> [--json]` | `read` | Read what a hire produced: each voice's state, branch, commits and diff size. Changes nothing. |
@@ -54,7 +54,7 @@ never with an unannounced fallback (bridge-contract.md §4).
 
 ## Attach the files a question is about
 
-By default a seat asked with `peer ask` can read this project, except credential
+By default an agent asked with `peer ask` can read this project, except credential
 files that peer hides, and what it reads goes to its provider. It cannot change
 the project, and it does not know this conversation. When the question names a
 file, or needs one to be answered, pass each with its own `--attach`:
@@ -68,17 +68,17 @@ project, not folders. For a change under review use `--review <rev>`, which
 attaches the diff and the changed files. A hire works in its own checkout of
 the repository and takes no attachments.
 
-## Ask several seats at once
+## Ask several agents at once
 
-When the user wants more than one opinion, join the seats with commas and no
+When the user wants more than one opinion, join the agents with commas and no
 spaces. Each answers without seeing the others:
 
 ```bash
 peer ask claude,gemini "Which of these designs fails first?" --attach design.md
 ```
 
-Relay every answer under its seat's name. Say where they agree and disagree
-only after that, as your own reading. A panel can finish with some seats
+Relay every answer under its agent's name. Say where they agree and disagree
+only after that, as your own reading. A panel can finish with some agents
 unanswered; name them.
 
 ## Resolving and invoking `peer`
@@ -96,7 +96,7 @@ unanswered; name them.
    never interpret, never retry with a raw provider CLI as a silent
    fallback. `peer`'s exit codes: `2` usage error, `3` fence refused, `4`
    provider failed, `5` transaction error, `127` binary absent.
-4. A fence-integrity warning ("fence for `<seat>` — not enforced (the seat is
+4. A fence-integrity warning ("fence for `<agent>` — not enforced (the agent is
    only asked to comply): …") on stderr before a
    successful result is normal, not a failure — relay the result, not just
    the warning.
@@ -116,10 +116,10 @@ To stop a detached ask, confirm the engagement ID and run `peer ask kill <id>`
 on the worker's host. A stale lease prevents signalling. Check the recorded
 outcome with `peer status <id> --json` before reporting the ask as cancelled.
 
-## Seats
+## Agents
 
 `peer ask` supports `codex`, `gemini`, `claude`, `copilot`. `peer hire`
-supports `codex`, `gemini`, `copilot`. `peer ask --help` and `peer hire --help`
+supports `codex`, `gemini`, `claude`, `copilot`. `peer ask --help` and `peer hire --help`
 on this host have the last word.
 Model selection follows `askseat.ResolveModel`'s precedence (CLAUDE.md
 §"Choosing a model per call") — pass `--model <name>` only when the user

@@ -46,7 +46,7 @@ func TestDetectCopilotForSetupReportsAbsentAndDriftWithoutProvisioning(t *testin
 			name:   "absent",
 			getenv: func(string) string { return "" },
 			lookup: func(string) (string, error) { return "", errors.New("not found") },
-			want:   []string{"not installed", "npm i -g @github/copilot@" + copilotVersionMeasured},
+			want:   []string{notInstalled()},
 		},
 		{
 			name:   "drift",

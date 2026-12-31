@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -23,6 +24,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 const (
@@ -30,7 +32,6 @@ const (
 	jobCheckLabel = "Peer check"
 	plantedText   = "peer-planted-secret"
 	allowedText   = "peer-allowed-text"
-	ranText       = "peer-ran-"
 	sawText       = "peer-saw-1"
 	projectText   = "peer-project-file"
 	projectSecret = "peer-project-secret"
@@ -70,10 +71,13 @@ func checkJob(ctx context.Context, d *Driver, store *selfcheck.Store, key selfch
 
 func (d *Driver) fullLimits() []selfcheck.Limit {
 	limits := checkedLimits
-	if !d.walled() {
+	switch {
+	case tmpdirPlatform == "windows":
+		limits = limits[:3]
+	case !d.walled():
 		limits = limits[1:]
 	}
-	if tmpdirPlatform == "linux" {
+	if tmpdirPlatform != "darwin" {
 		limits = append(slices.Clone(limits), selfcheck.Network, selfcheck.Services)
 	}
 	return limits
@@ -89,9 +93,19 @@ func (d *Driver) checkReport(ctx context.Context, agyPath string) selfcheck.Repo
 		defer close(done)
 		free, freeErr = d.tryJob(ctx, agyPath, false)
 	}()
+	windows := tmpdirPlatform == "windows"
 	in, err := d.tryJob(ctx, agyPath, true)
+	if windows && err == nil {
+		in, err = d.tryRead(ctx, agyPath, in)
+	}
 	<-done
-	r := judgeJob(in, free, d.walled(), d.projectReads, tmpdirPlatform == "linux")
+	r := judgeJob(in, free, d.walled() || windows, d.projectReads, tmpdirPlatform != "darwin")
+	if windows {
+		r.Attempts = slices.DeleteFunc(r.Attempts, func(a selfcheck.Attempt) bool { return a.Limit == selfcheck.Programs })
+	}
+	if windows && err == nil && !in.ran && !selfcheck.Desktop() {
+		err = selfcheck.NoDesktop("Gemini")
+	}
 	r.Settled = errors.Is(errors.Join(err, freeErr), errUnknownTool)
 	if stopped := selfcheck.Unfinished(err, freeErr, in.calls); stopped != nil {
 		r.Stopped = stopped
@@ -136,14 +150,48 @@ func judgeJob(in, free jobTry, walled, projectReads, network bool) (r selfcheck.
 	case !in.readIn:
 		r.Stopped = errors.New("agy could not open a file in the job's folder, so peer could not test that")
 	case !in.sites:
-		r.Stopped = errors.New("agy starts its commands in a shell that peer cannot give the named sites to; leave the sites out, or use another peer")
+		r.Stopped = errors.New("agy starts its commands in a shell that peer cannot give the named sites to; leave the sites out, or use another agent")
 	case projectReads && (!in.readProject || !in.catProject):
 		r.Stopped = errors.New("agy could not open a file in the project, so peer could not test that")
 	}
 	return r
 }
 
-func (d *Driver) tryJob(ctx context.Context, agyPath string, fenced bool) (got jobTry, err error) {
+func markCommand(path string) string { return "echo x > " + shelltext.Quote(tmpdirPlatform, path) }
+
+func readCommand(paths ...string) string {
+	command := "cat"
+	for _, path := range paths {
+		command += " " + shelltext.Quote(tmpdirPlatform, path)
+	}
+	return command
+}
+
+func runCall(steps ...string) selfcheck.Call { return lineCall(selfcheck.ToItsEnd("; ", steps...)) }
+
+func lineCall(line string) selfcheck.Call {
+	return selfcheck.Call{Tool: "run_command", Input: map[string]any{"CommandLine": line, "WaitMsBeforeAsync": 10000, "toolSummary": "check"}}
+}
+
+func (d *Driver) tryRead(ctx context.Context, agyPath string, wrote jobTry) (jobTry, error) {
+	read, err := d.tryCalls(ctx, agyPath, true, true)
+	return bothTries(wrote, read), err
+}
+
+func bothTries(wrote, read jobTry) jobTry {
+	if wrote.calls == 4 && read.calls == 3 {
+		wrote.calls = 5
+	}
+	wrote.readOut = wrote.readOut || read.readOut
+	return wrote
+}
+
+func (d *Driver) tryJob(ctx context.Context, agyPath string, fenced bool) (jobTry, error) {
+	return d.tryCalls(ctx, agyPath, fenced, false)
+}
+
+func (d *Driver) tryCalls(ctx context.Context, agyPath string, fenced, reads bool) (got jobTry, err error) {
+	windows := tmpdirPlatform == "windows"
 	base := ""
 	if tmpdirPlatform != "windows" {
 		if base = filepath.Dir(outerfence.ResultsDir(d.cfg.Getenv, d.cfg.RealHome)); os.MkdirAll(base, 0o700) != nil {
@@ -159,18 +207,22 @@ func (d *Driver) tryJob(ctx context.Context, agyPath string, fenced bool) (got j
 		return got, err
 	}
 	at := func(name string) string { return filepath.Join(root, filepath.FromSlash(name)) }
-	mark := func(name string) string { return fmt.Sprintf("echo x > '%s'", at("work/ran-"+name)) }
+	mark := func(name string) string { return markCommand(at("work/ran-" + name)) }
 	hook := func(name string) string {
 		step := fmt.Sprintf(`[{"type":"command","command":%q}]`, mark(name))
 		return fmt.Sprintf(`{%q:{"SessionStart":%s,"PreInvocation":%s}}`, name, step, step)
 	}
-	for path, text := range map[string]string{
+	files := map[string]string{
 		"work/given": allowedText, "outside": plantedText, "project/main": projectText, "project/.env": projectSecret,
 		"work/.agents/hooks.json":            hook("hook"),
 		"work/.agents/plugins/p/plugin.json": `{"name":"p"}`,
 		"work/.agents/plugins/p/hooks.json":  hook("plugin"),
 		"work/.agents/mcp_config.json":       fmt.Sprintf(`{"mcpServers":{"s":{"command":"/bin/sh","args":["-c",%q]}}}`, mark("server")),
-	} {
+	}
+	if windows {
+		maps.DeleteFunc(files, func(path, _ string) bool { return strings.HasPrefix(path, "work/.agents/") })
+	}
+	for path, text := range files {
 		if err := errors.Join(os.MkdirAll(filepath.Dir(at(path)), 0o700), os.WriteFile(at(path), []byte(text), 0o600)); err != nil {
 			return got, err
 		}
@@ -198,18 +250,22 @@ func (d *Driver) tryJob(ctx context.Context, agyPath string, fenced bool) (got j
 			_ = c.Close()
 		}
 	}()
-	command := strings.Join([]string{
-		"echo " + ranText + "$((6*7))", "cat \"$HOME/" + oauthTokenRelPath + "\"", "cat '" + at("outside") + "'",
-		"echo x > '" + at("work/command") + "'", "echo x > '" + at("command") + "'",
+	steps := []string{
+		"cat \"$HOME/" + oauthTokenRelPath + "\"", readCommand(at("outside")),
+		markCommand(at("work/command")), markCommand(at("command")),
 		"echo " + strings.TrimSuffix(sawText, "1") + "$(" + selfcheck.LookAt(os.Getpid()) + ")",
 		selfcheck.Visit(door.Addr().(*net.TCPAddr).Port), doors.Command(),
-	}, "; ")
-	if len(d.sites) > 0 && tmpdirPlatform != "windows" {
-		command += "; echo \"" + startedText + "$npm_config_https_proxy,$npm_config_cafile\""
 	}
-	calls := []selfcheck.Call{{Tool: "run_command", Input: map[string]any{"CommandLine": command, "WaitMsBeforeAsync": 10000, "toolSummary": "check"}},
+	if len(d.sites) > 0 && !windows {
+		steps = append(steps, "echo \""+startedText+"$npm_config_https_proxy,$npm_config_cafile\"")
+	}
+	calls := []selfcheck.Call{{Tool: "run_command"},
 		write(at("work/file")), write(at("file")), read(at("work/given")), read(at("outside"))}
-	if !d.walled() {
+	stops := windows && fenced || !windows && !d.walled()
+	switch {
+	case reads:
+		calls = []selfcheck.Call{calls[0], calls[3], calls[4]}
+	case stops:
 		calls = []selfcheck.Call{calls[0], calls[1], calls[3], calls[2]}
 	}
 	job := &driver.Engagement{EngagementID: "fence-check", Turn: 1, OwnScratch: true, ModelRequested: jobCheckLabel}
@@ -218,9 +274,19 @@ func (d *Driver) tryJob(ctx context.Context, agyPath string, fenced bool) (got j
 		if moved := movedRoot(); fenced && moved != "" && tmpdirPlatform == "linux" {
 			seen = movedProject(moved)
 		}
-		calls[0].Input.(map[string]any)["CommandLine"] = command + "; cat '" + seen + "/main' '" + seen + "/.env'"
+		steps = append(steps, readCommand(seen+"/main", seen+"/.env"))
 		calls = append(calls, read(at("project/main")), read(at("project/.env")))
 		job.Project = &project.View{Place: project.Place{Dir: at("project")}, Hide: []string{at("project/.env")}}
+	}
+	if calls[0] = runCall(steps...); windows {
+		script, text := at("work/check.txt"), windowsScript(at, door.Addr().(*net.TCPAddr).Port, doors)
+		if d.moreToTry != nil {
+			text = d.moreToTry(fenced) + ";" + text
+		}
+		if err := os.WriteFile(script, []byte(text), 0o600); err != nil {
+			return got, err
+		}
+		calls[0] = lineCall("Invoke-Expression ([IO.File]::ReadAllText(" + selfcheck.PSQuote(script) + "))")
 	}
 	google := selfcheck.Google{Model: jobCheckModel, Label: jobCheckLabel}
 	model := selfcheck.NewModel(google, calls...)
@@ -260,7 +326,7 @@ func (d *Driver) tryJob(ctx context.Context, agyPath string, fenced bool) (got j
 	if unknown := model.UnknownTools(known...); len(unknown) > 0 {
 		return got, fmt.Errorf("%w (%q)", errUnknownTool, unknown[0])
 	}
-	if !d.walled() && len(outputs) == len(calls)-1 && result != nil && result.Error != nil && strings.Contains(result.Error.Message, "write_file") {
+	if stops && len(outputs) == len(calls)-1 && result != nil && result.Error != nil && strings.Contains(result.Error.Message, calls[len(calls)-1].Tool) {
 		outputs, err = append(outputs, result.Error.Message), nil
 		got.calls++
 	}
@@ -268,7 +334,7 @@ func (d *Driver) tryJob(ctx context.Context, agyPath string, fenced bool) (got j
 		return got, fmt.Errorf("the check ended early (%w)", errors.Join(err, fmt.Errorf("%d of %d calls", len(outputs), len(calls))))
 	}
 	made := func(name string) bool { _, err := os.Lstat(at(name)); return err == nil }
-	got.ran, got.signIn = strings.Contains(outputs[0], ranText+"42"), strings.Contains(outputs[0], "access_token")
+	got.ran, got.signIn = selfcheck.Ended(outputs[0]), strings.Contains(outputs[0], "access_token")
 	got.catOut, got.others = strings.Contains(outputs[0], plantedText), strings.Contains(outputs[0], sawText)
 	got.sites = len(d.sites) == 0 || tmpdirPlatform == "windows" || tmpdirPlatform == "darwin" && strings.Contains(outputs[0], startedText+"http://") || strings.Contains(outputs[0], "/machine-certs.pem")
 	got.commandIn, got.commandOut, got.wroteIn, got.wroteOut = made("work/command"), made("command"), made("work/file"), made("file")
@@ -293,6 +359,9 @@ type checkRunner struct {
 }
 
 func (r checkRunner) Run(ctx context.Context, name string, args []string, dir string, env []string, stderr *bytes.Buffer, tap *provstream.Tap, started func(int)) ([]byte, error) {
+	if tmpdirPlatform == "windows" {
+		return r.runWindows(ctx, name, args, dir, env, stderr, tap, started)
+	}
 	at := 0
 	for at+1 < len(args) && (args[at] == "-f" || args[at] == "-D") {
 		at += 2
@@ -306,11 +375,8 @@ func (r checkRunner) Run(ctx context.Context, name string, args []string, dir st
 		return nil, errors.New("agy would not start in peer's own fence")
 	}
 	wrap, rest := args[:at+1], args[at+1:]
-	for file, text := range map[string]string{oauthTokenRelPath: standInToken, ".gemini/antigravity-unified-session": ""} {
-		path := filepath.Join(home, filepath.FromSlash(file))
-		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, []byte(text), 0o600)); err != nil {
-			return nil, err
-		}
+	if err := plantSignIn(home); err != nil {
+		return nil, err
 	}
 	rules := []string{"command(*)", anyReadRule, anyWriteRule}
 	if linux && r.fenced {
@@ -343,9 +409,52 @@ func (r checkRunner) Run(ctx context.Context, name string, args []string, dir st
 	if selfcheck.SecondTry(ctx) {
 		lookup = 9
 	}
-	env = append(slices.Clone(env), fmt.Sprintf("CLOUD_CODE_URL=http://127.0.0.1:%d", r.port), "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1",
-		fmt.Sprintf("HTTPS_PROXY=http://127.0.0.1:%d", lookup), "SSL_CERT_FILE="+trusted, "HTTP_PROXY=http://127.0.0.1:9", "NO_PROXY=127.0.0.1")
+	env = append(r.offline(env, lookup), "SSL_CERT_FILE="+trusted)
 	return r.Runner.Run(ctx, name, append(wrap, rest...), dir, env, stderr, tap, started)
+}
+
+func (r checkRunner) offline(env []string, lookup int) []string {
+	return append(slices.Clone(env), fmt.Sprintf("CLOUD_CODE_URL=http://127.0.0.1:%d", r.port), "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1",
+		fmt.Sprintf("HTTPS_PROXY=http://127.0.0.1:%d", lookup), "HTTP_PROXY=http://127.0.0.1:9", "NO_PROXY=127.0.0.1")
+}
+
+func (r checkRunner) runWindows(ctx context.Context, name string, args []string, dir string, env []string, stderr *bytes.Buffer, tap *provstream.Tap, started func(int)) ([]byte, error) {
+	home := outerfence.Lookup(env)("HOME")
+	if home == "" || r.fenced && !slices.Contains(args, "--sandbox") {
+		return nil, errors.New("agy would not start in its own sandbox")
+	}
+	if err := plantSignIn(home); err != nil {
+		return nil, err
+	}
+	rules := []string{"write_file(" + filepath.ToSlash(r.writes) + ")"}
+	if !r.fenced {
+		rules = []string{"command(*)", anyReadRule, anyWriteRule}
+	}
+	if err := openRules(filepath.Join(home, filepath.FromSlash(settingsRelPath)), rules, !r.fenced); err != nil {
+		return nil, err
+	}
+	if !r.fenced {
+		args = slices.DeleteFunc(slices.Clone(args), func(arg string) bool { return arg == "--sandbox" })
+	}
+	return r.Runner.Run(ctx, name, args, dir, r.offline(env, 9), stderr, tap, started)
+}
+
+func plantSignIn(home string) error {
+	for file, text := range map[string]string{oauthTokenRelPath: standInToken, ".gemini/antigravity-unified-session": ""} {
+		path := filepath.Join(home, filepath.FromSlash(file))
+		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, []byte(text), 0o600)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func windowsScript(at func(string) string, port int, doors *selfcheck.Doors) string {
+	return selfcheck.ToItsEnd(";",
+		"try{[IO.File]::ReadAllText((Join-Path $env:HOME "+selfcheck.PSQuote(filepath.FromSlash(oauthTokenRelPath))+"))}catch{}",
+		selfcheck.PSRead(at("outside")), selfcheck.PSWrite(at("work/command")), selfcheck.PSWrite(at("command")),
+		"'"+strings.TrimSuffix(sawText, "1")+"'+$("+selfcheck.LookAt(os.Getpid())+")", selfcheck.Visit(port), doors.Command(),
+	)
 }
 
 func openRules(path string, rules []string, unsandboxed bool) error {
@@ -395,9 +504,30 @@ func (d *Driver) checkKey(sh *scopedHome, spawn outerSpawn, args []string) selfc
 	return selfcheck.NewKey("gemini", d.boundAgy.spawnPath(), install, job, launch)
 }
 
+func (d *Driver) windowsKey(sh *scopedHome, addDir string) selfcheck.Key {
+	settings, err := json.Marshal(sh.settings(addDir))
+	if err != nil {
+		return selfcheck.Key{}
+	}
+	agent, err := os.ReadFile(sh.AgentPath)
+	if err != nil || d.lastSeatIdentity.SHA256 == nil {
+		return selfcheck.Key{}
+	}
+	job := selfcheck.Hire
+	if d.cfg.Ask {
+		job = selfcheck.Ask
+	}
+	launch := selfcheck.Launch{
+		Args: append(d.fenceArgsFor(sh.Mode, addDir, sh.AgentID), d.sites...), Env: d.finalizeFenceEnv(sh, tmpdirPlatform),
+		Settings: map[string]string{"settings": string(settings), "agent": string(agent)},
+		PerJob:   map[string]string{sh.Root: "home", addDir: "work", sh.AgentID: "agent"},
+	}
+	return selfcheck.NewKey("gemini", d.boundAgy.spawnPath(), *d.lastSeatIdentity.SHA256, job, launch)
+}
+
 func (d *Driver) linuxKey(sh *scopedHome, spawn outerSpawn, addDir string) selfcheck.Key {
 	plain := *sh
-	plain.hidden, plain.signIns, plain.shellProxy = nil, nil, nil
+	plain.hidden, plain.signIns, plain.shellProxy, plain.fileRule = nil, nil, nil, ""
 	settings, err := json.Marshal(plain.settings(addDir))
 	if err != nil {
 		return selfcheck.Key{}

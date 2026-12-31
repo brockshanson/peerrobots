@@ -177,11 +177,11 @@ func TestCollectLinuxSeatIntegrityWordingSaysDetect(t *testing.T) {
 		t.Fatalf("doctor seats = %+v", report.Seats)
 	}
 	note := report.Seats[0].Note
-	if !strings.Contains(note, "detect changed seat bytes") || strings.Contains(strings.ToLower(note), "prevent") {
+	if !strings.Contains(note, "detect changed agent bytes") || strings.Contains(strings.ToLower(note), "prevent") {
 		t.Fatalf("Linux doctor integrity wording = %q, want detect-only language", note)
 	}
 	raw, err := json.Marshal(report)
-	if err != nil || !strings.Contains(string(raw), "detect changed seat bytes") {
+	if err != nil || !strings.Contains(string(raw), "detect changed agent bytes") {
 		t.Fatalf("doctor JSON omits detect-only integrity wording: %s, %v", raw, err)
 	}
 }
@@ -230,7 +230,7 @@ func TestCollectRefusesWindowsSideSeatBeforeDoctorProbes(t *testing.T) {
 	}
 	report := Collect(context.Background(), d)
 	if report.Ready || len(report.Seats) != 1 || report.Seats[0].Status != "not installed" ||
-		!strings.Contains(report.Seats[0].Note, "refusing Windows-side seat binary") || strings.Contains(report.Seats[0].Note, "\n") ||
+		!strings.Contains(report.Seats[0].Note, "refusing Windows-side agent binary") || strings.Contains(report.Seats[0].Note, "\n") ||
 		report.Seats[0].Executable != link || report.Seats[0].Fix != "install the Linux build inside the distro" {
 		t.Fatalf("Windows-side WSL doctor result = %#v", report)
 	}
@@ -291,7 +291,7 @@ func TestCollectClaudeWindowsDriftNamesWindowsMeasurement(t *testing.T) {
 	v, date, platform := claude.MeasurementFor("windows")
 	want := "installed claude CLI " + installed + " is newer than measured claude CLI " + v + "; fence claims stand unchanged (measured " + date + " on " + platform + ")"
 	seat := report.Seats[0]
-	if seat.Status != "ready" || !seat.ClaimsUnmeasured || !strings.HasPrefix(seat.Note, want) || !strings.Contains(seat.Note, "runtime seat-integrity posture on this platform") || seat.Executable != paths["claude"] {
+	if seat.Status != "ready" || !seat.ClaimsUnmeasured || !strings.HasPrefix(seat.Note, want) || !strings.Contains(seat.Note, "runtime agent-integrity posture on this platform") || seat.Executable != paths["claude"] {
 		t.Fatalf("Windows Claude doctor report = %+v, want note %q", seat, want)
 	}
 }
@@ -710,6 +710,42 @@ func TestCollectCodexStatusPinsTheSameConfiguredHomeAsTheLeg(t *testing.T) {
 	}
 }
 
+func TestCollectClaudeNamesTheSignInItWillUse(t *testing.T) {
+	const token, apiKey = "sk-ant-oat01-planted-planted-planted", "sk-ant-api03-planted-planted-planted"
+	for value, want := range map[string]string{token: "signs in with CLAUDE_CODE_OAUTH_TOKEN, even if you also ran", apiKey: "peer ignored CLAUDE_CODE_OAUTH_TOKEN", "": ""} {
+		d, paths := fixtureDeps(t)
+		delete(paths, "codex")
+		delete(paths, "agy")
+		getenv := d.Getenv
+		d.Getenv = func(name string) string {
+			if name == "USER" {
+				return "tester"
+			}
+			return getenv(name)
+		}
+		d.Environ = func() []string { return []string{"PATH=/bin", "USER=tester", "CLAUDE_CODE_OAUTH_TOKEN=" + value} }
+		d.Probe = func(context.Context, string, ...string) (string, error) { return "2.1.0 (Claude Code)", nil }
+		d.ProbeScoped = func(_ context.Context, env []string, _ string, _ ...string) (string, error) {
+			if got := strings.Contains(strings.Join(env, "\n"), "planted"); got != (value == token) {
+				t.Errorf("%q reached the status check: %t", value, got)
+			}
+			return `{"loggedIn":true,"authMethod":"oauth_token"}`, nil
+		}
+		report := Collect(context.Background(), d)
+		for _, s := range report.Seats {
+			if s.Seat != "claude" {
+				continue
+			}
+			if s.Status != "ready" || !strings.Contains(s.SignIn, want) || (s.SignIn == "") != (want == "") || !strings.Contains(s.Note, s.SignIn) {
+				t.Errorf("%q: %+v", value, s)
+			}
+		}
+		if raw, _ := json.Marshal(report); strings.Contains(string(raw), "planted") {
+			t.Errorf("the report repeats the value: %s", raw)
+		}
+	}
+}
+
 func TestCollectGeminiModelAvailability(t *testing.T) {
 	const sameFamilyAlternative = "gemini-5-hydrogen-medium"
 	const sameEffortAlternative = "gemini-4-helium-medium"
@@ -735,7 +771,13 @@ func TestCollectGeminiModelAvailability(t *testing.T) {
 			wantStatus: "ready",
 		},
 		{
+			name:       "the default follows the catalog",
+			models:     "gemini-4-neon-medium\tGemini Neon (Medium)\n" + sameEffortAlternative + "\tGemini Helium (Medium)\n",
+			wantStatus: "ready",
+		},
+		{
 			name:        "absent marks not ready and offers catalog alternatives",
+			env:         map[string]string{"PEER_MODEL_GEMINI": gemini.DefaultModel},
 			models:      alternativeOne + "\tGemini Flash (Low)\n" + sameEffortAlternative + "\tGemini Helium (Medium)\n" + sameFamilyAlternative + "\tGemini 5 Hydrogen (Medium)\n" + alternativeTwo + "\tGemini Pro (High)\n" + fifthAlternative + "\tGemini Nano (Low)\n",
 			wantStatus:  "not ready",
 			wantWarning: "agy does not offer the model peer requests for gemini (" + gemini.DefaultModel + "); `peer ask gemini` would fail at spawn",
@@ -743,6 +785,7 @@ func TestCollectGeminiModelAvailability(t *testing.T) {
 		},
 		{
 			name:        "absent default offers unversioned catalog slugs",
+			env:         map[string]string{"PEER_MODEL_GEMINI": gemini.DefaultModel},
 			models:      "gemini-helium\tGemini Helium\n" + "gemini-4-carbon-high\tGemini Carbon (High)\n" + "gemini-helium-medium\tGemini Helium (Medium)\n",
 			wantStatus:  "not ready",
 			wantWarning: "agy does not offer the model peer requests for gemini (" + gemini.DefaultModel + "); `peer ask gemini` would fail at spawn",
@@ -750,6 +793,7 @@ func TestCollectGeminiModelAvailability(t *testing.T) {
 		},
 		{
 			name:         "catalog absence retains fence finding and remedy",
+			env:          map[string]string{"PEER_MODEL_GEMINI": gemini.DefaultModel},
 			models:       sameEffortAlternative + "\tGemini Helium (Medium)\n",
 			platform:     "freebsd",
 			wantStatus:   "not ready",

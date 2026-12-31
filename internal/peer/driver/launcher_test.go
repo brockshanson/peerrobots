@@ -48,11 +48,12 @@ func standIn(t *testing.T, files, links map[string]string) (real string) {
 
 func TestAStandInIsFollowedToTheProgramItStarts(t *testing.T) {
 	for name, tc := range map[string]struct{ files, links map[string]string }{
-		"mise":     {map[string]string{"bin/mise": askStub}, map[string]string{"shims/codex": "bin/mise"}},
-		"volta":    {map[string]string{"bin/volta": askStub, "bin/volta-shim": "\x7fELFshim"}, map[string]string{"shims/codex": "bin/volta-shim"}},
-		"asdf":     {map[string]string{"bin/asdf": askStub, "shims/codex": "#!/usr/bin/env bash\n# asdf-plugin: nodejs 26.15.1\nexec asdf exec \"codex\" \"$@\""}, nil},
-		"old asdf": {map[string]string{"bin/asdf": askStub, "shims/codex": "#!/usr/bin/env bash\nexec BIN/asdf exec \"codex\" \"$@\" # asdf_allow: ' asdf '\n"}, nil},
-		"pnpm":     {map[string]string{"bin/node": "", "shims/codex": "#!/bin/sh\nexec node x \"$@\"\n# cmd-shim-target=BIN/../real/codex\n"}, nil},
+		"mise":                              {map[string]string{"bin/mise": askStub}, map[string]string{"shims/codex": "bin/mise"}},
+		"volta":                             {map[string]string{"bin/volta": askStub, "bin/volta-shim": "\x7fELFshim"}, map[string]string{"shims/codex": "bin/volta-shim"}},
+		"asdf":                              {map[string]string{"bin/asdf": askStub, "shims/codex": "#!/usr/bin/env bash\n# asdf-plugin: nodejs 26.15.1\nexec asdf exec \"codex\" \"$@\""}, nil},
+		"old asdf":                          {map[string]string{"bin/asdf": askStub, "shims/codex": "#!/usr/bin/env bash\nexec BIN/asdf exec \"codex\" \"$@\" # asdf_allow: ' asdf '\n"}, nil},
+		"old asdf in a folder with a space": {map[string]string{"bin x/asdf": askStub, "shims/codex": "#!/usr/bin/env bash\nexec BIN x/asdf exec \"codex\" \"$@\" # asdf_allow: ' asdf '\n"}, nil},
+		"pnpm":                              {map[string]string{"bin/node": "", "shims/codex": "#!/bin/sh\nexec node x \"$@\"\n# cmd-shim-target=BIN/../real/codex\n"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			real := standIn(t, tc.files, tc.links)

@@ -2,7 +2,9 @@ package codex
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,11 +13,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/role"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
 )
 
@@ -343,6 +347,99 @@ func TestTheSavedCheckNamesTheWholeCodexInstall(t *testing.T) {
 		}
 		if len(shas) != 2 || shas[0] == shas[1] {
 			t.Errorf("resume=%v: %q", resume, shas)
+		}
+	}
+}
+
+func commandList(t *testing.T, args []string) (names []string) {
+	t.Helper()
+	for _, arg := range args {
+		if text, ok := strings.CutPrefix(arg, "shell_environment_policy.include_only="); ok {
+			if names != nil || json.Unmarshal([]byte(text), &names) != nil {
+				t.Fatalf("not one readable list of variables: %q", args)
+			}
+		}
+	}
+	return names
+}
+
+func TestCommandsGetEveryVariablePeerSets(t *testing.T) {
+	thread, dir := "t1", t.TempDir()
+	caller := role.Caller{ID: "eng_01arz3ndektsv4rrffq69g5fav", Limits: role.UnstatedLimits()}
+	codexSetsThese := []string{"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY"}
+	for _, platform := range []string{"darwin", "linux", "windows"} {
+		if (platform == "windows") != (runtime.GOOS == "windows") {
+			continue
+		}
+		for job := range 16 {
+			write, sites, called, resume := job&1 != 0, job&2 != 0, job&4 != 0, job&8 != 0
+			name := fmt.Sprintf("%s write=%v sites=%v called=%v resume=%v", platform, write, sites, called, resume)
+			fr := &fakeRunner{}
+			d := splitDriver(t, platform, fr)
+			d.cfg.WorkspaceWrite = write
+			if d.targetPlatform() == "darwin" {
+				d.LimitSecrets()
+			}
+			if platform != "windows" && !d.LimitReads() {
+				t.Fatalf("%s: a limit was refused", name)
+			}
+			d.checkJob = nil
+			if sites && platform != "windows" {
+				if err := d.OpenSites([]string{"listed.invalid"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var env []string
+			d.startSplit = func(_ context.Context, d *Driver, p launchPlan) (launch, error) {
+				env = d.serverEnv(p.env, "/home", dir, "http://peer:word@127.0.0.1:9")
+				return launch{path: "/fence", args: p.args, env: p.env, stop: func() {}}, nil
+			}
+			e := &driver.Engagement{EngagementID: "e1", Turn: 1, Workdir: &dir, Continuation: &driver.EngagementContinuation{Kind: "thread", ID: &thread}}
+			if called {
+				e.Caller = caller
+			}
+			run := d.Invoke
+			if resume {
+				run = d.Resume
+			}
+			if got, err := run(t.Context(), e, "q"); err != nil || fr.gotArgs == nil {
+				t.Fatalf("%s: %v %+v", name, err, got)
+			}
+			if platform != "darwin" {
+				env = fr.gotEnv
+			}
+			list := commandList(t, fr.gotArgs)
+			var set []string
+			for _, arg := range fr.gotArgs {
+				if kv, ok := strings.CutPrefix(arg, setVariable); ok {
+					set = append(set, kv)
+				}
+			}
+			for _, kv := range slices.Concat(env, set) {
+				variable, _, _ := strings.Cut(kv, "=")
+				if !slices.ContainsFunc(list, func(listed string) bool { return strings.EqualFold(listed, variable) }) && (platform == "darwin" || !slices.Contains(codexSetsThese, variable)) {
+					t.Errorf("%s: peer sets %s, and commands don't get it", name, variable)
+				}
+			}
+			for _, variable := range list {
+				if strings.ContainsAny(variable, "*?[") {
+					t.Errorf("%s: %s is a pattern", name, variable)
+				}
+			}
+			for variable, want := range map[string]bool{
+				"HTTPS_PROXY": sites && platform == "darwin", "HTTP_PROXY": sites && platform == "darwin", "CLANG_MODULE_CACHE_PATH": write && platform == "darwin",
+				role.EnvCallerID: called, role.EnvCallerLimits: called, "GIT_CONFIG_VALUE_0": platform == "darwin",
+			} {
+				if platform != "windows" && slices.Contains(list, variable) != want {
+					t.Errorf("%s: %s on the list is %v, want %v", name, variable, !want, want)
+				}
+			}
+			for _, kv := range caller.Env() {
+				variable, value, _ := strings.Cut(kv, "=")
+				if slices.Contains(set, variable+"="+strconv.Quote(value)) != called {
+					t.Errorf("%s: the caller's %s is not fixed to its value: %q", name, variable, set)
+				}
+			}
 		}
 	}
 }

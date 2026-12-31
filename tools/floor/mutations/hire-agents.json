@@ -1,0 +1,132 @@
+[
+  {
+    "label": "every attempt of a hire of several agents runs the first agent",
+    "file": "internal/peer/engage/hire_agents.go",
+    "find": "a := opts.Agents[i]",
+    "replace": "a := opts.Agents[0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestTheJudgePicksBetweenDifferentAgents"
+    ]
+  },
+  {
+    "label": "a hire of several agents starts though one of them has no write limit here",
+    "file": "internal/peer/engage/hire_agents.go",
+    "find": "!opts.Unfenced && strings.Contains(opts.Seat, \",\")",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNothingStartsWhenOneAgentCannotBeHired"
+    ]
+  },
+  {
+    "label": "the record of a hire of several agents claims one model for all",
+    "file": "internal/peer/engage/hire_agents.go",
+    "find": "\t\t\tmodel = \"\"\n",
+    "replace": "\t\t\t_ = model\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestTheJudgePicksBetweenDifferentAgents"
+    ]
+  },
+  {
+    "label": "the judge is told which agent made an attempt",
+    "file": "internal/peer/gate/prompt.go",
+    "find": "candidate %d (status=%s) ---\\n%s\\n\\n\", seal, i, cs[i].Status",
+    "replace": "candidate %d (seat=%s, status=%s) ---\\n%s\\n\\n\", seal, i, cs[i].Seat, cs[i].Status",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestTheJudgePicksBetweenDifferentAgents"
+    ]
+  },
+  {
+    "label": "--voices with several agents is accepted and ignored",
+    "file": "cmd/peer/hire_agents.go",
+    "find": "case several && voices > 1:",
+    "replace": "case false && voices > 1:",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestParseHireAgents"
+    ]
+  },
+  {
+    "label": "--model with several agents gives one vendor's model to another",
+    "file": "cmd/peer/hire_agents.go",
+    "find": "case several && model != \"\":",
+    "replace": "case false && model != \"\":",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestParseHireAgents"
+    ]
+  },
+  {
+    "label": "a redispatch runs the first agent for every attempt",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "redispatchOpts.forAgent(i, launcher)",
+    "replace": "redispatchOpts.forAgent(0, launcher)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestRedispatchRunsTheSameAgentsAgain"
+    ]
+  },
+  {
+    "label": "a hire of several agents drops what peer has to say about each",
+    "file": "internal/peer/engage/hire_agents.go",
+    "find": "_, _ = io.WriteString(opts.Stderr, line)",
+    "replace": "_, _ = io.WriteString(io.Discard, line)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestEachAgentsNotesAreShownWithItsName"
+    ]
+  },
+  {
+    "label": "a hire of several agents checks the model of only the first agent",
+    "file": "internal/peer/engage/hire_agents.go",
+    "find": "opts.forAgent(i, agents[i].Launcher)",
+    "replace": "opts.forAgent(0, agents[i].Launcher)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestPolicyCapsTheModelOfEachAgent"
+    ]
+  },
+  {
+    "label": "a hire of several agents ignores the models its role names",
+    "file": "cmd/peer/hire_agents.go",
+    "find": "resolveRoleLauncher(resolveHireLauncher, r, a.Seat",
+    "replace": "resolveRoleLauncher(resolveHireLauncher, nil, a.Seat",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_agents_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestTheRoleChoosesEachAgentsModel"
+    ]
+  }
+]

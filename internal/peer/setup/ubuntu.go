@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -28,7 +29,7 @@ type UbuntuStep struct {
 // Check reports a copy that is not the file the plan read, because another program can change that file while the question waits.
 func (s UbuntuStep) Check(e AppArmorEnv) error {
 	if s.Input != "" {
-		if got, err := os.ReadFile(e.path(appArmorProfileFile)); err != nil || string(got) != s.Input {
+		if got, err := e.readProfile(); err != nil || string(got) != s.Input {
 			return errors.New(appArmorProfileFile + " does not hold the text shown above")
 		}
 	}
@@ -71,13 +72,16 @@ func PlanUbuntu(e AppArmorEnv, peerSetup string) UbuntuPlan {
 	}
 	st := AppArmorCheck(e)
 	other, noNested := e.otherBwrapProfile(st.BwrapPath)
-	nests := noNested && (agy != "" || e.foundSeat("copilot") != "")
+	nests := noNested && (claude || agy != "" || e.foundSeat("copilot") != "")
 	if e.GOOS != "linux" || !restricted && len(missing) == 0 && !st.stale && !nests {
 		pl.Notes = []string{"This system does not block the sandboxes, so there is nothing to set up."}
 		return pl
 	}
 	if e.EUID == 0 && !restricted && len(missing) > 0 {
-		pl.Blocked = "install " + strings.Join(missing, " and ") + " first, with: apt-get install " + strings.Join(missing, " ")
+		pl.Blocked = "install " + strings.Join(missing, " and ") + " first"
+		if install := e.packageInstall(); install != nil {
+			pl.Blocked += ", with: " + strings.Join(append(install, missing...), " ")
+		}
 		return pl
 	}
 	if e.EUID == 0 {
@@ -85,7 +89,7 @@ func PlanUbuntu(e AppArmorEnv, peerSetup string) UbuntuPlan {
 		return pl
 	}
 	if !installed && !st.stale {
-		pl.Notes = []string{"No seat is installed yet. Run this again after you install one."}
+		pl.Notes = []string{"No agent is installed yet. Run this again after you install one."}
 		return pl
 	}
 
@@ -94,18 +98,19 @@ func PlanUbuntu(e AppArmorEnv, peerSetup string) UbuntuPlan {
 		return pl
 	}
 	if len(missing) > 0 {
-		if _, err := e.LookPath("apt-get"); err != nil {
-			pl.Blocked = "install " + strings.Join(missing, " and ") + " with your package manager, because there is no apt-get here, then run this again"
+		install := e.packageInstall()
+		if install == nil {
+			pl.Blocked = "install " + strings.Join(missing, " and ") + " yourself, because this knows no package manager here, then run this again"
 			return pl
 		}
-		why := map[string]string{"bubblewrap": "install bubblewrap, which the seats' sandboxes need", "socat": "install socat, which Claude's sandbox needs",
-			"bubblewrap socat": "install bubblewrap, which the seats' sandboxes need, and socat, which Claude's needs too"}
-		pl.Steps = append(pl.Steps, UbuntuStep{Why: why[strings.Join(missing, " ")], Argv: append([]string{"sudo", "apt-get", "install"}, missing...)})
+		why := map[string]string{"bubblewrap": "install bubblewrap, which the agents' sandboxes need", "socat": "install socat, which Claude's sandbox needs",
+			"bubblewrap socat": "install bubblewrap, which the agents' sandboxes need, and socat, which Claude's needs too"}
+		pl.Steps = append(pl.Steps, UbuntuStep{Why: why[strings.Join(missing, " ")], Argv: append(append([]string{"sudo"}, install...), missing...)})
 	}
 	group := ""
 	if nests {
 		if group, err = e.ownGroup(); err != nil {
-			pl.Notes = append(pl.Notes, "Gemini and Copilot can't work here for you: they need a copy of bubblewrap that only you can run, and "+err.Error()+". Claude and Codex can.")
+			pl.Notes = append(pl.Notes, "Gemini, Copilot and Claude hires can't work here for you: they need a copy of bubblewrap that only you can run, and "+err.Error()+". Codex, and asking Claude, do.")
 			nests = false
 		}
 	}
@@ -138,7 +143,7 @@ func PlanUbuntu(e AppArmorEnv, peerSetup string) UbuntuPlan {
 	if nests {
 		bwrap, allowed = seatpaths.BwrapCopy, append(allowed, "that copy of bubblewrap")
 		if have == "" || have != fileSHA256(e.path(seatpaths.SystemBwrap)) || info.Mode().Perm()&0o007 != 0 {
-			why := "copy bubblewrap for Gemini and Copilot, because Ubuntu stops the second sandbox they start inside its own. Only you can run the copy, but so can every program you run, which gives a malicious one more of the kernel to attack"
+			why := "copy bubblewrap for Gemini, Copilot and Claude hires, because Ubuntu stops the second sandbox they start inside its own. Only you can run the copy, but so can every program you run, which gives a malicious one more of the kernel to attack"
 			if copied && have == "" {
 				why += ". This takes the copy from the person on this computer who has it now"
 			}
@@ -148,7 +153,7 @@ func PlanUbuntu(e AppArmorEnv, peerSetup string) UbuntuPlan {
 			pl.Blocked = err.Error()
 			return pl
 		}
-		text, _ := os.ReadFile(e.path(appArmorProfileFile))
+		text, _ := e.readProfile()
 		uncovered = !strings.Contains(string(text), "\nprofile peerrobots-bwrap "+bwrap+" ") || !e.loaded("peerrobots-bwrap") || have != "" && !e.bwrapStarts(bwrap)
 	}
 	if agy != "" {
@@ -223,7 +228,7 @@ func PlanUbuntu(e AppArmorEnv, peerSetup string) UbuntuPlan {
 }
 
 func UndoBwrapGrant(e AppArmorEnv) []UbuntuStep {
-	text, err := os.ReadFile(e.path(appArmorProfileFile))
+	text, err := e.readProfile()
 	if err != nil || !strings.Contains(string(text), "\nprofile peerrobots-bwrap ") || strings.Contains(string(text), " "+seatpaths.BwrapCopy+" ") || !strings.HasPrefix(AppArmorCheck(e).BwrapStarts, "no") {
 		return nil
 	}
@@ -296,6 +301,17 @@ func (e AppArmorEnv) missingPackages(claude bool) (missing []string) {
 	return missing
 }
 
+var packageInstalls = [][]string{{"apt-get", "install"}, {"dnf", "install"}, {"zypper", "install"}, {"pacman", "-S", "--needed"}, {"apk", "add"}}
+
+func (e AppArmorEnv) packageInstall() []string {
+	for _, argv := range packageInstalls {
+		if _, err := e.LookPath(argv[0]); err == nil {
+			return slices.Clone(argv)
+		}
+	}
+	return nil
+}
+
 func ClaudeBlocked(e AppArmorEnv, peerSetup string) (why, fix string) {
 	if e.GOOS != "linux" {
 		return "", ""
@@ -332,6 +348,11 @@ func SaveAgyRootCopy(e AppArmorEnv) error {
 	if err != nil {
 		return err
 	}
+	unlock, err := seatpaths.Lock(file)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	paths, err := seatpaths.Read(file)
 	if err != nil {
 		return err

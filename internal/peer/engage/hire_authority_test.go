@@ -450,6 +450,9 @@ func TestH3ReaperPreservesPlainParentWithMCPChildren(t *testing.T) {
 	if e = os.WriteFile(path, raw, 0600); e != nil {
 		t.Fatal(e)
 	}
+	if _, e = registry.TrustAll(opts.RegistryRoot); e != nil {
+		t.Fatal(e)
+	}
 	plain, e := registry.Load(opts.RegistryRoot, p.EngagementID)
 	if e != nil {
 		t.Fatal(e)
@@ -881,5 +884,60 @@ func TestH3ParentReadFailuresRemainPreAdmission(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAGeminiHireOverMCPIsFoundWhereItsWorktreeWasMoved(t *testing.T) {
+	opts, req := plannedFixture(t, 2)
+	opts.Seat = "gemini"
+	named, moved := opts.WorktreeRoot, filepath.Join(t.TempDir(), "worktrees")
+	opts.WorktreeRoot = moved
+	prepare := req.PrepareRuntime
+	var cfg hireauth.Config
+	req.PrepareRuntime = func(ctx context.Context, c PlannedHireContext) (*hireauth.Runtime, error) {
+		r, err := prepare(ctx, c)
+		if err == nil {
+			cfg = r.Config()
+		}
+		return r, err
+	}
+	res, err := MintPlannedHire(t.Context(), opts, &fakeLauncher{seat: "gemini"}, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.WorktreeRoot, opts.MCPConfig = named, &cfg
+	t.Setenv("PEERROBOTS_DIR", "/set/since")
+	before := outsideTemp
+	t.Cleanup(func() { outsideTemp = before })
+	recover := func(to string) error {
+		outsideTemp = func(root string, getenv func(string) string) string {
+			if root != named || getenv("PEERROBOTS_DIR") != "" {
+				return root
+			}
+			return to
+		}
+		row, err := registry.Load(opts.RegistryRoot, res.EngagementID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := PrepareRecoveredHireOptions(t.Context(), row, opts)
+		if err != nil {
+			return err
+		}
+		return got.binding.Runtime().Recheck(t.Context())
+	}
+	if err := recover(moved); err != nil {
+		t.Errorf("a moved worktree: %v", err)
+	}
+	if err := recover(named); !hireauth.IsRefusal(err) {
+		t.Errorf("a worktree in neither place: %v", err)
+	}
+	for _, v := range res.Voices {
+		if _, err := registry.Update(opts.RegistryRoot, v.EngagementID, func(row *registry.Row) error { row.Seat = "codex"; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := recover(moved); !hireauth.IsRefusal(err) {
+		t.Errorf("another agent's worktree in Gemini's place: %v", err)
 	}
 }

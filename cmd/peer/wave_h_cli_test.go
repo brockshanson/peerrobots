@@ -45,7 +45,12 @@ func TestWaveHFirstRun(t *testing.T) {
 	if !strings.Contains(defaultHelpBody("result"), "To find an id: peer status --all.") {
 		t.Error("result help does not route unknown-id recovery to the full listing")
 	}
-	if len(helpGroups) == 0 || strings.Join(helpGroups[0].Names, ",") != "ask,nudge,result,ack" {
+	for name, topic := range helpTopics {
+		if strings.Contains(topic.Body, "\t") {
+			t.Errorf("%s help holds a tab, which is how a stray line of code gets in", name)
+		}
+	}
+	if len(helpGroups) == 0 || strings.Join(helpGroups[0].Names, ",") != "ask,nudge,judge,result,ack" {
 		t.Error("core verbs must lead full index")
 	}
 }

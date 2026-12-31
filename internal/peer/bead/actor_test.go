@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/peerrobots/peerrobots/internal/testutil/beadtest"
 	"github.com/peerrobots/peerrobots/internal/testutil/fakecli"
 )
 
@@ -59,7 +60,7 @@ func TestCLIRunnerPassesActorOnEveryHireWrite(t *testing.T) {
 	capture := filepath.Join(root, "argv.txt")
 	exe := fakecli.Install(t, t.TempDir(), "fake-bd", fakecli.Config{Stdout: `{"id":"fixture-bead"}`, Record: &fakecli.Record{Path: capture, Append: true, Args: "space"},
 		Responses: []fakecli.Response{fakecli.ForArg(2, "show", `[{"id":"fixture-bead","status":"in_progress","assignee":"lane/peer-hire"}]`, 0)}})
-	r, e := NewBoundCLIRunner(exe, root)
+	r, e := trustedRunner(t, exe, root)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -108,7 +109,7 @@ func TestReleaseLeavesABeadThatSomeoneElseHolds(t *testing.T) {
 			capture := filepath.Join(root, "argv.txt")
 			exe := fakecli.Install(t, t.TempDir(), "fake-bd", fakecli.Config{Record: &fakecli.Record{Path: capture, Append: true, Args: "space"},
 				Responses: []fakecli.Response{fakecli.ForArg(2, "show", shown, 0)}})
-			r, e := NewBoundCLIRunner(exe, root)
+			r, e := trustedRunner(t, exe, root)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -169,6 +170,7 @@ func TestEveryWriteWithTheRealBd(t *testing.T) {
 	if out := run(bd, "context", "--json"); json.Unmarshal([]byte(out), &where) != nil || where.Mode != "embedded" || !strings.HasPrefix(where.BeadsDir, root) {
 		t.Fatalf("refusing to write: bd did not open the throwaway database: %s", out)
 	}
+	beadtest.Trust(t, SetTrust, root)
 	runner, e := NewBoundCLIRunner(bd, root)
 	if e != nil {
 		t.Fatal(e)
@@ -210,7 +212,7 @@ func TestACommentIsNeverReadAsAFlag(t *testing.T) {
 		t.Fatal(e)
 	}
 	exe := fakecli.Install(t, t.TempDir(), "fake-bd", fakecli.Config{Responses: []fakecli.Response{fakecli.ForArg(2, "show", `[{"status":"in_progress","assignee":"a/x"}]`, 0)}})
-	r, e := NewBoundCLIRunner(exe, root)
+	r, e := trustedRunner(t, exe, root)
 	if e != nil {
 		t.Fatal(e)
 	}

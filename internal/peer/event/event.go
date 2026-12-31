@@ -8,17 +8,19 @@ package event
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 
 	"github.com/peerrobots/peerrobots/internal/peer/failpoint"
 	"github.com/peerrobots/peerrobots/internal/peer/reporoot"
@@ -442,7 +444,7 @@ func newWriterID() string {
 }
 
 func resolveHarnessSHA(dir string) string {
-	cmd := exec.Command("git", "-C", dir, "rev-parse", "HEAD")
+	cmd := standin.Git(context.Background(), "-C", dir, "rev-parse", "HEAD")
 	out, err := cmd.Output()
 	if err != nil {
 		return "unknown"
@@ -580,6 +582,9 @@ func (w *Writer) appendEvent(engagementID string, parentEngagementID *string, pa
 		}
 	}
 	line = append(line, '\n')
+	if err := stateroot.RefuseLinks(w.path); err != nil {
+		return nil, fmt.Errorf("event: %w", err)
+	}
 	f, err := os.OpenFile(w.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("event: open %s: %w", w.path, err)

@@ -10,13 +10,14 @@ An operator who points `PEERROBOTS_DIR` outside the repo, as the README's "Read-
 
 | Class | Location under the resolved root | Source |
 |---|---|---|
-| Registry (engagement rows) | `registry/<engagement-id>.json`, `.lock` | `internal/peer/registry/registry.go:217,225` |
+| Registry (engagement rows) | `registry/<engagement-id>.json`, `.lock`, `.reap.lock` | `internal/peer/registry/registry.go:217,225` |
+| This user's mark on each job | `registry/<engagement-id>.own`. The key is outside the root, in peer's folder in your home (`job-key`). Restored on another computer, jobs can be read, and `peer trust jobs` lets peer act on them | `internal/peer/registry/own.go` |
 | Admission/budget accounting | `registry/.ask-admissions.state`, `registry/.ask-admissions.lock` — **dotfiles nested under `registry/`, not globbed by `*.json`** | `internal/peer/askbudget/store.go:19-20`; `internal/peer/engage/ask.go:250,297` (passes `opts.RegistryRoot` to `askbudget.Service.Admit`/`AdmitAskPlan`) |
 | Content-addressed blobs | `blobs/sha256/<sha256>.raw` | `internal/peer/blob/blob.go:41,46` |
 | Envelopes (per-turn metadata) | `envelopes/<engagement-id>/<turn>.json` | `internal/peer/envelope/envelope.go:325,329`; `internal/peer/registry/registry.go:349` |
 | Events | `events/events.jsonl` | `internal/peer/event/event.go:106,385-391` |
 | Gemini conversations, so `peer nudge` can continue one | `gemini-sessions/<engagement-id>/<conversation-id>.db` | `internal/peer/driver/gemini/session.go` |
-| Scratch | `scratch/` | `cmd/peer/main.go:1728` |
+| Scratch, and during a turn a copy of the Git history without credential files (`<engagement-id>/history.git`) | `scratch/`; for Gemini in a macOS temporary folder, `~/.peerrobots/temporary/` | `cmd/peer/main.go:1728` |
 | Harness workflow boundaries | `harness-workflow-boundaries/` | `cmd/peer/main.go:1732` |
 | Worktrees | `worktrees/` | `cmd/peer/main.go:1736` |
 | `peer ask --at` temporary worktrees (removed when the turn ends; `PEER_ASK_AT_WORKTREE_ROOT` moves them while `PEERROBOTS_DIR` is unset) | `ask-at/` | `cmd/peer/main.go` (`askAtWorktreeRootFromEnv`) |

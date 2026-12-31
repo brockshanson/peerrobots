@@ -147,6 +147,8 @@ test before every job would cost seconds each time. So these jobs rely on the fu
 | Copilot in its own sandbox on macOS: asks, and hires with `secrets: anything` | Nothing | Everything |
 | Copilot on Linux | Writes outside the job's folder, other programs' environment | Reads, network, local services |
 | Codex on Linux | Nothing | Everything |
+| Codex on Windows | Reads and writes outside the job's folder, hidden files, network, local services | Everything else |
+| Copilot and Gemini on Windows | Nothing | Everything |
 | Gemini on Linux with a read limit | Reads and writes outside the job's folder, hidden files, other programs' environment | Network, local services |
 | Gemini on Linux without a read limit | Other programs' environment, hidden files | Everything else |
 
@@ -169,6 +171,21 @@ that copy for changes. (Measured 2026-12-25 with Copilot 1.0.121 on macOS: an ed
 ran.) So a job never uses the cache of the user's own Copilot on macOS or Linux, and a
 follow-up first deletes a copy that a killed peer left.
 
+## Tools that peer doesn't know
+
+A new Codex can offer a tool that has no test here, and the check refuses it. Some of
+these tools belong to an optional feature, so peer turns that feature off with
+`codex --disable`, in the check and in the job alike. A saved pass counts only for the
+same switches.
+
+- **The table comes from measurement**: codex-cli 0.180.0 on 2026-12-28, with each feature
+  from `codex features list` turned on in turn, while a scripted model read the tools.
+- **peer names only features that the installed Codex lists**, because another version can
+  reject the name. It turns them off even when they are listed as off, because a setting
+  or OpenAI's service can turn them on later.
+- **A tool without a switch still stops the job.** Allowing every tool that takes no input
+  was rejected: a tool's input says nothing about what the tool can reach.
+
 ## What a check can't prove
 
 - **An untried way out.** A pass covers the acts that the check tried. It does not show
@@ -188,8 +205,8 @@ makes every saved pass invalid.
 
 This record replaces [0006](0006-claims-are-gated-on-measured-vendor-versions.md)
 wherever a full check exists: a pass on this computer counts, not a version number. 0006
-still holds for Codex, Gemini and Copilot on native Windows, and for the two macOS
-settings above.
+still holds for the two macOS settings above, and on native Windows for a Gemini ask
+that searches the web.
 
 ## What happens after a check
 
@@ -199,12 +216,17 @@ still gets a warning. On Windows it also loses the label "enforced" on every lim
 the seat's own program holds. For Codex's secrets limit that is all of it. peer builds
 its environment itself, which doesn't depend on the version, but the label also says that
 no command can read another program's environment, and Codex's sandbox holds that part.
-An untested Codex is refused, and Gemini and Copilot run with the warning.
 
-**Coverage.** On macOS and Linux every seat has a full check for asks, and Codex,
-Gemini and Copilot have one for hires. On Windows only Claude has one so far. Claude has
-no sandbox there, so its check also works over SSH. The other three start commands in a
-sandbox that needs the desktop session.
+**Coverage.** Every seat has a full check for asks, on every system. Codex and Gemini
+have one for hires on every system, and Copilot has one on macOS and Linux; peer refuses
+its hires on Windows. Claude has no sandbox on Windows, so its check also works over SSH.
+The other three start programs in a sandbox that needs the desktop session, so over SSH
+peer doesn't start the job and says why.
+
+**Codex's own command starts the quick check on Windows.** `codex sandbox` runs any
+program in the sandbox that a job gets, without a model. peer starts itself there with the
+job's settings, before each job. It takes about two seconds, because Windows never
+answers one of the attempts. Copilot and Gemini have no such command.
 
 **A company PC may restrict PowerShell**, so that the comparison's commands cannot open
 a connection. On Windows, Claude's answer that the command tool does not exist then
@@ -275,6 +297,30 @@ the check passed and hidden files stayed closed. With peer's rule for a hidden f
 opened on purpose, the check failed in both. A list of profiles and a file that can't be
 parsed or read stopped the job, and the message named the setting or the file.
 
+Amended 2026-12-30, on Linux with Codex 0.180.0. A company's `[permissions.network]` can
+open the network for commands while peer's own setting has it off, so the check also tries
+the proxy that Codex then names in `ALL_PROXY`. Codex offers its hosted tools, web search
+and image generation, only to its own provider, so the check's scripted model never sees
+them. peer instead reads `managed_config.toml` and `requirements.toml`, and stops the job
+when they turn on a tool that peer turned off. Using Codex's own provider in the check was
+tried and dropped: a company's sign-in rules made it fail, and a company's
+`openai_base_url` sent the check's requests to that address.
+
+Both files are read with a TOML parser, `github.com/BurntSushi/toml`. Patterns on lines came
+first, and missed `features = { image_generation = true }`, which Codex 0.180.0 obeys. The
+parser is a new dependency with none of its own.
+
+A job with its own sites is held by peer's proxy, which Codex uses as its upstream. With a
+company's `[permissions.network]` list, Codex lets the company's sites through as well, and
+peer's proxy still refused them. With `allow_upstream_proxy = false` there, or under
+`[features.network_proxy]` or `[permissions.peer.network]` in `managed_config.toml`, Codex
+connected to a company site itself, so peer stops a job with sites on that setting in any
+table. Each case ran real Codex, 0.175.0 and 0.180.0, against a scripted model and a local server, and the same
+request without the setting got peer's refusal.
+
+Codex reads `*`, `?` and `[` in a denied path as a pattern, and has no way to escape them.
+peer denies the folder above such a name, and stops when that folder holds the job.
+
 ## What the offline tests cannot show
 
 They replace the model, and until 2026-12-25 also the usual place of a project. Two faults
@@ -287,3 +333,10 @@ rule stops a Gemini job, and the tests had that rule off. Two things changed:
   elsewhere, and on another volume (`layouts_*_test.go`). These run on macOS only.
 - `tools/floor/live-seats.sh` runs real jobs from an ordinary project under the home folder.
   It has to pass before a release. Copilot runs in it only by name, because each call costs.
+
+Measured 2026-12-28 on Windows 11, against a scripted model with made-up sign-ins: Codex
+0.177.3 passed its quick and full checks for asks and hires, with and without a read
+limit. Copilot 1.0.121 passed for asks, and `agy` 1.6.4 for asks and hires. Without the
+sandbox, every forbidden act worked. Offline, `agy` keeps the job's folder read-only,
+because a setting from Google's server is missing. So the check allows writes there by a
+rule, as it does on Linux.

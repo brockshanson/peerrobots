@@ -1,6 +1,6 @@
 ---
-description: Delegate a deliverable to a peer seat and receive a named engagement receipt
-argument-hint: <seat> "<brief>"
+description: Delegate a deliverable to another agent and receive a named engagement receipt
+argument-hint: <agent> "<brief>"
 disable-model-invocation: true
 allowed-tools: Bash
 ---
@@ -13,8 +13,9 @@ manages worktrees and can write the shared beads ledger. A hire is local by
 default. It writes that ledger only when `PEER_HIRE_ACTOR` is set, or the user
 asks for tracking and names an actor to pass with `--actor`.
 
-Note the seat roster differs from `/peer:ask`: hire supports `codex`,
-`gemini`, and `copilot`. Do not offer `claude` as a hire seat.
+The agents are the same as for `/peer:ask`: hire supports `codex`, `gemini`, `claude`,
+and `copilot`. `claude` and `copilot` hires don't run on native Windows. In
+Claude Code, do not offer `claude` for a hire: it needs a sign-in token, which Claude Code keeps from `peer`.
 
 Resolve `peer` with `command -v peer`. If that fails, originate exactly this
 message and stop: `peer: unavailable: this command requires \`peer\` on PATH.
@@ -26,12 +27,12 @@ If `peer` resolves, pass the brief literally through quoted-heredoc stdin.
 Choose a delimiter absent from the brief; never interpolate its contents:
 
 ```bash
-peer hire <seat> - <<'PEER_BRIEF'
+peer hire <agent> - <<'PEER_BRIEF'
 <brief>
 PEER_BRIEF
 ```
 
-Use the literal seat from `$ARGUMENTS`; preserve quotes, backticks, `$()` and
+Use the literal agent from `$ARGUMENTS`; preserve quotes, backticks, `$()` and
 other text in the body. Do not run a separate preflight: the same call checks the build and environment. Capture
 stdout and stderr. On exit `0`, stdout carries each successful voice's body, after
 the bead id when the hire is tracked. Relay it without re-summarizing. On any
@@ -52,5 +53,5 @@ repository gates passed: full gates are not run inside the fence. After capture,
 have the full gates run outside the fence before treating the result as
 certified. `peer receipt` and `peer result` repeat that boundary for hires.
 
-This command never teaches the caller a transport flag — seat and brief are
+This command never teaches the caller a transport flag — agent and brief are
 the whole surface.

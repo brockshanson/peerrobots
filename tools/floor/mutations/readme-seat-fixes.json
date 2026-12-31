@@ -28,8 +28,8 @@
   {
     "label": "a resumed Copilot turn must start from the vendor's config, never from one the seat rewrote.",
     "file": "internal/peer/driver/copilot/copilot.go",
-    "find": "\tif err := os.Rename(staged, target); err != nil {",
-    "replace": "\tif err := os.Remove(staged); err != nil { // MUTATION: keep the seat-written config",
+    "find": "\treturn authorLoginConfig(source, target)",
+    "replace": "\treturn nil // MUTATION: keep the seat-written config",
     "runner": "go",
     "specs": [
       "internal/peer/driver/copilot/copilot_test.go"
@@ -330,8 +330,8 @@
   {
     "label": "peer result --json gives the reason a voice was refused before it started.",
     "file": "cmd/peer/result_cmd.go",
-    "find": "\t\t\t\treturn resultJSON(stdout, stderr, id, row, refused,",
-    "replace": "\t\t\t\trefused.Error = nil\n\t\t\t\treturn resultJSON(stdout, stderr, id, row, refused,",
+    "find": "\t\t\t\treturn resultJSONWithBudgetAndReviewSkipped(stdout, stderr, id, row, refused,",
+    "replace": "\t\t\t\trefused.Error = nil\n\t\t\t\treturn resultJSONWithBudgetAndReviewSkipped(stdout, stderr, id, row, refused,",
     "runner": "go",
     "specs": [
       "cmd/peer/ask_voice_test.go"
@@ -515,8 +515,8 @@
   {
     "label": "Claude Code's /peer:ask must say how to ask a panel.",
     "file": "plugin/payload/commands/ask.md",
-    "find": "Several seats joined by commas with no spaces",
-    "replace": "Several seats",
+    "find": "Several agents joined by commas with no spaces",
+    "replace": "Several agents",
     "runner": "go",
     "specs": [
       "cmd/peer/recovery_guidance_test.go"
@@ -528,7 +528,7 @@
   {
     "label": "The Codex skill must say how to ask several seats.",
     "file": "integrations/codex/marketplace/peer/skills/peer/SKILL.md",
-    "find": "join the seats with commas and no\nspaces",
+    "find": "join the agents with commas and no\nspaces",
     "replace": "ask each in turn",
     "runner": "go",
     "specs": [

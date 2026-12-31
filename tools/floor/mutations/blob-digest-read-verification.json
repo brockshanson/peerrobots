@@ -93,8 +93,8 @@
   {
     "label": "the verb surface is pinned byte-for-byte by the golden fixtures. `peer result` disappearing from the grouped index, or its summary drifting away from what the verb does, must FAIL rather than be noticed by a reader who happened to look — this is the surface a new user reads to learn the verb exists at all",
     "file": "cmd/peer/help.go",
-    "find": "{\"ASK\", []string{\"ask\", \"nudge\", \"result\", \"ack\"}},",
-    "replace": "{\"ASK\", []string{\"ask\", \"nudge\", \"ack\"}}, // MUTATION: the verb stops being advertised",
+    "find": "{\"ASK\", []string{\"ask\", \"nudge\", \"judge\", \"result\", \"ack\"}},",
+    "replace": "{\"ASK\", []string{\"ask\", \"nudge\", \"judge\", \"ack\"}}, // MUTATION: the verb stops being advertised",
     "runner": "go",
     "specs": [
       "cmd/peer/cli_contract_test.go"

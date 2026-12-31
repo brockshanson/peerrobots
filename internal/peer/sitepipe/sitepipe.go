@@ -19,7 +19,7 @@ type Config struct {
 	source string
 }
 
-const HeldBy = "the seat's own sandbox gives commands no other network, and only this job's processes may use the pipe to that proxy"
+const HeldBy = "the agent's own sandbox gives commands no other network, and only this job's processes may use the pipe to that proxy"
 
 func Root(getenv func(string) string) string {
 	return filepath.Join(getenv("LOCALAPPDATA"), "PeerRobots", "site-helpers")

@@ -138,7 +138,7 @@ func TestHireCommand_StatusSurfacesRunningTokenUsage(t *testing.T) {
 	if !strings.Contains(textOut, "tokens_running: in=40 out=20 thinking=5 cache_read=10") {
 		t.Fatalf("peer status text output does not show the running token usage; got:\n%s", textOut)
 	}
-	if !strings.Contains(textOut, "as reported by the seat, source turn_completed") {
+	if !strings.Contains(textOut, "as reported by the agent, source turn_completed") {
 		t.Fatalf("peer status text output does not label running tokens as the seat's own testimony with its source; got:\n%s", textOut)
 	}
 }

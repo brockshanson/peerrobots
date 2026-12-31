@@ -9,7 +9,7 @@ import (
 )
 
 func TestPeersOwnGitRunsNoHooks(t *testing.T) {
-	call := regexp.MustCompile(`exec\.Command(?:Context)?\([^"\n]*"git".*`)
+	call := regexp.MustCompile(`(?:exec\.Command(?:Context)?\([^"\n]*"git"|standin\.Git\().*`)
 	reads := regexp.MustCompile(`"(rev-parse|rev-list|config|symbolic-ref|diff)"`)
 	readers := map[string]bool{"hireauth/runtime.go": true, "engage/hire_planned.go": true, "worktree/lanepin.go": true, "worktree/lanegit.go": true}
 	seen := 0
@@ -22,8 +22,8 @@ func TestPeersOwnGitRunsNoHooks(t *testing.T) {
 			for _, line := range call.FindAllString(string(raw), -1) {
 				seen++
 				name := filepath.ToSlash(filepath.Join(filepath.Base(filepath.Dir(path)), filepath.Base(path)))
-				bare := strings.Contains(line, `"git", args...)`) && readers[name]
-				if strings.Contains(line, "--git-dir\"") != (name == "seatfile/gitdir.go") || strings.Contains(line, "--git-dir=") {
+				bare := strings.Contains(line, `, args...)`) && readers[name]
+				if strings.Contains(line, "--git-dir\"") != (name == "seatfile/gitdir.go" || name == "bead/trust.go") || strings.Contains(line, "--git-dir=") {
 					t.Errorf("%s: call seatfile.GitAt, which also stops Git from fetching through a program the repository names:\n%s", path, line)
 				}
 				if !strings.Contains(line, "NoHooks") && !reads.MatchString(line) && !bare {

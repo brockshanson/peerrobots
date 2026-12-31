@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/peerrobots/peerrobots/internal/peer/bead"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
 	"github.com/peerrobots/peerrobots/internal/peer/reaper"
 	"github.com/peerrobots/peerrobots/internal/peer/reporoot"
 )
@@ -158,7 +159,7 @@ func runReap(verb string, args []string, stdout, stderr *os.File) int {
 		reapFail(stdout, stderr, verb, parsed.JSON, "transaction_failed", "resolve repo root", err)
 		return exitTransactionError
 	}
-	result, err := reaper.ReapEngagementWorktrees(context.Background(), reaper.WorktreeReapOptions{
+	sweep := reaper.WorktreeReapOptions{
 		RepoRoot:     repoRoot,
 		WorktreeRoot: worktreeRootFromEnv(getenv),
 		RegistryRoot: registryRootFromEnv(getenv),
@@ -166,7 +167,15 @@ func runReap(verb string, args []string, stdout, stderr *os.File) int {
 		BaseRef:      getenv("PEER_HIRE_REAP_BASE_REF"),
 		DryRun:       parsed.DryRun,
 		Force:        parsed.Force,
-	})
+	}
+	result, err := reaper.ReapEngagementWorktrees(context.Background(), sweep)
+	if moved := gemini.OutsideTemp(sweep.WorktreeRoot, getenv); err == nil && moved != sweep.WorktreeRoot {
+		sweep.WorktreeRoot = moved
+		var more *reaper.WorktreeReapResult
+		if more, err = reaper.ReapEngagementWorktrees(context.Background(), sweep); err == nil {
+			result.Add(more)
+		}
+	}
 	if err != nil {
 		reapFail(stdout, stderr, verb, parsed.JSON, "transaction_failed", "command failed", err)
 		return exitTransactionError

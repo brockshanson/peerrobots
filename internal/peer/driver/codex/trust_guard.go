@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 type trustGuard struct {
@@ -108,7 +108,7 @@ func mainRepoRoot(dir string) string {
 	if common == "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
+		out, err := standin.Git(ctx, "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
 		if err != nil {
 			return ""
 		}

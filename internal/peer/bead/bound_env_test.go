@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/peerrobots/peerrobots/internal/testutil/beadtest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -102,7 +103,7 @@ func TestBoundLedgerRoutingEnvironment(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			r, e := NewBoundCLIRunner(exe, root)
+			r, e := trustedRunner(t, exe, root)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -207,6 +208,9 @@ func TestBoundLedgerLeavesLegacyEnvironmentUnchanged(t *testing.T) {
 	for _, key := range keys {
 		t.Setenv(key, "owned-legacy-selection")
 	}
+	root := t.TempDir()
+	beadtest.Trust(t, SetTrust, root)
+	t.Chdir(root)
 	raw, e := (CLIRunner{}).run(context.Background(), "legacy-probe")
 	if e != nil {
 		t.Fatal("owned legacy fake", e)

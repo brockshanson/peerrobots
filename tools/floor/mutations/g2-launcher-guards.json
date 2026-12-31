@@ -104,7 +104,7 @@
     ]
   },
   {
-    "label": "credential exceptions must remain empty until an explicitly protected seat exception is approved",
+    "label": "no agent but claude may have a credential exception",
     "file": "internal/peer/driver/spawn_env_allowlist.go",
     "find": "\t\"codex\":   {},\n",
     "replace": "\t\"codex\":   {\"OPENAI_API_KEY\": {}}, // MUTATION: an unapproved credential exception\n",
@@ -113,7 +113,7 @@
       "internal/peer/driver/spawn_env_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSpawnEnvExceptions_EmptyToday"
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestSpawnEnvExceptions_OnlyClaudesSetupToken"
     ]
   },
   {
@@ -132,8 +132,8 @@
   {
     "label": "Codex New must bind the shared real spawn-environment finalizer",
     "file": "internal/peer/driver/codex/codex.go",
-    "find": "\td := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit}\n",
-    "replace": "\td := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: func(_ driver.SeatID, env []string) ([]string, error) { return env, nil }, startSplit: startSplit} // MUTATION: Codex New bypasses the real finalizer\n",
+    "find": "\td := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit, settings: managedFolder()}\n",
+    "replace": "\td := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: func(_ driver.SeatID, env []string) ([]string, error) { return env, nil }, startSplit: startSplit, settings: managedFolder()} // MUTATION: Codex New bypasses the real finalizer\n",
     "runner": "go",
     "specs": [
       "internal/peer/driver/codex/env_forge_test.go"

@@ -650,3 +650,107 @@ func TestFormatDetail_HireParentVoiceLines(t *testing.T) {
 		t.Errorf("FormatDetail missing the failure_reason interim-answer note, got:\n%s", detail)
 	}
 }
+
+func buildChildOnlyFixture(t *testing.T, voiceState registry.State) (root string, now time.Time) {
+	t.Helper()
+	root = t.TempDir()
+	created := time.Date(2026, 9, 20, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	now = time.Date(2026, 9, 20, 13, 30, 0, 0, time.UTC)
+
+	parent := &registry.Row{
+		EngagementSchemaVersion: registry.SchemaVersion,
+		EngagementID:            "eng_cp", Name: "hire-codex-eng_cp", Verb: "hire", Seat: "codex", DriverTier: "cli",
+		Tenure: "bounded", Integration: "none", State: registry.StateInvoking,
+		Fence: fence.DegenerateProfile(), FenceBasis: fence.BasisNoInvocation,
+		Voices: 1, VoiceEngagementIDs: []string{"eng_cv1"}, CreatedAt: created,
+	}
+	writeRow(t, root, parent)
+
+	voice := &registry.Row{
+		EngagementSchemaVersion: registry.SchemaVersion,
+		EngagementID:            "eng_cv1", Name: "hire-codex-eng_cv1", Verb: "hire", Seat: "codex", DriverTier: "cli",
+		Tenure: "bounded", Integration: "none", State: voiceState,
+		Fence: fence.DegenerateProfile(), FenceBasis: fence.BasisApplied,
+		ParentEngagementID: strPtr("eng_cp"), CreatedAt: created,
+	}
+	writeRow(t, root, voice)
+	return root, now
+}
+
+func queryChildOnlyFixture(t *testing.T, root string, now time.Time) *Report {
+	t.Helper()
+	report, err := Query(Options{
+		RegistryRoot: root, LeaseDir: root, Host: testLeaseHost, LogDir: root + "/no-events-here",
+		EngagementID: "eng_cp", Now: func() time.Time { return now }, IncludeTerminal: true,
+	})
+	if err != nil {
+		t.Fatalf("Query: %v", err)
+	}
+	return report
+}
+
+func TestHireParentChildOnlyChangeMovesTheParentsVersion(t *testing.T) {
+	rootA, now := buildChildOnlyFixture(t, registry.StateMinting)
+	before := queryChildOnlyFixture(t, rootA, now)
+
+	rootB, _ := buildChildOnlyFixture(t, registry.StateIdle)
+	after, err := Query(Options{
+		RegistryRoot: rootB, LeaseDir: rootB, Host: testLeaseHost, LogDir: rootB + "/no-events-here",
+		EngagementID: "eng_cp", Now: func() time.Time { return now }, IncludeTerminal: true, IfVersion: before.StatusVersion,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkChangedWire(t, after, before.StatusVersion)
+
+	if len(before.Snapshots) != 1 || len(after.Snapshots) != 1 {
+		t.Fatalf("expected exactly one row per single-parent query, got %d and %d", len(before.Snapshots), len(after.Snapshots))
+	}
+	parentBefore, parentAfter := before.Snapshots[0], after.Snapshots[0]
+	if parentBefore.State != parentAfter.State || parentBefore.LeaseState != parentAfter.LeaseState {
+		t.Fatalf("fixture moved the parent's OWN row (state %s->%s, lease_state %s->%s); this test must hold those fixed",
+			parentBefore.State, parentAfter.State, parentBefore.LeaseState, parentAfter.LeaseState)
+	}
+	if parentBefore.HireParent == nil || parentAfter.HireParent == nil {
+		t.Fatal("fixture did not populate HireParent on either read")
+	}
+	if !parentBefore.HireParent.Stuck {
+		t.Error("before: want Stuck = true (minting voice, no lease, past threshold)")
+	}
+	if parentAfter.HireParent.Stuck {
+		t.Error("after: want Stuck = false (voice now terminal/idle)")
+	}
+
+	if before.StatusVersion == after.StatusVersion {
+		t.Fatalf("a voice going minting->idle (stuck true->false) left the parent's status_version at %q; a poller using --if-version on the parent would never learn the voice resolved",
+			before.StatusVersion)
+	}
+}
+
+func TestHireParentAgeOnlyChangeDoesNotMoveTheParentsVersion(t *testing.T) {
+	root, _ := buildChildOnlyFixture(t, registry.StateMinting)
+
+	early := queryChildOnlyFixture(t, root, time.Date(2026, 9, 20, 13, 10, 0, 0, time.UTC))
+	late := queryChildOnlyFixture(t, root, time.Date(2026, 9, 20, 14, 0, 0, 0, time.UTC))
+
+	earlyHP, lateHP := early.Snapshots[0].HireParent, late.Snapshots[0].HireParent
+	earlyVD, lateVD := earlyHP.VoiceDetail[0], lateHP.VoiceDetail[0]
+	if earlyVD.AgeSeconds == lateVD.AgeSeconds {
+		t.Fatal("fixture did not advance AgeSeconds; this test would prove nothing")
+	}
+	if !earlyHP.Stuck || !lateHP.Stuck {
+		t.Fatalf("fixture did not stay past the stuck threshold (early=%v late=%v); the test must exercise StuckReason, not skip it",
+			earlyHP.Stuck, lateHP.Stuck)
+	}
+	if earlyHP.StuckReason == lateHP.StuckReason {
+		t.Fatal("StuckReason did not change with AgeSeconds; this test would prove nothing about excluding it from the digest")
+	}
+	if earlyVD.LeaseState != lateVD.LeaseState || earlyVD.State != lateVD.State {
+		t.Fatalf("fixture crossed a voice classification (lease_state %s->%s, state %s->%s)", earlyVD.LeaseState, lateVD.LeaseState, earlyVD.State, lateVD.State)
+	}
+
+	if early.StatusVersion != late.StatusVersion {
+		t.Fatalf("AgeSeconds alone (%d -> %d, StuckReason %q -> %q) moved the parent's status_version (%q -> %q) with no classification change",
+			earlyVD.AgeSeconds, lateVD.AgeSeconds, earlyHP.StuckReason, lateHP.StuckReason, early.StatusVersion, late.StatusVersion)
+	}
+}

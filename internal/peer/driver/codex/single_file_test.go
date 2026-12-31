@@ -31,10 +31,16 @@ func TestASingleFileCodexIsToldHowToGetItsHelpers(t *testing.T) {
 	if said, runs := check(errors.New("something else")); !strings.Contains(said, "Run it again") || runs != 2 {
 		t.Errorf("another problem: %d runs, %q", runs, said)
 	}
-	if err := os.WriteFile(filepath.Join(root, "codex-package.json"), []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if said, runs := check(errNoScript); !strings.Contains(said, "Run it again") || runs != 2 {
-		t.Errorf("a whole package: %d runs, %q", runs, said)
+	for _, name := range []string{"bin/" + codexHelperName, "codex-package.json"} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if said, runs := check(errNoScript); !strings.Contains(said, "Run it again") || runs != 2 {
+			t.Errorf("with %s: %d runs, %q", name, runs, said)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

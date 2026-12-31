@@ -23,6 +23,11 @@ type MovedPath struct{ From, To string }
 
 var linuxSystem = []string{"/usr", "/etc", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/run/systemd/resolve"}
 
+// InLinuxSystem reports whether every LinuxView already shows path, /bin as a link included.
+func InLinuxSystem(path string) bool {
+	return slices.ContainsFunc(linuxSystem, func(dir string) bool { return path == dir || strings.HasPrefix(path, dir+"/") })
+}
+
 var resolvConf = "/etc/resolv.conf"
 
 // HiddenMounts empties each hidden place in a system folder or in shown. agy's
@@ -40,6 +45,22 @@ func HiddenMounts(hidden []string, shown ...string) []string {
 		}
 	}
 	return args
+}
+
+// EmptyFolder, ReadOnly, Writable, LinkAt and Sealed are single bubblewrap mounts.
+func EmptyFolder(at string) []string    { return []string{"--tmpfs", at} }
+func ReadOnly(path, at string) []string { return []string{"--ro-bind", path, at} }
+func Writable(path, at string) []string { return []string{"--bind", path, at} }
+func LinkAt(target, at string) []string { return []string{"--symlink", target, at} }
+func Sealed(at string) []string         { return []string{"--remount-ro", at} }
+
+// BeforeProgram puts mounts after all of args' own and before the program.
+func BeforeProgram(args, mounts []string) []string {
+	at := slices.Index(args, "--")
+	if args[at-2] == "--remount-ro" {
+		at -= 2
+	}
+	return slices.Insert(args, at, mounts...)
 }
 
 func MaskMounts(paths []string) []string {

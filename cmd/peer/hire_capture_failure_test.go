@@ -135,7 +135,7 @@ func TestHireCommand_CaptureLockFailsVoice(t *testing.T) {
 	for _, want := range []string{
 		"refused=false failed=true",
 		"stale index.lock " + strings.Trim(strconv.Quote(launcher.lockPath), `"`),
-		"predates seat start",
+		"predates agent start",
 		"not removed",
 	} {
 		if !strings.Contains(voiceLine, want) {

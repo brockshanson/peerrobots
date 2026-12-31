@@ -64,14 +64,11 @@ func TestHelpClaudeCapabilityKeepsRequest(t *testing.T) {
 	if got := engage.DefaultAskRequest()["fs"]; got != "worktree" {
 		t.Fatalf("actual ask request fs=%s", got)
 	}
-	for _, topic := range []string{"hire", "fences"} {
-		body := renderedHelp(t, topic)
-		if !strings.Contains(body, "no write-capable tool") {
-			t.Errorf("%s lost capability explanation", topic)
-		}
-		if strings.Contains(body, "nothing has measured it") {
-			t.Errorf("%s blames absent measurement", topic)
-		}
+	if !strings.Contains(renderedHelp(t, "fences"), "no write-capable tool") {
+		t.Error("fences lost capability explanation")
+	}
+	if !strings.Contains(renderedHelp(t, "hire"), "A Claude hire needs a token") {
+		t.Error("hire does not say what a Claude hire needs")
 	}
 	if !strings.Contains(renderedHelp(t, "fences"), "Claude receives the same fs=worktree ask request") {
 		t.Fatal("help changed request instead of explaining capability")
@@ -235,12 +232,12 @@ func TestHelpPublicWordingAndShippedReference(t *testing.T) {
 		}
 	}
 	flat := strings.Join(strings.Fields(text), " ")
-	for _, phrase := range []string{"can read outside its worktree until you set a limit", "Nothing is redacted", "Never commit `.peerrobots/`"} {
+	for _, phrase := range []string{"By default, a hire can read its worktree, the Git history, your installed programs", "Nothing is redacted", "Never commit `.peerrobots/`"} {
 		if !strings.Contains(flat, phrase) {
 			t.Errorf("README lost the warning %q", phrase)
 		}
 	}
-	if strings.Contains(text, "seat sees only") || !strings.Contains(strings.Join(strings.Fields(renderedHelp(t, "fences")), " "), "codex and copilot can read any file your account can read") {
+	if strings.Contains(text, "seat sees only") || !strings.Contains(strings.Join(strings.Fields(renderedHelp(t, "fences")), " "), "A hire reads its worktree, the Git history, installed programs, package caches and the project's installed dependencies") {
 		t.Error("README or fence help implies a seat cannot read beyond its brief")
 	}
 	if strings.Contains(text, "the whole engage path") {
@@ -267,7 +264,7 @@ func (l *helpArtifactLauncher) Fence(req fence.Request) (fence.Profile, error) {
 }
 func TestHelpAssignedFileMatchesCapabilityAndEnforcement(t *testing.T) {
 	body := renderedHelp(t, "ask")
-	for _, phrase := range []string{"write-capable seat whose write limit is enforced", "harvest_output_missing", "For other seats the answer is the CLI's own output"} {
+	for _, phrase := range []string{"write-capable agent whose write limit is enforced", "harvest_output_missing", "For other agents the answer is the CLI's own output"} {
 		if !strings.Contains(body, phrase) {
 			t.Errorf("ask help lost qualification %q", phrase)
 		}

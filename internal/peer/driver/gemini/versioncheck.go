@@ -68,8 +68,8 @@ func UntestedVersionWarning(installedRaw, platform string) string {
 	if order, ok := compareAgyVersions(d.Installed, d.Pin); !ok || order == 0 {
 		return ""
 	}
-	return fmt.Sprintf("peer has not tested its limits on Gemini CLI (agy) %s, only on %s, so they may not hold: "+
-		"the seat could change files outside its folder, use the network or reach local services", d.Installed, d.Pin)
+	return fmt.Sprintf("peer has not tested its sandbox on Gemini CLI (agy) %s, only on %s, so it may not hold: "+
+		"the agent could change files outside its folder, use the network or reach local services", d.Installed, d.Pin)
 }
 
 func compareAgyVersions(leftRaw, rightRaw string) (int, bool) {

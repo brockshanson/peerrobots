@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/claude"
@@ -26,6 +27,10 @@ type Candidate struct {
 	Seat         string
 	Status       string
 	Response     string
+	Brief        string
+	Changes      string
+	ChangesRead  bool
+	ChangesCut   bool
 }
 
 // Decision names the winner and records why, so it can be printed and
@@ -34,7 +39,15 @@ type Decision struct {
 	WinnerIndex int
 	Reasoning   string
 	Source      string
+	Read        string
 }
+
+const (
+	SourceClaude = "claude-judge"
+	SourceAgent  = "agent-judge"
+)
+
+const JudgeTimeout = 10 * time.Minute
 
 var ErrNoneFinished = errors.New("no copy finished, so there is no winner")
 
@@ -84,8 +97,18 @@ func Pick(ctx context.Context, candidates []Candidate, judge Judge) (Decision, e
 	if candidates[winner].Status != "success" {
 		return Decision{}, fmt.Errorf("gate: judge picked %s, which did not finish", candidates[winner].EngagementID)
 	}
-	return Decision{WinnerIndex: winner, Reasoning: reasoning, Source: "claude-judge"}, nil
+	decision := Decision{WinnerIndex: winner, Reasoning: reasoning, Source: SourceClaude, Read: ReadReports}
+	if named, ok := judge.(interface{ Source() string }); ok {
+		decision.Source = named.Source()
+	}
+	if reader, ok := judge.(Reader); ok {
+		decision.Read = reader.Read(candidates)
+	}
+	return decision, nil
 }
+
+// Reader is a judge that can say how much of the candidates it was shown.
+type Reader interface{ Read([]Candidate) string }
 
 // ClaudeJudge asks `claude --print` for a verdict. It starts in an empty
 // folder with no tools, hooks, settings files or MCP servers, because the
@@ -95,17 +118,27 @@ type ClaudeJudge struct {
 	Model string
 }
 
-func (j ClaudeJudge) Judge(ctx context.Context, candidates []Candidate) (int, string, error) {
+func withIgnoredToken(reasoning string, err error) (string, error) {
+	ignored := claude.IgnoredSetupToken(os.Environ())
+	switch {
+	case ignored == "":
+		return reasoning, err
+	case err != nil:
+		return reasoning, fmt.Errorf("%w (%s)", err, ignored)
+	}
+	return "(" + ignored + ".) " + reasoning, nil
+}
+
+// DefaultJudgeModel judges a hire's attempts when nobody names a model.
+const DefaultJudgeModel = "sonnet"
+
+func (j ClaudeJudge) Judge(ctx context.Context, candidates []Candidate) (winner int, reasoning string, err error) {
+	defer func() { reasoning, err = withIgnoredToken(reasoning, err) }()
 	model := j.Model
 	if model == "" {
-		model = "sonnet"
+		model = DefaultJudgeModel
 	}
-	var prompt strings.Builder
-	prompt.WriteString("You are judging a competing hire: N peer agents were given the identical brief, independently. ")
-	prompt.WriteString("Pick the single best response. Reply with ONLY a JSON object: {\"winner_index\": <0-based int>, \"reasoning\": \"<one sentence>\"}.\n\n")
-	for i, c := range candidates {
-		fmt.Fprintf(&prompt, "--- candidate %d (seat=%s, status=%s) ---\n%s\n\n", i, c.Seat, c.Status, c.Response)
-	}
+	prompt, _ := Prompt(candidates, judgePromptBytes)
 
 	env, err := claude.JudgeEnv(os.Environ())
 	if err != nil {
@@ -116,18 +149,25 @@ func (j ClaudeJudge) Judge(ctx context.Context, candidates []Candidate) (int, st
 		return 0, "", fmt.Errorf("claude --print judge: private folder: %w", err)
 	}
 	defer os.RemoveAll(dir)
+	ctx, cancel := context.WithTimeout(ctx, JudgeTimeout)
+	defer cancel()
 	cmd := winshim.CommandContext(ctx, "claude", judgeArgs(model)...)
 	cmd.Env = env
 	cmd.Dir = dir
-	cmd.Stdin = strings.NewReader(prompt.String())
+	cmd.Stdin = strings.NewReader(prompt)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return 0, "", fmt.Errorf("claude --print judge: %w: %s", err, judgeReason(stdout.Bytes(), stderr.String()))
+		return 0, "", fmt.Errorf("claude --print judge: %w: %s", err, judgeReason(claude.HideSetupToken(stdout.Bytes(), env), string(claude.HideSetupToken(stderr.Bytes(), env))))
 	}
 
-	return parseJudgeReply(stdout.Bytes())
+	return parseJudgeReply(claude.HideSetupToken(stdout.Bytes(), env))
+}
+
+func (ClaudeJudge) Read(cs []Candidate) string {
+	_, read := Prompt(cs, judgePromptBytes)
+	return read
 }
 
 func judgeArgs(model string) []string {
@@ -172,13 +212,17 @@ func parseJudgeReply(reply []byte) (int, string, error) {
 	if err := json.Unmarshal(judgeEnvelope(reply), &envelope); err != nil {
 		return 0, "", fmt.Errorf("claude --print judge: unparseable envelope: %w", err)
 	}
+	return parseDecision(envelope.Result)
+}
+
+func parseDecision(text string) (int, string, error) {
 	var decision struct {
 		WinnerIndex *int   `json:"winner_index"`
 		Reasoning   string `json:"reasoning"`
 	}
 	// The model's reply is itself JSON, inside the `result` field — strip
 	// any fenced-code-block wrapping before parsing.
-	body := strings.TrimSpace(envelope.Result)
+	body := strings.TrimSpace(text)
 	if strings.HasPrefix(body, "```") {
 		if newline := strings.IndexByte(body, '\n'); newline >= 0 {
 			body = body[newline+1:]
@@ -188,13 +232,41 @@ func parseJudgeReply(reply []byte) (int, string, error) {
 		}
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(body)), &decision); err != nil {
-		return 0, "", fmt.Errorf("claude --print judge: unparseable decision %q: %w", body, err)
+		return 0, "", fmt.Errorf("judge: unparseable decision %q: %w", body, err)
 	}
 	if decision.WinnerIndex == nil {
-		return 0, "", fmt.Errorf("claude --print judge: the reply names no winner: %q", body)
+		return 0, "", fmt.Errorf("judge: the reply names no winner: %q", body)
 	}
 	if *decision.WinnerIndex < 0 {
-		return 0, "", fmt.Errorf("claude --print judge: negative winner index %d", *decision.WinnerIndex)
+		return 0, "", fmt.Errorf("judge: negative winner index %d", *decision.WinnerIndex)
 	}
 	return *decision.WinnerIndex, decision.Reasoning, nil
+}
+
+// ParseAnswer reads a verdict from an agent that may write prose around it. Two
+// different verdicts are no answer, because one may be quoted from an attempt.
+func ParseAnswer(text string) (int, string, error) {
+	winner, reasoning, err := parseDecision(text)
+	if err == nil {
+		return winner, reasoning, nil
+	}
+	found := false
+	for at, c := range text {
+		if c != '{' {
+			continue
+		}
+		var object json.RawMessage
+		if json.NewDecoder(strings.NewReader(text[at:])).Decode(&object) != nil {
+			continue
+		}
+		w, r, inner := parseDecision(string(object))
+		if inner != nil {
+			continue
+		}
+		if found && w != winner {
+			return 0, "", errors.New("judge: the reply names two different winners")
+		}
+		winner, reasoning, err, found = w, r, nil, true
+	}
+	return winner, reasoning, err
 }

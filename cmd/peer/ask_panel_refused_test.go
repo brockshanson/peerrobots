@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -204,6 +205,94 @@ func TestAskPanel_AStoppedPanelNeverStartsItsSynthesis(t *testing.T) {
 	for _, row := range rows {
 		if row.State == registry.StateMinting || row.State == registry.StateInvoking {
 			t.Errorf("%s was left %s", row.EngagementID, row.State)
+		}
+	}
+}
+
+func statusRow(t *testing.T, id string) statusJSONRow {
+	t.Helper()
+	out, errout := newTestOutput(t), newTestOutput(t)
+	if code := run([]string{"status", id, "--json"}, out, errout); code != exitOK {
+		t.Fatalf("status exit=%d %s", code, readTestFile(t, errout))
+	}
+	var got struct {
+		Rows []statusJSONRow `json:"rows"`
+	}
+	if err := json.Unmarshal([]byte(readTestFile(t, out)), &got); err != nil || len(got.Rows) != 1 {
+		t.Fatalf("rows=%d err=%v", len(got.Rows), err)
+	}
+	return got.Rows[0]
+}
+
+type statusJSONVoice struct {
+	State         string  `json:"state"`
+	FailureReason *string `json:"failure_reason"`
+}
+
+type statusJSONRow struct {
+	State         string `json:"state"`
+	FailureReason string `json:"failure_reason"`
+	Disposition   string `json:"disposition"`
+	Panel         struct {
+		Voices []statusJSONVoice `json:"voices"`
+	} `json:"panel"`
+	HireParent struct {
+		VoiceDetail []statusJSONVoice `json:"voice_detail"`
+	} `json:"hire_parent"`
+}
+
+func voiceFailures(voices []statusJSONVoice) string {
+	var out []string
+	for _, v := range voices {
+		reason := "-"
+		if v.FailureReason != nil {
+			reason = *v.FailureReason
+		}
+		out = append(out, v.State+" "+reason)
+	}
+	return strings.Join(out, "; ")
+}
+
+func TestAskPanel_StatusJSONSaysWhyItFailed(t *testing.T) {
+	const short = "synthesis requires at least two successful provider voices; external testimony does not count"
+	for _, tc := range []struct {
+		name, signedIn string
+		args           []string
+		state, failure string
+		disposition    string
+		voices         string
+	}{
+		{"every seat refused", "", nil, "error", "no agent answered", "needs-you", "error sign_in_required; error sign_in_required"},
+		{"synthesis never starts", "", []string{"--synthesize", "codex"}, "error", "no agent answered", "needs-you", "error sign_in_required; error sign_in_required; error " + short},
+		{"one seat refused", "gemini", nil, "idle", "", "recent", "idle -; error sign_in_required"},
+		{"one answer short", "gemini", []string{"--synthesize", "codex"}, "idle", "", "recent", "idle -; error sign_in_required; error " + short},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, parent, _ := refusedPanel(t, tc.signedIn, tc.args...)
+			got := statusRow(t, parent.EngagementID)
+			if got.State != tc.state || got.FailureReason != tc.failure || got.Disposition != tc.disposition || voiceFailures(got.Panel.Voices) != tc.voices {
+				t.Fatalf("state=%s failure=%q disposition=%s voices=%s", got.State, got.FailureReason, got.Disposition, voiceFailures(got.Panel.Voices))
+			}
+		})
+	}
+}
+
+func TestOverviewAndStatusKeepRefusalsDistinctFromSkippedWork(t *testing.T) {
+	_, parent, _ := refusedPanel(t, "gemini", "--synthesize", "codex")
+	for _, args := range [][]string{
+		{"status", parent.EngagementID},
+		{"wait", parent.EngagementID, "--timeout", "5s"},
+		{"result", parent.EngagementID, "--overview"},
+	} {
+		out, diag := newTestOutput(t), newTestOutput(t)
+		if code := run(args, out, diag); code != exitOK {
+			t.Fatalf("peer %s exited %d: %s", args, code, readTestFile(t, diag))
+		}
+		text := readTestFile(t, out)
+		for _, label := range []string{"Gemini · Answered", "Codex · Sign-in failed", "Synthesis · Codex · Did not run"} {
+			if !strings.Contains(text, label) {
+				t.Errorf("peer %s lost %q:\n%s", args, label, text)
+			}
 		}
 	}
 }

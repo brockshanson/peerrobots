@@ -4,6 +4,8 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"github.com/peerrobots/peerrobots/internal/peer/role"
 )
 
 func TestFinalizeSpawnEnv_RejectsEveryCredentialShape(t *testing.T) {
@@ -50,10 +52,46 @@ func TestFinalizeSpawnEnv_AllowsOrdinaryEnvironment(t *testing.T) {
 	}
 }
 
-func TestSpawnEnvExceptions_EmptyToday(t *testing.T) {
+func TestSpawnEnvExceptions_OnlyClaudesSetupToken(t *testing.T) {
 	for seat, names := range spawnEnvExceptions {
-		if len(names) != 0 {
-			t.Fatalf("%s exceptions = %v, want no credential exceptions", seat, names)
+		for name := range names {
+			if seat != "claude" || name != "CLAUDE_CODE_OAUTH_TOKEN" {
+				t.Errorf("%s may receive %s, want no exception but claude's own setup token", seat, name)
+			}
 		}
+	}
+}
+
+func TestFinalizeSpawnEnv_OnlyClaudeMayHoldItsSetupToken(t *testing.T) {
+	credentials := []string{"ACME_API_KEY", "ACME_TOKEN", "ACME_SECRET", "ACME_PASSWORD", "ACME_CREDENTIALS", "AWS_REGION", "CLAUDE_CODE_MESSAGING_TOKEN"}
+	for name := range fixedCredentialEnvNames {
+		credentials = append(credentials, name)
+	}
+	for _, seat := range []SeatID{"claude", "codex", "gemini", "copilot", "doctor", ""} {
+		for _, name := range credentials {
+			_, err := FinalizeSpawnEnv(seat, []string{"PATH=/bin", name + "=planted"})
+			if allowed := seat == "claude" && name == "CLAUDE_CODE_OAUTH_TOKEN"; (err == nil) != allowed {
+				t.Errorf("%q with %s: %v", seat, name, err)
+			}
+		}
+	}
+}
+
+func TestWithCallerReplacesInheritedIdentityAndLimits(t *testing.T) {
+	env := []string{"LANG=C", "PEER_CALLER_LIMITS=stale", "peer_parent_engagement_id=stale", "PATH=/bin", "peer_caller_limits=duplicate"}
+	original := append([]string(nil), env...)
+	caller := role.Caller{ID: "eng_01jq4z8k7m3fa9x2vb6ncwe7av", Limits: role.UnstatedLimits()}
+	caller.Limits["write"] = "scratch"
+	want := append([]string{"LANG=C", "PATH=/bin"}, caller.Env()...)
+	if got := WithCaller(env, &Engagement{Caller: caller}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("seat received %q, want only its own grant in %q", got, want)
+	}
+	for _, launch := range []*Engagement{nil, {}} {
+		if got := WithCaller(env, launch); !reflect.DeepEqual(got, []string{"LANG=C", "PATH=/bin"}) {
+			t.Errorf("inherited a previous grant: %q", got)
+		}
+	}
+	if !reflect.DeepEqual(env, original) {
+		t.Fatalf("changed another launcher's input: %q", env)
 	}
 }

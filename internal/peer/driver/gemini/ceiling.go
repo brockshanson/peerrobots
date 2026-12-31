@@ -192,7 +192,7 @@ func applyAgyCellClaims(slat fence.Slat, profile fence.SlatProfile, platform str
 	switch slat {
 	case fence.SlatFS:
 		if applicable > 0 {
-			profile.Summary = fmt.Sprintf("Not enforced: some agy %s write cells are unmeasured; treat the seat as able to write anywhere.", agyVersionMeasured)
+			profile.Summary = fmt.Sprintf("Not enforced: some agy %s write cells are unmeasured; treat the agent as able to write anywhere.", agyVersionMeasured)
 		}
 	case fence.SlatServices:
 		if applicable > 0 && agyCellClaim(cellServicesTCP, platform).Enforcement == fence.Enforced {

@@ -1,4 +1,4 @@
-peer ask <seat> "<request>"  ask a seat a question
+peer ask <agent> "<request>" ask an agent a question
 peer result <id>             print a saved answer
 peer status                  list engagements
 peer doctor                  check installed CLIs and sign-in

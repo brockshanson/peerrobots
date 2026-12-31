@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -88,7 +89,7 @@ func TestErrorPrefixAndAskJSONMessage(t *testing.T) {
 		want       string
 	}{
 		{"bad-net", "ask", []string{"ask", "codex", "brief", "--net", "bogus"}, "--net is not a flag"},
-		{"ask-only", "hire", []string{"hire", "claude", "brief"}, "ask-only"},
+		{"unknown agent", "hire", []string{"hire", "nonesuch", "brief"}, "can't hire"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, errout := withFakeStdio(t, t.TempDir(), "")
@@ -217,7 +218,7 @@ func TestNudgeDomainResolutionFailureKeepsRemedy(t *testing.T) {
 			t.Fatalf("lost resolution remedy %q: %s", want, text)
 		}
 	}
-	if strings.Contains(text, "resolve seat") || strings.Contains(text, "peer:") {
+	if strings.Contains(text, "resolve agent") || strings.Contains(text, "peer:") {
 		t.Fatalf("wrapper chain leaked: %s", text)
 	}
 }
@@ -267,6 +268,12 @@ func TestMissingWinnerNamesTheWinner(t *testing.T) {
 }
 
 func TestHireLedgerFailureSaysWhatToDo(t *testing.T) {
+	trustedProject(t, t.TempDir())
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withGit := func(dir string) string { return dir + string(os.PathListSeparator) + filepath.Dir(git) }
 	for _, tc := range []struct{ name, stderr, want string }{
 		{"no database", "Error: no beads database found\nHint: /private/path", "hire transaction failed: this repository has no Beads database; run bd init here first"},
 		{"other failure", "dial /private/path", "hire transaction failed: bd create failed (set PEER_DEBUG=1 for details)"},
@@ -274,7 +281,7 @@ func TestHireLedgerFailureSaysWhatToDo(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			fakecli.Install(t, dir, "bd", fakecli.Config{Stderr: tc.stderr, ExitCode: 1})
-			t.Setenv("PATH", dir)
+			t.Setenv("PATH", withGit(dir))
 			t.Setenv("PEER_DEBUG", "")
 			_, err := (bead.CLIRunner{}).Create(context.Background(), "title", "brief", "", "tester")
 			if got := cliErrorMessage("hire transaction failed", fmt.Errorf("engage: hire: create bead: %w", err)); got != tc.want {
@@ -286,8 +293,8 @@ func TestHireLedgerFailureSaysWhatToDo(t *testing.T) {
 			}
 		})
 	}
-	t.Setenv("PATH", t.TempDir())
-	_, err := (bead.CLIRunner{}).Create(context.Background(), "title", "brief", "", "tester")
+	t.Setenv("PATH", withGit(t.TempDir()))
+	_, err = (bead.CLIRunner{}).Create(context.Background(), "title", "brief", "", "tester")
 	if got := cliErrorMessage("hire transaction failed", err); !strings.Contains(got, "bd is not on PATH") {
 		t.Fatalf("message = %q", got)
 	}

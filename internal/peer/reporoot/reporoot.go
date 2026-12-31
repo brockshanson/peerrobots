@@ -12,12 +12,15 @@
 package reporoot
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 // GitRunner runs `git rev-parse --show-toplevel` in dir and returns its raw
@@ -25,18 +28,51 @@ import (
 // not on PATH, dir does not exist, ...). Overridable for tests.
 type GitRunner func(dir string) (string, error)
 
+// ErrNoRepository says what to do, because commands print it as it is.
+var ErrNoRepository = errors.New("this folder isn't in a Git repository. Go to one with cd, or make one here with git init")
+
 // DefaultGitRunner is the production GitRunner: the real git binary.
 func DefaultGitRunner(dir string) (string, error) {
-	cmd := exec.Command("git", "rev-parse", "--show-toplevel")
-	cmd.Dir = dir
+	cmd := standin.Git(context.Background(), "rev-parse", "--show-toplevel")
+	cmd.Dir, cmd.Env = dir, append(os.Environ(), "LC_ALL=C")
 	out, err := cmd.Output()
 	if errors.Is(err, exec.ErrNotFound) {
 		return "", errors.New("Git is not installed, or peer cannot find it on PATH")
 	}
+	var failed *exec.ExitError
+	if errors.As(err, &failed) {
+		why := strings.TrimSpace(string(failed.Stderr))
+		if strings.Contains(why, "not a git repository") {
+			return "", ErrNoRepository
+		}
+		return "", fmt.Errorf("Git can't use this folder: %s", strings.TrimPrefix(why, "fatal: "))
+	}
 	if err != nil {
 		return "", err
 	}
+	if top := strings.TrimSpace(string(out)); top != "" && !Holds(top, dir) {
+		return "", fmt.Errorf("Git's setting core.worktree says that this folder's checkout is %s. Go there with cd, or run `git config --unset core.worktree` if this folder is the checkout", top)
+	}
 	return string(out), nil
+}
+
+func Holds(top, dir string) bool {
+	dir, err := filepath.Abs(dir)
+	if err == nil {
+		dir, err = filepath.EvalSymlinks(dir)
+	}
+	want, topErr := os.Stat(top)
+	if err != nil || topErr != nil {
+		return false
+	}
+	for ; ; dir = filepath.Dir(dir) {
+		if here, err := os.Stat(dir); err == nil && os.SameFile(here, want) {
+			return true
+		}
+		if dir == filepath.Dir(dir) {
+			return false
+		}
+	}
 }
 
 // Resolver resolves a repository root using git-toplevel-with-cwd-fallback.

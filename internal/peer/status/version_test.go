@@ -139,22 +139,50 @@ func TestAdvancingTheClockAloneDoesNotChangeTheVersion(t *testing.T) {
 	appendEvents(t, logDir,
 		eventLine("eng_ver", "tool_use_pre", "2026-08-18T10:00:05Z", toolData("sleep", "tu_live", "pre", "sleep 300")))
 
+	check := func(early, late *Report, want Disposition) {
+		t.Helper()
+		if !early.Snapshots[0].ActiveToolPresent {
+			t.Fatal("fixture is not exercising the clock: no active tool")
+		}
+		if early.Snapshots[0].ActiveTool.DurationSeconds == late.Snapshots[0].ActiveTool.DurationSeconds {
+			t.Fatal("the injected clock did not move the in-flight duration; this test would prove nothing")
+		}
+		if early.Freshness.CheckedAt == late.Freshness.CheckedAt {
+			t.Fatal("checked_at did not move with the injected clock")
+		}
+		if early.Snapshots[0].Disposition != want || late.Snapshots[0].Disposition != want {
+			t.Fatalf("fixture crossed a disposition boundary (%s -> %s); this test proves the exclusion rule only when disposition stays put",
+				early.Snapshots[0].Disposition, late.Snapshots[0].Disposition)
+		}
+
+		if early.StatusVersion != late.StatusVersion {
+			t.Fatalf("Advancing the clock changed the version (%q -> %q) with nothing appended to the log and no disposition transition.\nA version that includes a freshness quantity always says 'changed', which is always safe and therefore always useless — this is the S4 pre-registered vacuity.",
+				early.StatusVersion, late.StatusVersion)
+		}
+	}
+	check(queryVer(t, dir, logDir, at(10, 0, 10), nil), queryVer(t, dir, logDir, at(10, 1, 0), nil), DispositionActive)
+	check(queryVer(t, dir, logDir, at(10, 30, 0), nil), queryVer(t, dir, logDir, at(10, 59, 50), nil), DispositionStale)
+}
+
+func TestStaleTransitionDoesChangeTheVersion(t *testing.T) {
+	dir, logDir := versionFixture(t)
+
+	appendEvents(t, logDir,
+		eventLine("eng_ver", "tool_use_pre", "2026-08-18T10:00:05Z", toolData("sleep", "tu_live", "pre", "sleep 300")))
+
 	early := queryVer(t, dir, logDir, at(10, 0, 10), nil)
-	late := queryVer(t, dir, logDir, at(10, 30, 0), nil)
+	late := queryVer(t, dir, logDir, at(10, 30, 0), func(o *Options) { o.IfVersion = early.StatusVersion })
+	checkChangedWire(t, late, early.StatusVersion)
 
-	if !early.Snapshots[0].ActiveToolPresent {
-		t.Fatal("fixture is not exercising the clock: no active tool")
+	if early.Snapshots[0].Disposition != DispositionActive {
+		t.Fatalf("early disposition = %s, want active (fixture setup)", early.Snapshots[0].Disposition)
 	}
-	if early.Snapshots[0].ActiveTool.DurationSeconds == late.Snapshots[0].ActiveTool.DurationSeconds {
-		t.Fatal("the injected clock did not move the in-flight duration; this test would prove nothing")
+	if late.Snapshots[0].Disposition != DispositionStale {
+		t.Fatalf("fixture did not cross into stale: late disposition = %s", late.Snapshots[0].Disposition)
 	}
-	if early.Freshness.CheckedAt == late.Freshness.CheckedAt {
-		t.Fatal("checked_at did not move with the injected clock")
-	}
-
-	if early.StatusVersion != late.StatusVersion {
-		t.Fatalf("29 minutes of wall clock changed the version (%q -> %q) with nothing appended to the log.\nA version that includes a freshness quantity always says 'changed', which is always safe and therefore always useless — this is the S4 pre-registered vacuity.",
-			early.StatusVersion, late.StatusVersion)
+	if early.StatusVersion == late.StatusVersion {
+		t.Fatalf("disposition went active -> stale and the version did not move (%q); a poller relying on --if-version would never learn this run went quiet",
+			early.StatusVersion)
 	}
 }
 
@@ -346,5 +374,45 @@ func TestVersionFieldsAreLengthPrefixed(t *testing.T) {
 	b := Snapshot{Name: "a", Verb: "bc"}
 	if a.StatusVersion() == b.StatusVersion() {
 		t.Fatal("adjacent fields collide when their concatenation matches; the digest is not framing its fields")
+	}
+}
+
+func checkChangedWire(t *testing.T, report *Report, old string) {
+	t.Helper()
+	data, err := FormatJSON(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		StatusVersion string `json:"status_version"`
+		Unchanged     bool   `json:"unchanged"`
+		Rows          []struct {
+			Disposition string `json:"disposition"`
+			HireParent  *struct {
+				IDs         []string `json:"voice_engagement_ids"`
+				VoiceDetail []struct {
+					ID    string `json:"engagement_id"`
+					State string `json:"state"`
+				} `json:"voice_detail"`
+				Stuck bool `json:"stuck"`
+			} `json:"hire_parent"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal([]byte(data), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Unchanged || doc.StatusVersion == "" || doc.StatusVersion == old || len(doc.Rows) != 1 || doc.Rows[0].Disposition != string(report.Snapshots[0].Disposition) {
+		t.Fatalf("changed snapshot missing from conditional read: %s", data)
+	}
+	if hp := report.Snapshots[0].HireParent; hp != nil {
+		got := doc.Rows[0].HireParent
+		if got == nil || len(got.IDs) != len(hp.VoiceDetail) || len(got.VoiceDetail) != len(hp.VoiceDetail) || got.Stuck != hp.Stuck {
+			t.Fatalf("conditional read lost hire voices: %s", data)
+		}
+		for i, expected := range hp.VoiceDetail {
+			if got.IDs[i] != expected.EngagementID || got.VoiceDetail[i].ID != expected.EngagementID || got.VoiceDetail[i].State != string(expected.State) {
+				t.Fatal("conditional read returned a stale voice", data)
+			}
+		}
 	}
 }

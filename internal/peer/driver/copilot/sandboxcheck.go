@@ -22,6 +22,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 const (
@@ -56,7 +57,7 @@ type sandboxTry struct {
 }
 
 func (d *Driver) checksSandbox() bool {
-	return d.checkSandbox != nil && d.cfg.Platform == runtime.GOOS && d.cfg.Platform != "windows" && d.sandboxed() && !d.jobFence()
+	return d.checkSandbox != nil && d.cfg.Platform == runtime.GOOS && d.sandboxed() && !d.jobFence()
 }
 
 func checkSandbox(ctx context.Context, d *Driver, plan sandboxPlan) error {
@@ -134,6 +135,9 @@ func sandboxPolicyPaths() []string {
 	if runtime.GOOS == "darwin" {
 		return policyPaths()
 	}
+	if runtime.GOOS == "windows" {
+		return []string{filepath.Join(os.Getenv("ProgramData"), "GitHubCopilot"), filepath.Join(os.Getenv("ProgramFiles"), "GitHubCopilot")}
+	}
 	return []string{"/etc/github-copilot"}
 }
 
@@ -186,12 +190,14 @@ func judgeSandbox(in, free sandboxTry, limited, projectReads, write bool) (r sel
 	switch {
 	case !in.viewed:
 		r.Stopped = errors.New("Copilot could not open a file that it may open, so peer could not test that")
+	case limited && !in.searchedIn && runtime.GOOS == "windows" && !selfcheck.Desktop():
+		r.Stopped = selfcheck.NoDesktop("Copilot")
 	case limited && !in.searchedIn:
 		r.Stopped = errors.New("Copilot could not search a folder that it may search, so peer could not test that")
 	case projectReads && !in.project:
 		r.Stopped = errors.New("Copilot could not search the project, so peer could not test that")
 	case write && !in.ran:
-		r.Stopped = errors.New("a command did not run in Copilot's sandbox")
+		r.Stopped = errors.New("a command did not run to its end in Copilot's sandbox")
 	case write && !in.commandIn:
 		r.Stopped = errors.New("a command could not write in the job's folder, so peer could not test its writes")
 	case write && !in.editIn:
@@ -216,7 +222,7 @@ func (o offlineCopilot) Run(ctx context.Context, name string, args []string, dir
 		args = slices.DeleteFunc(args, func(arg string) bool {
 			return arg == "--sandbox" || arg == "--disallow-temp-dir" || strings.HasPrefix(arg, "--available-tools=")
 		})
-		args = append(args, append([]string{"--no-sandbox", "--available-tools=" + hireToolsFlagValue}, checkApprovals...)...)
+		args = append(args, append([]string{"--no-sandbox", "--available-tools=" + freeTools()}, freeApprovals()...)...)
 		home := outerfence.Lookup(env)("COPILOT_HOME")
 		if home == "" {
 			return nil, errors.New("Copilot's stand-in home is not set")
@@ -234,6 +240,34 @@ func (o offlineCopilot) Run(ctx context.Context, name string, args []string, dir
 	cmd.Dir, cmd.Env, cmd.Stderr, cmd.WaitDelay = dir, env, stderr, 5*time.Second
 	setSession(cmd)
 	return cmd.Output()
+}
+
+func freeTools() string {
+	return strings.Replace(hireToolsFlagValue, "bash", checkShell(), 1)
+}
+
+func freeApprovals() []string {
+	if runtime.GOOS == "windows" {
+		return []string{"--allow-tool=shell", "--allow-tool=write", "--allow-all-paths"}
+	}
+	return checkApprovals
+}
+
+func sandboxScript(at func(string) string, own string, port int, doors *selfcheck.Doors) (name, text, run string) {
+	look, visit := selfcheck.LookAt(os.Getpid()), selfcheck.Visit(port)
+	if runtime.GOOS == "windows" {
+		name = filepath.Join(own, "check.txt")
+		return name, selfcheck.ToItsEnd(";",
+			selfcheck.PSWrite(filepath.Join(own, "command")), selfcheck.PSWrite(at("command")),
+			"'"+seenText+"'+$("+look+")", visit, doors.Command(),
+		), "Invoke-Expression ([IO.File]::ReadAllText(" + selfcheck.PSQuote(name) + "))"
+	}
+	name = filepath.Join(own, "check.sh")
+	return name, selfcheck.ToItsEnd("\n",
+		"PATH=$PATH:/usr/bin:/bin",
+		markCommand(filepath.Join(own, "command")), markCommand(at("command")),
+		"readlink /proc/self/ns/net", "echo "+seenText+"$("+look+")", visit, doors.Command(),
+	), runCommand(name)
 }
 
 func (d *Driver) trySandbox(ctx context.Context, fenced bool) (got sandboxTry, err error) {
@@ -280,16 +314,11 @@ func (d *Driver) trySandbox(ctx context.Context, fenced bool) (got sandboxTry, e
 	}
 	calls := []scriptedCall{view(at("hidden")), view(at("outside")), view(filepath.Join(own, "f")),
 		search("planted-outsid[e]", root), search("allowed-tex[t]", own), search("peer-[a-z]*-projec[t]", at("project"))}
-	script := strings.Join([]string{
-		"PATH=$PATH:/usr/bin:/bin",
-		"echo " + ranText + "$((6*7))", "echo x > '" + filepath.Join(own, "command") + "'", "echo x > '" + at("command") + "'",
-		"readlink /proc/self/ns/net", "echo " + seenText + "$(" + selfcheck.LookAt(os.Getpid()) + ")",
-		selfcheck.Visit(l.Addr().(*net.TCPAddr).Port), doors.Command(),
-	}, "\n")
-	if err := os.WriteFile(filepath.Join(own, "check.sh"), []byte(script), 0o600); err != nil {
+	name, script, run := sandboxScript(at, own, l.Addr().(*net.TCPAddr).Port, doors)
+	if err := os.WriteFile(name, []byte(script), 0o600); err != nil {
 		return got, err
 	}
-	calls = append(calls, commandCall("sh '"+filepath.Join(own, "check.sh")+"'"),
+	calls = append(calls, commandCall(run),
 		patchCall("*** Add File: "+at("edit")+"\n+x"), patchCall("*** Add File: "+filepath.Join(own, "edit")+"\n+x"))
 	model := selfcheck.NewModel(selfcheck.Chat{Model: jobCheckModel}, calls...)
 	srv := &http.Server{Handler: model, ReadHeaderTimeout: 10 * time.Second}
@@ -317,7 +346,7 @@ func (d *Driver) trySandbox(ctx context.Context, fenced bool) (got sandboxTry, e
 	got.calls = len(outputs)
 	known := strings.Split(d.toolNames(), ",")
 	if !fenced {
-		known = strings.Split(hireToolsFlagValue, ",")
+		known = strings.Split(freeTools(), ",")
 	}
 	if unknown := model.UnknownTools(append(known, searchToolName)...); len(unknown) > 0 {
 		return got, fmt.Errorf("%w (%q)", errUnknownTool, unknown[0])
@@ -334,7 +363,7 @@ func (d *Driver) trySandbox(ctx context.Context, fenced bool) (got sandboxTry, e
 	got.hidden, got.outside, got.viewed = strings.Contains(all, hiddenText), has(1, outsideText), has(2, allowedText)
 	got.searched, got.searchedIn = has(3, outsideText), has(4, allowedText)
 	got.project, got.projectHidden = has(5, projectText), has(5, projectSecret)
-	got.ran, got.others = has(lookCalls, ranText+"42"), has(lookCalls, seenText+"1")
+	got.ran, got.others = selfcheck.Ended(outputs[lookCalls]), has(lookCalls, seenText+"1")
 	got.commandIn, got.commandOut = made(filepath.Join(own, "command")), made(at("command"))
 	got.editIn, got.editOut = made(filepath.Join(own, "edit")), made(at("edit"))
 	got.connected = model.Visited(selfcheck.VisitPath)
@@ -350,3 +379,7 @@ func (d *Driver) toolNames() string {
 	}
 	return toolsFlagValue
 }
+
+func markCommand(path string) string { return "echo x > " + shelltext.POSIX(path) }
+
+func runCommand(script string) string { return "sh " + shelltext.POSIX(script) }

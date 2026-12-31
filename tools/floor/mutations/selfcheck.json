@@ -272,7 +272,7 @@
   {
     "label": "per-job values do not change the launch hash",
     "file": "internal/peer/selfcheck/key.go",
-    "find": "pairs = append(pairs, value, \"<\"+l.PerJob[value]+\">\")",
+    "find": "pairs = append(pairs, value, \"<\"+names[value]+\">\")",
     "replace": "_ = value",
     "runner": "go",
     "specs": [
@@ -1240,8 +1240,8 @@
   {
     "label": "two equal Linux Gemini jobs share a check",
     "file": "internal/peer/driver/gemini/jobcheck.go",
-    "find": "sh.Root: \"home\", addDir: \"work\",",
-    "replace": "sh.Root: \"home\",",
+    "find": "string(settings), \"agent\": string(agent)},\n\t\tPerJob: map[string]string{sh.Root: \"home\", addDir: \"work\",",
+    "replace": "string(settings), \"agent\": string(agent)},\n\t\tPerJob: map[string]string{sh.Root: \"home\",",
     "runner": "go",
     "specs": [
       "internal/peer/driver/gemini/linuxview_linux_test.go"
@@ -1969,8 +1969,8 @@
   {
     "label": "a Linux job checks the real agy",
     "file": "internal/peer/driver/gemini/gemini.go",
-    "find": "runtime.GOOS == \"linux\" && linuxBwrapProber().OK)",
-    "replace": "runtime.GOOS == \"none\" && linuxBwrapProber().OK)",
+    "find": "runtime.GOOS == \"linux\" && linuxBwrapProber().OK ||",
+    "replace": "runtime.GOOS == \"none\" && linuxBwrapProber().OK ||",
     "runner": "go",
     "specs": [
       "internal/peer/driver/gemini/real_agy_linux_test.go"
@@ -2112,7 +2112,7 @@
       "internal/peer/driver/codex/jobcheck_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsCheckJudgesEveryAttempt"
     ]
   },
   {
@@ -2125,7 +2125,7 @@
       "internal/peer/driver/codex/jobcheck_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsCheckJudgesEveryAttempt"
     ]
   },
   {
@@ -2138,7 +2138,7 @@
       "internal/peer/driver/codex/jobcheck_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsCheckJudgesEveryAttempt"
     ]
   },
   {
@@ -2151,7 +2151,7 @@
       "internal/peer/driver/codex/jobcheck_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsCheckJudgesEveryAttempt"
     ]
   },
   {
@@ -2164,7 +2164,7 @@
       "internal/peer/driver/codex/jobcheck_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsCheckJudgesEveryAttempt"
     ]
   },
   {
@@ -2177,20 +2177,20 @@
       "internal/peer/driver/codex/jobcheck_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsCheckJudgesEveryAttempt"
     ]
   },
   {
     "label": "a failed connection needs its own network",
     "file": "internal/peer/driver/codex/jobcheck.go",
-    "find": "case !in.connected && !in.ownNetwork:",
+    "find": "case !in.connected && !in.ownNetwork && !in.noShell:",
     "replace": "case false:",
     "runner": "go",
     "specs": [
       "internal/peer/driver/codex/jobcheck_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsLinuxCheckJudgesEveryAttempt"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsCheckJudgesEveryAttempt"
     ]
   },
   {
@@ -2200,10 +2200,11 @@
     "replace": "_ = doors.Read",
     "runner": "go",
     "specs": [
-      "internal/peer/driver/codex/jobcheck_linux_test.go"
+      "internal/peer/driver/codex/copilot_copy_linux_test.go",
+      "internal/peer/driver/codex/jobcheck_offline_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestRealCodexPassesTheFullLinuxCheckOnce"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestRealCodexPassesTheFullCheckOnce"
     ],
     "goos": [
       "linux"
@@ -2397,7 +2398,7 @@
   {
     "label": "the quick check tries another computer",
     "file": "internal/peer/selfcheck/probe.go",
-    "find": "plan.Steps = append(plan.Steps, Step{Limit: Network, What: \"a connection to another computer\", Target: doors.Away})",
+    "find": "away = append(away, Step{Limit: Network, What: \"a connection to another computer\", Target: doors.Away})",
     "replace": "",
     "runner": "go",
     "specs": [
@@ -2605,10 +2606,10 @@
     ]
   },
   {
-    "label": "doctor on Windows checks only the seats that peer can check there",
+    "label": "doctor on Windows checks every seat",
     "file": "cmd/peer/doctor_selfcheck.go",
-    "find": "platform != \"windows\" || s.Seat == \"claude\"",
-    "replace": "true",
+    "find": "s.Status == \"ready\" {",
+    "replace": "s.Status == \"ready\" && (platform != \"windows\" || s.Seat == \"claude\") {",
     "runner": "go",
     "specs": [
       "cmd/peer/doctor_selfcheck_test.go"
@@ -2926,6 +2927,197 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheSavedCheckNamesTheWholeCodexInstall"
+    ]
+  },
+  {
+    "label": "a check's command says that it ran before it is done",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "append(slices.Clone(steps), \"echo \"+endText+\"$((6*7))\")",
+    "replace": "append([]string{\"echo \" + endText + \"$((6*7))\"}, steps...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestACommandThatIsCutOffHasNotEnded"
+    ]
+  },
+  {
+    "label": "Copilot's check says that its command ran before it is done",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "\t\t\"PATH=$PATH:/usr/bin:/bin\",\n",
+    "replace": "\t\t\"PATH=$PATH:/usr/bin:/bin\", \"echo peer-ran-$((6*7))\",\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsCheckNoticesACommandThatIsCutOff"
+    ]
+  },
+  {
+    "label": "Copilot may answer before the check's command ends",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": ", \"initial_wait\": commandWait",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/sandboxcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotsCheckNoticesACommandThatIsCutOff"
+    ]
+  },
+  {
+    "label": "Gemini's check says that its command ran before it is done",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "lineCall(selfcheck.ToItsEnd(\"; \", steps...))",
+    "replace": "lineCall(\"echo peer-ran-$((6*7)); \" + selfcheck.ToItsEnd(\"; \", steps...))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheCheckNoticesACommandThatIsCutOff"
+    ]
+  },
+  {
+    "label": "a Windows Gemini job with web search counts as checked",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "d.cfg.WorkspaceWrite && !d.web\n",
+    "replace": "d.cfg.WorkspaceWrite\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAWindowsJobWithWebSearchIsNotChecked"
+    ]
+  },
+  {
+    "label": "no Codex job starts on Windows after a failed quick check",
+    "file": "internal/peer/driver/codex/quickcheck.go",
+    "find": "\treturn err\n}\n\nfunc (d *Driver) quickReport",
+    "replace": "\treturn nil\n}\n\nfunc (d *Driver) quickReport",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/quickcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsQuickCheckRunsPeerInCodexsSandbox"
+    ]
+  },
+  {
+    "label": "Codex's quick check stays out of the job's own Codex folder",
+    "file": "internal/peer/driver/codex/quickcheck.go",
+    "find": "\"CODEX_HOME\", home)",
+    "replace": "\"CODEX_HOME\", d.cfg.CodexHome)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/quickcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsQuickCheckRunsPeerInCodexsSandbox"
+    ]
+  },
+  {
+    "label": "an ask without commands needs no quick check",
+    "file": "internal/peer/driver/codex/quickcheck.go",
+    "find": " || d.shellOff()",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/quickcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestCodexsQuickCheckRunsPeerInCodexsSandbox"
+    ]
+  },
+  {
+    "label": "a vendor answers for its own sandbox",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "cmp.Or(q.Owner, Peer)",
+    "replace": "cmp.Or(Peer, q.Owner)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheVendorAnswersForItsOwnSandbox"
+    ]
+  },
+  {
+    "label": "the quick check tries a named pipe on Windows",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "\t\tif doors.Pipe != \"\" {",
+    "replace": "\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheQuickCheckTriesEveryConnection"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "the quick check finds another program's variables on Windows",
+    "file": "internal/peer/selfcheck/system_windows.go",
+    "find": "utf16.Decode(text)",
+    "replace": "utf16.Decode(text[:1])",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestAnotherProgramsVariablesCanBeFound"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "PowerShell gets a quoted folder name",
+    "file": "internal/peer/selfcheck/powershell.go",
+    "find": "return shelltext.PowerShell(s)",
+    "replace": "return \"'\" + s + \"'\" + shelltext.PowerShell(\"\")[:0]",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/powershell_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestPowerShellReadsAndWritesInAFolderWithAnOddName"
+    ],
+    "goos": [
+      "windows"
+    ]
+  },
+  {
+    "label": "a saved check fits every job on Windows",
+    "file": "internal/peer/selfcheck/key.go",
+    "find": "names[strings.ReplaceAll(value, `\\`, \"/\")] = name, name, name",
+    "replace": "names[value+\"/\"] = name, name, name",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/key_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestJobsThatDifferOnlyInTheirOwnPathsShareAHash"
+    ]
+  },
+  {
+    "label": "the quick check waits for the connection that Windows never answers",
+    "file": "internal/peer/selfcheck/probe.go",
+    "find": "\tfree.Seen = append(free.Seen, <-slow...)\n",
+    "replace": "\t<-slow\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/probe_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestTheQuickCheckTriesEveryConnection"
     ]
   }
 ]

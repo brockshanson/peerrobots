@@ -89,12 +89,13 @@ func (ExecRunner) RunWithTap(ctx context.Context, name string, args []string, di
 		pidCB(cmd.Process.Pid)
 	}
 
-	lines, mismatch, readErr := readGatedStreamObserved(stdoutPipe, offeredTools(args), tap, func() { tap.Started(cmd.Process.Pid) })
+	lines, mismatch, readErr := readGatedStreamObserved(stdoutPipe, offeredTools(args), tap, sentToken(env), func() { tap.Started(cmd.Process.Pid) })
 	if mismatch != nil {
 		killProcess(cmd)
 		waitBounded(cmd, 2*time.Second)
+		watcher.Release()
 		if stderrW != nil {
-			mismatch.Stderr = truncate(stderrW.String(), 2000)
+			mismatch.Stderr = truncate(string(hideToken(stderrW.Bytes(), sentToken(env))), 2000)
 		}
 		return nil, watcher.Result(mismatch)
 	}

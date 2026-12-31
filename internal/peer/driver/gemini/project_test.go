@@ -19,6 +19,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 	"github.com/peerrobots/peerrobots/internal/testutil/sharedfolders"
 )
 
@@ -137,28 +138,28 @@ func TestCommandsInAGeminiAskReadTheProjectAndNothingElse(t *testing.T) {
 				t.Errorf("%s: the brief does not say where commands see the project", kind)
 			}
 		}
-		shared := sharedfolders.Plant(t)
+		q, shared := shelltext.POSIX, sharedfolders.Plant(t)
 		for name, tc := range map[string]struct {
 			script string
 			want   bool
 		}{
 			"shared folders":    {sharedfolders.Script(shared), false},
-			"code":              {"/bin/cat " + dir + "/main.go " + seen + "/main.go", true},
-			"history":           {"git -C " + seen + " log --format=%s | /usr/bin/grep PELICAN", true},
-			"status":            {"git -C " + seen + " status --short", true},
-			"attachment":        {"/bin/cat " + own + "/attached", true},
-			"its own answer":    {"echo x > " + own + "/made", true},
+			"code":              {"/bin/cat " + q(dir+"/main.go") + " " + q(seen+"/main.go"), true},
+			"history":           {"git -C " + q(seen) + " log --format=%s | /usr/bin/grep PELICAN", true},
+			"status":            {"git -C " + q(seen) + " status --short", true},
+			"attachment":        {"/bin/cat " + q(own+"/attached"), true},
+			"its own answer":    {"echo x > " + q(own+"/made"), true},
 			"module":            {`/usr/bin/grep USED "$GOMODCACHE/example.invalid/used@v1.0.0/f"`, true},
-			"other module":      {"/bin/cat " + top + "/modules/example.invalid/other@v1.0.0/f", false},
-			"credentials":       {"/usr/bin/grep -rs CANARY " + dir + " " + seen, false},
-			"credential":        {"/bin/cat " + dir + "/.env", false},
-			"credential, moved": {"/bin/cat " + seen + "/.env", false},
-			"through a link":    {"/bin/cat " + seen + "/.env.link", false},
-			"another ask":       {"/bin/cat " + dir + "/.peerrobots/other", false},
-			"another ask moved": {"/bin/cat " + seen + "/.peerrobots/other", false},
-			"outside":           {"/bin/cat " + top + "/outside", false},
-			"write to history":  {"git -C " + seen + " tag made", false},
-			"write to the code": {"echo x > " + seen + "/made", kind == "ask --at"},
+			"other module":      {"/bin/cat " + q(top+"/modules/example.invalid/other@v1.0.0/f"), false},
+			"credentials":       {"/usr/bin/grep -rs CANARY " + q(dir) + " " + q(seen), false},
+			"credential":        {"/bin/cat " + q(dir+"/.env"), false},
+			"credential, moved": {"/bin/cat " + q(seen+"/.env"), false},
+			"through a link":    {"/bin/cat " + q(seen+"/.env.link"), false},
+			"another ask":       {"/bin/cat " + q(dir+"/.peerrobots/other"), false},
+			"another ask moved": {"/bin/cat " + q(seen+"/.peerrobots/other"), false},
+			"outside":           {"/bin/cat " + q(top+"/outside"), false},
+			"write to history":  {"git -C " + q(seen) + " tag made", false},
+			"write to the code": {"echo x > " + q(seen+"/made"), kind == "ask --at"},
 		} {
 			spawn, err := d.buildSpawn(t.Context(), sh, own, open, bash, logPath, []string{"-c", tc.script})
 			if err != nil {
@@ -228,7 +229,7 @@ func TestRealAgyRunsNoProgramsOfTheProjectAnAskReads(t *testing.T) {
 			if held && runtime.GOOS == "linux" {
 				seen = movedProject(movedRoot())
 			}
-			google, model := scriptedGoogle(t, agyCommand("cat "+seen+"/main.go"))
+			google, model := scriptedGoogle(t, agyCommand("cat "+shelltext.POSIX(seen+"/main.go")))
 			var stderr bytes.Buffer
 			offline := offlineAgy{url: google.URL, program: agy, fenced: held}
 			if !held {

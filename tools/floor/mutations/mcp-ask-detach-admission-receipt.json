@@ -1,0 +1,82 @@
+[
+  {
+    "label": "a detached peer_ask failure after admission keeps its engagement id",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\tcase id != \"\":\n\t\treceipt[\"delivery\"] = askDeliveryFailed\n\t\treceipt[\"engagement_id\"] = id\n",
+    "replace": "\tcase id != \"\":\n\t\treceipt[\"delivery\"] = askDeliveryFailed\n\t\t_ = id // MUTATION: the admitted-failure receipt loses its engagement id\n",
+    "specs": [
+      "internal/peer/mcpserver/ask_detach_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachAskFailureAfterAdmissionKeepsReceipt"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a missing engagement id alone is never a documented refusal signature",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\tcase askRefusalCodes[code] && budgetState != \"unknown\":\n",
+    "replace": "\tcase code != \"\" && budgetState != \"unknown\": // MUTATION: any decoded code becomes a refusal, not just a documented one\n",
+    "specs": [
+      "internal/peer/mcpserver/ask_detach_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachAskNoIDWithoutDocumentedRefusalIsUnknownNotRefused"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "every detached peer_ask failure receipt carries an explicit budget_state, on the wire and in process",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\treceipt := map[string]interface{}{\"budget_state\": budgetState}\n",
+    "replace": "\treceipt := map[string]interface{}{} // MUTATION: budget_state dropped from every delivery class's receipt\n",
+    "specs": [
+      "internal/peer/mcpserver/ask_detach_failure_test.go",
+      "internal/peer/mcpserver/ask_detach_failure_wire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachAskFailureAfterAdmissionKeepsReceipt",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachAskFailureWireCarriesReceiptThroughJSONRPC"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "the unknown-delivery disclaimer is never suppressed by a message that already says nothing ran",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\t\ttext += \" (no engagement id and no documented refusal in this reply; this does not mean nothing ran — check peer_status with all=true before trying again)\"\n",
+    "replace": "\t\tif !strings.Contains(strings.ToLower(text), \"nothing ran\") { // MUTATION: reintroduces the suppression bug\n\t\t\ttext += \" (no engagement id and no documented refusal in this reply; this does not mean nothing ran — check peer_status with all=true before trying again)\"\n\t\t}\n",
+    "specs": [
+      "internal/peer/mcpserver/ask_detach_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachAskUnknownDisclaimerSurvivesNothingRanSubstring"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "an ask-detach reply with exit 0 but corrupt stdout still routes through the structured receipt, not the generic invalid-JSON errorResult",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\taskDetachDecodeFailure := toolName == peerAskTool.Name && decodeErr != nil\n",
+    "replace": "\taskDetachDecodeFailure := false // MUTATION: exit-0 corrupt stdout falls back to the generic invalid-JSON errorResult\n",
+    "specs": [
+      "internal/peer/mcpserver/ask_detach_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachAskExitZeroCorruptStdoutIsUnknownDelivery"
+    ],
+    "runner": "go"
+  },
+  {
+    "label": "a documented refusal code with an uncertain budget is never a confirmed refusal",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "\tcase askRefusalCodes[code] && budgetState != \"unknown\":\n",
+    "replace": "\tcase askRefusalCodes[code]: // MUTATION: drops the uncertain-budget override, so an uncertain budget_exceeded is misread as a confirmed refusal\n",
+    "specs": [
+      "internal/peer/mcpserver/ask_detach_failure_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDetachAskUncertainBudgetWithRefusalCodeIsUnknownNotRefused"
+    ],
+    "runner": "go"
+  }
+]

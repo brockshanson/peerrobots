@@ -109,9 +109,9 @@
   },
   {
     "label": "a file name reaches the terminal with its control characters",
-    "file": "cmd/peer/output_human.go",
+    "file": "internal/peer/oneline/oneline.go",
     "find": "if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) || r == unicode.ReplacementChar {",
-    "replace": "if false {",
+    "replace": "if false && unicode.IsControl(r) {",
     "runner": "go",
     "specs": [
       "cmd/peer/output_human_test.go"
@@ -331,8 +331,8 @@
   {
     "label": "a new Git call in peer may run hooks unnoticed",
     "file": "internal/peer/reaper/worktree_reap.go",
-    "find": "\"git\", \"--no-optional-locks\", \"-c\", seatfile.NoHooks, \"-C\", repoRoot, \"update-ref\"",
-    "replace": "\"git\", \"--no-optional-locks\", \"-C\", repoRoot, \"update-ref\"",
+    "find": "standin.Git(ctx, \"--no-optional-locks\", \"-c\", seatfile.NoHooks, \"-C\", repoRoot, \"update-ref\"",
+    "replace": "standin.Git(ctx, \"--no-optional-locks\", \"-C\", repoRoot, \"update-ref\"",
     "runner": "go",
     "specs": [
       "cmd/peer/git_hooks_test.go"

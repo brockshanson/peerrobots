@@ -17,7 +17,7 @@ import (
 const Code = "seat_signed_out"
 
 // Message deliberately omits the URL: OAuth URLs can carry one-time state.
-const Message = "the seat requested an interactive browser sign-in; sign in outside peer, then retry"
+const Message = "the agent requested an interactive browser sign-in; sign in outside peer, then retry"
 
 // BrowserNoop is the Linux-only extra guard for CLIs that honour BROWSER.
 // macOS LaunchServices and Windows ShellExecute do not honour it, so they
@@ -103,6 +103,13 @@ func (w *Watcher) Write(p []byte) (int, error) {
 		w.cancel()
 	}
 	return n, err
+}
+
+// Release stops writes to dst, so a caller that gave up waiting can read it.
+func (w *Watcher) Release() {
+	w.mu.Lock()
+	w.dst = nil
+	w.mu.Unlock()
 }
 
 // Result substitutes the typed outcome only after the child has exited, so

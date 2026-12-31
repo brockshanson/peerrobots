@@ -32,6 +32,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/idgen"
 	"github.com/peerrobots/peerrobots/internal/peer/reaper"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 	"github.com/peerrobots/peerrobots/internal/peer/worktree"
@@ -96,7 +97,7 @@ func mintParentHire(ctx context.Context, opts HireOptions, launcher driver.Launc
 	}
 	opts.delegationID = delegationID
 	events.SetWriterDelegationID(delegationID)
-	parentName := fmt.Sprintf("hire-%s-%s", opts.Seat, parentID[len(parentID)-6:])
+	parentName := fmt.Sprintf("hire-%s-%s", strings.ReplaceAll(opts.Seat, ",", "-"), parentID[len(parentID)-6:])
 
 	plannedStage(opts, "parent_brief", "")
 	if opts.planned != nil {
@@ -124,6 +125,7 @@ func mintParentHire(ctx context.Context, opts HireOptions, launcher driver.Launc
 		Source:                  opts.Source,
 		Seat:                    opts.Seat,
 		Role:                    roleRecord(opts.Role),
+		CallerEngagementID:      opts.rules.caller.ID,
 		ReadLimit:               opts.rules.readLimit("hire"),
 		SecretsLimit:            opts.rules.secretsLimit(),
 		WebSearch:               opts.rules.role.SearchesWeb(),
@@ -148,6 +150,12 @@ func mintParentHire(ctx context.Context, opts HireOptions, launcher driver.Launc
 	}
 	if opts.planned != nil {
 		parentRow.VoiceEngagementIDs = opts.planned.voiceIDs()
+	}
+	if opts.JudgeChoice != nil {
+		if err := saveHireJudge(opts.RegistryRoot, parentID, *opts.JudgeChoice); err != nil {
+			releaseBead(ctx, opts, beadID, opts.BeadActor, fmt.Sprintf("hire: %v", err))
+			return nil, fmt.Errorf("engage: hire: %w", err)
+		}
 	}
 	if err := createHireRow(opts, parentRow, true); err != nil {
 		releaseBead(ctx, opts, beadID, opts.BeadActor, fmt.Sprintf("hire: create parent row: %v", err))
@@ -174,9 +182,9 @@ func mintParentHire(ctx context.Context, opts HireOptions, launcher driver.Launc
 	admitted := make([]*hirePrep, 0, opts.Voices)
 	allRefused := true
 	for i := 0; i < opts.Voices; i++ {
-		voiceOpts := opts
+		voiceOpts, voiceLauncher := opts.forAgent(i, launcher)
 		voiceOpts.plannedVoice = i
-		prep, refused, verr := prepareHireVoice(ctx, voiceOpts, launcher, events, beadID, parentID)
+		prep, refused, verr := prepareHireVoice(ctx, voiceOpts, voiceLauncher, events, beadID, parentID)
 		if verr != nil {
 			releaseBead(ctx, opts, beadID, opts.BeadActor,
 				fmt.Sprintf("hire: parent %s: voice %d/%d failed to mint: %v", parentID, i+1, opts.Voices, verr))
@@ -377,7 +385,13 @@ func finishParentHire(ctx context.Context, opts HireOptions, events *pevent.Writ
 		}
 		judge = &reservedJudge{opts: opts, attempt: opts.election, mechanical: mechanical}
 	}
+	if judge != nil && finishedCount(candidates) > 1 {
+		attachChanges(ctx, opts, parent, voices, candidates)
+	}
 	decision, err := gate.Pick(ctx, candidates, judge)
+	if !hireauth.IsRefusal(err) {
+		recordVerdict(opts, parentID, decision, err)
+	}
 	if err != nil {
 		if hireauth.IsRefusal(err) {
 			return result, err
@@ -563,6 +577,32 @@ func claimGateForKill(registryRoot, parentID, self string, checks ...func(*regis
 }
 
 func terminalizeVoice(opts HireOptions, events *pevent.Writer, voiceID, reason string) error {
+	if err := closeVoice(opts, events, voiceID, reason, registry.Update); err != nil {
+		return err
+	}
+	supervisor.ReleaseLease(opts.RegistryRoot, voiceID)
+	return nil
+}
+
+// stopVoice signals and closes a voice under its row's lock, for the reasons that KillAsk gives.
+func stopVoice(opts HireOptions, events *pevent.Writer, voiceID, reason string) (signalled, leasePresent bool, signalErr, closeErr error) {
+	closeErr = closeVoice(opts, events, voiceID, reason, func(root, id string, change func(*registry.Row) error) (*registry.Row, error) {
+		return updateStartedRow(root, id, func(current *registry.Row, _ *supervisor.Lease) error {
+			signalled, leasePresent, signalErr = signalVoiceProcess(root, id, supervisor.DefaultPidProbe, killGraceTerminate)
+			return change(current)
+		})
+	})
+	dropStoppedHomes()
+	if signalled && signalErr == nil {
+		_ = registry.RecordTurnEnded(opts.RegistryRoot, voiceID, 0, time.Now())
+	}
+	if closeErr == nil {
+		supervisor.ReleaseLease(opts.RegistryRoot, voiceID)
+	}
+	return signalled, leasePresent, signalErr, closeErr
+}
+
+func closeVoice(opts HireOptions, events *pevent.Writer, voiceID, reason string, update func(string, string, func(*registry.Row) error) (*registry.Row, error)) error {
 	row, err := registry.Load(opts.RegistryRoot, voiceID)
 	if err != nil {
 		return fmt.Errorf("engage: terminalize voice %s: load: %w", voiceID, err)
@@ -571,48 +611,47 @@ func terminalizeVoice(opts HireOptions, events *pevent.Writer, voiceID, reason s
 		return nil
 	}
 
-	env, _ := loadLatestEnvelope(opts.EnvelopeRoot, voiceID)
-	if env == nil {
-		fenceProfile := row.Fence
-		if fenceProfile == nil {
-			fenceProfile = fence.DegenerateProfile()
-		}
-		now := time.Now().UTC().Format(time.RFC3339)
-		stub := &envelope.Envelope{
-			EnvelopeVersion: envelope.Version,
-			EngagementID:    voiceID,
-			Turn:            0,
-			Seat:            row.Seat,
-			DriverTier:      row.DriverTier,
-			Status:          envelope.StatusError,
-			Continuation:    envelope.NoneContinuation(),
-			Model:           envelope.UnverifiedModel(row.ModelRequested),
-			Usage:           envelope.CaptureFailedUsage(),
-			Fence:           fenceProfile,
-			FenceBasis:      row.FenceBasis,
-			Error:           &envelope.Error{Code: "terminalized", Message: reason},
-			StartedAt:       now,
-			EndedAt:         now,
-		}
-		path, sha, serr := envelope.Store(opts.EnvelopeRoot, stub)
-		if serr != nil {
-			return fmt.Errorf("engage: terminalize voice %s: store stub envelope: %w", voiceID, serr)
-		}
-		if _, eerr := events.Append(voiceID, pevent.EngagementFailed, "peer", row.Seat, map[string]interface{}{
-			"turn":         0,
-			"status":       string(envelope.StatusError),
-			"error":        map[string]interface{}{"code": "terminalized", "message": reason},
-			"envelope_ref": pevent.EnvelopeRef{Path: path, SHA256: sha},
-		}); eerr != nil {
-			return fmt.Errorf("engage: terminalize voice %s: emit engagement_failed: %w", voiceID, eerr)
-		}
-	}
-
-	if _, uerr := registry.Update(opts.RegistryRoot, voiceID, func(r *registry.Row) error {
-		if r.State.Terminal() {
+	if _, uerr := update(opts.RegistryRoot, voiceID, func(row *registry.Row) error {
+		if row.State.Terminal() {
 			return errVoiceAlreadyTerminal
 		}
-		r.State = registry.StateError
+		env, _ := loadLatestEnvelope(opts.EnvelopeRoot, voiceID)
+		if env == nil {
+			fenceProfile := row.Fence
+			if fenceProfile == nil {
+				fenceProfile = fence.DegenerateProfile()
+			}
+			now := time.Now().UTC().Format(time.RFC3339Nano)
+			stub := &envelope.Envelope{
+				EnvelopeVersion: envelope.Version,
+				EngagementID:    voiceID,
+				Turn:            0,
+				Seat:            row.Seat,
+				DriverTier:      row.DriverTier,
+				Status:          envelope.StatusError,
+				Continuation:    envelope.NoneContinuation(),
+				Model:           envelope.UnverifiedModel(row.ModelRequested),
+				Usage:           envelope.CaptureFailedUsage(),
+				Fence:           fenceProfile,
+				FenceBasis:      row.FenceBasis,
+				Error:           &envelope.Error{Code: "terminalized", Message: reason},
+				StartedAt:       now,
+				EndedAt:         now,
+			}
+			path, sha, serr := envelope.Store(opts.EnvelopeRoot, stub)
+			if serr != nil {
+				return fmt.Errorf("engage: terminalize voice %s: store stub envelope: %w", voiceID, serr)
+			}
+			if _, eerr := events.Append(voiceID, pevent.EngagementFailed, "peer", row.Seat, map[string]interface{}{
+				"turn":         0,
+				"status":       string(envelope.StatusError),
+				"error":        map[string]interface{}{"code": "terminalized", "message": reason},
+				"envelope_ref": pevent.EnvelopeRef{Path: path, SHA256: sha},
+			}); eerr != nil {
+				return fmt.Errorf("engage: terminalize voice %s: emit engagement_failed: %w", voiceID, eerr)
+			}
+		}
+		row.State = registry.StateError
 		return nil
 	}); uerr != nil {
 		if errors.Is(uerr, errVoiceAlreadyTerminal) {
@@ -620,7 +659,6 @@ func terminalizeVoice(opts HireOptions, events *pevent.Writer, voiceID, reason s
 		}
 		return fmt.Errorf("engage: terminalize voice %s: registry write: %w", voiceID, uerr)
 	}
-	supervisor.ReleaseLease(opts.RegistryRoot, voiceID)
 	return nil
 }
 
@@ -778,7 +816,6 @@ func KillParentHire(ctx context.Context, opts HireOptions, events *pevent.Writer
 	if e := checkStoredHireAuthority(ctx, opts, parentID); e != nil {
 		return result, e
 	}
-	probe := supervisor.PidProbe(supervisor.DefaultPidProbe)
 	warnings := append([]string(nil), result.Warnings...)
 	var killedVoices []string
 	for _, listed := range voices {
@@ -809,7 +846,7 @@ func KillParentHire(ctx context.Context, opts HireOptions, events *pevent.Writer
 		if e := checkHireAuthority(ctx, opts, v); e != nil {
 			return result, e
 		}
-		signalled, leasePresent, kerr := killVoiceProcessWithLease(opts.RegistryRoot, id, probe, killGraceTerminate)
+		signalled, leasePresent, kerr, terr := stopVoice(opts, events, id, fmt.Sprintf("hire: parent %s killed by operator", parentID))
 		if kerr != nil {
 			voiceResult.Signalled = signalled
 			if errors.Is(kerr, errLeaseNotSignalAuthority) {
@@ -820,7 +857,7 @@ func KillParentHire(ctx context.Context, opts HireOptions, events *pevent.Writer
 		} else {
 			voiceResult.Signalled = signalled
 		}
-		if terr := terminalizeVoice(opts, events, id, fmt.Sprintf("hire: parent %s killed by operator", parentID)); terr != nil {
+		if terr != nil {
 			if hireauth.IsRefusal(terr) {
 				return result, terr
 			}
@@ -937,7 +974,7 @@ func killParentlessHire(ctx context.Context, opts HireOptions, events *pevent.Wr
 	if err := checkHireAuthority(ctx, opts, voice); err != nil {
 		return result, err
 	}
-	signalled, leasePresent, signalErr := killVoiceProcessWithLease(opts.RegistryRoot, voice.EngagementID, supervisor.PidProbe(supervisor.DefaultPidProbe), killGraceTerminate)
+	signalled, leasePresent, signalErr, closeErr := stopVoice(opts, events, voice.EngagementID, fmt.Sprintf("hire: parentless voice %s killed by operator", voice.EngagementID))
 	voiceResult.Signalled = signalled
 	if signalErr != nil {
 		if errors.Is(signalErr, errLeaseNotSignalAuthority) {
@@ -946,8 +983,8 @@ func killParentlessHire(ctx context.Context, opts HireOptions, events *pevent.Wr
 			result.Warnings = append(result.Warnings, fmt.Sprintf("voice %s: signal: %v", voice.EngagementID, signalErr))
 		}
 	}
-	if err := terminalizeVoice(opts, events, voice.EngagementID, fmt.Sprintf("hire: parentless voice %s killed by operator", voice.EngagementID)); err != nil {
-		return result, err
+	if closeErr != nil {
+		return result, closeErr
 	}
 	if removeWorktrees && (voiceResult.Signalled || !leasePresent) {
 		worktreeResult, err := removeVoiceWorktree(ctx, opts, voice.EngagementID)
@@ -1054,7 +1091,8 @@ func resolveHireFamilyForKill(registryRoot, id string) (*registry.Row, []*regist
 	for _, voiceID := range parent.VoiceEngagementIDs {
 		voice, loadErr := registry.Load(registryRoot, voiceID)
 		var newer *registry.NewerRecordError
-		if errors.As(loadErr, &newer) {
+		var foreign *registry.ForeignRecordError
+		if errors.As(loadErr, &newer) || errors.As(loadErr, &foreign) {
 			return nil, nil, nil, fmt.Errorf("engage: hire family: voice %s: %w", voiceID, loadErr)
 		}
 		if loadErr != nil {
@@ -1070,12 +1108,20 @@ func resolveHireFamilyForKill(registryRoot, id string) (*registry.Row, []*regist
 	return parent, voices, missing, nil
 }
 
+func dropStoppedHomes() {
+	copilot.DropStoppedSignIns(stateroot.Path("copilot-sessions"), nil)
+	gemini.DropStoppedHomes()
+}
+
 func killVoiceProcess(leaseDir, voiceID string, probe supervisor.PidProbe, grace time.Duration) (signaled bool, err error) {
-	signaled, _, err = killVoiceProcessWithLease(leaseDir, voiceID, probe, grace)
+	defer dropStoppedHomes()
+	if signaled, _, err = signalVoiceProcess(leaseDir, voiceID, probe, grace); signaled && err == nil {
+		_ = registry.RecordTurnEnded(leaseDir, voiceID, 0, time.Now())
+	}
 	return signaled, err
 }
 
-func killVoiceProcessWithLease(leaseDir, voiceID string, probe supervisor.PidProbe, grace time.Duration) (signaled bool, leasePresent bool, err error) {
+func signalVoiceProcess(leaseDir, voiceID string, probe supervisor.PidProbe, grace time.Duration) (signaled bool, leasePresent bool, err error) {
 	lease, lerr := supervisor.LoadLease(leaseDir, voiceID)
 	if lerr != nil {
 		return false, false, fmt.Errorf("load lease: %w", lerr)
@@ -1090,8 +1136,6 @@ func killVoiceProcessWithLease(leaseDir, voiceID string, probe supervisor.PidPro
 	var pids []int
 	defer func() {
 		waitPidsDead(pids, probe, time.Second)
-		copilot.DropStoppedSignIns(stateroot.Path("copilot-sessions"), nil)
-		gemini.DropStoppedHomes()
 	}()
 	if lease.Pid > 0 {
 		pids = append(pids, lease.Pid)
@@ -1137,7 +1181,7 @@ func killVoiceProcessWithLease(leaseDir, voiceID string, probe supervisor.PidPro
 	for _, pid := range pids {
 		if probe(pid) {
 			live = true
-			if terr := sendTerminate(pid); terr != nil {
+			if terr := sendTerminate(pid); terr != nil && probe(pid) {
 				err = fmt.Errorf("SIGTERM pid %d: %w", pid, terr)
 			}
 		}
@@ -1160,7 +1204,7 @@ func killVoiceProcessWithLease(leaseDir, voiceID string, probe supervisor.PidPro
 	}
 	for _, pid := range pids {
 		if probe(pid) {
-			if kerr := sendKill(pid); kerr != nil {
+			if kerr := sendKill(pid); kerr != nil && probe(pid) {
 				err = fmt.Errorf("SIGKILL pid %d: %w", pid, kerr)
 			}
 		}
@@ -1563,6 +1607,9 @@ func harvestBase(ctx context.Context, opts HireOptions, family *registry.Row) ha
 	repoRoot := opts.RepoRoot
 	ref := opts.BaseRef
 	admission, hasAdmission := registry.MCPAdmissionOf(family)
+	if err := family.RefuseForeign(); err != nil && admission.Execution.RepositoryRoot != "" {
+		return harvestBaseResult{Ref: ref, Source: "recorded", RepoRoot: repoRoot, Err: err}
+	}
 	if hasAdmission {
 		// MCP execution custody owns the repository containing both the base
 		// and every voice branch, independent of which ref selects the base.
@@ -1652,7 +1699,7 @@ func harvestOperationError(operation string, err error) *HarvestVoiceError {
 }
 
 func gitCommitOID(ctx context.Context, repoRoot, ref string) (*string, error) {
-	cmd := exec.CommandContext(ctx, "git", "-C", repoRoot, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
+	cmd := standin.Git(ctx, "-C", repoRoot, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, gitCommandError(err, "")
@@ -1685,7 +1732,7 @@ func diffstatAgainstPinnedBase(ctx context.Context, repoRoot string, baseOID *st
 	if headErr != nil {
 		return nil, fmt.Errorf("head oid unavailable: %w", headErr)
 	}
-	cmd := exec.CommandContext(ctx, "git", "-C", repoRoot, "diff", "--no-ext-diff", "--no-textconv", "--numstat", *baseOID, *headOID)
+	cmd := standin.Git(ctx, "-C", repoRoot, "diff", "--no-ext-diff", "--no-textconv", "--numstat", *baseOID, *headOID)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, gitCommandError(err, "")
@@ -1720,7 +1767,7 @@ func diffstatAgainstPinnedBase(ctx context.Context, repoRoot string, baseOID *st
 
 func harvestDiffPage(ctx context.Context, repoRoot, baseOID, headOID, id string, offset, maxBytes int) (*HarvestDiffPage, error) {
 	page := &HarvestDiffPage{EngagementID: id, BaseOID: baseOID, HeadOID: headOID, Offset: offset, MaxBytes: maxBytes}
-	cmd := exec.CommandContext(ctx, "git", "-C", repoRoot, "diff", "--no-ext-diff", "--no-textconv", "--format=", "--unified=3", baseOID, headOID)
+	cmd := standin.Git(ctx, "-C", repoRoot, "diff", "--no-ext-diff", "--no-textconv", "--format=", "--unified=3", baseOID, headOID)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, err := cmd.StdoutPipe()
@@ -1773,7 +1820,7 @@ func commitsAheadOfPinnedBase(ctx context.Context, repoRoot string, baseOID *str
 	if headErr != nil {
 		return nil, fmt.Errorf("head oid unavailable: %w", headErr)
 	}
-	cmd := exec.CommandContext(ctx, "git", "-C", repoRoot, "rev-list", "--count", *baseOID+".."+*headOID)
+	cmd := standin.Git(ctx, "-C", repoRoot, "rev-list", "--count", *baseOID+".."+*headOID)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, gitCommandError(err, "")
@@ -1888,9 +1935,9 @@ func RedispatchParentHire(ctx context.Context, opts HireOptions, launcher driver
 		return nil, fmt.Errorf("engage: redispatch: %s: every voice already idle; nothing unresolved to redispatch", oldParentID)
 	}
 
-	briefBytes, rerr := os.ReadFile(old.Brief.Path)
+	briefBytes, rerr := old.Brief.Read()
 	if rerr != nil {
-		return nil, fmt.Errorf("engage: redispatch: read brief blob %s: %w", old.Brief.Path, rerr)
+		return nil, fmt.Errorf("engage: redispatch: %s: read brief: %w", oldParentID, rerr)
 	}
 	redispatchOpts, err := normalizeHireOptions(opts, false)
 	if err != nil {
@@ -1912,7 +1959,17 @@ func RedispatchParentHire(ctx context.Context, opts HireOptions, launcher driver
 	if redispatchOpts.Role, err = recordedRole(old); err != nil {
 		return nil, fmt.Errorf("engage: redispatch: %s: %w", oldParentID, err)
 	}
-	if redispatchOpts.rules, err = checkHireLaunch(redispatchOpts, launcher); err != nil {
+	redispatchOpts.Seat = old.Seat
+	redispatchOpts.ModelRequested = old.ModelRequested
+	redispatchOpts.EffortRequested = old.EffortRequested
+	redispatchOpts.Voices = len(unresolved)
+	if n := len(opts.Agents); n != 0 && n != len(unresolved) {
+		return nil, fmt.Errorf("engage: redispatch: %s changed while it was being read; try again", oldParentID)
+	}
+	if redispatchOpts, launcher, err = withAgents(redispatchOpts, launcher); err != nil {
+		return nil, fmt.Errorf("engage: redispatch: %w", err)
+	}
+	if redispatchOpts, err = checkAgents(redispatchOpts, launcher); err != nil {
 		return nil, fmt.Errorf("engage: redispatch: %w", err)
 	}
 
@@ -1927,10 +1984,6 @@ func RedispatchParentHire(ctx context.Context, opts HireOptions, launcher driver
 		redispatchOpts.Build = &build
 	}
 	redispatchOpts.Brief = string(briefBytes)
-	redispatchOpts.Seat = old.Seat
-	redispatchOpts.ModelRequested = old.ModelRequested
-	redispatchOpts.EffortRequested = old.EffortRequested
-	redispatchOpts.Voices = len(unresolved)
 
 	newParentID, err := idgen.NewEngagementID()
 	if err != nil {
@@ -1944,7 +1997,7 @@ func RedispatchParentHire(ctx context.Context, opts HireOptions, launcher driver
 	}
 	redispatchOpts.delegationID = newDelegationID
 	events.SetWriterDelegationID(newDelegationID)
-	parentName := fmt.Sprintf("hire-%s-%s", old.Seat, newParentID[len(newParentID)-6:])
+	parentName := fmt.Sprintf("hire-%s-%s", strings.ReplaceAll(redispatchOpts.Seat, ",", "-"), newParentID[len(newParentID)-6:])
 
 	parentBriefRef, err := writeSharedBrief(redispatchOpts, redispatchOpts.Brief)
 	if err != nil {
@@ -1962,11 +2015,12 @@ func RedispatchParentHire(ctx context.Context, opts HireOptions, launcher driver
 		Name:                    parentName,
 		Verb:                    "hire",
 		Source:                  redispatchOpts.Source,
-		Seat:                    old.Seat,
+		Seat:                    redispatchOpts.Seat,
 		Role:                    old.Role,
+		CallerEngagementID:      redispatchOpts.rules.caller.ID,
 		DriverTier:              string(launcher.Tier()),
-		ModelRequested:          old.ModelRequested,
-		EffortRequested:         old.EffortRequested,
+		ModelRequested:          redispatchOpts.ModelRequested,
+		EffortRequested:         redispatchOpts.EffortRequested,
 		Tenure:                  "bounded",
 		Integration:             "none",
 		State:                   registry.StateInvoking,
@@ -1987,14 +2041,22 @@ func RedispatchParentHire(ctx context.Context, opts HireOptions, launcher driver
 		oldDelegationIDCopy := old.DelegationID
 		newParentRow.DelegationOf = &oldDelegationIDCopy
 	}
+	judge, err := LoadHireJudge(opts.RegistryRoot, oldParentID)
+	if err == nil {
+		err = saveHireJudge(opts.RegistryRoot, newParentID, HireJudge{Seat: judge.Seat, Model: judge.Model})
+	}
+	if err != nil {
+		releaseBead(ctx, opts, beadID, opts.BeadActor, fmt.Sprintf("hire: redispatch: %v", err))
+		return nil, fmt.Errorf("engage: redispatch: %w", err)
+	}
 	if err := registry.Create(opts.RegistryRoot, newParentRow); err != nil {
 		releaseBead(ctx, opts, beadID, opts.BeadActor, fmt.Sprintf("hire: redispatch: create parent row: %v", err))
 		return nil, fmt.Errorf("engage: redispatch: create parent row: %w", err)
 	}
 
-	if _, eerr := events.AppendWithParentIDs(newParentID, []string{oldParentID}, pevent.EngagementStarted, "peer", old.Seat, hireStartedData(redispatchOpts, map[string]interface{}{
+	if _, eerr := events.AppendWithParentIDs(newParentID, []string{oldParentID}, pevent.EngagementStarted, "peer", redispatchOpts.Seat, hireStartedData(redispatchOpts, map[string]interface{}{
 		"verb":          "hire",
-		"seat":          old.Seat,
+		"seat":          redispatchOpts.Seat,
 		"driver_tier":   string(launcher.Tier()),
 		"fence":         newParentRow.Fence,
 		"brief_sha256":  parentBriefRef.SHA256,
@@ -2007,7 +2069,8 @@ func RedispatchParentHire(ctx context.Context, opts HireOptions, launcher driver
 	minted := make([]HireMintVoice, 0, len(unresolved))
 	allRefused := true
 	for i := range unresolved {
-		prep, refused, perr := prepareHireVoice(ctx, redispatchOpts, launcher, events, beadID, newParentID)
+		voiceOpts, voiceLauncher := redispatchOpts.forAgent(i, launcher)
+		prep, refused, perr := prepareHireVoice(ctx, voiceOpts, voiceLauncher, events, beadID, newParentID)
 		if perr != nil {
 			releaseBead(ctx, opts, beadID, opts.BeadActor,
 				fmt.Sprintf("hire: redispatch parent %s: voice %d/%d failed to mint: %v", newParentID, i+1, len(unresolved), perr))

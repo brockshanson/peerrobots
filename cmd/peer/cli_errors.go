@@ -10,6 +10,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/bead"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/resultread"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"github.com/peerrobots/peerrobots/internal/peer/status"
 )
 
@@ -45,6 +46,10 @@ func loadCLIEngagementToChange(root, id string) (*registry.Row, error) {
 }
 
 func cliErrorMessage(context string, err error) string {
+	var linked *stateroot.LinkedError
+	if errors.As(err, &linked) {
+		return linked.Error()
+	}
 	var absent *missingEngagementError
 	if errors.As(err, &absent) {
 		if os.Getenv("PEER_DEBUG") == "1" && absent.Cause != nil {
@@ -84,11 +89,18 @@ func cliErrorMessage(context string, err error) string {
 		return ledger.Public()
 	}
 	var newer *registry.NewerRecordError
+	var foreign *registry.ForeignRecordError
+	var refused error
 	if errors.As(err, &newer) {
+		refused = newer
+	} else if errors.As(err, &foreign) {
+		refused = foreign
+	}
+	if refused != nil {
 		if context != "" {
-			return context + ": " + newer.Error()
+			return context + ": " + refused.Error()
 		}
-		return newer.Error()
+		return refused.Error()
 	}
 	var pathError *os.PathError
 	if cliPrivateCause(err) || errors.As(err, &pathError) {
@@ -118,7 +130,7 @@ func cliErrorMessage(context string, err error) string {
 }
 func reportCLIError(stderr io.Writer, verb, context string, err error) string {
 	message := cliErrorMessage(context, err)
-	fmt.Fprintf(stderr, "peer %s: %s\n", verb, seatText(stderr, message))
+	fmt.Fprintf(stderr, "peer %s: %s\n", verb, strings.ReplaceAll(seatText(stderr, message), "\n", "\n  "))
 	return message
 }
 func reportIDCLIError(stdout, stderr *os.File, verb, context, id string, err error, jsonOut bool) {

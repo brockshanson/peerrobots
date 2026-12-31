@@ -37,6 +37,11 @@ func TestPeerResultWaitTimeoutIsAReceiptNotAnError(t *testing.T) {
 	got, _ := json.Marshal(res.StructuredContent)
 	var back map[string]interface{}
 	json.Unmarshal(got, &back)
+	wait, ok := back["wait"].(map[string]interface{})
+	if !ok || wait["ended"] != "deadline" {
+		t.Fatalf("timed result omitted its deadline outcome: %v", back)
+	}
+	delete(back, "wait")
 	if !reflect.DeepEqual(back, receipt) {
 		t.Fatalf("structuredContent = %v, want the CLI object %v", back, receipt)
 	}

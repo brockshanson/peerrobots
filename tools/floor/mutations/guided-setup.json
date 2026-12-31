@@ -1,0 +1,275 @@
+[
+  {
+    "label": "The guide must treat anything but y or yes as a no.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "return answer == \"y\" || answer == \"yes\"",
+    "replace": "return answer != \"n\" && answer != \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideAddsOnlyWhatGotAClearYes"
+    ]
+  },
+  {
+    "label": "The guide must detect again after a change, or the next plan is refused as out of date.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "\t\tif changed {\n",
+    "replace": "\t\tif changed && host == \"\" {\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideAddsOnlyWhatGotAClearYes"
+    ]
+  },
+  {
+    "label": "The guide's receipts must have the names docs/uninstall.md uses.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "host+\"-receipt.json\"",
+    "replace": "\"setup-receipt.json\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideAddsOnlyWhatGotAClearYes"
+    ]
+  },
+  {
+    "label": "A second run must not ask about a plugin that is already there.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "\tif len(targets) == 0 {\n",
+    "replace": "\tif false {\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideAsksNothingTheSecondTime"
+    ]
+  },
+  {
+    "label": "The guide must not ask or change anything without a terminal.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "\tif !g.canAsk {\n\t\tg.open = true\n\t\treturn false\n\t}\n\tfmt",
+    "replace": "\tfmt",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideChangesNothingWithoutATerminal"
+    ]
+  },
+  {
+    "label": "peer-setup alone in a script must keep printing its usage.",
+    "file": "cmd/peer-setup/main.go",
+    "find": "\t\tif guideCanAsk() {\n",
+    "replace": "\t\tif true {\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideChangesNothingWithoutATerminal"
+    ]
+  },
+  {
+    "label": "The installer's question must not take the next line of a pasted block as its answer.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": " || guidePending()",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestInstallerOfferStopsWithoutAYes"
+    ]
+  },
+  {
+    "label": "A plugin that was refused must show in the exit code.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "\tg.failed = true\n\tfmt",
+    "replace": "\tfmt",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideReportsAPluginThatWasRefused"
+    ]
+  },
+  {
+    "label": "Without an agent the guide must stop and say so.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "first == \"\"",
+    "replace": "first == \"never\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideNeedsAnAgent"
+    ]
+  },
+  {
+    "label": "The sandbox step must read its answer from the guide's input, not swallow the later ones.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "\tubuntuIn = g.in\n",
+    "replace": "\tubuntuIn = strings.NewReader(\"\")\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideSharesItsAnswersWithTheSandboxStep"
+    ]
+  },
+  {
+    "label": "The guide must refuse native Windows.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "env.OS == \"windows\" || ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideRefusesNativeWindows"
+    ]
+  },
+  {
+    "label": "A folder name the shell would run must not be printed inside a command.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "\tif strings.ContainsAny(",
+    "replace": "\tif false && strings.ContainsAny(",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestPathAdviceFitsTheShell"
+    ]
+  },
+  {
+    "label": "Missing packages must come from the package manager this Linux has.",
+    "file": "internal/peer/setup/ubuntu.go",
+    "find": "e.LookPath(argv[0]); err == nil",
+    "replace": "e.LookPath(\"apt-get\"); err == nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/setup/ubuntu_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/setup.TestPackagesComeFromTheManagerThisLinuxHas"
+    ]
+  },
+  {
+    "label": "doctor must link to Copilot's own install page instead of a pinned command.",
+    "file": "internal/peer/doctor/doctor.go",
+    "find": "case platform == \"windows\" && seat == \"copilot\":",
+    "replace": "case seat == \"copilot\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/doctor/copilot_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/doctor.TestDoctorLinksToTheVendorsInstallPage"
+    ]
+  },
+  {
+    "label": "install.sh must not run what it installed without a terminal.",
+    "file": "tools/release/install.sh",
+    "find": "if [ -t 0 ] && [ -t 1 ] && ",
+    "replace": "if ",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/install-offer.test.js"
+    ],
+    "expect_fail": [
+      "install.sh runs nothing it installed without a terminal, and says how to set up later"
+    ]
+  },
+  {
+    "label": "A setup that fails must not fail the install.",
+    "file": "tools/release/install.sh",
+    "find": "guide --after-install || true",
+    "replace": "guide --after-install",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/install-offer.test.js"
+    ],
+    "expect_fail": [
+      "install.sh offers setup in a terminal, and a setup that fails does not fail the install"
+    ]
+  },
+  {
+    "label": "PEER_SETUP=no must turn the offer off.",
+    "file": "tools/release/install.sh",
+    "find": " && [ \"${PEER_SETUP:-}\" != no ]",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/install-offer.test.js"
+    ],
+    "expect_fail": [
+      "PEER_SETUP=no turns the offer off"
+    ]
+  },
+  {
+    "label": "A build machine's terminal must not get a question that nobody answers.",
+    "file": "tools/release/install.sh",
+    "find": " && [ -z \"${CI:-}\" ]",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/install-offer.test.js"
+    ],
+    "expect_fail": [
+      "install.sh asks nothing on a build machine"
+    ]
+  },
+  {
+    "label": "The guide must not add plugins as root into the user's home folder.",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "\tif guideUnderSudo() {\n",
+    "replace": "\tif guideUnderSudo() && false {\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideChangesNothingUnderSudo"
+    ]
+  },
+  {
+    "label": "a refused update replaces the receipt that uninstall needs",
+    "file": "cmd/peer-setup/main.go",
+    "find": "if applyErr != nil && installed {",
+    "replace": "if applyErr != nil && installed && r.Verb == \"\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestARefusedUpdateKeepsTheReceiptThatUninstallNeeds"
+    ]
+  },
+  {
+    "label": "guide fails without a terminal although it has nothing to offer",
+    "file": "cmd/peer-setup/guide.go",
+    "find": "\t\tif g.open {\n",
+    "replace": "\t\tif !g.failed {\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer-setup/guide_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer-setup.TestGuideWithNothingToOfferSucceedsWithoutATerminal"
+    ]
+  }
+]

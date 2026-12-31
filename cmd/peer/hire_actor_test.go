@@ -87,6 +87,9 @@ func TestReceiptMarksAnUnfencedHire(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := registry.TrustAll(registryRoot); err != nil {
+		t.Fatal(err)
+	}
 	env, _, _, err := resultread.LoadTurn(envelopeRoot, "eng_unfenced", 1)
 	if err != nil {
 		t.Fatal(err)
@@ -103,6 +106,9 @@ func TestReceiptMarksAnUnfencedHire(t *testing.T) {
 			r.Verb = verb
 			return nil
 		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := registry.TrustAll(registryRoot); err != nil {
 			t.Fatal(err)
 		}
 		code, stdout, stderr := receiptRun(t, "receipt", "eng_unfenced")

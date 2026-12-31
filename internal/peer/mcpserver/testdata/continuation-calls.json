@@ -1,0 +1,24 @@
+{
+  "next_call": {
+    "tool": "peer_result",
+    "arguments": {
+      "id": "eng_0123456789abcdefghjkmnpqr",
+      "turn": 1,
+      "offset": 12,
+      "max_bytes": 12,
+      "expected_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "next_actions": [
+    {
+      "tool": "peer_result",
+      "arguments": {
+        "id": "eng_0123456789abcdefghjkmnpqr",
+        "turn": 1,
+        "offset": 12,
+        "max_bytes": 12,
+        "expected_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  ]
+}

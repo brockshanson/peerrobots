@@ -1,0 +1,54 @@
+[
+  {
+    "label": "waitPollInterval 10x tighter polling inflates quiet wait materializations and wakeups",
+    "file": "cmd/peer/wait_cmd.go",
+    "find": "const waitPollInterval = 50 * time.Millisecond\n",
+    "replace": "const waitPollInterval = 5 * time.Millisecond // MUTATION: 10x tighter wait polling\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wait_cost_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaitPathsCost_QuietCall"
+    ]
+  },
+  {
+    "label": "quiet waits must use the row-and-lease readiness probe rather than materializing status at every poll",
+    "file": "cmd/peer/wait_cmd.go",
+    "find": "var queryWaitReadiness = status.WaitReadiness\n",
+    "replace": "var queryWaitReadiness = func(opts status.Options) (status.Snapshot, error) {\n\t\treport, err := queryWaitStatus(opts)\n\t\tif err != nil {\n\t\t\treturn status.Snapshot{}, err\n\t\t}\n\t\tif len(report.Snapshots) != 1 {\n\t\t\treturn status.Snapshot{}, fmt.Errorf(\"status returned %d snapshots\", len(report.Snapshots))\n\t\t}\n\t\treturn report.Snapshots[0], nil\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/wait_cost_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestWaitPathsCost_QuietCall"
+    ]
+  },
+  {
+    "label": "wait readiness carries lease presence from the sidecar into the producer-boundary predicate",
+    "file": "internal/peer/status/wait_readiness.go",
+    "find": "\t\tsnapshot.LeasePresent = true\n",
+    "replace": "\t\tsnapshot.LeasePresent = false // MUTATION: live terminal producer appears released\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wait_readiness_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestWaitReadinessReadsRowAndLeaseWithoutOpeningEvents"
+    ]
+  },
+  {
+    "label": "a record that can't be read counts as no engagement",
+    "file": "internal/peer/status/wait_readiness.go",
+    "find": "if errors.Is(err, os.ErrNotExist) {",
+    "replace": "if err != nil || errors.Is(err, os.ErrNotExist) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/wait_readiness_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestOnlyAMissingRecordCountsAsNoEngagement"
+    ]
+  }
+]

@@ -115,7 +115,7 @@ func startLandlocked(cmd *exec.Cmd) error {
 			return
 		}
 		if err := restrictThread(); err != nil {
-			done <- fmt.Errorf("keep the seat from reading other programs' environment: %w", err)
+			done <- fmt.Errorf("keep the agent from reading other programs' environment: %w", err)
 			return
 		}
 		done <- cmd.Start()

@@ -8,9 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
@@ -38,21 +40,28 @@ func (d *Driver) keepConversation(e *driver.Engagement, sh *scopedHome, env *env
 	dir, err := d.sessionDir(e.EngagementID)
 	if err == nil {
 		err = saveConversation(filepath.Join(sh.Root, filepath.FromSlash(conversationsRelDir)), dir, id)
-		if err != nil {
-			err = errors.Join(err, os.RemoveAll(dir))
-		}
 	}
 	if err != nil {
 		fmt.Fprintf(d.cfg.Stderr, "peer: warning: could not keep the gemini conversation, so peer nudge will refuse it: %v\n", err)
 	}
 }
 
-func saveConversation(from, dir, id string) error {
-	if !safeSessionName.MatchString(id) {
-		return fmt.Errorf("invalid conversation id %q", id)
-	}
+func saveConversation(from, dir, id string) (err error) {
 	if err := stateroot.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 		return err
+	}
+	unlock, err := lockfile.Acquire(dir+".lock", 2*time.Minute)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.RemoveAll(dir))
+		}
+	}()
+	if !safeSessionName.MatchString(id) {
+		return fmt.Errorf("invalid conversation id %q", id)
 	}
 	next, err := os.MkdirTemp(filepath.Dir(dir), ".next-")
 	if err != nil {
@@ -80,6 +89,11 @@ func (d *Driver) restoreConversation(e *driver.Engagement, sh *scopedHome, id st
 	if err := os.MkdirAll(to, 0o700); err != nil {
 		return err
 	}
+	unlock, err := lockfile.Acquire(dir+".lock", 2*time.Minute)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	return copyConversation(dir, to, id)
 }
 

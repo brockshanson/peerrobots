@@ -28,6 +28,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 // Runner is the seam: a real Runner shells to `bd`; tests inject a fake so
@@ -57,7 +59,10 @@ func (r CLIRunner) run(ctx context.Context, args ...string) (string, error) {
 	if r.bound != nil {
 		return r.runBound(ctx, args...)
 	}
-	cmd := exec.CommandContext(ctx, "bd", args...)
+	if err := CheckTrust(ctx, "."); err != nil {
+		return "", err
+	}
+	cmd := standin.Exec(ctx, "bd", args...)
 	var out, stderr bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &stderr

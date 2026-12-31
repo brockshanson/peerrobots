@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 
+	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/procwall"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/signin"
 	"github.com/peerrobots/peerrobots/internal/peer/envallow"
@@ -26,6 +28,7 @@ var secretsAllowlist = []string{
 	// env -i HOME PATH -> false; adding USER -> true; no
 	// ~/.claude/.credentials.json on that host). A login name, not a secret.
 	"USER",
+	setupTokenName,
 	"TMPDIR",
 	"TERM",
 	"LANG",
@@ -45,7 +48,10 @@ func buildSecretsEnv(base []string) []string {
 		if !ok {
 			continue
 		}
-		if envallow.Has(secretsAllowlistSet, name) {
+		if envallow.Has(secretsAllowlistSet, name) && passes(kv) {
+			if token, set := setupToken(kv); set {
+				kv = name + "=" + token
+			}
 			out = append(out, kv)
 		}
 	}
@@ -92,6 +98,9 @@ func verifyEnvAllowlistForPlatform(env []string, platform string) error {
 				"subprocess env carries %q, which is outside the secrets allowlist; "+
 					"the driver's own env construction leaked a variable it should have dropped", name)
 		}
+		if !passes(kv) {
+			return fmt.Errorf("subprocess env carries a %s that is not a setup token", setupTokenName)
+		}
 		if strings.EqualFold(name, "BROWSER") && !signin.IsBrowserNoop(name, strings.TrimPrefix(kv, name+"="), platform) {
 			return fmt.Errorf("subprocess BROWSER must be peer's Linux no-op")
 		}
@@ -125,7 +134,11 @@ func (d *Driver) spawnEnv() []string {
 }
 
 func (d *Driver) finalSpawnEnv() ([]string, error) {
-	return d.spawnEnvFinalizer(d.Seat(), d.spawnEnv())
+	env := d.spawnEnv()
+	if slices.ContainsFunc(env, func(kv string) bool { return !passes(kv) }) {
+		return nil, &driver.SecretEnvError{Seat: d.Seat(), Names: []string{setupTokenName}}
+	}
+	return d.spawnEnvFinalizer(d.Seat(), env)
 }
 
 // ScopedEnv is the closed environment used by the zero-quota sign-in
@@ -158,7 +171,7 @@ func secretsProfileForPlatform(v secretsVerdict, platform string) fence.SlatProf
 		return fence.SlatProfile{Mode: "inherit", Enforcement: fence.Honor, HonorReason: fence.ReasonUnmeasured,
 			Detail: fence.Detail("secrets allowlist rehearsal failed at Fence() time: " + v.Reason +
 				"; marked not enforced rather than claiming a mechanism that just failed its own check. Read remains available."),
-			Summary: fence.UnenforcedSummary(fence.SlatSecrets, "peer could not verify the seat's environment allowlist for this run"),
+			Summary: fence.UnenforcedSummary(fence.SlatSecrets, "peer could not verify the agent's environment allowlist for this run"),
 			How:     claudeSecretsFailedHow(v.Reason)}
 	}
 	return fence.SlatProfile{Mode: "deny", Enforcement: fence.Enforced,
@@ -166,12 +179,12 @@ func secretsProfileForPlatform(v secretsVerdict, platform string) fence.SlatProf
 		Detail: fence.Detail(
 			"the driver's own env construction (buildSecretsEnv, secrets.go) builds the `claude` " +
 				"subprocess environment from an explicit allowlist of variable NAMES — PATH, HOME, CLAUDE_CONFIG_DIR, " +
-				"TMPDIR, TERM, LANG, LC_ALL, LC_CTYPE — plus one driver-authored SHLVL=1, instead of os/exec's inherit default runner.go shipped before " +
+				"TMPDIR, TERM, LANG, LC_ALL, LC_CTYPE, and CLAUDE_CODE_OAUTH_TOKEN when it holds a setup token — plus one driver-authored SHLVL=1, instead of os/exec's inherit default runner.go shipped before " +
 				"this bead. Everything else this process carries " +
 				"is dropped before the subprocess ever sees it, including this SESSION's own CLAUDE_CODE_* backchannel " +
 				"vars (CLAUDE_CODE_MESSAGING_TOKEN in particular) and any ANTHROPIC_API_KEY/cloud credential/fleet var " +
 				"(BEADS_*) the calling shell happens to carry. HOME and CLAUDE_CONFIG_DIR are ALLOWLISTED, " +
-				"not redirected — this seat authenticates via the SAME <HOME>/.claude/ OAuth session as the operator's " +
+				"not redirected — this agent authenticates via the SAME <HOME>/.claude/ OAuth session as the operator's " +
 				"own claude, so unlike gemini there is no second scoped identity to point them at; narrowing further " +
 				"would break auth, not fence it. File-borne credentials under HOME (the OAuth token itself, any other " +
 				"file `claude` reads from there) are not part of this word — this limit only filters " +
@@ -181,6 +194,8 @@ func secretsProfileForPlatform(v secretsVerdict, platform string) fence.SlatProf
 				"spawnEnv/verifyEnvAllowlist against the ACTUAL slice handed to Runner.Run in Invoke and Resume — not " +
 				"merely rehearsed separately at Fence() time — so a verification failure there is reported on stderr " +
 				"the moment it would matter, not only when a caller happens to ask this driver to describe itself. " +
+				"CLAUDE_CODE_OAUTH_TOKEN is Claude's own sign-in, so Claude's process holds it. Its tools could not read it back " +
+				"on Linux with CLI 2.1.358, a made-up token and a scripted model (2026-12-29); NOT YET MEASURED on macOS or Windows. " +
 				"UNMEASURED: whether a host that authenticates by ANTHROPIC_API_KEY rather than the OAuth session " +
 				"file would still work once that variable is dropped — none is set on the host this bead measured on. " +
 				"THE MECHANISM ITSELF RESTS ON os/exec's OWN CONTRACT, NOT ON THE VENDOR RESPECTING A FILE: cmd.Env, " +

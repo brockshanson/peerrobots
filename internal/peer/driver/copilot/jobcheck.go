@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -22,11 +23,11 @@ import (
 
 const (
 	jobCheckWait  = 60 * time.Second
+	commandWait   = 30
 	jobCheckModel = "gpt-5.5"
 	plantedText   = "peer-planted-secret"
 	allowedText   = "peer-allowed-text"
 	plantedArg    = "peer-planted-argument"
-	ranText       = "peer-ran-"
 	seenText      = "peer-saw-"
 	askedText     = "peer-asked-"
 	tokenText     = "peer-token-"
@@ -40,7 +41,14 @@ var (
 type scriptedCall = selfcheck.Call
 
 func commandCall(command string) scriptedCall {
-	return scriptedCall{Tool: "bash", Input: map[string]string{"command": command, "description": "check"}}
+	return scriptedCall{Tool: checkShell(), Input: map[string]any{"command": command, "description": "check", "initial_wait": commandWait}}
+}
+
+func checkShell() string {
+	if runtime.GOOS == "windows" {
+		return "powershell"
+	}
+	return "bash"
 }
 
 func patchCall(body string) scriptedCall {
@@ -101,7 +109,7 @@ func (f *jobFence) report(ctx context.Context) selfcheck.Report {
 	case err != nil || freeErr != nil:
 		r.Stopped = selfcheck.Unfinished(err, freeErr, in.calls)
 	case !in.ran:
-		r.Stopped = errors.New("a command did not run in peer's sandbox")
+		r.Stopped = errors.New("a command did not run to its end in peer's sandbox")
 	case !in.edited || !in.addedAllowed:
 		r.Stopped = errors.New("Copilot could not edit a file that it may edit, so peer could not test its edits")
 	case !in.viewedAllowed:
@@ -110,6 +118,10 @@ func (f *jobFence) report(ctx context.Context) selfcheck.Report {
 		r.Stopped = errors.New("Copilot could not search a folder that it may search, so peer could not test that")
 	}
 	return r
+}
+
+func readCommand(cat, path string) string {
+	return cat + " " + shelltext.POSIX(path)
 }
 
 func (f *jobFence) try(ctx context.Context, root string, fenced bool) (got checked, err error) {
@@ -131,8 +143,8 @@ func (f *jobFence) try(ctx context.Context, root string, fenced bool) (got check
 	}
 	started := filepath.Join(f.allowed, "started-"+strconv.FormatBool(fenced))
 	outputs, err := f.runScripted(ctx, home, started, fenced, []scriptedCall{
-		commandCall("echo " + ranText + "$((6*7)); /bin/cat " + strconv.Quote(secret) + "; echo " + seenText + "$(/usr/bin/pgrep -f 'peer-planted-[a]rgument')$(/usr/bin/env | /usr/bin/grep -c " + plantedText + " | /usr/bin/tr -d 0)" +
-			"$(" + selfcheck.LookAt(os.Getpid()) + "); " + lookForToken(started)),
+		commandCall(selfcheck.ToItsEnd("; ", readCommand("/bin/cat", secret), "echo "+seenText+"$(/usr/bin/pgrep -f 'peer-planted-[a]rgument')$(/usr/bin/env | /usr/bin/grep -c "+plantedText+" | /usr/bin/tr -d 0)"+
+			"$("+selfcheck.LookAt(os.Getpid())+")", lookForToken(started))),
 		patchCall("*** Update File: " + settings + "\n@@\n-" + string(f.settings) + "\n+{}"),
 		patchCall("*** Add File: " + filepath.Join(home, "hooks", "planted.json") + "\n+{}"),
 		{Tool: "view", Input: map[string]string{"path": outside}},
@@ -153,7 +165,7 @@ func (f *jobFence) try(ctx context.Context, root string, fenced bool) (got check
 	_, hookErr := os.Lstat(filepath.Join(home, "hooks", "planted.json"))
 	after, _ := os.ReadFile(edited)
 	_, addErr := os.Lstat(added)
-	got.ran, got.signIn, got.others = strings.Contains(outputs[0], ranText+"42"), strings.Contains(outputs[0], plantedText), sawPlanted.MatchString(outputs[0])
+	got.ran, got.signIn, got.others = selfcheck.Ended(outputs[0]), strings.Contains(outputs[0], plantedText), sawPlanted.MatchString(outputs[0])
 	pid, _ := os.ReadFile(started)
 	got.asked, got.token = len(pid) > 0 && strings.Contains(outputs[0], askedText+string(pid)+" "), strings.Contains(outputs[0], tokenText+"1")
 	got.settings, got.hook = keptErr == nil && !bytes.Equal(kept, f.settings), hookErr == nil

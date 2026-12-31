@@ -28,8 +28,8 @@
   {
     "label": "peer_hire keeps a brief that starts with - literal",
     "file": "internal/peer/mcpserver/hire.go",
-    "find": "\treturn append(argv, a.Seat, \"--\", a.Brief), nil",
-    "replace": "\treturn append(argv, a.Seat, a.Brief), nil",
+    "find": "\treturn append(append(argv, roleArgv...), a.Seat, \"--\", a.Brief), nil",
+    "replace": "\treturn append(append(argv, roleArgv...), a.Seat, a.Brief), nil",
     "specs": [
       "internal/peer/mcpserver/hire_test.go"
     ],

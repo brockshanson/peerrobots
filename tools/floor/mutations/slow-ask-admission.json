@@ -28,14 +28,27 @@
   {
     "label": "a long wait for another ask is blamed on the disk",
     "file": "internal/peer/askbudget/store.go",
-    "find": "\t\tif errors.Is(ctx.Err(), context.DeadlineExceeded) {\n\t\t\terr = fail(\"budget_locked\")\n\t\t}\n",
-    "replace": "",
+    "find": "if errors.Is(ctx.Err(), context.DeadlineExceeded) || !time.Now().Before(deadline) {",
+    "replace": "if !time.Now().Before(deadline) {",
     "runner": "go",
     "specs": [
       "internal/peer/askbudget/slow_test.go"
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestAnAskThatWaitedTooLongIsNotCounted"
+    ]
+  },
+  {
+    "label": "a slow disk is blamed on another ask",
+    "file": "internal/peer/askbudget/store.go",
+    "find": "\t\t\treturn nil, err\n\t\t}\n\t\tf, err = regular(",
+    "replace": "\t\t\treturn nil, fail(\"budget_locked\")\n\t\t}\n\t\tf, err = regular(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/askbudget/slow_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/askbudget.TestASlowDiskIsNotBlamedOnAnotherAsk"
     ]
   },
   {

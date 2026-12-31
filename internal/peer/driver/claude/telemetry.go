@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/blob"
+	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
 	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
 )
@@ -238,4 +239,46 @@ func (m *telemetryMapper) Map(line []byte) provstream.MapResult {
 		out.Kind = provstream.MatchOK
 	}
 	return out
+}
+
+func tellOutput(e *driver.Engagement, stdout []byte) {
+	if e.CommandOutput == nil {
+		return
+	}
+	var records []json.RawMessage
+	_ = json.Unmarshal(stdout, &records)
+	commands := map[string]bool{}
+	for _, raw := range records {
+		var rec struct {
+			Message struct {
+				Content []telemetryBlock `json:"content"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(raw, &rec) != nil {
+			continue
+		}
+		for _, b := range rec.Message.Content {
+			if b.Type == "tool_use" && b.Name == "Bash" {
+				commands[b.ID] = true
+			}
+			if b.Type == "tool_result" && commands[b.ToolUseID] {
+				e.CommandOutput(resultText(b.Content))
+			}
+		}
+	}
+}
+
+func resultText(raw json.RawMessage) string {
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	var parts []struct {
+		Text string `json:"text"`
+	}
+	_ = json.Unmarshal(raw, &parts)
+	for _, part := range parts {
+		text += part.Text + "\n"
+	}
+	return text
 }

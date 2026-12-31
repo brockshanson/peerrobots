@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-judge-output.v1.json",
+  "title": "Peer judge output",
+  "description": "Every object `peer judge --json` and MCP peer_judge can return: the verdict, or a judge still running, or a refusal before it started.",
+  "anyOf": [
+    {
+      "$ref": "https://peerrobots/schemas/judge.v1.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "engagement_id",
+        "hint",
+        "budget"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "engagement_id": {
+          "type": "string",
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+        },
+        "hint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "budget": true
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "engagement_id",
+        "still_running",
+        "hint"
+      ],
+      "properties": {
+        "kind": {
+          "const": "timeout"
+        },
+        "engagement_id": {
+          "type": "string",
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+        },
+        "still_running": {
+          "const": true
+        },
+        "hint": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "error"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cli_error"
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "The judge was refused before it ran: a peer-result.v1.json object with status refused.",
+      "type": "object",
+      "required": [
+        "engagement_id",
+        "status",
+        "error"
+      ],
+      "properties": {
+        "engagement_id": {
+          "type": "string",
+          "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+        },
+        "status": {
+          "const": "refused"
+        },
+        "error": {
+          "type": "object"
+        }
+      }
+    }
+  ],
+  "$comment": "schema-version: 1.0.0"
+}

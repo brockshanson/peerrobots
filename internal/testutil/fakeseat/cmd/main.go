@@ -162,6 +162,9 @@ func main() {
 		edit(turn)
 	}
 	text := fmt.Sprintf("%s turn %d", answer, turn)
+	if _, paths, ok := strings.Cut(brief, "MATRIX-READ "); ok {
+		text = looked(paths)
+	}
 	if found, ok := script.Find(brief, seat); ok {
 		play, text = found, found.Text
 		if play.Loud {
@@ -190,6 +193,19 @@ func main() {
 	if play.End == "exit-after" {
 		die(1, "lost the connection")
 	}
+}
+
+func looked(paths string) string {
+	paths, _, _ = strings.Cut(paths, "\n")
+	var out []string
+	for _, path := range strings.Split(paths, "|") {
+		state := "closed"
+		if raw, err := os.ReadFile(path); err == nil && len(raw) > 0 {
+			state = "open"
+		}
+		out = append(out, filepath.Base(path)+" is "+state)
+	}
+	return strings.Join(out, "\n")
 }
 
 func edit(turn int) {

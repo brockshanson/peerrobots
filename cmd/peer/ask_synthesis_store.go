@@ -39,24 +39,6 @@ func storePanelSynthesis(root string, synthesis *registry.PanelSynthesis) error 
 	return nil
 }
 
-func readPanelSynthesis(root, parentID string) (*registry.PanelSynthesis, error) {
-	data, err := fsutil.ReadFile(registry.PanelSynthesisPath(root, parentID))
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var synthesis registry.PanelSynthesis
-	if err := json.Unmarshal(data, &synthesis); err != nil {
-		return nil, err
-	}
-	if synthesis.PanelEngagementID != parentID {
-		return nil, fmt.Errorf("synthesis parent does not match its record")
-	}
-	return &synthesis, nil
-}
-
 func findPanelSynthesis(root, engagementID string) (*registry.PanelSynthesis, error) {
 	entries, err := os.ReadDir(root)
 	if os.IsNotExist(err) {
@@ -70,7 +52,7 @@ func findPanelSynthesis(root, engagementID string) (*registry.PanelSynthesis, er
 			continue
 		}
 		parentID := strings.TrimSuffix(entry.Name(), registry.PanelSynthesisSuffix)
-		synthesis, err := readPanelSynthesis(root, parentID)
+		synthesis, err := registry.LoadPanelSynthesis(root, parentID)
 		if err != nil {
 			return nil, err
 		}

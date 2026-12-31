@@ -1,0 +1,106 @@
+[
+  {
+    "label": "any answer but y must leave the branch alone.",
+    "file": "cmd/peer/hire_land_ask.go",
+    "find": "return answer == \"y\" || answer == \"yes\"",
+    "replace": "return answer != \"n\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_land_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireLandAsk_AppliesOnlyThePreviewItShowed"
+    ]
+  },
+  {
+    "label": "land must apply the preview whose diff it showed.",
+    "file": "cmd/peer/hire_land_ask.go",
+    "find": "applyLand(ctx, opts, id, preview.PreviewID, lo, true",
+    "replace": "applyLand(ctx, opts, id, preview.BaseOID, lo, true",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_land_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireLandAsk_AppliesOnlyThePreviewItShowed"
+    ]
+  },
+  {
+    "label": "a pipe can't answer, so land must not wait for one.",
+    "file": "cmd/peer/hire_land_ask.go",
+    "find": "return isTerminal(landStdin) && isTerminal(out)",
+    "replace": "return true",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_land_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireLandAsk_NeverAsksAPipeOrAJSONCaller"
+    ]
+  },
+  {
+    "label": "a branch that moved needs the merge command, not a dead end.",
+    "file": "cmd/peer/hire_land_ask.go",
+    "find": "refusal.MergeBranch != \"\" && !asJSON",
+    "replace": "false && !asJSON",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_land_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireLandAsk_AMovedBranchGetsAMergeCommand"
+    ]
+  },
+  {
+    "label": "a hire that already landed must say so.",
+    "file": "cmd/peer/hire_land_ask.go",
+    "find": "\tif finished {\n",
+    "replace": "\tif false && finished {\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_land_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireLandAsk_AnEarlierLand"
+    ]
+  },
+  {
+    "label": "finishing a stopped land shows its work first.",
+    "file": "cmd/peer/hire_land_ask.go",
+    "find": "\t\tif code := writeLandPage(stdout, stderr, opts, preview, true); code != exitOK {\n\t\t\treturn code\n\t\t}\n\t\tif !askYes(in, stdout, \"An earlier",
+    "replace": "\t\tif !askYes(in, stdout, \"An earlier",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_land_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireLandAsk_AnEarlierLand"
+    ]
+  },
+  {
+    "label": "finishing a stopped land can't stand in for another attempt.",
+    "file": "cmd/peer/hire_land_ask.go",
+    "find": "lo.Voice != \"\" && lo.Voice != preview.VoiceEngagementID",
+    "replace": "lo.Voice == \"MUTATION\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_land_ask_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireLandAsk_AnEarlierLand"
+    ]
+  },
+  {
+    "label": "a hire's diff shows submodules that Git is set to ignore.",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\"--ignore-submodules=none\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_judge_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHiresDiffShowsAMovedSubmodule"
+    ]
+  }
+]

@@ -58,8 +58,8 @@
   {
     "label": "peer_ask must not accept an unfenced argument.",
     "file": "internal/peer/mcpserver/mcpserver.go",
-    "find": "\t\tFindings       bool            `json:\"findings\"`\n",
-    "replace": "\t\tFindings       bool            `json:\"findings\"`\n\t\tUnfenced       bool            `json:\"unfenced\"` // MUTATION\n",
+    "find": "\tFindings       bool            `json:\"findings\"`\n",
+    "replace": "\tFindings       bool            `json:\"findings\"`\n\tUnfenced       bool            `json:\"unfenced\"` // MUTATION\n",
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/findings_tool_test.go"

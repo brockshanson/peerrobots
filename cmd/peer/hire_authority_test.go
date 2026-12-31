@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"github.com/peerrobots/peerrobots/internal/peer/bead"
+	"github.com/peerrobots/peerrobots/internal/testutil/beadtest"
 	"reflect"
 
 	"fmt"
@@ -62,6 +64,7 @@ func newH3CLI(t *testing.T, n int) *h3CLIFixture {
 	t.Helper()
 	root, _ := filepath.EvalSymlinks(t.TempDir())
 	repo, _ := filepath.EvalSymlinks(gitTestRepoForHireE2E(t))
+	beadtest.Trust(t, bead.SetTrust, repo)
 	tools := filepath.Join(root, "tools")
 	os.Mkdir(tools, 0700)
 	ledger := filepath.Join(root, "ledger.txt")
@@ -88,7 +91,7 @@ func newH3CLI(t *testing.T, n int) *h3CLIFixture {
 	req := engage.PlannedHireRequest{Plan: q, Service: askbudget.Service{}, Policy: askbudget.Policy{Limit: 24, WindowSeconds: 3600}, PrepareRuntime: func(ctx context.Context, c engage.PlannedHireContext) (*hireauth.Runtime, error) {
 		return hireauth.Prepare(ctx, hireauth.Config{RepositoryRoot: c.Execution.RepositoryRoot, RegistryRoot: c.RegistryRoot, WorktreeRoot: c.WorktreeRoot, ArchiveRoot: c.Execution.ArchiveRoot, BlobRoot: c.BlobRoot, EnvelopeRoot: c.EnvelopeRoot, LogDir: c.LogDir, Dependencies: &hireauth.Dependencies{CleanRelease: func() bool { return true }, LookPath: func(string) (string, error) { return bd, nil }}}, c.Execution)
 	}}
-	r, e := engage.MintPlannedHire(context.Background(), opts, &hireDetachTestLauncher{}, req)
+	r, e := engage.MintPlannedHire(context.Background(), opts, &hireDetachTestLauncher{seat: "codex"}, req)
 	if e != nil {
 		t.Fatal(e)
 	}

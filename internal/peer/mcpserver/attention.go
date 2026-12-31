@@ -86,17 +86,76 @@ func (t *attentionTracker) due(dir string, touched map[string]bool, force bool) 
 	return force || !read || t.now().Sub(last) >= t.every
 }
 
-var peerHandlePattern = regexp.MustCompile(`\b(?:eng|dlg)_[0-9abcdefghjkmnpqrstvwxyz]{26}\b`)
+var peerHandleExact = regexp.MustCompile(`^(?:eng|dlg)_[0-9abcdefghjkmnpqrstvwxyz]{26}$`)
 
-func touchedHandles(args json.RawMessage, res *toolResult) map[string]bool {
+var requestIDFields = map[string][]string{
+	peerStatusTool.Name:      {"id"},
+	peerAckTool.Name:         {"id"},
+	peerResultTool.Name:      {"id"},
+	peerSteerTool.Name:       {"id"},
+	peerHireReviewTool.Name:  {"plan_id", "diff_voice"},
+	peerHireLandTool.Name:    {"plan_id", "voice"},
+	peerHireAbandonTool.Name: {"plan_id"},
+}
+
+func requestHandles(name string, args json.RawMessage) map[string]bool {
 	touched := map[string]bool{}
-	for _, m := range peerHandlePattern.FindAllString(string(args), -1) {
-		touched[m] = true
+	fields := requestIDFields[name]
+	if len(fields) == 0 {
+		return touched
 	}
-	if res != nil {
-		if b, err := json.Marshal(res); err == nil {
-			for _, m := range peerHandlePattern.FindAllString(string(b), -1) {
-				touched[m] = true
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(args, &raw) != nil {
+		return touched
+	}
+	for _, f := range fields {
+		v, ok := raw[f]
+		if !ok {
+			continue
+		}
+		var s string
+		if json.Unmarshal(v, &s) != nil {
+			continue
+		}
+		if peerHandleExact.MatchString(s) {
+			touched[s] = true
+		}
+	}
+	return touched
+}
+
+var handleFieldKeys = map[string]bool{
+	"engagement_id":        true,
+	"parent_engagement_id": true,
+	"family_engagement_id": true,
+	"delegation_id":        true,
+}
+
+func collectTypedHandles(v interface{}, touched map[string]bool) {
+	switch val := v.(type) {
+	case map[string]interface{}:
+		for k, child := range val {
+			if handleFieldKeys[k] {
+				if s, ok := child.(string); ok && peerHandleExact.MatchString(s) {
+					touched[s] = true
+				}
+			}
+			collectTypedHandles(child, touched)
+		}
+	case []interface{}:
+		for _, child := range val {
+			collectTypedHandles(child, touched)
+		}
+	}
+}
+
+func touchedHandles(name string, args json.RawMessage, res *toolResult) map[string]bool {
+	touched := requestHandles(name, args)
+	if res != nil && res.StructuredContent != nil {
+		if b, err := json.Marshal(res.StructuredContent); err == nil {
+			var generic interface{}
+			if json.Unmarshal(b, &generic) == nil {
+				collectTypedHandles(generic, touched)
 			}
 		}
 	}
@@ -173,12 +232,29 @@ func formatAttentionFooter(changed map[string]attentionClass) string {
 	return fmt.Sprintf("peer: %d other %s changed: %s. Call peer_status for details.", len(handles), noun, strings.Join(parts, "; "))
 }
 
+func appOnlyToolNames() map[string]bool {
+	names := map[string]bool{}
+	for _, t := range inspectorToolDefinitions() {
+		ui, _ := t.Meta["ui"].(map[string]interface{})
+		vis, _ := ui["visibility"].([]string)
+		for _, v := range vis {
+			if v == "app" {
+				names[t.Name] = true
+			}
+		}
+	}
+	return names
+}
+
 func (s *Server) withAttention(ctx context.Context, name string, args json.RawMessage, res *toolResult) *toolResult {
 	if !s.cfg.AttentionFooter || res == nil || s.cfg.RunCLI == nil || ctx.Err() != nil {
 		return res
 	}
+	if name == peerInspectTool.Name || appOnlyToolNames()[name] {
+		return res
+	}
 	dir := CLIDir(ctx)
-	if !s.attention.due(dir, touchedHandles(args, res), name == peerStatusTool.Name) {
+	if !s.attention.due(dir, touchedHandles(name, args, res), name == peerStatusTool.Name) {
 		return res
 	}
 	out, _, err := s.cfg.RunCLI(ctx, []string{"status", "--json", "--all"})

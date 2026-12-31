@@ -1,0 +1,249 @@
+[
+  {
+    "label": "a Go test that did not run is not missed",
+    "file": "tools/floor/go_tests.py",
+    "find": "if wrong and passed:",
+    "replace": "if False and wrong and passed:",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts fails a package whose test did not run"
+    ]
+  },
+  {
+    "label": "one part of a split package runs all of its tests",
+    "file": "tools/floor/go_tests.py",
+    "find": "'-test.run=^(' + '|'.join(map(re.escape, names)) + ')$'",
+    "replace": "'-test.run=.'",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts runs every test once and joins the parts"
+    ]
+  },
+  {
+    "label": "a failing Go test in a part leaves the run green",
+    "file": "tools/floor/go_tests.py",
+    "find": "passed = passed and not any('fail' in result for result in ended.values())",
+    "replace": "passed = True",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts names a failing test"
+    ]
+  },
+  {
+    "label": "a test process that stops early counts as passed",
+    "file": "tools/floor/go_tests.py",
+    "find": "code == 0 and not trouble",
+    "replace": "True",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts fails a package that stopped early"
+    ]
+  },
+  {
+    "label": "a child that keeps the test output open goes unnoticed",
+    "file": "tools/floor/go_tests.py",
+    "find": "trouble += f'*** Test I/O incomplete {wait:.0f}s after exiting.\\n'",
+    "replace": "pass",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts fails a package whose child keeps the output open"
+    ]
+  },
+  {
+    "label": "go vet is not asked about the packages that run in parts",
+    "file": "tools/floor/go_tests.py",
+    "find": "if vet.returncode != 0:",
+    "replace": "if False:",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts leaves code that does not build to go test"
+    ]
+  },
+  {
+    "label": "Go tests inherit the turns of the run that started them",
+    "file": "tools/floor/go_tests.py",
+    "find": "self.env = dict(slots.without(), PATH",
+    "replace": "self.env = dict(os.environ, PATH",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts keeps the turns out of the tests"
+    ]
+  },
+  {
+    "label": "more tests run at once than there are turns",
+    "file": "tools/floor/slots.py",
+    "find": "if turn is not None:\n            held.append(turn)",
+    "replace": "if True:\n            held.append(turn if turn is not None else os.open(os.devnull, os.O_RDONLY))",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "shared turns bound how much runs at once"
+    ]
+  },
+  {
+    "label": "two callers each hold half of the turns that both need",
+    "file": "tools/floor/slots.py",
+    "find": "several = _lock('several', fcntl.LOCK_EX) if wanted > 1 else None",
+    "replace": "several = None",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "shared turns do not deadlock callers that want several"
+    ]
+  },
+  {
+    "label": "breaks take turns while tests wait",
+    "file": "tools/floor/slots.py",
+    "find": "held, waiting = [], _lock('waiting', fcntl.LOCK_EX | fcntl.LOCK_NB)",
+    "replace": "held, waiting = [], os.open(os.devnull, os.O_RDONLY)",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "shared turns go to breaks last"
+    ]
+  },
+  {
+    "label": "a break that waits for several turns keeps the ones it has",
+    "file": "tools/floor/slots.py",
+    "find": "            return held\n        give_back(held)\n        time.sleep(2",
+    "replace": "            return held\n        globals().setdefault(\"kept\", []).append(held)\n        time.sleep(2",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "shared turns are not held by breaks that wait"
+    ]
+  },
+  {
+    "label": "breaks stop while tests wait, so cores idle",
+    "file": "tools/floor/slots.py",
+    "find": "if spare else []",
+    "replace": "if False else []",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "shared turns let spare work go on while tests wait"
+    ]
+  },
+  {
+    "label": "Jest test files run without waiting for a turn",
+    "file": "tools/floor/jest-turns.cjs",
+    "find": "'slots.py'), 'hold']",
+    "replace": "'slots.py'), 'part', '1']",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "a Jest test file takes a turn and hides the turns from its tests"
+    ]
+  },
+  {
+    "label": "a program that a Jest test starts sees the turns",
+    "file": "tools/floor/jest-turns.cjs",
+    "find": "delete process.env.PEER_SLOTS;\n",
+    "replace": "",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "a Jest test file takes a turn and hides the turns from its tests"
+    ]
+  },
+  {
+    "label": "tests that want one turn starve a run that wants two",
+    "file": "tools/floor/slots.py",
+    "find": "(several is not None or _nobody_wants_several())",
+    "replace": "True",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "shared turns go first to a caller that wants several"
+    ]
+  },
+  {
+    "label": "two steps of a round copy agy at the same time",
+    "file": "tools/floor/go_tests.py",
+    "find": "with slots.turn(), slots.alone(' '.join(names)):",
+    "replace": "with slots.turn():",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts takes turns with a test that fills the disk"
+    ]
+  },
+  {
+    "label": "spare work gets half the cores while the tests run",
+    "file": "tools/floor/slots.py",
+    "find": "(2 if tests_ended() else 1)",
+    "replace": "2",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "shared turns give spare work every core only while the tests run"
+    ]
+  },
+  {
+    "label": "spare work crowds the cores after the tests have ended",
+    "file": "tools/floor/slots.py",
+    "find": "(2 if tests_ended() else 1)",
+    "replace": "1",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "shared turns give spare work every core only while the tests run"
+    ]
+  },
+  {
+    "label": "a long package that lists no tests passes",
+    "file": "tools/floor/go_tests.py",
+    "find": "if not names:",
+    "replace": "if False:",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/go-tests-runner.test.js"
+    ],
+    "expect_fail": [
+      "Go tests in parts fails a long package that lists no tests"
+    ]
+  }
+]

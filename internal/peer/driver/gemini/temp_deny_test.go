@@ -1,12 +1,17 @@
 package gemini
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/fence"
 )
 
 func stubUserTempDirs(t *testing.T, dirs ...string) {
@@ -196,5 +201,47 @@ func TestVerifyFence_WorktreeUnderTempDirIsUnverified(t *testing.T) {
 	otherArgs := []string{"-p", "x", "--add-dir", otherWS, "--agent", other.AgentID, "--sandbox"}
 	if got := verifyFence(otherArgs, fenceReadOnly, other, otherWS); got.Reason != v.Reason {
 		t.Fatalf("temp-worktree reason contains ephemeral rehearsal state: first=%q second=%q", v.Reason, got.Reason)
+	}
+}
+
+func TestAPromisedWriteLimitStopsAJobInATemporaryFolder(t *testing.T) {
+	stubPlatform(t, "darwin")
+	work := t.TempDir()
+	prev := shellTempDenyRulesFn
+	t.Cleanup(func() { shellTempDenyRulesFn = prev })
+	turns := map[string]func(*Driver, *driver.Engagement) (*envelope.Envelope, error){
+		"first turn": func(d *Driver, e *driver.Engagement) (*envelope.Envelope, error) {
+			return d.Invoke(context.Background(), e, "go")
+		},
+		"follow-up": func(d *Driver, e *driver.Engagement) (*envelope.Envelope, error) {
+			e.Continuation = resumeEngagement().Continuation
+			return d.Resume(context.Background(), e, "go")
+		},
+	}
+	for turn, run := range turns {
+		for _, c := range []struct {
+			name     string
+			holding  []string
+			promised fence.Enforcement
+			starts   bool
+		}{
+			{"promised, in a temporary folder", []string{filepath.Dir(work)}, fence.Enforced, false},
+			{"not promised, in a temporary folder", []string{filepath.Dir(work)}, fence.Honor, true},
+			{"promised, elsewhere", nil, fence.Enforced, true},
+		} {
+			shellTempDenyRulesFn = func(string, string) ([]string, []string) { return []string{"write_file(/private/tmp)"}, c.holding }
+			runner := &fakeRunner{stdout: []byte(`{"conversation_id":"conv-1","status":"SUCCESS","response":"PONG"}`)}
+			d := newTestDriver(Config{Runner: runner, BlobRoot: filepath.Join(t.TempDir(), "blobs"), WorkspaceWrite: true})
+			e := testEngagement()
+			e.Workdir, e.OwnScratch, e.Fence = &work, true, fence.Profile{fence.SlatFS: {Mode: "worktree", Enforcement: c.promised}}
+			env, err := run(d, e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			refused := env.Error != nil && env.Error.ProviderNotStarted && strings.Contains(env.Error.Message, WorktreeInTempDir)
+			if started := len(runner.gotArgs) > 0; started != c.starts || refused == c.starts {
+				t.Errorf("%s, %s: started %v, %+v", turn, c.name, started, env.Error)
+			}
+		}
 	}
 }

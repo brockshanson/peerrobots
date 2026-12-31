@@ -76,7 +76,7 @@ var cliContractCases = []cliContractCase{
 	{"hire_no_args", []string{"hire"}, exitUsage},
 	{"hire_reap_extra_arg", []string{"hire", "reap", "extra"}, exitUsage},
 	{"hire_bad_voices", []string{"hire", "codex", "brief", "--voices", "0"}, exitUsage},
-	{"hire_claude_ask_only", []string{"hire", "claude", "brief"}, exitUsage},
+	{"hire_unknown_agent", []string{"hire", "nonesuch", "brief"}, exitUsage},
 	{"hire_claude_consult_ask_only", []string{"hire", "claude-consult", "brief"}, exitUsage},
 	{"hire_positional_help", []string{"hire", "copilot", "brief", "--help"}, exitOK},
 	{"hire_model_value_is_help", []string{"hire", "codex", "brief", "--model", "--help"}, exitUsage},

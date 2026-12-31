@@ -151,6 +151,13 @@ func TestMCPAskWaitSecondsAgainstTheRealCLI(t *testing.T) {
 	if err := json.Unmarshal(cliAnswerOut, &cliAnswer); err != nil {
 		t.Fatal(err)
 	}
+	mcpAnswerWait := requireMap(t, waitedAnswer, "wait")
+	cliAnswerWait := requireMap(t, cliAnswer, "wait")
+	if mcpAnswerWait["ended"] != "terminal" || cliAnswerWait["ended"] != "terminal" {
+		t.Fatalf("peer_result wait answer did not end terminal: MCP %v CLI %v", mcpAnswerWait, cliAnswerWait)
+	}
+	delete(waitedAnswer, "wait")
+	delete(cliAnswer, "wait")
 	if !reflect.DeepEqual(waitedAnswer, cliAnswer) {
 		t.Fatalf("peer_result wait answer differs from peer result --wait --json:\nMCP %v\nCLI %v", waitedAnswer, cliAnswer)
 	}

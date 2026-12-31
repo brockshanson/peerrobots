@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 
 	"github.com/peerrobots/peerrobots/internal/peer/bridge"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/pluginpkg"
 )
 
@@ -50,7 +50,7 @@ func checkedInTreeDigest(tree fs.FS, host string) (string, error) {
 
 func stampPayloadDigest(pluginDir, digest string) error {
 	docPath := filepath.Join(pluginDir, filepath.FromSlash(bridge.CapabilityDocumentPath))
-	raw, err := os.ReadFile(docPath)
+	raw, err := fsutil.ReadFile(docPath)
 	if err != nil {
 		return fmt.Errorf("setup: cannot read the installed capability document to stamp its payload digest: %w", err)
 	}
@@ -67,7 +67,7 @@ func stampPayloadDigest(pluginDir, digest string) error {
 		return fmt.Errorf("setup: marshal capability document: %w", err)
 	}
 	out = append(out, '\n')
-	if err := os.WriteFile(docPath, out, 0o644); err != nil {
+	if err := fsutil.WriteFile(docPath, out, 0o644); err != nil {
 		return fmt.Errorf("setup: write capability document %s: %w", docPath, err)
 	}
 	return nil

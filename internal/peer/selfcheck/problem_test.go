@@ -28,10 +28,10 @@ func TestAnUnfinishedCheckSaysWhetherPeersLimitsStoppedTheProgram(t *testing.T) 
 		calls        int
 		want         string
 	}{
-		{inside, nil, 0, "it did nothing inside peer's limits, but it worked without them: not permitted"},
+		{inside, nil, 0, "it did nothing inside peer's sandbox, but it worked without it: not permitted"},
 		{inside, nil, 2, "not permitted"},
 		{inside, free, 0, "not permitted"},
-		{nil, free, 5, "the same work without the limits: no such model"},
+		{nil, free, 5, "the same work without the sandbox: no such model"},
 	} {
 		if err := Unfinished(c.inside, c.free, c.calls); err == nil || err.Error() != c.want {
 			t.Errorf("%+v: %v", c, err)

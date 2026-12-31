@@ -15,8 +15,8 @@
   {
     "label": "MintHire must pin the default base before it creates the detached worktree and minting row",
     "file": "internal/peer/engage/hire.go",
-    "find": "\tif err := resolveHireBaseRef(ctx, &opts); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: resolve base ref: %w\", err)\n\t}\n\tif opts.rules, err = checkHireLaunch(opts, launcher); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: %w\", err)\n\t}\n\tif opts.Voices > 1 {",
-    "replace": "\tif false { // MUTATION: leave the default HEAD symbolic before minting\n\t\treturn nil, fmt.Errorf(\"engage: hire: resolve base ref: %w\", context.Canceled)\n\t}\n\tif opts.rules, err = checkHireLaunch(opts, launcher); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: %w\", err)\n\t}\n\tif opts.Voices > 1 {",
+    "find": "\tif err := resolveHireBaseRef(ctx, &opts); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: resolve base ref: %w\", err)\n\t}\n\tif opts, err = checkAgents(opts, launcher); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: %w\", err)\n\t}\n\tif opts.Voices > 1 {",
+    "replace": "\tif false { // MUTATION: leave the default HEAD symbolic before minting\n\t\treturn nil, fmt.Errorf(\"engage: hire: resolve base ref: %w\", context.Canceled)\n\t}\n\tif opts, err = checkAgents(opts, launcher); err != nil {\n\t\treturn nil, fmt.Errorf(\"engage: hire: %w\", err)\n\t}\n\tif opts.Voices > 1 {",
     "runner": "go",
     "specs": [
       "internal/peer/status/i4m9_real_capture_path_test.go"

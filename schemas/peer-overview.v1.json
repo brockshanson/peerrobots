@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-overview.v1.json",
+  "$comment": "schema-version: 1.0.0",
+  "title": "Peer metadata overview",
+  "description": "A bounded metadata-only result surface. Response evidence is recorded testimony, not opened or digest-verified body content.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "engagement_id", "parent", "slots", "counts"],
+  "properties": {
+    "kind": {"const": "metadata_overview"},
+    "engagement_id": {"$ref": "#/$defs/engagement_id"},
+    "delegation_id": {"type": "string", "pattern": "^dlg_[A-Za-z0-9_-]{1,156}$", "maxLength": 160},
+    "parent": {"$ref": "#/$defs/parent"},
+    "admission": {"$ref": "#/$defs/admission"},
+    "slots": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/slot"}},
+    "counts": {"$ref": "#/$defs/counts"},
+    "wait": {"$ref": "#/$defs/wait"}
+  },
+  "$defs": {
+    "engagement_id": {"type": "string", "pattern": "^eng_[A-Za-z0-9_-]{1,156}$", "maxLength": 160},
+    "parent": {
+      "type": "object", "additionalProperties": false,
+      "required": ["engagement_id", "state", "verb"],
+      "properties": {
+        "engagement_id": {"$ref": "#/$defs/engagement_id"},
+        "parent_kind": {"type": "string"},
+        "winner_engagement_id": {"$ref": "#/$defs/engagement_id"},
+        "gate_source": {"type": "string"},
+        "state": {"type": "string"},
+        "verb": {"type": "string"}
+      }
+    },
+    "admission": {
+      "type": "object", "additionalProperties": false,
+      "required": ["plan_id", "role", "charged_units", "grant_version"],
+      "properties": {
+        "plan_id": {"$ref": "#/$defs/engagement_id"},
+        "role": {"enum": ["parent", "child"]},
+        "member_index": {"type": "integer", "minimum": 0},
+        "charged_units": {"type": "integer", "minimum": 1},
+        "grant_version": {"type": "integer", "minimum": 1}
+      }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["turn", "sha256", "bytes"],
+      "properties": {
+        "turn": {"type": "integer", "minimum": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "slot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["requested_slot", "state", "available_turns"],
+      "properties": {
+        "requested_slot": {"type": "integer", "minimum": 0, "maximum": 63},
+        "engagement_id": {"$ref": "#/$defs/engagement_id"},
+        "seat": {"type": "string"},
+        "role_name": {"type": "string"},
+        "label": {"type": "string"},
+        "synthesis": {"type": "boolean"},
+        "role": {"type": "string"},
+        "admission": {"$ref": "#/$defs/admission"},
+        "state": {"type": "string"},
+        "observed_state": {"type": "string"},
+        "failure_reason": {"type": "string", "description": "Recorded error code of a failed or retired voice, or synthesis_skipped if the reserved synthesis never started."},
+        "available_turns": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true},
+        "evidence": {"$ref": "#/$defs/evidence"},
+        "worktree_capture_sha": {"type": "string"},
+        "diff_empty": {"type": "boolean"}
+      }
+    },
+    "counts": {
+      "type": "object", "additionalProperties": false,
+      "required": ["requested", "admitted", "answered"],
+      "properties": {
+        "requested": {"type": "integer", "minimum": 0, "maximum": 64},
+        "admitted": {"type": "integer", "minimum": 0, "maximum": 64},
+        "answered": {"type": "integer", "minimum": 0, "maximum": 64}
+      }
+    },
+    "wait": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ended", "waited_ms"],
+      "properties": {
+        "ended": {"enum": ["deadline", "changed", "terminal"]},
+        "waited_ms": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

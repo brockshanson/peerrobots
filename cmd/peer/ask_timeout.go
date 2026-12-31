@@ -12,6 +12,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/resultjson"
 	"github.com/peerrobots/peerrobots/internal/peer/status"
 )
 
@@ -75,15 +76,16 @@ func defaultAskTimeout(seat string, getenv func(string) string) (time.Duration, 
 
 // Not a cli_error: the wait ran out and the engagement is still live.
 type askTimeoutOutput struct {
-	Budget                *engage.AskBudget `json:"budget"`
-	Kind                  string            `json:"kind"`
-	EngagementID          string            `json:"engagement_id"`
-	ReviewSkipped         []string          `json:"review_skipped,omitempty"`
-	Timeout               string            `json:"timeout"`
-	StillRunning          bool              `json:"still_running"`
-	Next                  []string          `json:"next"`
-	NextCheckAfterSeconds int               `json:"next_check_after_seconds"`
-	Hint                  string            `json:"hint"`
+	Budget                *engage.AskBudget       `json:"budget"`
+	Kind                  string                  `json:"kind"`
+	EngagementID          string                  `json:"engagement_id"`
+	ReviewSkipped         []string                `json:"review_skipped,omitempty"`
+	Timeout               string                  `json:"timeout"`
+	StillRunning          bool                    `json:"still_running"`
+	Next                  []string                `json:"next"`
+	NextCheckAfterSeconds int                     `json:"next_check_after_seconds"`
+	Hint                  string                  `json:"hint"`
+	Wait                  *resultjson.WaitOutcome `json:"wait,omitempty"`
 }
 
 func awaitTimedAsk(stdout, stderr *os.File, jsonOut bool, opts engage.AskOptions, id string, timeout time.Duration, budgets ...*engage.AskBudget) int {
@@ -97,25 +99,20 @@ func awaitTimedAskWithReviewSkipped(stdout, stderr *os.File, jsonOut bool, opts 
 	}
 	query := status.Options{
 		RegistryRoot:    opts.RegistryRoot,
+		EnvelopeRoot:    opts.EnvelopeRoot,
 		LogDir:          opts.LogDir,
 		EngagementID:    id,
 		IncludeTerminal: true,
 	}
-	deadline := time.Now().Add(timeout)
-	for {
-		report, err := queryWaitStatus(query)
-		if err != nil {
-			reportAskTransaction(stdout, stderr, jsonOut, &engage.AskTransactionError{Cause: err, Budget: b, EngagementID: id})
-			return exitTransactionError
-		}
-		if len(report.Snapshots) == 1 && waitTerminal(report.Snapshots[0]) {
-			return finishTimedAskWithReviewSkipped(stdout, stderr, jsonOut, opts, id, reviewSkipped, b)
-		}
-		if !time.Now().Before(deadline) {
-			return reportAskTimeoutWithReviewSkipped(stdout, stderr, jsonOut, id, timeout, report.Freshness.NextCheckAfterSeconds, reviewSkipped, b)
-		}
-		time.Sleep(waitPollInterval)
+	report, err := waitForReport(query, timeout)
+	if err != nil {
+		reportAskTransaction(stdout, stderr, jsonOut, &engage.AskTransactionError{Cause: err, Budget: b, EngagementID: id})
+		return exitTransactionError
 	}
+	if report.Wait.Ended == "terminal" {
+		return finishTimedAskWithReviewSkipped(stdout, stderr, jsonOut, opts, id, reviewSkipped, b)
+	}
+	return reportAskTimeoutWithReviewSkipped(stdout, stderr, jsonOut, id, timeout, report.Freshness.NextCheckAfterSeconds, reviewSkipped, b)
 }
 
 func reportAskTimeout(stdout, stderr *os.File, jsonOut bool, id string, timeout time.Duration, nextCheck int, budgets ...*engage.AskBudget) int {

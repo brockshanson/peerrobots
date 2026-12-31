@@ -42,6 +42,11 @@ var _ Judge = MCPClaudeJudge{}
 func ValidateMCPJudgeCandidates(cs []Candidate) error { _, e := mcpJudgePrompt(cs); return e }
 
 func mcpJudgePrompt(candidates []Candidate) (string, error) {
+	prompt, _, err := mcpPrompt(candidates)
+	return prompt, err
+}
+
+func mcpPrompt(candidates []Candidate) (prompt, read string, err error) {
 	var b strings.Builder
 	put := func(s string) bool {
 		if len(s) > MCPJudgeMaxPromptBytes-b.Len() {
@@ -50,19 +55,29 @@ func mcpJudgePrompt(candidates []Candidate) (string, error) {
 		b.WriteString(s)
 		return true
 	}
-	if !put("You are judging a competing hire: N peer agents were given the identical brief, independently. Pick the single best response. Reply with ONLY a JSON object: {\"winner_index\": <0-based int>, \"reasoning\": \"<one sentence>\"}.\n\n") {
-		return "", judgeFailure("input_too_large")
+	seal := judgeSeal()
+	if !put(judgeTask) {
+		return "", ReadReports, judgeFailure("input_too_large")
 	}
 	for i, c := range candidates {
 		// Write caller-owned strings separately: formatting a giant response before
 		// checking its size would defeat the allocation boundary.
-		for _, s := range []string{fmt.Sprintf("--- candidate %d (seat=", i), c.Seat, ", status=", c.Status, ") ---\n", c.Response, "\n\n"} {
+		for _, s := range []string{fmt.Sprintf("--- %s candidate %d (status=", seal, i), c.Status, ") ---\n", c.Response, "\n\n"} {
 			if !put(s) {
-				return "", judgeFailure("input_too_large")
+				return "", ReadReports, judgeFailure("input_too_large")
 			}
 		}
 	}
-	return b.String(), nil
+	code, read := codeSection(candidates, seal, mcpCodeBytes)
+	if !put(code) {
+		read = ReadReports
+	}
+	return b.String(), read, nil
+}
+
+func (MCPClaudeJudge) Read(cs []Candidate) string {
+	_, read, _ := mcpPrompt(cs)
+	return read
 }
 
 type judgeCapture struct {
@@ -95,7 +110,8 @@ func (w judgeCaptureWriter) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
-func (j MCPClaudeJudge) Judge(parent context.Context, candidates []Candidate) (int, string, error) {
+func (j MCPClaudeJudge) Judge(parent context.Context, candidates []Candidate) (winner int, reasoning string, err error) {
+	defer func() { reasoning, err = withIgnoredToken(reasoning, err) }()
 	if len(candidates) == 0 {
 		return 0, "", judgeFailure("invalid_candidates")
 	}
@@ -113,7 +129,7 @@ func (j MCPClaudeJudge) Judge(parent context.Context, candidates []Candidate) (i
 	}
 	model := j.Model
 	if model == "" {
-		model = "sonnet"
+		model = DefaultJudgeModel
 	}
 	env, err := claude.JudgeEnv(os.Environ())
 	if err != nil {
@@ -162,7 +178,7 @@ func (j MCPClaudeJudge) Judge(parent context.Context, candidates []Candidate) (i
 	if err != nil {
 		return 0, "", judgeFailure("process_failed")
 	}
-	return parseMCPJudgeReply(capture.stdout.Bytes(), len(candidates))
+	return parseMCPJudgeReply(claude.HideSetupToken(capture.stdout.Bytes(), env), len(candidates))
 }
 
 // judgeObject rejects duplicate keys and trailing values before any selection.

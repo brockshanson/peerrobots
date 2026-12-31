@@ -100,7 +100,7 @@ func readWithinRoot(root, candidate string) ([]byte, error) {
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
 		return nil, fmt.Errorf("response path is outside active blob root")
 	}
-	return fsutil.ReadFile(resolvedCandidate)
+	return fsutil.ReadLimited(resolvedCandidate, fsutil.MaxSaved)
 }
 
 // Write content-addresses data under root/sha256/<hash>.raw. Idempotent by

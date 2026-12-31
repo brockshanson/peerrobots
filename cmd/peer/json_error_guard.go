@@ -9,7 +9,7 @@ import (
 	"sync"
 )
 
-var jsonErrorGuardVerbs = map[string]bool{"result": true, "status": true, "nudge": true, "doctor": true}
+var jsonErrorGuardVerbs = map[string]bool{"result": true, "status": true, "nudge": true, "judge": true, "doctor": true, accessVerb: true}
 
 func hasJSONFlag(args []string) bool {
 	for _, a := range args {

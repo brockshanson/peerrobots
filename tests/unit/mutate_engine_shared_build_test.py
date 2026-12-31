@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -17,6 +18,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 FLOOR = ROOT / "tools" / "floor"
+sys.path.insert(0, str(FLOOR))
 ENGINE = FLOOR / "mutate_engine.py"
 MODULE = "example.com/fixture"
 KERNEL_TIMESTAMP_TICK = 0.05
@@ -141,6 +143,18 @@ func TestAsksGitAboutItsSource(t *testing.T) {
 func TestUnguarded(t *testing.T) { Unguarded() }
 
 func TestAlwaysRed(t *testing.T) { t.Fatal("red") }
+
+func TestRedAtFirst(t *testing.T) {
+	if strings.Contains(os.Args[0], "shared-build") || Upper("a") != "A" {
+		t.Fatal("red")
+	}
+}
+
+func TestRedWhileTestsRun(t *testing.T) {
+	if _, err := os.Stat("ENDEDFILE"); err != nil || Add(1, 1) != 2 {
+		t.Fatal("red")
+	}
+}
 """
 
 
@@ -164,6 +178,8 @@ MUTANTS = [
     mutant("another test than registered would fail", "return a + b", "return a - b", "TestAdd", "TestUpper"),
     mutant("does not compile", "strings.ToUpper(s)", "s", "TestUpper"),
     mutant("baseline is red", "return 1", "return 3", "TestAlwaysRed"),
+    mutant("killed once the round's tests have ended", "return a + b", "return a - b", "TestRedWhileTestsRun"),
+    mutant("caught by a rebuild only", "strings.ToUpper(s)", "strings.ToLower(s)", "TestRedAtFirst"),
 ]
 
 
@@ -195,27 +211,33 @@ class SharedBuildTests(unittest.TestCase):
         git(repo, "add", ".")
         git(repo, "commit", "-qm", "base")
         cls.base = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
-        (repo / "lib" / "lib_test.go").write_text(LIB_TEST.replace("SOURCESIZE", str(len(LIB))))
+        (repo / "lib" / "lib_test.go").write_text(LIB_TEST.replace("SOURCESIZE", str(len(LIB))).replace("ENDEDFILE", str(cls.root / "ended")))
+        (cls.root / "ended").touch()
         table = repo / "tools" / "floor" / "mutations" / "table.json"
         table.parent.mkdir(parents=True)
         table.write_text(json.dumps(MUTANTS))
         git(repo, "add", ".")
         git(repo, "commit", "-qm", "head")
 
-    def prove(self, name, **env):
+    def prove(self, name, go="go", **env):
         workdir = self.root / name
         workdir.mkdir()
         r = subprocess.run(
-            [sys.executable, "-I", str(ENGINE), self.base, str(self.repo), str(workdir), "false", "0", "go"],
+            [sys.executable, "-I", str(ENGINE), self.base, str(self.repo), str(workdir), "false", "0", go],
             capture_output=True, text=True, env={**os.environ, "FLOOR_MUTATION_WORKERS": "2", **env})
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertFalse((workdir / "shared-build").exists(), "the shared build must clean up")
-        return json.loads(r.stdout)
+        result = json.loads(r.stdout)
+        off = result.get("shared_build", {}).get("off")
+        self.assertEqual([line.rsplit("much slower: ", 1)[-1] for line in r.stderr.splitlines() if "shared-build OFF" in line],
+                         [off] if off else [], r.stderr)
+        return result
 
     def test_every_verdict_matches_a_rebuild(self):
         shared = self.prove("shared")
         rebuilt = self.prove("rebuilt", FLOOR_MUTATION_REBUILD="1")
-        self.assertNotIn("shared_build", rebuilt)
+        self.assertEqual(rebuilt["shared_build"], {"off": "FLOOR_MUTATION_REBUILD is set to 1"})
+        self.assertNotIn("off", shared["shared_build"])
 
         def verdicts(result):
             return {m["label"]: {k: m.get(k) for k in ("ok", "killed", "error", "observed_failing", "build_failed")}
@@ -223,11 +245,75 @@ class SharedBuildTests(unittest.TestCase):
 
         self.assertEqual(verdicts(shared), verdicts(rebuilt))
         killed = {label for label, v in verdicts(shared).items() if v["killed"]}
-        self.assertEqual(killed, {m["label"] for m in MUTANTS if m["label"].startswith("killed")})
+        clean = {m["label"] for m in MUTANTS if m["label"].startswith("killed")}
+        self.assertEqual(killed, clean | {"caught by a rebuild only"})
         by_label = {m["label"]: m for m in shared["mutations"]}
         credited = {label for label, m in by_label.items() if m.get("proof") == "shared-build"}
-        self.assertEqual(credited, killed, shared["shared_build"])
+        self.assertEqual(credited, clean, shared["shared_build"])
+        self.assertEqual(shared["passed_second_try"], [f"{MODULE}/lib.TestRedAtFirst (in the shared build)"])
+        self.assertEqual(rebuilt["passed_second_try"], [])
         self.assertIn("survived", by_label["survives"]["rebuilt_because"])
+
+    def test_a_changed_tree_turns_the_shared_build_off_and_says_so(self):
+        note = self.repo / "lib" / "note.txt"
+        self.addCleanup(note.write_text, note.read_text())
+        note.write_text("changed\n")
+        self.assertEqual(self.prove("changed")["shared_build"],
+                         {"off": "cannot take baseline: working tree differs from the index"})
+
+    def test_a_build_that_fails_says_the_shared_build_is_off(self):
+        go = self.root / "go-without-schemata"
+        go.write_text('#!/bin/sh\ncase "$*" in *tools/floor/schemata) echo no schemata >&2; exit 1 ;; esac\nexec go "$@"\n')
+        go.chmod(0o755)
+        off = self.prove("failed", go=str(go))["shared_build"]["off"]
+        self.assertIn("no schemata", off)
+
+    def test_a_test_that_failed_under_load_is_tried_again_in_the_shared_build(self):
+        ended, turns, workdir = self.root / "ended", self.root / "turns", self.root / "round"
+        ended.unlink()
+        self.addCleanup(ended.touch)
+        workdir.mkdir()
+        slots = [sys.executable, "-I", str(FLOOR / "slots.py")]
+        subprocess.run([*slots, "create", str(turns), "2"], check=True)
+        env = {**os.environ, "FLOOR_MUTATION_WORKERS": "2", "PEER_SLOTS": str(turns), "PEER_SLOTS_LOW": "1"}
+        testing = subprocess.Popen([*slots, "testing"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
+        self.addCleanup(testing.communicate)
+        self.assertEqual(testing.stdout.readline(), "ready\n")
+        busy = subprocess.Popen([*slots, "run", "-n", "2", "--", "sh", "-c", "echo busy; exec cat"],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**env, "PEER_SLOTS_LOW": ""})
+        self.addCleanup(busy.communicate)
+        self.assertEqual(busy.stdout.readline(), "busy\n")
+        engine = subprocess.Popen(
+            [sys.executable, "-I", str(ENGINE), self.base, str(self.repo), str(workdir), "false", "0", "go"],
+            stdout=(self.root / "round.json").open("w"), stderr=subprocess.PIPE, text=True, env=env)
+        self.addCleanup(engine.communicate)
+        stuck = threading.Timer(80, engine.kill)
+        self.addCleanup(stuck.cancel)
+        stuck.start()
+        said = []
+        for line in engine.stderr:
+            said.append(line)
+            if (" waiting " in line or "shared-build finish" in line) and not ended.exists():
+                ended.touch()
+                busy.communicate()
+                testing.communicate()
+        engine.wait()
+        self.assertGreaterEqual(engine.returncode, 0, "the build was stuck while tests ran: " + "".join(said))
+        result = json.loads((self.root / "round.json").read_text())
+        found = next(m for m in result["mutations"] if m["label"] == "killed once the round's tests have ended")
+        self.assertEqual((found["killed"], found.get("proof")), (True, "shared-build"), "".join(said))
+        self.assertIn(f"{MODULE}/lib.TestRedWhileTestsRun (in the shared build)", result["passed_second_try"])
+
+    def test_a_test_that_failed_under_load_gets_a_full_turn_next(self):
+        module = load_shared_build()
+        build = module.SharedBuild(types.SimpleNamespace(workdir=str(self.root / "unused"), go="go", go_test_env=dict), str(ROOT))
+        asked = []
+        build.turns = types.SimpleNamespace(acquire=lambda spare: asked.append(spare), release=lambda turn: None)
+        build._run_now = lambda *_: None
+        build.retried.add("failed once")
+        for key in ("fine", "failed once"):
+            build._run("checkout", module.Job(key, None))
+        self.assertEqual(asked, [True, False])
 
     def test_only_a_clean_kill_is_credited(self):
         unproven = load_shared_build().SharedBuild._unproven

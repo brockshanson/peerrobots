@@ -15,6 +15,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/hashutil"
+	"github.com/peerrobots/peerrobots/internal/peer/judge"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/resultjson"
 	"github.com/peerrobots/peerrobots/internal/peer/resultread"
@@ -31,6 +32,10 @@ func runResult(args []string, stdout, stderr *os.File) int {
 		verbUsage(stdout, "result")
 		return exitOK
 	}
+	if parsed.overview && (parsed.latest || parsed.raw || parsed.turn != 0 || parsed.ack || parsed.paged() || parsed.metadataOnly || parsed.findings) {
+		fmt.Fprintln(stderr, "peer result: --overview takes an id, with optional --wait and --json")
+		return exitUsage
+	}
 	if parsed.raw && parsed.jsonOut {
 		fmt.Fprintln(stderr, "peer result: pass --raw or --json, not both")
 		return exitUsage
@@ -41,6 +46,10 @@ func runResult(args []string, stdout, stderr *os.File) int {
 	}
 	if parsed.findings && (parsed.raw || parsed.ack || parsed.paged() || parsed.metadataOnly) {
 		fmt.Fprintln(stderr, "peer result: --findings does not combine with --raw, --ack, --metadata-only or paging")
+		return exitUsage
+	}
+	if parsed.critique && (parsed.raw || parsed.jsonOut || parsed.ack || parsed.findings || parsed.turn != 0 || parsed.latest) {
+		fmt.Fprintln(stderr, "peer result: --critique takes only a verdict's id and --wait")
 		return exitUsage
 	}
 	if parsed.metadataOnly && parsed.paged() {
@@ -92,7 +101,9 @@ func runResult(args []string, stdout, stderr *os.File) int {
 		fmt.Fprintf(stderr, "peer result: this is a panel; name one of its engagements for that. \"peer result %s\" shows them\n", id)
 		return exitUsage
 	}
+	var waitOutcome *resultjson.WaitOutcome
 	if parsed.wait > 0 {
+		waitStarted := time.Now()
 		ready, nextCheck, err := awaitResult(registryRoot, logDirFromEnv(os.Getenv), id, parsed.wait)
 		if err != nil {
 			reportIDCLIError(stdout, stderr, "result", "could not wait for result", id, err, parsed.jsonOut)
@@ -100,15 +111,43 @@ func runResult(args []string, stdout, stderr *os.File) int {
 		}
 		if !ready {
 			budget := resultAskBudget(registryRoot, id, row, resultWaitReceiptTurn(row), true, nil)
-			return reportResultWaitTimeout(stdout, stderr, parsed.jsonOut, id, parsed.wait, nextCheck, budget)
+			return reportResultWaitTimeout(stdout, stderr, parsed.jsonOut, id, parsed.wait, nextCheck, budget,
+				resultjson.WaitOutcome{Ended: "deadline", WaitedMS: time.Since(waitStarted).Milliseconds()})
 		}
 		row, err = loadCLIEngagement(registryRoot, id)
 		if err != nil {
 			reportIDCLIError(stdout, stderr, "result", "result unavailable after wait", id, err, parsed.jsonOut)
 			return exitTransactionError
 		}
+		waitOutcome = &resultjson.WaitOutcome{Ended: "terminal", WaitedMS: time.Since(waitStarted).Milliseconds()}
 	}
 
+	if parsed.overview {
+		reader := resultread.Reader{RegistryRoot: registryRoot, EnvelopeRoot: envelopeRoot}
+		overview, err := reader.ReadOverview(id)
+		if err != nil {
+			reportIDCLIError(stdout, stderr, "result", "overview unavailable", id, err, parsed.jsonOut)
+			return exitTransactionError
+		}
+		if row.ParentKind == "ask" {
+			labelPanelSlots(overview, row, registryRoot)
+		}
+		overview.Wait = (*resultread.OverviewWait)(waitOutcome)
+		if parsed.jsonOut {
+			data, err := overview.Marshal()
+			if err != nil {
+				reportIDCLIError(stdout, stderr, "result", "overview unavailable", id, err, true)
+				return exitTransactionError
+			}
+			fmt.Fprintln(stdout, string(data))
+		} else {
+			writeOverview(stdout, overview)
+		}
+		return exitOK
+	}
+	if parsed.critique {
+		return printCritique(stdout, stderr, id)
+	}
 	if row.ParentKind == "ask" {
 		return printAskChildren(stdout, stderr, parsed.jsonOut, id, registryRoot, envelopeRoot)
 	}
@@ -122,7 +161,11 @@ func runResult(args []string, stdout, stderr *os.File) int {
 					}
 					return code
 				}
-				if cause := judgeFailure(envelopeRoot, row.GateClaimedBy); cause != "" {
+				cause := judgeFailure(envelopeRoot, row.GateClaimedBy)
+				if judge, err := engage.LoadHireJudge(registryRoot, id); cause == "" && err == nil {
+					cause = judge.Error
+				}
+				if cause != "" {
 					reportCLIError(stderr, "result", "hire failed", errors.New(cause))
 					return exitTransactionError
 				}
@@ -155,7 +198,7 @@ func runResult(args []string, stdout, stderr *os.File) int {
 		}
 		if refused := refusalEnvelope(envelopeRoot, id); refused != nil && parsed.turn == 0 {
 			if parsed.jsonOut {
-				return resultJSON(stdout, stderr, id, row, refused, 0, nil, false, nil, nil, parsed.latest, resultAskBudget(registryRoot, id, row, 0, true, nil))
+				return resultJSONWithBudgetAndReviewSkipped(stdout, stderr, id, row, refused, 0, nil, false, nil, nil, parsed.latest, nil, waitOutcome, resultAskBudget(registryRoot, id, row, 0, true, nil))
 			}
 			return writeResultHuman(stdout, stderr, id, row, refused, 0, nil, false, nil, nil)
 		}
@@ -180,13 +223,13 @@ func runResult(args []string, stdout, stderr *os.File) int {
 	budget := resultAskBudget(registryRoot, id, row, turn, parsed.jsonOut, nil)
 
 	if parsed.metadataOnly {
-		code := resultMetadataJSON(stdout, stderr, id, row, env, turn, turns, parsed.latest, budget)
+		code := resultMetadataJSON(stdout, stderr, id, row, env, turn, turns, parsed.latest, waitOutcome, budget)
 		return finish(code)
 	}
 
 	if parsed.paged() {
 		writeRawWarning(stderr)
-		code := resultPagedJSON(stdout, stderr, registryRoot, envelopeRoot, id, row, turn, parsed, budget)
+		code := resultPagedJSON(stdout, stderr, registryRoot, envelopeRoot, id, row, turn, parsed, waitOutcome, budget)
 		return finish(code)
 	}
 
@@ -203,7 +246,7 @@ func runResult(args []string, stdout, stderr *os.File) int {
 
 	writeRawWarning(stderr)
 	if parsed.jsonOut {
-		code := resultJSON(stdout, stderr, id, row, env, turn, body, digestOK, readErr, siblings, parsed.latest, budget)
+		code := resultJSONWithBudgetAndReviewSkipped(stdout, stderr, id, row, env, turn, body, digestOK, readErr, siblings, parsed.latest, nil, waitOutcome, budget)
 		return finish(code)
 	}
 
@@ -211,37 +254,66 @@ func runResult(args []string, stdout, stderr *os.File) int {
 	return finish(code)
 }
 
+func labelPanelSlots(view *resultread.Overview, parent *registry.Row, registryRoot string) {
+	plan, err := engage.PlannedAskVoices(parent)
+	if err != nil {
+		return
+	}
+	next := 0
+	for _, v := range plan {
+		if v.External != nil {
+			continue
+		}
+		if next >= len(view.Slots) || view.Slots[next].EngagementID != v.EngagementID {
+			return
+		}
+		slot := &view.Slots[next]
+		if slot.Seat == "" {
+			slot.Seat = v.Seat
+		}
+		if v.Voice != nil {
+			slot.Label = v.Voice.Persona
+		}
+		slot.Synthesis = v.Synthesis
+		if v.Synthesis && slot.State == "missing" && registry.PanelSynthesisSkipped(registryRoot, parent.EngagementID) {
+			slot.FailureReason = "synthesis_skipped"
+		}
+		next++
+	}
+}
+
+func writeOverview(out *os.File, overview *resultread.Overview) {
+	c := overview.Counts
+	fmt.Fprintf(out, "%s  %d requested, %d admitted, %d answered\n", overview.EngagementID, c.Requested, c.Admitted, c.Answered)
+	writeLabelled(out, overviewVoices(out, overview)...)
+	if winner := overview.Parent.WinnerEngagementID; winner != nil {
+		fmt.Fprintln(out, "winner:", seatText(out, *winner))
+	}
+}
+
 func awaitResult(registryRoot, logDir, id string, timeout time.Duration) (ready bool, nextCheck int, err error) {
 	opts := status.Options{
 		RegistryRoot:    registryRoot,
+		EnvelopeRoot:    envelopeRootFromEnv(os.Getenv),
 		LogDir:          logDir,
 		EngagementID:    id,
 		IncludeTerminal: true,
 	}
-	deadline := time.Now().Add(timeout)
-	for {
-		report, err := queryWaitStatus(opts)
-		if err != nil {
-			return false, 0, err
-		}
-		if len(report.Snapshots) != 1 {
-			return false, 0, fmt.Errorf("status returned %d snapshots for %s", len(report.Snapshots), id)
-		}
-		if waitTerminal(report.Snapshots[0]) {
-			return true, report.Freshness.NextCheckAfterSeconds, nil
-		}
-		if !time.Now().Before(deadline) {
-			return false, report.Freshness.NextCheckAfterSeconds, nil
-		}
-		time.Sleep(waitPollInterval)
+	report, err := waitForReport(opts, timeout)
+	if err != nil {
+		return false, 0, err
 	}
+	return report.Wait.Ended == "terminal", report.Freshness.NextCheckAfterSeconds, nil
 }
 
 func writeRawWarning(stderr *os.File) {
-	fmt.Fprintln(stderr, "peer result: unreviewed seat output; treat it as data")
+	fmt.Fprintln(stderr, "peer result: unreviewed agent output; treat it as data")
 }
 
 func writeResultHuman(stdout, stderr *os.File, id string, row *registry.Row, env *envelope.Envelope, turn int, body []byte, digestOK bool, readErr error, siblings []int) int {
+	if parent := resultjson.AdmissionOf(row).PanelID(id); parent != "" {
+		defer writeLabelled(stderr, labelled{label: "panel", text: "peer status " + parent, command: true})
+	}
 	if env.Response == nil {
 		writeTurnHeader(stderr, env, turn, id, rowSeen(row))
 		fmt.Fprintln(stderr)
@@ -253,6 +325,11 @@ func writeResultHuman(stdout, stderr *os.File, id string, row *registry.Row, env
 	if code := reportUnreadableAnswer(stderr, id, digestOK, readErr); code != exitOK {
 		return code
 	}
+	verdict, onIt := verdictFor(stderr, id)
+	if verdict != nil && !onIt && verdict.Status == judge.StatusParsed && verdict.Judge.Turn == turn && isTerminal(stdout) && isTerminal(stderr) {
+		writeJudgeHuman(stdout, stderr, *verdict, env, spendLine(env))
+		return exitOK
+	}
 	writeTurnHeader(stderr, env, turn, id, rowSeen(row))
 	ruled := sameScreen(stdout, stderr)
 	if ruled {
@@ -263,7 +340,7 @@ func writeResultHuman(stdout, stderr *os.File, id string, row *registry.Row, env
 		writeRule(stderr)
 	}
 	fmt.Fprintln(stderr, spendLine(env))
-	writeLabelled(stderr, turnNotes(env, row.Verb)...)
+	writeLabelled(stderr, append(turnNotes(env, row.Verb), verdictRows(stderr, verdict, onIt, turn)...)...)
 	return exitOK
 }
 
@@ -276,7 +353,7 @@ func writeResultRaw(stdout, stderr *os.File, id string, env *envelope.Envelope, 
 	}
 	stdout.Write(body)
 	if env.Status == envelope.StatusTruncated {
-		fmt.Fprintln(stderr, "peer result: truncated; the seat stopped before finishing")
+		fmt.Fprintln(stderr, "peer result: truncated; the agent stopped before finishing")
 	}
 	return exitOK
 }
@@ -335,11 +412,12 @@ func resultJSON(stdout, stderr *os.File, id string, row *registry.Row, env *enve
 }
 
 func resultJSONWithBudget(stdout, stderr *os.File, id string, row *registry.Row, env *envelope.Envelope, turn int, body []byte, digestOK bool, readErr error, siblings []int, selectedByLatest bool, budgets ...engage.ResultBudget) int {
-	return resultJSONWithBudgetAndReviewSkipped(stdout, stderr, id, row, env, turn, body, digestOK, readErr, siblings, selectedByLatest, nil, budgets...)
+	return resultJSONWithBudgetAndReviewSkipped(stdout, stderr, id, row, env, turn, body, digestOK, readErr, siblings, selectedByLatest, nil, nil, budgets...)
 }
 
-func resultJSONWithBudgetAndReviewSkipped(stdout, stderr *os.File, id string, row *registry.Row, env *envelope.Envelope, turn int, body []byte, digestOK bool, readErr error, siblings []int, selectedByLatest bool, reviewSkipped []string, budgets ...engage.ResultBudget) int {
+func resultJSONWithBudgetAndReviewSkipped(stdout, stderr *os.File, id string, row *registry.Row, env *envelope.Envelope, turn int, body []byte, digestOK bool, readErr error, siblings []int, selectedByLatest bool, reviewSkipped []string, wait *resultjson.WaitOutcome, budgets ...engage.ResultBudget) int {
 	out, code := buildResultJSON(id, row, env, turn, body, digestOK, readErr, selectedByLatest)
+	out.Wait = wait
 	if env.Response == nil {
 		code = reportNoResponse(stderr, id, env, turn, siblings)
 	}
@@ -381,6 +459,7 @@ func writeResultJSONWithReviewSkipped(stdout, stderr *os.File, out resultJSONOut
 		out.AddWarning(budgets[0].Warning)
 	}
 	out.Finish(env)
+	attachVerdict(stderr, &out)
 	var encoded interface{} = out
 	if len(budgets) > 0 && budgets[0].Include {
 		if len(reviewSkipped) > 0 {
@@ -411,8 +490,9 @@ func baseResultJSON(id string, row *registry.Row, env *envelope.Envelope, turn i
 	return resultjson.Base(id, row, env, turn, selectedByLatest)
 }
 
-func resultMetadataJSON(stdout, stderr *os.File, id string, row *registry.Row, env *envelope.Envelope, turn int, turns []int, selectedByLatest bool, budgets ...engage.ResultBudget) int {
+func resultMetadataJSON(stdout, stderr *os.File, id string, row *registry.Row, env *envelope.Envelope, turn int, turns []int, selectedByLatest bool, wait *resultjson.WaitOutcome, budgets ...engage.ResultBudget) int {
 	out := baseResultJSON(id, row, env, turn, selectedByLatest)
+	out.Wait = wait
 	code := exitOK
 	if env.Response == nil {
 		code = reportNoResponse(stderr, id, env, turn, turnsWithResponse(resultEnvelopeRoot(os.Getenv), id, turns, turn))
@@ -420,7 +500,7 @@ func resultMetadataJSON(stdout, stderr *os.File, id string, row *registry.Row, e
 	return writeResultJSON(stdout, stderr, out, env, code, budgets...)
 }
 
-func resultPagedJSON(stdout, stderr *os.File, registryRoot, envelopeRoot, id string, row *registry.Row, turn int, a resultArgs, budgets ...engage.ResultBudget) int {
+func resultPagedJSON(stdout, stderr *os.File, registryRoot, envelopeRoot, id string, row *registry.Row, turn int, a resultArgs, wait *resultjson.WaitOutcome, budgets ...engage.ResultBudget) int {
 	reader := resultread.Reader{RegistryRoot: registryRoot, EnvelopeRoot: envelopeRoot, BlobRoot: blobRootFromEnv(os.Getenv)}
 	page, err := reader.ReadPage(resultread.PageQuery{Selection: resultread.Selection{ID: id, Turn: turn}, Offset: a.offset, MaxBytes: a.maxBytes, ExpectedSHA256: a.expectedSHA})
 	if err != nil {
@@ -429,6 +509,7 @@ func resultPagedJSON(stdout, stderr *os.File, registryRoot, envelopeRoot, id str
 	}
 	env := page.Envelope
 	out := baseResultJSON(id, row, env, page.Turn, a.latest)
+	out.Wait = wait
 	code := exitOK
 	if env.Response == nil {
 		code = reportNoResponse(stderr, id, env, page.Turn, page.OtherResponseTurns)
@@ -452,7 +533,7 @@ func resultWaitReceiptTurn(row *registry.Row) int {
 	return row.Turns + 1
 }
 
-func reportResultWaitTimeout(stdout, stderr *os.File, jsonOut bool, id string, timeout time.Duration, nextCheck int, custody engage.ResultBudget) int {
+func reportResultWaitTimeout(stdout, stderr *os.File, jsonOut bool, id string, timeout time.Duration, nextCheck int, custody engage.ResultBudget, wait resultjson.WaitOutcome) int {
 	next := []string{"peer result " + id, "peer wait " + id}
 	if jsonOut {
 		json.NewEncoder(stdout).Encode(askTimeoutOutput{
@@ -464,6 +545,7 @@ func reportResultWaitTimeout(stdout, stderr *os.File, jsonOut bool, id string, t
 			Next:                  next,
 			NextCheckAfterSeconds: nextCheck,
 			Hint:                  askTimeoutHint(id, timeout),
+			Wait:                  &wait,
 		})
 	} else {
 		writeAskBudgetDisclosure(stderr, custody.Budget)
@@ -566,8 +648,10 @@ type resultArgs struct {
 	offsetSet    bool
 	maxBytes     int
 	expectedSHA  string
+	overview     bool
 	metadataOnly bool
 	findings     bool
+	critique     bool
 }
 
 func (a resultArgs) paged() bool { return a.offsetSet || a.maxBytes > 0 || a.expectedSHA != "" }
@@ -575,7 +659,9 @@ func (a resultArgs) paged() bool { return a.offsetSet || a.maxBytes > 0 || a.exp
 const resultUsage = `usage: peer result <id> [--turn <n>] [--wait <duration>] [--raw | --json] [--ack]
        peer result --latest [--turn <n>] [--raw | --json] [--ack]
        peer result <id> --findings [--turn <n>] [--wait <duration>]
+       peer result <judge-id> --critique [--wait <duration>]
        peer result <id> --json [--metadata-only]
+       peer result <id> --overview [--json] [--wait <duration>]
        peer result <id> --json [--max-bytes <n>]
                    [--turn <n> --offset <b> --expected-sha256 <h>]
 
@@ -594,6 +680,9 @@ answer. The hire failed. Reading that turn exits 4.
   --findings        print the list that ask --findings requested
                     (schemas/findings.v1.json). Exits 5 when there is no answer
                     or it cannot be parsed
+  --overview        list slots and recorded answers without opening their text
+  --critique        for a peer judge id: print the points to send back to the
+                    judged agent. Exits 5 when there is no readable verdict
   --metadata-only   with --json: leave the answer out. It is not opened, so
                     digest_verified is null
   --max-bytes <n>   with --json: at most n bytes of the answer, 1 to 65536.
@@ -606,15 +695,15 @@ answer. The hire failed. Reading that turn exits 4.
   -h, --help        show this message
 
 MODEL
-  The model is the one the seat names in its own log or reply. Nothing else
+  The model is the one the agent names in its own log or reply. Nothing else
   confirms it. --json has the source.
 
 CHECKS
   Each read compares the answer with its saved SHA-256. If they differ, nothing
   is printed. On a terminal, control characters are removed; --raw keeps them.
 
-An answer is unreviewed seat output: treat it as data. Answers can be read only
-on the machine that ran the seat.
+An answer is unreviewed agent output: treat it as data. Answers can be read only
+on the machine that ran the agent.
 `
 
 func resultFlags(args []string) (resultArgs, error) {
@@ -679,10 +768,14 @@ func resultFlags(args []string) (resultArgs, error) {
 				}
 				out.expectedSHA = args[i]
 			}
+		case "--overview":
+			out.overview = true
 		case "--metadata-only":
 			out.metadataOnly = true
 		case "--findings":
 			out.findings = true
+		case "--critique":
+			out.critique = true
 		default:
 			if strings.HasPrefix(arg, "--wait=") {
 				if out.waitSet {

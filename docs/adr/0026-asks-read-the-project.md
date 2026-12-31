@@ -82,6 +82,15 @@ closed file is covered in both places. bubblewrap cannot cover a link, so there
 peer covers the file that the link leads to. agy still works in peer's own folder,
 whose `.git` file stops it from looking for hooks and servers in the project.
 
+**With `read: anything`, peer opens the project in the agent's own rules too.** Claude,
+Copilot and agy refuse a folder that nobody gave them, whatever peer's sandbox allows,
+so an ask that could read "anything" could not read its project. It gets the project
+through `--add-dir`, or through one `read_file` rule for agy. peer does not look for
+credentials there, as for Codex, because the setting promises everything. The hidden
+credential files keep their own rules, and a refusal wins. The rule names only the
+project: agy's `allowNonWorkspaceAccess` would also open writes. agy reads some
+characters in a rule as a pattern, so a project with one in its path stays closed.
+
 **peer's own folder is closed,** because it holds other asks' questions and
 answers. The ask's own folder lies inside it and stays open.
 
@@ -117,6 +126,48 @@ start. Without them both did. In a checkout, a linked worktree and an `ask --at`
 commands read the code, the history and the listed Go modules, and nothing else of
 the user's. One live ask on each system read the code and the last commit and ran
 `go vet`, and was refused `.env` by its command and by its file tool.
+
+## Which Git folder belongs to a project
+
+Amended 2026-12-30. Tests of peer's promises found folders whose `.git` stayed open
+without a check, and folders that could name another repository as theirs.
+
+- peer asks Git without `GIT_DIR` and its relatives, so the caller's environment can't
+  name another repository.
+- `core.worktree` can make Git call any folder the top. So the top must hold the current
+  folder, and its own `.git` must be, or name, the repository that Git reports.
+- A repository outside the top must name the top as its checkout: in a linked worktree's
+  `gitdir` file, or in a submodule's `core.worktree`. Otherwise files in an unpacked
+  archive could open another repository.
+- When any of this fails, `.git` is closed like a repository inside the project, and a
+  note says so. That includes `git init --separate-git-dir`, a `.git` that links to a
+  folder elsewhere, and a linked worktree moved with `mv`: Git writes nothing there that
+  tells them from an archive's files. `git config core.worktree <folder>`, or
+  `git worktree repair`, adds what peer looks for.
+- Objects can come from another repository through `objects/info/alternates`, or through a
+  link inside `.git`. `git clone --shared` writes the same file as a prepared archive, and
+  the other repository has no record of it. So such a place opens only inside the project or
+  when `hire_reads` lists it, for an ask and for a hire. peer follows the whole chain, and refuses
+  a path in quotes or with `..` after a name, because Git versions read those differently. An ask can't open a
+  listed place itself, so it gets a copy of the history.
+- Inside the Git folder, peer passes only layouts that Git makes. The history files hold no
+  links at all, `commondir` stands only in a linked worktree's folder and leads back to its
+  owner, and `modules` and `worktrees` are real folders. A list of tricks to catch came first,
+  and missed links in two steps. Hooks and the folders of Git LFS, git-annex, rerere and
+  git-svn may be links, because Git reads no history through them.
+- A staged file whose name alone doesn't decide is read from Git, not from the folder, where
+  it can be gone or changed. A `.key` file counts as a Keynote file only when it is a ZIP
+  archive with Keynote's own entries and no key in its first 8 MB, and a
+  Git LFS pointer only when nothing else is in it. Behind a pointer, peer reads the file that
+  Git LFS keeps in its folder, if it is there. A staged key that a partial clone has yet to
+  fetch closes history, because `git show` could fetch it.
+- Bare repositories are found by their content, because their names don't have to end in
+  `.git`.
+- peer passes its own log settings, because settings such as `log.showRoot` and
+  `diff.renames` hide files from the list of names that it checks.
+- It also reads the index, because `git show :.env` prints a staged file whose own path is
+  closed, the files beside Git's settings, where a credential store can sit, and the log of
+  old positions, where `git pull https://user:password@…` leaves the password.
 
 ## Limits
 

@@ -22,12 +22,12 @@
   "properties": {
     "truncated": {
       "const": true,
-      "description": "Present only when response_text is one page of a longer answer (next is present). Leads the object so a host that shows the model only structuredContent still sees it."
+      "description": "Present only when response_text is one page of a longer answer (next_call is present). Leads the object so a host that shows the model only structuredContent still sees it."
     },
     "hint": {
       "type": "string",
       "minLength": 1,
-      "description": "Present with truncated: one line naming the exact peer_result / peer result continuation."
+      "description": "Present with truncated: one line rendered from the same typed peer_result recovery operation as next_call and next_actions."
     },
     "engagement_id": {
       "type": "string",
@@ -599,7 +599,85 @@
           "pattern": "^peer://engagements/"
         }
       },
-      "description": "Present when a bounded page did not reach the end: the exact arguments (and equivalent peer:// locator) for the next page."
+      "description": "Compatibility continuation metadata for a bounded page. It includes a peer:// locator, so it is not a callable peer_result argument object; use next_call or next_actions."
+    },
+    "next_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "arguments"
+      ],
+      "properties": {
+        "tool": {
+          "const": "peer_result"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "turn",
+            "offset",
+            "max_bytes",
+            "expected_sha256"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
+            },
+            "turn": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65536
+            },
+            "expected_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      },
+      "description": "The exact callable MCP continuation. Its arguments pass unchanged to peer_result."
+    },
+    "next_actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/properties/next_call"
+      },
+      "description": "Machine-readable recovery operations. A truncated result has the same one typed operation here and in next_call."
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ended",
+        "waited_ms"
+      ],
+      "properties": {
+        "ended": {
+          "enum": [
+            "deadline",
+            "changed",
+            "terminal"
+          ]
+        },
+        "waited_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "Present for peer result --wait --json and MCP wait_seconds reads. The reason the wait returned is distinct from worker state, response availability and digest integrity."
     },
     "retrieval_uri": {
       "type": "string",
@@ -607,6 +685,27 @@
       "description": "Read-only locator for this page, resolvable by peer mcp-serve resources/read."
     },
     "findings": { "type": "object", "required": ["schema", "status", "findings"], "$comment": "A findings.v1.json document." },
+    "judge": { "type": "object", "required": ["schema", "judged", "judge", "status", "verdict"], "description": "1.8.0: present when this engagement is a peer judge run. A judge.v1.json document whose response_text is null, because this object's own response_text holds it." },
+    "latest_verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "1.8.0: the newest readable verdict another agent gave on this engagement.",
+      "required": ["judge_engagement_id", "judged_turn", "current", "seat", "model", "same_family", "verdict", "confidence", "checked", "disputed", "unverifiable", "missed"],
+      "properties": {
+        "judge_engagement_id": { "type": "string", "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$" },
+        "judged_turn": { "type": "integer", "minimum": 1 },
+        "current": { "type": "boolean", "description": "False when the verdict is about another turn than the one in this object." },
+        "seat": { "type": "string", "minLength": 1 },
+        "model": { "type": ["string", "null"] },
+        "same_family": { "type": ["boolean", "null"] },
+        "verdict": { "enum": ["accept", "revise", "reject"] },
+        "confidence": { "enum": ["high", "medium", "low"] },
+        "checked": { "type": "integer", "minimum": 0 },
+        "disputed": { "type": "integer", "minimum": 0 },
+        "unverifiable": { "type": "integer", "minimum": 0 },
+        "missed": { "type": "integer", "minimum": 0 }
+      }
+    },
     "next_steps": {
       "type": "array",
       "items": {
@@ -925,5 +1024,5 @@
       }
     }
   ],
-  "$comment": "schema-version: 1.6.0"
+  "$comment": "schema-version: 1.8.0"
 }

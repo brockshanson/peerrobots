@@ -353,8 +353,8 @@
   {
     "label": "doctor looks at the Linux setup it was given, not at the computer",
     "file": "cmd/peer/doctor.go",
-    "find": "Now: doctorNow, LinuxSetup: doctorLinuxSetup})\n\tif doctorRehearse",
-    "replace": "Now: doctorNow})\n\tif doctorRehearse",
+    "find": "Now: doctorNow, LinuxSetup: doctorLinuxSetup})\n}\n\nvar collectDoctorFn",
+    "replace": "Now: doctorNow})\n}\n\nvar collectDoctorFn",
     "runner": "go",
     "specs": [
       "cmd/peer/doctor_test.go"
@@ -585,16 +585,16 @@
     ]
   },
   {
-    "label": "a Copilot ask starts without the sandbox though bubblewrap is back",
+    "label": "a Copilot ask is not told that bubblewrap is back",
     "file": "internal/peer/driver/copilot/copilot.go",
-    "find": "d.wantsSandbox() && linuxSandboxStarts()",
-    "replace": "false && linuxSandboxStarts()",
+    "find": "why := errNoSandbox\n\t\tif linuxSandboxStarts() {",
+    "replace": "why := errNoSandbox\n\t\tif false {",
     "runner": "go",
     "specs": [
       "internal/peer/driver/copilot/hidden_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskNeverStartsWithoutItsSandbox"
     ]
   },
   {
@@ -607,7 +607,7 @@
       "internal/peer/driver/copilot/hidden_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskNeverStartsWithoutItsSandbox"
     ]
   },
   {
@@ -652,14 +652,14 @@
   {
     "label": "a Copilot ask with nothing to limit is refused over bubblewrap",
     "file": "internal/peer/driver/copilot/copilot.go",
-    "find": "d.cfg.Platform == \"linux\" && d.wantsSandbox() && linux",
-    "replace": "d.linuxSandbox != nil && linux",
+    "find": "} else if d.cfg.Platform == \"linux\" && d.wantsSandbox() {",
+    "replace": "} else if d.linuxSandbox != nil {",
     "runner": "go",
     "specs": [
       "internal/peer/driver/copilot/hidden_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskStopsWhenBubblewrapComesBackDuringItsStart"
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestALinuxAskNeverStartsWithoutItsSandbox"
     ]
   },
   {

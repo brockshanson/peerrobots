@@ -15,8 +15,8 @@
   {
     "label": "Wave F F2: CLI removed alias must name claude instead of generic unknown-seat text.",
     "file": "internal/peer/askseat/askseat.go",
-    "find": "func ResolveLauncher(seat string, explicitModel string, explicitEffort string, getenv func(string) string, stderr io.Writer) (driver.Launcher, string, string, error) {\n\twarn := func(w string) { fmt.Fprintln(stderr, w) }\n\tif seat == \"claude-consult\" {\n\t\treturn nil, \"\", \"\", fmt.Errorf(\"seat %q was removed; use %q instead\", seat, \"claude\")",
-    "replace": "func ResolveLauncher(seat string, explicitModel string, explicitEffort string, getenv func(string) string, stderr io.Writer) (driver.Launcher, string, string, error) {\n\twarn := func(w string) { fmt.Fprintln(stderr, w) }\n\tif seat == \"claude-consult\" {\n\t\treturn nil, \"\", \"\", fmt.Errorf(\"seat %q is unavailable; replacement %q\", seat, \"claude\")",
+    "find": "func ResolveLauncher(seat string, explicitModel string, explicitEffort string, getenv func(string) string, stderr io.Writer) (driver.Launcher, string, string, error) {\n\twarn := func(w string) { fmt.Fprintln(stderr, w) }\n\tif seat == \"claude-consult\" {\n\t\treturn nil, \"\", \"\", fmt.Errorf(\"agent %q was removed; use %q instead\", seat, \"claude\")",
+    "replace": "func ResolveLauncher(seat string, explicitModel string, explicitEffort string, getenv func(string) string, stderr io.Writer) (driver.Launcher, string, string, error) {\n\twarn := func(w string) { fmt.Fprintln(stderr, w) }\n\tif seat == \"claude-consult\" {\n\t\treturn nil, \"\", \"\", fmt.Errorf(\"agent %q is unavailable; replacement %q\", seat, \"claude\")",
     "runner": "go",
     "specs": [
       "internal/peer/askseat/askseat_test.go"

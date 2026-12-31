@@ -1,0 +1,288 @@
+[
+  {
+    "label": "history copy: hidden files stay out of the pack",
+    "file": "internal/peer/project/history.go",
+    "find": "id != \"\" && !c.hidden[id]",
+    "replace": "id != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: a later hidden name hides too",
+    "file": "internal/peer/project/history.go",
+    "find": "\t\t\t\tc.hidden[f[3]] = true\n",
+    "replace": "\t\t\t\tc.hidden[f[3]] = false\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: merges are read against every parent",
+    "file": "internal/peer/project/history.go",
+    "find": "\"-r\", \"-m\", ",
+    "replace": "\"-r\", ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: the first commit counts",
+    "file": "internal/peer/project/history.go",
+    "find": "\"--root\", ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyOfAnOddRepository"
+    ]
+  },
+  {
+    "label": "history copy: a tag on a file is left out",
+    "file": "internal/peer/project/history.go",
+    "find": "f[1] == \"tag\" && len(f) == 4 && f[3] == \"commit\"",
+    "replace": "f[1] == \"tag\" || f[1] == \"blob\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: empty files stay",
+    "file": "internal/peer/project/history.go",
+    "find": " || f[3] == c.empty",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: only the user can open it",
+    "file": "internal/peer/project/history.go",
+    "find": "os.Mkdir(dst, 0o700)",
+    "replace": "os.Mkdir(dst, 0o755)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: files the operator named are hidden",
+    "file": "internal/peer/project/history.go",
+    "find": "if base := path.Base(at); named[at] || ",
+    "replace": "if base := path.Base(at); ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: patterns are used",
+    "file": "internal/peer/project/history.go",
+    "find": "\t\t\treturn hidden\n",
+    "replace": "\t\t\treturn false && hidden\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: secret folders are hidden",
+    "file": "internal/peer/project/history.go",
+    "find": "at != lower && slices.Contains(secretFolders, base)",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyLeavesOutEveryHiddenFile"
+    ]
+  },
+  {
+    "label": "history copy: a shallow clone works",
+    "file": "internal/peer/project/history.go",
+    "find": "os.WriteFile(filepath.Join(c.to, \"shallow\"), shallow, 0o600)",
+    "replace": "os.WriteFile(filepath.Join(c.to, \"shallow\"), shallow[:0], 0o600)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyOfAnOddRepository"
+    ]
+  },
+  {
+    "label": "history copy: the project's replacements are ignored",
+    "file": "internal/peer/project/history.go",
+    "find": "append([]string{\"--no-replace-objects\"}, args...)",
+    "replace": "args",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestTheHistoryCopyOfAnOddRepository"
+    ]
+  },
+  {
+    "label": "history copy: a size limit",
+    "file": "internal/peer/project/history.go",
+    "find": "total > maxHistoryKiB",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAHistoryThatCantBeCopiedLeavesNothing"
+    ]
+  },
+  {
+    "label": "history copy: a failed copy is deleted",
+    "file": "internal/peer/project/history.go",
+    "find": "\t\t\terr = errors.Join(err, os.RemoveAll(dst))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAHistoryThatCantBeCopiedLeavesNothing"
+    ]
+  },
+  {
+    "label": "history copy: an open history is not copied",
+    "file": "internal/peer/project/history.go",
+    "find": "\tif !v.HistoryClosed() {\n\t\treturn ErrNoHistory\n\t}\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAHistoryThatCantBeCopiedLeavesNothing"
+    ]
+  },
+  {
+    "label": "history copy: only for agents that run commands",
+    "file": "internal/peer/engage/history.go",
+    "find": " && launchReach(launcher).RunsCommands",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskReadsACopyOfAClosedHistory"
+    ]
+  },
+  {
+    "label": "history copy: deleted after the turn",
+    "file": "internal/peer/engage/history.go",
+    "find": "\treturn remove\n",
+    "replace": "\treturn func() {}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskReadsACopyOfAClosedHistory"
+    ]
+  },
+  {
+    "label": "history copy: a first turn gets it",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\tdefer openHistory(ctx, row, opts.RegistryRoot, launcher, engagement, opts.Stderr)()\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskReadsACopyOfAClosedHistory"
+    ]
+  },
+  {
+    "label": "history copy: a later turn gets it",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\tdefer openHistory(ctx, row, opts.RegistryRoot, launcher, e, opts.Stderr)()\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskReadsACopyOfAClosedHistory"
+    ]
+  },
+  {
+    "label": "history copy: the user is told about the copy",
+    "file": "internal/peer/engage/project.go",
+    "find": "\tr.sayHistoryIsCopied(launcher)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskReadsACopyOfAClosedHistory"
+    ]
+  },
+  {
+    "label": "history copy: a running ask keeps its copy",
+    "file": "internal/peer/engage/history.go",
+    "find": "err == nil && !slices.Contains([]registry.State{registry.StateMinting, registry.StateInvoking}, row.State)",
+    "replace": "err == nil && slices.Contains([]registry.State{registry.StateMinting, registry.StateInvoking, registry.StateIdle}, row.State)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskReadsACopyOfAClosedHistory"
+    ]
+  },
+  {
+    "label": "history copy: a stopped ask's copy goes",
+    "file": "internal/peer/engage/history.go",
+    "find": "\t\t\t_ = os.RemoveAll(dir)\n",
+    "replace": "\t\t\t_ = dir\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/history_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAnAskReadsACopyOfAClosedHistory"
+    ]
+  }
+]

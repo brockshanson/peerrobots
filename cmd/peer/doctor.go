@@ -17,8 +17,8 @@ import (
 const exitDoctorNotReady = 8
 const doctorUsage = `usage: peer doctor [--json]
 
-Check which seats are installed and signed in, and test each ready seat's
-limits with a scripted model on this computer. Makes no model call.
+Check which agents are installed and signed in. Run each ready agent with a
+scripted model, to see that its sandbox blocks what it should. Makes no model call.
 
 ready       installed, and a local sign-in was found (not tested with the vendor)
 signed out  installed, no sign-in found
@@ -26,12 +26,12 @@ blocked     installed, but an ask would fail; FIX says why
 missing     not installed
 unknown     could not tell
 
-TESTED is the version peer's limits were measured on. A different version still
-runs. Where peer tests a seat before each job, a passed test counts, whatever the version.
+TESTED is the version peer's sandbox was tested on. A different version still
+runs. Where peer tests an agent before each job, a passed test counts, whatever the version.
 
   --json   schemas/doctor.v1.json, with paths and evidence
 
-Exits 0 when at least one seat is installed and every installed seat is ready,
+Exits 0 when at least one agent is installed and every installed agent is ready,
 8 otherwise.
 `
 
@@ -48,8 +48,12 @@ var (
 	doctorRehearse     = rehearseSeat
 )
 
+var collectSeatsFn = func() doctor.Report {
+	return doctor.Collect(context.Background(), doctor.Dependencies{GeminiFence: doctorGeminiFence, GeminiSignIn: doctorGeminiSignIn, Platform: doctorPlatform, WSLInfo: doctorWSLInfo, Now: doctorNow, LinuxSetup: doctorLinuxSetup})
+}
+
 var collectDoctorFn = func() doctor.Report {
-	r := doctor.Collect(context.Background(), doctor.Dependencies{GeminiFence: doctorGeminiFence, GeminiSignIn: doctorGeminiSignIn, Platform: doctorPlatform, WSLInfo: doctorWSLInfo, Now: doctorNow, LinuxSetup: doctorLinuxSetup})
+	r := collectSeatsFn()
 	if doctorRehearse != nil {
 		selfCheckSeats(context.Background(), &r, doctorRehearse)
 	}

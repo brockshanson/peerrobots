@@ -502,6 +502,22 @@
     ]
   },
   {
+    "label": "on Linux the saved copy of npm's Copilot keeps its package and Node.js",
+    "file": "internal/peer/driver/store_source.go",
+    "find": "case seat == \"copilot\" && (runtime.GOOS == \"darwin\" || runtime.GOOS == \"linux\" && NodeNeedsItsFolder(node)):",
+    "replace": "case seat == \"copilot\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/installforms_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestStoreSourceTakesTheProgramBehindAScript"
+    ],
+    "goos": [
+      "linux"
+    ]
+  },
+  {
     "label": "the saved copy of Homebrew's agy is its program",
     "file": "internal/peer/driver/store_source.go",
     "find": "AgyProgram(resolved)",
@@ -615,8 +631,8 @@
   {
     "label": "cancelling a Copilot job leaves its copy of the sign-in",
     "file": "internal/peer/engage/hire_parent.go",
-    "find": "\t\tcopilot.DropStoppedSignIns(stateroot.Path(\"copilot-sessions\"), nil)\n",
-    "replace": "\t\tcopilot.DropStoppedSignIns(stateroot.Path(\"none\"), nil)\n",
+    "find": "\tcopilot.DropStoppedSignIns(stateroot.Path(\"copilot-sessions\"), nil)\n",
+    "replace": "\tcopilot.DropStoppedSignIns(stateroot.Path(\"none\"), nil)\n",
     "runner": "go",
     "specs": [
       "internal/peer/engage/kill_lease_authority_unix_test.go"
@@ -628,8 +644,8 @@
   {
     "label": "cancelling a Gemini job leaves its copy of the sign-in",
     "file": "internal/peer/engage/hire_parent.go",
-    "find": "\t\tgemini.DropStoppedHomes()\n",
-    "replace": "\t\t_ = gemini.DropStoppedHomes\n",
+    "find": "\tgemini.DropStoppedHomes()\n",
+    "replace": "\t_ = gemini.DropStoppedHomes\n",
     "runner": "go",
     "specs": [
       "internal/peer/engage/kill_lease_authority_unix_test.go"
@@ -649,6 +665,39 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestACommandCannotReadTheSignInFromCopilotsProcess"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a command can look at the programs it started",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "(allow process-info* (target children))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/signin_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestACommandCanLookOnlyAtWhatItStarted"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a command cannot look at the agent or below its own programs",
+    "file": "internal/peer/driver/outerfence/gemini_job.sb",
+    "find": "(allow process-info* (target children))\n",
+    "replace": "(allow process-info* (target same-sandbox))\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/signin_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestACommandCanLookOnlyAtWhatItStarted",
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestACommandCannotLookBelowWhatItStarted"
     ],
     "goos": [
       "darwin"

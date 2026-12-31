@@ -210,8 +210,8 @@
   {
     "label": "a provider error message reaches a terminal with its escape sequences intact",
     "file": "cmd/peer/cli_errors.go",
-    "find": "verb, seatText(stderr, message))",
-    "replace": "verb, message)",
+    "find": "verb, strings.ReplaceAll(seatText(stderr, message), ",
+    "replace": "verb, strings.ReplaceAll(message, ",
     "runner": "go",
     "specs": [
       "cmd/peer/output_human_test.go"

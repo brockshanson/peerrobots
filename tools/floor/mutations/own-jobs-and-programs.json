@@ -1,0 +1,743 @@
+[
+  {
+    "label": "peer acts on a job that came with a project",
+    "file": "internal/peer/registry/registry.go",
+    "find": "row.foreign = !isOwn(root, engagementID, row)",
+    "replace": "row.foreign = false && !isOwn(root, engagementID, row)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAJobSavedElsewhereIsShownButNeverActedOn"
+    ]
+  },
+  {
+    "label": "one job's mark is good for another",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"engagement_id\": id, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAJobSavedElsewhereIsShownButNeverActedOn"
+    ]
+  },
+  {
+    "label": "a job from a desktop app is foreign in a terminal",
+    "file": "internal/peer/registry/own.go",
+    "find": "if name == \"XDG_CONFIG_HOME\" {",
+    "replace": "if name == \"\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheOwnMarkDoesntFollowXDGConfigHome"
+    ]
+  },
+  {
+    "label": "peer can't start a job when the home is read-only",
+    "file": "internal/peer/registry/own.go",
+    "find": "\t\treturn tempKey(create, err)",
+    "replace": "\t\treturn nil, err",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAHomeThatCantBeWrittenStillWorks"
+    ]
+  },
+  {
+    "label": "a damaged key is used",
+    "file": "internal/peer/registry/own.go",
+    "find": "err != nil || len(key) != sha256.Size",
+    "replace": "err != nil && len(key) != sha256.Size",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestADamagedKeyIsNamed"
+    ]
+  },
+  {
+    "label": "the message for a foreign job hides what to run",
+    "file": "cmd/peer/cli_errors.go",
+    "find": "\t} else if errors.As(err, &foreign) {\n\t\trefused = foreign",
+    "replace": "\t} else if errors.As(err, &foreign) {\n\t\trefused = errors.New(\"refused\")",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/trust_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestTrustJobsLetsPeerActOnJobsFromElsewhere"
+    ]
+  },
+  {
+    "label": "Beads can't be turned off again",
+    "file": "cmd/peer/trust_cmd.go",
+    "find": "\t\treturn trustBeads(false, stdout, stderr)",
+    "replace": "\t\treturn trustBeads(true, stdout, stderr)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/trust_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestTrustBeadsIsPerProject"
+    ]
+  },
+  {
+    "label": "a hire outside a repository starts its work first",
+    "file": "cmd/peer/main.go",
+    "find": "if errors.Is(repoErr, reporoot.ErrNoRepository) {",
+    "replace": "if false { // MUTATION",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_gate_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireOutsideRepoRefusesAndCreatesNothing"
+    ]
+  },
+  {
+    "label": "bd starts in a project that nobody trusted",
+    "file": "internal/peer/bead/bead.go",
+    "find": "\tif err := CheckTrust(ctx, \".\"); err != nil {",
+    "replace": "\tif err := CheckTrust(ctx, \".\"); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/trust_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBDNeverStartsBeforeTheUserTrustsTheProject"
+    ]
+  },
+  {
+    "label": "a bound bd starts in a project that nobody trusted",
+    "file": "internal/peer/bead/bound.go",
+    "find": "\tif err := CheckTrust(ctx, r.bound.root); err != nil {",
+    "replace": "\tif err := CheckTrust(ctx, r.bound.root); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/trust_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestBDNeverStartsBeforeTheUserTrustsTheProject"
+    ]
+  },
+  {
+    "label": "a folder borrows another project's trust",
+    "file": "internal/peer/bead/trust.go",
+    "find": "\treturn top + \"\\n\" + common, top, nil",
+    "replace": "\treturn common, top, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/trust_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestTrustCoversAProjectsWorktreesAndNoOtherProject"
+    ]
+  },
+  {
+    "label": "peer runs a version manager's stand-in for Git",
+    "file": "internal/peer/standin/git.go",
+    "find": "\t\tswitch real := Program(path, resolved); real {",
+    "replace": "\t\tswitch real := resolved; real {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/standin/standin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/standin.TestAProjectNeverChoosesTheProgramThatPeerRuns"
+    ]
+  },
+  {
+    "label": "the current folder on PATH supplies Git",
+    "file": "internal/peer/standin/git.go",
+    "find": "\t\tif !filepath.IsAbs(dir) {",
+    "replace": "\t\tif false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/standin/standin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/standin.TestFindGoesPastAStandInItCannotFollow"
+    ]
+  },
+  {
+    "label": "the user's own Git filter runs a project's program",
+    "file": "internal/peer/standin/git.go",
+    "find": "\t\targs = append(filters(ctx), args...)",
+    "replace": "\t\t_ = filters",
+    "runner": "go",
+    "specs": [
+      "internal/peer/standin/standin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/standin.TestTheUsersOwnFiltersDontRunAProjectsProgram"
+    ]
+  },
+  {
+    "label": "a panel's total hides a missing price",
+    "file": "cmd/peer/ask_panel.go",
+    "find": "\t\t\tunpriced++",
+    "replace": "\t\t\t_ = unpriced",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_voice_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPanelTotalIncludesTheSynthesisAndPeersOwnEstimates"
+    ]
+  },
+  {
+    "label": "a record with another folder keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"workdir\": row.Workdir, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedRecordIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "a record with another base commit keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"base_commit\": row.BaseCommit, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedRecordIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "a record with a wider read limit keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"read_limit\": row.ReadLimit, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedRecordIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "a peer killed between the mark and the record locks the job",
+    "file": "internal/peer/registry/own.go",
+    "find": "return markOwn(root, engagementID, row, old)",
+    "replace": "return markOwn(root, engagementID, row)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedRecordIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "an empty list in a new job breaks its own mark",
+    "file": "internal/peer/registry/registry.go",
+    "find": "markOwn(root, row.EngagementID, asLoaded(row, data))",
+    "replace": "markOwn(root, row.EngagementID, row)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedRecordIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "peer ack --all blames a newer peer for a job from elsewhere",
+    "file": "cmd/peer/ack_cmd.go",
+    "find": "if parsed.all && errors.As(err, &elsewhere) {",
+    "replace": "if false && errors.As(err, &elsewhere) {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/trust_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestTrustJobsLetsPeerActOnJobsFromElsewhere"
+    ]
+  },
+  {
+    "label": "a job from elsewhere is landed, killed or nudged",
+    "file": "internal/peer/registry/newer.go",
+    "find": "\tcase r.foreign:",
+    "replace": "\tcase r.foreign && false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/own_jobs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAJobFromElsewhereIsNotLandedKilledOrNudged"
+    ]
+  },
+  {
+    "label": "a slow check reads as a server that can't hire over MCP",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "return err == nil || errors.As(err, &refusal) &&",
+    "replace": "return err == nil || false && errors.As(err, &refusal) &&",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_preflight_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireSaysThatItsCheckRanOutOfTime"
+    ]
+  },
+  {
+    "label": "a slow search for the repository reads as no repository",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "a != nil && (a.TimedOut || err != nil &&",
+    "replace": "a != nil && (err != nil &&",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_preflight_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireSaysThatItsCheckRanOutOfTime"
+    ]
+  },
+  {
+    "label": "a slow check gives another reason",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded)",
+    "replace": "err != nil && false && errors.Is(ctx.Err(), context.DeadlineExceeded)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_preflight_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlannedHireSaysThatItsCheckRanOutOfTime"
+    ]
+  },
+  {
+    "label": "a record with another Grant keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"grant\": row.Grant, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedLimitOrStarterIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "a record with another Widest keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"widest\": row.Widest, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedLimitOrStarterIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "a record with another HireReads keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"hire_reads\": row.HireReads, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedLimitOrStarterIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "a record with another CallerEngagementID keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": ", \"caller_engagement_id\": row.CallerEngagementID,",
+    "replace": ",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedLimitOrStarterIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "a record with another PostRunFenceDowngrade keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": ", \"post_run_fence_downgrade\": row.PostRunFenceDowngrade,",
+    "replace": ",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestAChangedLimitOrStarterIsNotTheUsersOwn"
+    ]
+  },
+  {
+    "label": "a record with another brief keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"brief\": row.Brief, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "a record with another created_at keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"created_at\": row.CreatedAt, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "a record with another attachments keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": ", \"attachments\": row.Attachments,",
+    "replace": ",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "a record with another gate_source keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": ", \"gate_source\": row.GateSource,",
+    "replace": ",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "a record with another parent_kind keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"parent_kind\": row.ParentKind, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "a record with another ask_plan_grant keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"ask_plan_grant\": row.AskPlanGrant, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "a record with another ask_plan_role keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"ask_plan_role\": row.AskPlanRole, ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "the mark's bytes change",
+    "file": "internal/peer/registry/own.go",
+    "find": "\"peer job mark \" + version",
+    "replace": "\"peer mark \" + version",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "a newer peer's job gets this peer's mark",
+    "file": "internal/peer/registry/own.go",
+    "find": "if row.newerVersion != \"\" {\n\t\t\tcontinue",
+    "replace": "if false {\n\t\t\tcontinue",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTrustingLeavesANewerPeersJobAlone"
+    ]
+  },
+  {
+    "label": "a hire's worker sends a brief that was changed",
+    "file": "internal/peer/engage/hire.go",
+    "find": "row.Brief.Read()",
+    "replace": "os.ReadFile(row.Brief.Path)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_detach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAChangedBriefIsNeverSent"
+    ]
+  },
+  {
+    "label": "redispatch sends a brief that was changed",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "old.Brief.Read()",
+    "replace": "os.ReadFile(old.Brief.Path)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_detach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAChangedBriefIsNeverSent"
+    ]
+  },
+  {
+    "label": "a hire's judge gets a brief that was changed",
+    "file": "internal/peer/engage/hire_judge.go",
+    "find": "parent.Brief.Read()",
+    "replace": "fsutil.ReadFile(parent.Brief.Path)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_detach_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAChangedBriefIsNeverSent"
+    ]
+  },
+  {
+    "label": "a record with another source keeps the mark",
+    "file": "internal/peer/registry/own.go",
+    "find": ", \"source\": row.Source,",
+    "replace": ",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTheMarkIsStable"
+    ]
+  },
+  {
+    "label": "a judge reads the project that a changed record names",
+    "file": "cmd/peer/judge_cmd.go",
+    "find": "if err := row.RefuseChange(); err != nil {",
+    "replace": "if err := row.RefuseChange(); false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/judge_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestJudgeRefusesAChangedRecord"
+    ]
+  },
+  {
+    "label": "status opens the folder of a job from elsewhere",
+    "file": "internal/peer/status/query.go",
+    "find": "\tif row.RefuseForeign() != nil {\n\t\treturn",
+    "replace": "\tif false {\n\t\treturn",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/elj0_changed_paths_overlap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestStatusNeverOpensTheFolderOfAJobFromElsewhere"
+    ]
+  },
+  {
+    "label": "harvest opens the repository of a job from elsewhere",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "err != nil && admission.Execution.RepositoryRoot != \"\"",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/own_jobs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAJobFromElsewhereIsNotLandedKilledOrNudged"
+    ]
+  },
+  {
+    "label": "a job from elsewhere gets a folder deleted",
+    "file": "internal/peer/engage/history.go",
+    "find": "registry.Load(",
+    "replace": "registry.LoadForReading(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/own_jobs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAJobFromElsewhereIsNotLandedKilledOrNudged"
+    ]
+  },
+  {
+    "label": "a hire works with attempts from elsewhere",
+    "file": "internal/peer/hireauth/runtime.go",
+    "find": "if e != nil || v.RefuseChange() != nil {",
+    "replace": "if e != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/own_jobs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAJobFromElsewhereIsNotLandedKilledOrNudged"
+    ]
+  },
+  {
+    "label": "the MCP reader calls every job the user's own",
+    "file": "internal/peer/registry/registry.go",
+    "find": "row.foreign = !isOwn(root, id, row)",
+    "replace": "row.foreign = false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/own_jobs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAJobFromElsewhereIsNotLandedKilledOrNudged"
+    ]
+  },
+  {
+    "label": "a new reader of a job goes unnoticed",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "func HarvestParentHire(ctx context.Context, opts HireOptions, parentID string) (*HarvestResult, error) {",
+    "replace": "func HarvestParentHire(ctx context.Context, opts HireOptions, parentID string) (*HarvestResult, error) {\n\t_, _ = registry.LoadForReading(opts.RegistryRoot, parentID)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestNewReadersOfAJobSayWhatTheyDoWithIt"
+    ]
+  },
+  {
+    "label": "status and result open the plan that a panel from elsewhere names",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "if err := parent.RefuseForeign(); err != nil {",
+    "replace": "if err := parent.RefuseForeign(); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/own_jobs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAPanelFromElsewhereListsOnlyItsIDs"
+    ]
+  },
+  {
+    "label": "an interrupted land of a hire from elsewhere is shown",
+    "file": "internal/peer/engage/hire_land.go",
+    "find": "\tif err := family.RefuseChange(); err != nil {",
+    "replace": "\tif err := family.RefuseChange(); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/own_jobs_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAJobFromElsewhereIsNotLandedKilledOrNudged"
+    ]
+  },
+  {
+    "label": "a saved file of any size is read whole",
+    "file": "internal/peer/fsutil/replaced.go",
+    "find": "err == nil && int64(len(data)) > limit",
+    "replace": "false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fsutil/replaced_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fsutil.TestReadLimitedRefusesWhatIsNoFileOrTooLarge"
+    ]
+  },
+  {
+    "label": "a device or pipe is read like a file",
+    "file": "internal/peer/fsutil/replaced.go",
+    "find": "!info.Mode().IsRegular()",
+    "replace": "false && !info.Mode().IsRegular()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/fsutil/replaced_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/fsutil.TestReadLimitedRefusesWhatIsNoFileOrTooLarge"
+    ]
+  },
+  {
+    "label": "a hire that a newer peer saved shows no changes",
+    "file": "internal/peer/engage/hire_parent.go",
+    "find": "family.RefuseForeign()",
+    "replace": "family.RefuseChange()",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/newer_record_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestNewerRecordsAreReadableButNotChanged"
+    ]
+  },
+  {
+    "label": "a function that opens a job's request without a check goes unnoticed",
+    "file": "internal/peer/engage/ask_plan.go",
+    "find": "\tif err := parent.RefuseForeign(); err != nil {\n\t\treturn nil, err\n\t}\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/own_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestNewReadersOfAJobSayWhatTheyDoWithIt"
+    ]
+  },
+  {
+    "label": "beads trust is lent to a folder with its own copy of a worktree's records",
+    "file": "internal/peer/bead/trust.go",
+    "find": "filepath.Dir(admin) == filepath.Join(common, \"worktrees\")",
+    "replace": "admin != common",
+    "runner": "go",
+    "specs": [
+      "internal/peer/bead/trust_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/bead.TestTrustCoversAProjectsWorktreesAndNoOtherProject"
+    ]
+  }
+]

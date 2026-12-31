@@ -29,6 +29,8 @@ import subprocess
 import threading
 import time
 
+import slots
+
 MIN_ENTRIES = 8
 RUN_TIMEOUT = 600
 PATIENCE = 2
@@ -75,6 +77,7 @@ class SharedBuild:
         self.listings = {}
         self.sequence = 0
         self.untidy = set()
+        self.retried = set()
         self.solo = set()
         self.restored = {}
         self.reported = 0
@@ -143,7 +146,7 @@ class SharedBuild:
         self.tree_listing = self._listing(self.tree)
         goroot = self._go(['env', 'GOROOT'], self.tree).stdout.strip()
         self.test2json = self._go(['tool', '-n', 'test2json'], self.tree).stdout.strip()
-        self.run_env = dict(self.env)
+        self.run_env = dict(self.env, GIT_OPTIONAL_LOCKS='0')
         self.path_tail = os.path.join(goroot, 'bin') + os.pathsep + self.env.get('PATH', '')
         with open(os.path.join(self.dir, 'shim.json'), 'w') as f:
             json.dump({'go': os.path.join(goroot, 'bin', 'go'), 'tree': os.path.realpath(self.tree),
@@ -380,19 +383,21 @@ class SharedBuild:
         A run that is still going after PATIENCE seconds is nearly always a test
         waiting on a timer or a child process, so its turn passes to the next
         run while it finishes. The pool has twice as many threads as turns,
-        which bounds how many such runs can overlap.
+        which bounds how many such runs can overlap. A run may use a spare turn,
+        because one that is too slow there is judged again. A test that already failed
+        without its break gets an ordinary turn: if it is too slow, it looks like a catch.
         """
         with self.lock:
             self.sequence += 1
             name = f'r{self.sequence}'
         if job.context is not None:
             name = f'm{job.context["idx"]}-{name}'
-        self.turns.acquire()
+        turn = self.turns.acquire(spare=job.key not in self.retried)
         passed = threading.Lock()
 
         def pass_on():
             if passed.acquire(blocking=False):
-                self.turns.release()
+                self.turns.release(turn)
 
         timer = threading.Timer(PATIENCE, pass_on)
         timer.daemon = True
@@ -428,11 +433,12 @@ class SharedBuild:
                 binary = os.path.join(d, os.path.basename(binaries[package]))
                 os.link(binaries[package], binary)
                 cwd = os.path.join(checkout, package)
-                r = self.e.run_runner(
-                    [self.test2json, '-p', self.import_path[package], binary, '-test.paniconexit0',
-                     f'-test.timeout={RUN_TIMEOUT - 10}s', '-test.v=test2json', '-test.run', pattern],
-                    cwd=cwd, timeout=RUN_TIMEOUT,
-                    env=dict(self.run_env, PWD=cwd, PATH=shim + os.pathsep + self.path_tail))
+                with slots.alone(pattern):
+                    r = self.e.run_runner(
+                        [self.test2json, '-p', self.import_path[package], binary, '-test.paniconexit0',
+                         f'-test.timeout={RUN_TIMEOUT - 10}s', '-test.v=test2json', '-test.run', pattern],
+                        cwd=cwd, timeout=RUN_TIMEOUT,
+                        env=dict(self.run_env, PWD=cwd, PATH=shim + os.pathsep + self.path_tail))
                 out.append(r.stdout)
                 rc = rc or r.returncode
         except (OSError, subprocess.SubprocessError):
@@ -508,7 +514,7 @@ class SharedBuild:
             return 'other tests failed in the shared build'
         return None
 
-    def prove(self, contexts, workers):
+    def prove(self, contexts, workers, turns):
         """Return {idx: result fields} for clean kills and {idx: reason} for the rest."""
         killed, returned = {}, {}
         packages = sorted(self.binaries)
@@ -517,11 +523,11 @@ class SharedBuild:
             return killed, {c['idx']: 'no import path for a spec package' for c in contexts}
         self.import_path = dict(zip(packages, paths))
         self.imports = paths
-        self.turns = threading.Semaphore(workers)
+        self.turns = turns
         groups = {}
         for c in contexts:
             groups.setdefault((c['baseline_key'][1], c['baseline_key'][3]), []).append(c)
-        baselines = {}
+        baselines, late = {}, []
         started = time.monotonic()
         with concurrent.futures.ThreadPoolExecutor(max_workers=2 * workers) as pool:
             pending, short = {}, []
@@ -533,8 +539,14 @@ class SharedBuild:
             unproved = [Job(key, None) for key in groups]
             for i in range(0, len(unproved), BASELINE_BATCH):
                 submit(unproved[i:i + BASELINE_BATCH])
-            while pending:
-                done, _ = concurrent.futures.wait(pending, return_when=concurrent.futures.FIRST_COMPLETED)
+            while pending or late:
+                if late and (not pending or slots.tests_ended()):
+                    slots.wait_for_tests()
+                    for job in late:
+                        submit([job])
+                    late = []
+                done, _ = concurrent.futures.wait(pending, timeout=5 if late else None,
+                                                  return_when=concurrent.futures.FIRST_COMPLETED)
                 for future in done:
                     for (key, context), r in zip(pending.pop(future), future.result()):
                         self._report(len(killed) + len(returned), len(contexts))
@@ -547,10 +559,18 @@ class SharedBuild:
                                 killed[mutant] = {'observed_failing': r['failing'], 'elapsed_ms': r['ms'],
                                                   'refused': baselines[key]['refused']}
                         elif r is None or r['rc'] != 0 or not set(key[1]) <= r['ran']:
+                            failing = (r and r['failing']) or list(key[1])
                             for c in groups[key]:
                                 returned[c['idx']] = 'its baseline is not green in the shared build'
+                                c['result']['failed_first'] = [f'{test} (in the shared build)' for test in failing]
+                            if slots.in_a_round() and key not in self.retried:
+                                self.retried.add(key)
+                                late.append(Job(key, None))
+                                self.e.progress('shared-build', 'waiting', reason='tests', baselines=len(late))
                         else:
                             baselines[key] = r
+                            for c in groups[key]:
+                                returned.pop(c['idx'], None)
                             for job in (Job(key, c) for c in groups[key]):
                                 if r['ms'] < SHORT_MS and key not in self.untidy and job.context['idx'] not in self.solo:
                                     short.append(job)
@@ -561,6 +581,9 @@ class SharedBuild:
                     del short[:MUTANT_BATCH]
         self._timed('runs', started)
         self.selections = len(groups)
+        self.timings['run_sum_ms'] = sum(ms for ms, _, _ in self.runs)
+        self.timings['second_tries'] = len(self.retried)
+        self.timings['untidy'] = len(self.untidy)
         changed = self._changes(self.tree_holder, self.tree)
         if changed != [] and not self._only_locked(changed):
             self.notes.append(f'a test wrote to the checkout the shared build was compiled from: {(changed or [])[:8]}')

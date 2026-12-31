@@ -2,10 +2,12 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"reflect"
 	"strings"
 
 	"github.com/charmbracelet/x/term"
@@ -56,6 +58,11 @@ func runUbuntu(args []string, stdout, stderr *os.File) int {
 		}
 		dryRun = true
 	}
+	code, _ := setUpUbuntu(dryRun, stdout, stderr)
+	return code
+}
+
+func setUpUbuntu(dryRun bool, stdout, stderr *os.File) (code int, declined bool) {
 	env := newAppArmorEnv()
 	pl := setup.PlanUbuntu(env, selfPath())
 	for _, n := range pl.Notes {
@@ -63,15 +70,15 @@ func runUbuntu(args []string, stdout, stderr *os.File) int {
 	}
 	if pl.Blocked != "" {
 		fmt.Fprintln(stderr, "peer-setup ubuntu:", pl.Blocked)
-		return 1
+		return 1, false
 	}
 	if len(pl.Steps) == 0 {
 		if len(pl.Notes) == 0 {
-			fmt.Fprintln(stdout, "Ubuntu is set up for peer. Nothing to do.")
+			fmt.Fprintln(stdout, "This computer is set up for peer. Nothing to do.")
 		}
-		return exitOK
+		return exitOK, false
 	}
-	fmt.Fprintln(stdout, "The seats need this before they can work here:")
+	fmt.Fprintln(stdout, "The agents need this before they can work here:")
 	for i, s := range pl.Steps {
 		fmt.Fprintf(stdout, "\n%d. %s\n", i+1, s.Why)
 		if len(s.Argv) > 0 {
@@ -84,17 +91,33 @@ func runUbuntu(args []string, stdout, stderr *os.File) int {
 	fmt.Fprintln(stdout)
 	if dryRun {
 		fmt.Fprintln(stdout, "Nothing changed.")
-		return exitOK
+		return exitOK, false
 	}
 	if !ubuntuCanAsk() {
 		fmt.Fprintf(stdout, "Nothing changed: there is no terminal to ask in. In a terminal, run:\n  %s ubuntu\n", setup.ShellArg(selfPath()))
-		return 1
+		return 1, false
 	}
 	fmt.Fprint(stdout, "Run these now? sudo may ask for your password. [y/N] ")
 	answer, _ := bufio.NewReader(ubuntuIn).ReadString('\n')
 	if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 		fmt.Fprintln(stdout, "Nothing changed.")
-		return 1
+		return 1, true
+	}
+	unlock, err := env.LockProfile()
+	if err == nil {
+		defer unlock()
+	} else if !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintln(stderr, "peer-setup ubuntu: lock profile:", err)
+		return 1, false
+	}
+	current := setup.PlanUbuntu(env, selfPath())
+	if current.Blocked == "" && len(current.Steps) == 0 {
+		fmt.Fprintln(stdout, "This computer is set up for peer. Nothing to do.")
+		return exitOK, false
+	}
+	if current.Blocked != "" || !reflect.DeepEqual(current.Steps, pl.Steps) {
+		fmt.Fprintln(stderr, "peer-setup ubuntu: the steps changed during confirmation. No commands ran. Run this again to review the current steps.")
+		return 1, false
 	}
 	for i, s := range pl.Steps {
 		var err error
@@ -109,7 +132,7 @@ func runUbuntu(args []string, stdout, stderr *os.File) int {
 		if err != nil {
 			fmt.Fprintf(stderr, "peer-setup ubuntu: step %d of %d did not finish: %v\n", i+1, len(pl.Steps), err)
 			fmt.Fprintln(stderr, "Fix that and run this again. It picks up where it stopped.")
-			return 1
+			return 1, false
 		}
 	}
 	if left := setup.PlanUbuntu(env, selfPath()); len(left.Steps) > 0 || left.Blocked != "" {
@@ -122,11 +145,11 @@ func runUbuntu(args []string, stdout, stderr *os.File) int {
 					break
 				}
 			}
-			return 1
+			return 1, false
 		}
 		fmt.Fprintln(stderr, "peer-setup ubuntu: every command ran, but the sandbox still does not start. See: peer-setup apparmor")
-		return 1
+		return 1, false
 	}
 	fmt.Fprintln(stdout, "\nDone. Check with: peer doctor")
-	return exitOK
+	return exitOK, false
 }

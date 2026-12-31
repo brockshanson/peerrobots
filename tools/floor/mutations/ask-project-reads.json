@@ -61,7 +61,7 @@
       "internal/peer/engage/project_test.go"
     ],
     "expect_fail": [
-      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireKeepsItsReadsAsTheyWere"
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAStatedReadLimitMeansTheSameForAHire"
     ]
   },
   {
@@ -142,8 +142,8 @@
   {
     "label": "the home folder counts as a project",
     "file": "internal/peer/project/project.go",
-    "find": "\tif holds(dir, home) {\n\t\treturn nil, nil\n\t}\n",
-    "replace": "",
+    "find": "\tif holds(dir, home) || ",
+    "replace": "\tif ",
     "runner": "go",
     "specs": [
       "internal/peer/project/project_test.go"
@@ -181,8 +181,8 @@
   {
     "label": "Git settings with a password stay open",
     "file": "internal/peer/project/project.go",
-    "find": "return \"its Git settings hold a password or token\"",
-    "replace": "continue",
+    "find": "var gitCredential = regexp.MustCompile(`",
+    "replace": "var gitCredential, _ = regexp.MustCompile(`a^`), regexp.MustCompile(`",
     "runner": "go",
     "specs": [
       "internal/peer/project/project_test.go"
@@ -408,8 +408,8 @@
   {
     "label": "copilot is not told where the project is",
     "file": "internal/peer/driver/copilot/copilot.go",
-    "find": "\tif d.projectReads && e.Project != nil {\n",
-    "replace": "\tif false && e.Project != nil {\n",
+    "find": "if (d.projectReads || d.opensProject) && e.Project != nil {",
+    "replace": "if false {",
     "runner": "go",
     "specs": [
       "internal/peer/driver/copilot/readlimit_test.go",
@@ -546,8 +546,8 @@
   {
     "label": "gemini claims the project level on windows",
     "file": "internal/peer/driver/gemini/project.go",
-    "find": " && tmpdirPlatform != \"windows\"",
-    "replace": "",
+    "find": "d.cfg.Ask && tmpdirPlatform != \"windows\" && d.CanLimitReads()",
+    "replace": "d.cfg.Ask && d.CanLimitReads()",
     "runner": "go",
     "specs": [
       "internal/peer/driver/gemini/project_test.go",

@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/peerrobots/peerrobots/internal/peer/oneline"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"io"
 	"os"
@@ -24,7 +25,6 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
-	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/gate"
 	"github.com/peerrobots/peerrobots/internal/peer/hireauth"
 	"github.com/peerrobots/peerrobots/internal/peer/idgen"
@@ -61,6 +61,7 @@ type HireOptions struct {
 	// row — "voices is not parentage": they are siblings under one hire
 	// call, not a parent/child engagement tree.
 	Voices int
+	Agents []HireAgent
 
 	// Unfenced accepts a grant whose fs slat is only honoured, which hire
 	// otherwise refuses (UnenforcedFenceError). When fs is enforced it
@@ -96,6 +97,8 @@ type HireOptions struct {
 	RunID     string
 
 	Judge gate.Judge // nil is legal; gate.Pick degrades honestly (see gate.go)
+	// JudgeChoice is saved with a new family, so any process can finish it.
+	JudgeChoice *HireJudge
 
 	Stderr io.Writer
 
@@ -168,11 +171,13 @@ type HireVoice struct {
 
 // HireResult is the full outcome of one `hire` call.
 type HireResult struct {
-	Voices []*HireVoice
-	BeadID string
+	// ParentID names every attempt at once. Empty for a single attempt.
+	ParentID string
+	Voices   []*HireVoice
+	BeadID   string
 	// DelegationID is the one dlg_ handle shared by every voice in Voices.
 	DelegationID string
-	GateDecision *gate.Decision // nil when one voice ran, or when none finished
+	GateDecision *gate.Decision
 	// ArchivedLosers records the reaper's archive result for every
 	// non-winning voice, keyed by engagement id.
 	ArchivedLosers map[string]*reaper.ArchiveLoserResult
@@ -197,6 +202,9 @@ func normalizeHireOptions(opts HireOptions, requireBrief bool) (HireOptions, err
 	}
 	if opts.WorktreeRoot == "" {
 		opts.WorktreeRoot = stateroot.Path("worktrees")
+		if opts.Seat == "gemini" {
+			opts.WorktreeRoot = outsideTemp(opts.WorktreeRoot, os.Getenv)
+		}
 	}
 	if opts.ArchiveRoot == "" {
 		opts.ArchiveRoot = stateroot.Path("archive")
@@ -295,8 +303,11 @@ func hireBeadTitle(brief string, n int) string {
 // cross-process last-finisher election exists to run the gate exactly
 // once across those N workers.
 func MintHire(ctx context.Context, opts HireOptions, launcher driver.Launcher) (*HireMintResult, error) {
-	opts, err := normalizeHireOptions(opts, true)
+	opts, launcher, err := withAgents(opts, launcher)
 	if err != nil {
+		return nil, fmt.Errorf("engage: hire: %w", err)
+	}
+	if opts, err = normalizeHireOptions(opts, true); err != nil {
 		return nil, err
 	}
 	if err := worktree.CheckCaptureGit(ctx, opts.RepoRoot); err != nil {
@@ -305,7 +316,7 @@ func MintHire(ctx context.Context, opts HireOptions, launcher driver.Launcher) (
 	if err := resolveHireBaseRef(ctx, &opts); err != nil {
 		return nil, fmt.Errorf("engage: hire: resolve base ref: %w", err)
 	}
-	if opts.rules, err = checkHireLaunch(opts, launcher); err != nil {
+	if opts, err = checkAgents(opts, launcher); err != nil {
 		return nil, fmt.Errorf("engage: hire: %w", err)
 	}
 	if opts.Voices > 1 {
@@ -457,7 +468,7 @@ func ResumeHire(ctx context.Context, engagementID string, opts HireOptions, laun
 		opts.BaseRef = base
 	}
 	if err := worktree.CheckCaptureGit(ctx, opts.RepoRoot); err != nil {
-		return nil, fmt.Errorf("engage: resume hire: the seat was not started: %w", err)
+		return nil, fmt.Errorf("engage: resume hire: the agent was not started: %w", err)
 	}
 	branchName := fmt.Sprintf("hire/%s-%s", row.Seat, engagementID)
 
@@ -465,7 +476,7 @@ func ResumeHire(ctx context.Context, engagementID string, opts HireOptions, laun
 	if opts.binding != nil {
 		briefBytes, err = (resultread.Reader{BlobRoot: opts.BlobRoot}).ReadVerifiedBlobLimited(ctx, row.Brief.Path, row.Brief.SHA256, row.Brief.Bytes, 2<<20)
 	} else {
-		briefBytes, err = fsutil.ReadFile(row.Brief.Path)
+		briefBytes, err = row.Brief.Read()
 	}
 	if err != nil {
 		return nil, fmt.Errorf("engage: read brief for %s: %w", engagementID, err)
@@ -505,13 +516,15 @@ func ResumeHire(ctx context.Context, engagementID string, opts HireOptions, laun
 	return finishSingleVoiceHire(ctx, opts, result)
 }
 
-// Hire runs the launch transaction for Voices independent worktree-scoped
-// engagements against the same brief, then (when Voices > 1) gates them and
-// archives the losers.
+// Hire runs one attempt in the calling process. Several attempts share a
+// parent row, so they go through MintHire and one ResumeHire each.
 func Hire(ctx context.Context, opts HireOptions, launcher driver.Launcher) (*HireResult, error) {
 	opts, err := normalizeHireOptions(opts, true)
 	if err != nil {
 		return nil, err
+	}
+	if opts.Voices > 1 {
+		return nil, fmt.Errorf("engage: hire: %d voices need MintHire", opts.Voices)
 	}
 	if err := worktree.CheckCaptureGit(ctx, opts.RepoRoot); err != nil {
 		return nil, fmt.Errorf("engage: hire: nothing was started: %w", err)
@@ -545,20 +558,13 @@ func Hire(ctx context.Context, opts HireOptions, launcher driver.Launcher) (*Hir
 
 	result := &HireResult{BeadID: beadID, DelegationID: opts.delegationID, ArchivedLosers: map[string]*reaper.ArchiveLoserResult{}}
 
-	for i := 0; i < opts.Voices; i++ {
-		voice, verr := hireOneVoice(ctx, opts, launcher, events, beadID)
-		if verr != nil {
-			releaseBead(ctx, opts, beadID, opts.BeadActor,
-				fmt.Sprintf("hire: voice %d/%d failed to launch: %v", i+1, opts.Voices, verr))
-			return result, fmt.Errorf("engage: hire: voice %d/%d: %w", i+1, opts.Voices, verr)
-		}
-		result.Voices = append(result.Voices, voice)
+	voice, err := hireOneVoice(ctx, opts, launcher, events, beadID)
+	if err != nil {
+		releaseBead(ctx, opts, beadID, opts.BeadActor, fmt.Sprintf("hire: voice 1/1 failed to launch: %v", err))
+		return result, fmt.Errorf("engage: hire: voice 1/1: %w", err)
 	}
-
-	if len(result.Voices) == 1 {
-		return finishSingleVoiceHire(ctx, opts, result)
-	}
-	return finishCompetingHire(ctx, opts, events, result)
+	result.Voices = append(result.Voices, voice)
+	return finishSingleVoiceHire(ctx, opts, result)
 }
 
 var ledgerBrokerBrief = fmt.Sprintf(`LEDGER BROKER — read before touching bd.
@@ -590,7 +596,7 @@ func localLedgerGrant(row *registry.Row, granted fence.Profile) {
 		return
 	}
 	ledger.Summary = "This hire is local, so peer records nothing in Beads for it."
-	ledger.How = "peer ignores any Beads changes the seat writes down."
+	ledger.How = "peer ignores any Beads changes the agent writes down."
 	ledger.Detail = fence.Detail(ledger.How)
 	granted[fence.SlatLedger] = ledger
 }
@@ -669,7 +675,7 @@ func prepareHireVoice(ctx context.Context, opts HireOptions, launcher driver.Lau
 		fenceAdvisory = advisor.FenceAdvisory(fenceReq)
 	}
 	hireArtifactPath := artifactPath(workdir, engagementID)
-	effectiveBrief := briefArtifactPreambleForGrant(granted, launcher, hireArtifactPath) + fenceAdvisory + ledgerBrief + opts.Role.Compose(opts.Brief)
+	effectiveBrief := briefArtifactPreambleForGrant(granted, launcher, hireArtifactPath) + fenceAdvisory + buildPreamble(opts.rules.readLimit("hire")) + ledgerBrief + opts.Role.Compose(opts.Brief)
 
 	plannedStage(opts, "voice_brief", engagementID)
 	briefRef, err := blob.Write(opts.BlobRoot, []byte(effectiveBrief))
@@ -693,6 +699,7 @@ func prepareHireVoice(ctx context.Context, opts HireOptions, launcher driver.Lau
 		Source:                  opts.Source,
 		Seat:                    opts.Seat,
 		Role:                    roleRecord(opts.Role),
+		CallerEngagementID:      opts.rules.caller.ID,
 		ReadLimit:               opts.rules.readLimit("hire"),
 		SecretsLimit:            opts.rules.secretsLimit(),
 		WebSearch:               opts.rules.role.SearchesWeb(),
@@ -742,6 +749,7 @@ func prepareHireVoice(ctx context.Context, opts HireOptions, launcher driver.Lau
 	}
 	row.Fence = granted
 	row.FenceBasis = fence.BasisApplied
+	row.Grant = opts.rules.grant("hire", launcher, fenceReq, granted)
 	if line := fence.WarningLine(opts.Seat, granted); line != "" {
 		fmt.Fprintln(opts.Stderr, line)
 	}
@@ -852,6 +860,11 @@ func invokeHireVoice(ctx context.Context, opts HireOptions, launcher driver.Laun
 		Turn:            1,
 		Workdir:         &workdirCopy,
 		BaseCommit:      opts.BaseRef,
+		Caller:          callerForTurn(row, launcher, granted, row.ReadLimit),
+	}
+	reads, err := openForBuild(engagement, row.ReadLimit, opts.RepoRoot, opts.Getenv, opts.Stderr)
+	if err != nil {
+		return nil, fmt.Errorf("engage: hire: %w", err)
 	}
 	if err := driver.CheckSignIn(ctx, launcher, engagement); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -860,6 +873,7 @@ func invokeHireVoice(ctx context.Context, opts HireOptions, launcher driver.Laun
 		return refuseHireVoice(ctx, opts, events, prep, signInRefusalCode(err), err)
 	}
 
+	turn := reachOfTurn(row, launcher, granted, row.ReadLimit, reads)
 	updated, err := registry.Update(opts.RegistryRoot, row.EngagementID, func(current *registry.Row) error {
 		if e := checkHireAuthority(ctx, opts, current); e != nil {
 			return e
@@ -870,6 +884,7 @@ func invokeHireVoice(ctx context.Context, opts HireOptions, launcher driver.Laun
 		current.State = registry.StateInvoking
 		current.ReadLimit, current.SecretsLimit = row.ReadLimit, row.SecretsLimit
 		current.Fence, current.FenceBasis = row.Fence, row.FenceBasis
+		turn.saveTo(current)
 		return nil
 	})
 	if err != nil {
@@ -896,6 +911,7 @@ func invokeHireVoice(ctx context.Context, opts HireOptions, launcher driver.Laun
 		return launcher.Invoke(withSearchHome(ctx, AskOptions{RegistryRoot: opts.RegistryRoot, BlobRoot: opts.BlobRoot, EnvelopeRoot: opts.EnvelopeRoot, LogDir: opts.LogDir,
 			SessionID: opts.SessionID, RunID: opts.RunID, startLease: opts.startLease}), engagement, effectiveBrief)
 	})
+	lease.ended()
 	if invokeErr != nil {
 		msg := string(driver.RedactVendorLog([]byte(invokeErr.Error())))
 		var vendorLog *envelope.VendorLog
@@ -920,6 +936,7 @@ func invokeHireVoice(ctx context.Context, opts HireOptions, launcher driver.Laun
 			EndedAt:         time.Now().UTC().Format(time.RFC3339),
 		}
 	}
+	reads.warn(env, row)
 	recordSeatIdentity(env, launcher)
 	if env.Fence == nil {
 		env.Fence = granted
@@ -941,12 +958,15 @@ func invokeHireVoice(ctx context.Context, opts HireOptions, launcher driver.Laun
 	if artifactContractApplies(artifactFence, writeCapable) {
 		hireArtifactState = ArtifactContractApplied
 		messageBlobSHA256 = enforceAssignedArtifact(opts.BlobRoot, artifactPath(workdir, engagementID), env)
+	} else {
+		refuseBlankAnswer(opts.BlobRoot, env)
 	}
 
 	if e := checkStoredHireAuthority(ctx, opts, row.EngagementID); e != nil {
 		return nil, e
 	}
 	capture, recoveredIndexLock, capErr := captureHireWorktree(ctx, row, env, hireCaptureOptions{
+		RegistryRoot:      opts.RegistryRoot,
 		RepoRoot:          opts.RepoRoot,
 		BaseRef:           opts.BaseRef,
 		StartedAt:         invokingStartedAt,
@@ -986,16 +1006,16 @@ func invokeHireVoice(ctx context.Context, opts HireOptions, launcher driver.Laun
 				appliedCount++
 			} else if a.Held {
 				heldCount++
-				fmt.Fprintf(opts.Stderr, "peer: hire: held for review: bd %s %q: %s\n", a.Intent.Op, a.Intent.ID, a.Error)
+				fmt.Fprintf(opts.Stderr, "peer: hire: held for review: bd %s %q: %s\n", oneline.Text(string(a.Intent.Op)), a.Intent.ID, oneline.Text(a.Error))
 			} else {
 				failedCount++
-				fmt.Fprintf(opts.Stderr, "peer: warning: hire: could not apply bd %s %q: %s\n", a.Intent.Op, a.Intent.ID, a.Error)
+				fmt.Fprintf(opts.Stderr, "peer: warning: hire: could not apply bd %s %q: %s\n", oneline.Text(string(a.Intent.Op)), a.Intent.ID, oneline.Text(a.Error))
 			}
 		}
 		fmt.Fprintf(opts.Stderr, "peer: hire: bead changes: %d of %d applied, %d held for review, %d failed (%s)\n", appliedCount, len(applied), heldCount, failedCount, intentPath)
 	}
 
-	askOpts := AskOptions{EnvelopeRoot: opts.EnvelopeRoot, RegistryRoot: opts.RegistryRoot}
+	askOpts := AskOptions{EnvelopeRoot: opts.EnvelopeRoot, RegistryRoot: opts.RegistryRoot, BlobRoot: opts.BlobRoot, Stderr: opts.Stderr}
 	hres, herr := harvest(askOpts, row, events, env, parseCoverage, messageBlobSHA256, hireArtifactState, env.FenceDowngrade, recoveredIndexLock)
 	if herr != nil {
 		return nil, herr
@@ -1029,9 +1049,9 @@ func captureFailureMessage(ctx context.Context, repoRoot, workdir string, capErr
 	mtime := info.ModTime().UTC().Format(time.RFC3339Nano)
 	started := seatStartedAt.UTC().Format(time.RFC3339Nano)
 	if info.ModTime().Before(seatStartedAt) {
-		return fmt.Sprintf("%s: stale index.lock %s (mtime %s, predates seat start %s); not removed", base, lockPath, mtime, started)
+		return fmt.Sprintf("%s: stale index.lock %s (mtime %s, predates agent start %s); not removed", base, lockPath, mtime, started)
 	}
-	return fmt.Sprintf("%s: index.lock %s exists (mtime %s, does not predate seat start %s); not removed", base, lockPath, mtime, started)
+	return fmt.Sprintf("%s: index.lock %s exists (mtime %s, does not predate agent start %s); not removed", base, lockPath, mtime, started)
 }
 
 func finishSingleVoiceHire(ctx context.Context, opts HireOptions, result *HireResult) (*HireResult, error) {
@@ -1046,76 +1066,6 @@ func finishSingleVoiceHire(ctx context.Context, opts HireOptions, result *HireRe
 		_ = opts.BeadRunner.Comment(ctx, result.BeadID,
 			fmt.Sprintf("hire: voice %s captured successfully; bead stays claimed by %s pending review/promote", v.EngagementID, opts.BeadActor))
 	}
-	return result, nil
-}
-
-func finishCompetingHire(ctx context.Context, opts HireOptions, events *pevent.Writer, result *HireResult) (*HireResult, error) {
-	for _, v := range result.Voices {
-		if _, mcp := registry.MCPAdmissionOf(v.Row); mcp && opts.binding == nil {
-			return result, hireauth.Refuse("hire_authority_invalid")
-		}
-	}
-	candidates := make([]gate.Candidate, len(result.Voices))
-	for i, v := range result.Voices {
-		status := "error"
-		text := ""
-		if v.Envelope != nil && opts.binding == nil {
-			status = string(v.Envelope.Status)
-			if v.Envelope.Status == envelope.StatusSuccess && v.Envelope.Response != nil {
-				if data, err := blob.ReadResponse(opts.BlobRoot, v.Envelope.Response.SHA256, v.Envelope.Response.BlobPath); err == nil {
-					text = string(data)
-				}
-			}
-		}
-		candidates[i] = gate.Candidate{EngagementID: v.EngagementID, Seat: opts.Seat, Status: status, Response: text}
-	}
-
-	judge := opts.Judge
-	for _, v := range result.Voices {
-		if _, ok := registry.MCPAdmissionOf(v.Row); ok {
-			if opts.binding == nil || opts.election == nil {
-				return result, hireauth.Refuse("hire_authority_invalid")
-			}
-			rows := make([]*registry.Row, len(result.Voices))
-			for i, x := range result.Voices {
-				rows[i] = x.Row
-			}
-			var e error
-			candidates, _, e = acquireMCPCandidates(ctx, opts, rows)
-			if e != nil {
-				return result, e
-			}
-			judge = &reservedJudge{opts: opts, attempt: opts.election, mechanical: gate.MCPClaudeJudge{}}
-			break
-		}
-	}
-	decision, err := gate.Pick(ctx, candidates, judge)
-	if err != nil {
-		if hireauth.IsRefusal(err) {
-			return result, err
-		}
-		releaseBead(ctx, opts, result.BeadID, opts.BeadActor,
-			fmt.Sprintf("hire: gate failed to pick a winner among %d voices: %v", len(result.Voices), err))
-		if errors.Is(err, gate.ErrNoneFinished) {
-			return result, nil
-		}
-		return result, fmt.Errorf("engage: hire: gate: %w", noWinner(candidates, nil, err))
-	}
-	result.GateDecision = &decision
-
-	winner := result.Voices[decision.WinnerIndex]
-	_ = opts.BeadRunner.Comment(ctx, result.BeadID,
-		fmt.Sprintf("hire: gate picked voice %s as winner (%s: %s); bead stays claimed by %s pending review/promote", winner.EngagementID, decision.Source, decision.Reasoning, opts.BeadActor))
-
-	for i, v := range result.Voices {
-		if i == decision.WinnerIndex {
-			continue
-		}
-		if e := archiveLoserAndRecord(ctx, opts, events, result, v.Row, v.Row.Turns, retiredUsage(v), winner.EngagementID, decision.Source); e != nil {
-			return result, e
-		}
-	}
-
 	return result, nil
 }
 
@@ -1141,13 +1091,6 @@ func archiveLoserAndRecord(ctx context.Context, opts HireOptions, events *pevent
 			loserRow.EngagementID, eerr, archived.Bundle.BundlePath, archived.Bundle.TarPath)
 	}
 	return nil
-}
-
-func retiredUsage(v *HireVoice) envelope.Usage {
-	if v.Envelope == nil {
-		return envelope.UnreportedUsage()
-	}
-	return v.Envelope.Usage
 }
 
 func truncateForTitle(s string, n int) string {

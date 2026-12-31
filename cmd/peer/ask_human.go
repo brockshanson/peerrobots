@@ -10,6 +10,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/findings"
+	"github.com/peerrobots/peerrobots/internal/peer/judge"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/resultjson"
 )
@@ -55,6 +56,9 @@ func writeAskHuman(stdout, stderr *os.File, result *engage.AskResult, verb strin
 	next := []labelled{followUpRow(result, id)}
 	if shown {
 		next = append(next, labelled{label: "answer", text: "peer result " + id, command: true})
+	}
+	if env.Status == envelope.StatusSuccess && canJudge(result.EngagementID) {
+		next = append(next, labelled{label: "check", text: "peer judge " + id, command: true})
 	}
 	writeLabelled(stderr, append(next, labelled{label: "done", text: resultjson.AckCommand(id, env.Turn), command: true})...)
 	if env.Status != envelope.StatusSuccess {
@@ -133,4 +137,13 @@ func writeAskFollowUpHint(stderr *os.File, result *engage.AskResult) {
 		text = "reply: peer nudge " + followupID(result) + " -- '" + resultjson.FollowUpPlaceholder + "'"
 	}
 	writeWrapped(stderr, "peer ask: ", text, outputWidth())
+	if canJudge(result.EngagementID) {
+		writeWrapped(stderr, "peer ask: ", "check it:   peer judge "+followupID(result), outputWidth())
+	}
+}
+
+func canJudge(id string) bool {
+	root := registryRootFromEnv(os.Getenv)
+	link, err := judge.Lookup(root, id)
+	return err == nil && link == nil && rowVerb(id) == "ask"
 }

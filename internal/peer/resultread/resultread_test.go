@@ -17,6 +17,9 @@ func fixture(t *testing.T) (Reader, string) {
 	root := t.TempDir()
 	r := Reader{RegistryRoot: filepath.Join(root, "registry"), EnvelopeRoot: filepath.Join(root, "envelopes"), BlobRoot: filepath.Join(root, "blobs")}
 	writeJSON(t, filepath.Join(r.RegistryRoot, "eng_one.json"), &registry.Row{EngagementID: "eng_one", State: registry.StateIdle, CreatedAt: "2026-10-16T00:00:00Z", Verb: "ask"})
+	if _, err := registry.TrustAll(r.RegistryRoot); err != nil {
+		t.Fatal(err)
+	}
 	ref, err := blob.Write(r.BlobRoot, []byte("exact answer\n"))
 	if err != nil {
 		t.Fatal(err)

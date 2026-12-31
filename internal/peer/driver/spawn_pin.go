@@ -68,9 +68,9 @@ func (e *SeatBinaryError) Error() string {
 	case SeatBinaryUnresolved:
 		return fmt.Sprintf("%s: refusing to spawn %s because it could not be resolved to an executable file", e.Seat, where)
 	case SeatBinaryShim:
-		return fmt.Sprintf("%s: refusing to spawn shim %s as a seat binary, because peer can't tell which program it starts. If a version manager installed it, set a default version outside every project, because peer ignores a project's choice. Or install the agent with npm or its own installer, and put that folder before this one on PATH", e.Seat, where)
+		return fmt.Sprintf("%s: refusing to spawn shim %s as an agent binary, because peer can't tell which program it starts. If a version manager installed it, set a default version outside every project, because peer ignores a project's choice. Or install the agent with npm or its own installer, and put that folder before this one on PATH", e.Seat, where)
 	case SeatBinaryNotNative:
-		return fmt.Sprintf("%s: refusing to spawn non-native executable %s as a seat binary", e.Seat, where)
+		return fmt.Sprintf("%s: refusing to spawn non-native executable %s as an agent binary", e.Seat, where)
 	case SeatBinaryCodexPackageMissing:
 		return fmt.Sprintf("%s: Codex npm platform package is missing for %s: %v", e.Seat, where, e.Err)
 	case SeatBinaryCodexNativeMissing:
@@ -86,7 +86,7 @@ func (e *SeatBinaryError) Error() string {
 	case SeatBinaryStoredChanged:
 		return fmt.Sprintf("%s: refusing to run %s: %v; run `peer seat list`", e.Seat, where, e.Err)
 	case SeatBinaryWindowsSide:
-		return fmt.Sprintf("%s: refusing Windows-side seat binary %s under WSL2\nfix: install the Linux build inside the distro", e.Seat, where)
+		return fmt.Sprintf("%s: refusing Windows-side agent binary %s under WSL2\nfix: install the Linux build inside the distro", e.Seat, where)
 	default:
 		return fmt.Sprintf("%s: refusing selected executable %s", e.Seat, where)
 	}
@@ -103,7 +103,7 @@ func (e *SeatBinaryError) ReasonText() string {
 		if where == "" {
 			where = "the selected command"
 		}
-		return fmt.Sprintf("%s: refusing Windows-side seat binary %s under WSL2", e.Seat, where)
+		return fmt.Sprintf("%s: refusing Windows-side agent binary %s under WSL2", e.Seat, where)
 	}
 	return e.Error()
 }
@@ -365,6 +365,9 @@ func ResolveSeatExecutable(command string, resolver any) string {
 	return ResolveExecutable(command)
 }
 
+// CodexHelper is the program that runs Codex's JavaScript tool.
+const CodexHelper = "codex-code-mode-host"
+
 // CodexResolvedExecutable describes the native program and, when required,
 // the layout that must move with it. The npm launcher is inspected but never
 // executed: the only executable selected here is a native binary.
@@ -373,6 +376,8 @@ type CodexResolvedExecutable struct {
 	LayoutRoot         string
 	LayoutExecutable   string
 	ManagedPackageRoot string
+	// Beside is the helper that a single-file Codex finds in its own folder.
+	Beside []string
 }
 
 // ResolveCodexSeatExecutable implements the @openai/codex npm launcher's
@@ -403,7 +408,12 @@ func resolveCodexSeatExecutableForPlatform(command string, resolver any, wslInfo
 		if err != nil {
 			return CodexResolvedExecutable{}, &SeatBinaryError{Seat: "codex", Path: resolved, Reason: SeatBinaryCodexLayoutMissing, Err: err}
 		}
-		return CodexResolvedExecutable{Path: resolved, LayoutRoot: layout, LayoutExecutable: rel}, nil
+		found := CodexResolvedExecutable{Path: resolved, LayoutRoot: layout, LayoutExecutable: rel}
+		helper := filepath.Join(filepath.Dir(resolved), CodexHelper+filepath.Ext(codexNativeName(goos)))
+		if info, err := os.Stat(helper); layout == "" && err == nil && info.Mode().IsRegular() {
+			found.Beside, found.LayoutExecutable = []string{helper}, filepath.Base(resolved)
+		}
+		return found, nil
 	}
 	packageRoot, ok := codexPackageRoot(resolved)
 	if !ok {
@@ -443,10 +453,15 @@ func pinCodexSeatExecutableForPlatform(command string, resolver any, wslInfo wsl
 		return PinnedExecutable{}, err
 	}
 	sweepStaleFrozenSeatExecutables(os.TempDir())
-	if resolved.LayoutRoot == "" {
+	var tree agyfreeze.TreePin
+	switch {
+	case resolved.LayoutRoot != "":
+		tree, err = agyfreeze.StageTreeAndFreeze(resolved.LayoutRoot, frozenSeatPrefix)
+	case len(resolved.Beside) > 0:
+		tree, err = agyfreeze.StageFilesAndFreeze(append([]string{resolved.Path}, resolved.Beside...), frozenSeatPrefix)
+	default:
 		return pinNativeResolvedExecutable("codex", resolved.Path, want, stored)
 	}
-	tree, err := agyfreeze.StageTreeAndFreeze(resolved.LayoutRoot, frozenSeatPrefix)
 	if err != nil {
 		return PinnedExecutable{}, &SeatBinaryError{Seat: "codex", Path: resolved.Path, Reason: SeatBinaryPinFailed, Err: err}
 	}
@@ -943,7 +958,7 @@ func DowngradeBinaryIdentityFence(e *Engagement, env *envelope.Envelope, seat st
 	if env == nil || verifyErr == nil {
 		return env
 	}
-	msg := fmt.Sprintf("%s: seat executable SHA-256 verification failed after the provider run; retaining the captured result and continuation but marking every fence limit not enforced: %v", seat, verifyErr)
+	msg := fmt.Sprintf("%s: agent executable SHA-256 verification failed after the provider run; retaining the captured result and continuation but marking every fence limit not enforced: %v", seat, verifyErr)
 	var grant fence.Profile
 	if e != nil {
 		grant = e.Fence

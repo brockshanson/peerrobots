@@ -169,7 +169,7 @@ func (l *splitLab) signIn() string {
 func (l *splitLab) run(calls ...scriptedCall) []string {
 	l.t.Helper()
 	l.model.Script(calls...)
-	e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: splitCheckModel, Workdir: &l.work, Project: l.project}
+	e := &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: DefaultModel, Workdir: &l.work, Project: l.project}
 	start := time.Now()
 	env, err := l.d.invoke(context.Background(), e, "go")
 	if err != nil || env.Error != nil {

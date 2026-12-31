@@ -20,6 +20,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/copilot"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
 	"github.com/peerrobots/peerrobots/internal/peer/seatpaths"
+	"github.com/peerrobots/peerrobots/internal/peer/seats"
 	"github.com/peerrobots/peerrobots/internal/peer/seatstore"
 )
 
@@ -56,7 +57,7 @@ func parseSeatArgs(args []string) (seatArgs, error) {
 			if p.seat != "" || p.verb == "list" || p.verb == "gc" {
 				return p, fmt.Errorf("unexpected argument %q", arg)
 			}
-			p.seat = arg
+			p.seat = seats.Canonical(arg)
 			continue
 		}
 		if !slices.Contains(allowed, name) {
@@ -96,9 +97,9 @@ func parseSeatArgs(args []string) (seatArgs, error) {
 	}
 	if p.verb != "list" && p.verb != "gc" && !slices.Contains(seatstore.Seats, p.seat) {
 		if p.seat == "" {
-			return p, fmt.Errorf("name a seat: %s", strings.Join(seatstore.Seats, ", "))
+			return p, fmt.Errorf("name an agent: %s", strings.Join(seatstore.Seats, ", "))
 		}
-		return p, fmt.Errorf("unknown seat %q; the seats are %s", p.seat, strings.Join(seatstore.Seats, ", "))
+		return p, fmt.Errorf("unknown agent %q; the agents are %s", p.seat, strings.Join(seatstore.Seats, ", "))
 	}
 	return p, nil
 }

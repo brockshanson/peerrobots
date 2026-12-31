@@ -7,6 +7,7 @@
 package askseat
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"runtime"
@@ -54,8 +55,8 @@ var AskSeats = seats.Default().AskNames()
 // against the real binary — including the one that asks whether the fence
 // leaves a seat able to do any work at all.
 //
-// claude is absent because nothing has measured it. That is a
-// statement about evidence, not about the seat.
+// claude is on it because peer checks its sandbox with the installed Claude before
+// each kind of job (docs/adr/0038-claude-hire.md).
 var HireSeats = seats.Default().HireNames()
 
 // ResolveHireLauncher builds the Launcher for a hire seat and its resolved
@@ -74,47 +75,55 @@ func ResolveHireLauncher(seat string, explicitModel string, explicitEffort strin
 func resolveHireLauncherForPlatform(platform string, seat string, explicitModel string, explicitEffort string, getenv func(string) string, stderr io.Writer) (driver.Launcher, string, string, error) {
 	warn := func(w string) { fmt.Fprintln(stderr, w) }
 	if seat == "claude-consult" {
-		return nil, "", "", fmt.Errorf("seat %q was removed; use %q instead", seat, "claude")
+		return nil, "", "", fmt.Errorf("agent %q was removed; use %q instead", seat, "claude")
 	}
 	if refusal := seats.HireRefusalFor(seat, platform); refusal != nil {
 		return nil, "", "", refusal
 	}
-	if seat == "claude" {
-		return nil, "", "", fmt.Errorf("claude is ask-only: use peer ask claude, or hire one of %s", strings.Join(HireSeats, ", "))
-	}
 	if seat != "codex" && explicitEffort != "" {
-		return nil, "", "", fmt.Errorf("peer: --effort is not supported for seat %q (codex only)", seat)
+		return nil, "", "", fmt.Errorf("peer: --effort is not supported for agent %q (codex only)", seat)
 	}
 	switch seat {
 	case "codex":
-		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Default: codexdriver.DefaultModel})
-		if err != nil {
-			return nil, "", "", err
-		}
 		effort, err := ResolveEffort(explicitEffort, getenv, codexdriver.DefaultEffort)
 		if err != nil {
 			return nil, "", "", err
 		}
-		return codexdriver.New(codexdriver.Config{Hidden: hiddenFiles(getenv, stderr), Getenv: getenv, Stderr: stderr, WorkspaceWrite: true}), model, effort, nil
-	case "gemini":
-		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Default: geminidriver.DefaultModel})
+		d := codexdriver.New(codexdriver.Config{Hidden: hiddenFiles(getenv, stderr), Getenv: getenv, Stderr: stderr, WorkspaceWrite: true})
+		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Pick: picked(d, warn)})
 		if err != nil {
 			return nil, "", "", err
 		}
-		return geminidriver.New(geminidriver.Config{
+		return d, model, effort, nil
+	case "gemini":
+		d := geminidriver.New(geminidriver.Config{
 			Hidden: hiddenFiles(getenv, stderr),
 			Getenv: getenv, Stderr: stderr, WorkspaceWrite: true, OwnFence: true,
 			// Explicit hire resolver custody; nil driver defaults are separate.
 			NestProber: geminidriver.DefaultNestProber,
-		}), model, "", nil
+		})
+		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Pick: picked(d, warn)})
+		if err != nil {
+			return nil, "", "", err
+		}
+		return d, model, "", nil
 	case "copilot":
 		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Default: copilotdriver.DefaultModel})
 		if err != nil {
 			return nil, "", "", err
 		}
 		return copilotdriver.NewHire(copilotdriver.Config{Hidden: hiddenFiles(getenv, stderr), Stderr: stderr}), model, "", nil
+	case "claude":
+		if err := claudedriver.HireNeeds(getenv); err != nil {
+			return nil, "", "", err
+		}
+		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Default: claudedriver.DefaultModel})
+		if err != nil {
+			return nil, "", "", err
+		}
+		return claudedriver.NewHire(claudedriver.Config{Hidden: hiddenFiles(getenv, stderr), Getenv: getenv, Stderr: stderr}), model, "", nil
 	default:
-		return nil, "", "", fmt.Errorf("%q is not a hire seat. Hire: %s. Ask: %s",
+		return nil, "", "", fmt.Errorf("peer can't hire %q. Hire: %s. Ask: %s",
 			seat, strings.Join(HireSeats, ", "), strings.Join(AskSeats, ", "))
 	}
 }
@@ -130,33 +139,35 @@ func resolveHireLauncherForPlatform(platform string, seat string, explicitModel 
 func ResolveLauncher(seat string, explicitModel string, explicitEffort string, getenv func(string) string, stderr io.Writer) (driver.Launcher, string, string, error) {
 	warn := func(w string) { fmt.Fprintln(stderr, w) }
 	if seat == "claude-consult" {
-		return nil, "", "", fmt.Errorf("seat %q was removed; use %q instead", seat, "claude")
+		return nil, "", "", fmt.Errorf("agent %q was removed; use %q instead", seat, "claude")
 	}
 	if seat != "codex" && explicitEffort != "" {
-		return nil, "", "", fmt.Errorf("peer: --effort is not supported for seat %q (codex only)", seat)
+		return nil, "", "", fmt.Errorf("peer: --effort is not supported for agent %q (codex only)", seat)
 	}
 	switch seat {
 	case "codex":
-		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Default: codexdriver.DefaultModel})
-		if err != nil {
-			return nil, "", "", err
-		}
 		effort, err := ResolveEffort(explicitEffort, getenv, codexdriver.DefaultEffort)
 		if err != nil {
 			return nil, "", "", err
 		}
-		return codexdriver.New(codexdriver.Config{Hidden: hiddenFiles(getenv, stderr), Getenv: getenv, Stderr: stderr, WorkspaceWrite: true}), model, effort, nil
-	case "gemini":
-		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Default: geminidriver.DefaultModel})
+		d := codexdriver.New(codexdriver.Config{Hidden: hiddenFiles(getenv, stderr), Getenv: getenv, Stderr: stderr, WorkspaceWrite: true})
+		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Pick: picked(d, warn)})
 		if err != nil {
 			return nil, "", "", err
 		}
-		return geminidriver.New(geminidriver.Config{
+		return d, model, effort, nil
+	case "gemini":
+		d := geminidriver.New(geminidriver.Config{
 			Hidden: hiddenFiles(getenv, stderr),
 			Getenv: getenv, Stderr: stderr, WorkspaceWrite: true, Ask: true,
 			// Explicit ask resolver custody; nil driver defaults are separate.
 			NestProber: geminidriver.DefaultNestProber,
-		}), model, "", nil
+		})
+		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Pick: picked(d, warn)})
+		if err != nil {
+			return nil, "", "", err
+		}
+		return d, model, "", nil
 	case "claude":
 		model, err := ResolveModel(ModelOptions{Seat: seat, Explicit: explicitModel, Getenv: getenv, Warn: warn, Default: claudedriver.DefaultModel})
 		if err != nil {
@@ -170,7 +181,19 @@ func ResolveLauncher(seat string, explicitModel string, explicitEffort string, g
 		}
 		return copilotdriver.New(copilotdriver.Config{Hidden: hiddenFiles(getenv, stderr), Stderr: stderr}), model, "", nil
 	default:
-		return nil, "", "", fmt.Errorf("seat %q not implemented for ask (supported: %s)", seat, strings.Join(AskSeats, ", "))
+		return nil, "", "", fmt.Errorf("agent %q not implemented for ask (supported: %s)", seat, strings.Join(AskSeats, ", "))
+	}
+}
+
+func picked(d interface {
+	PickModel(context.Context) (model, note string)
+}, warn func(string)) func() string {
+	return func() string {
+		model, note := d.PickModel(context.Background())
+		if note != "" {
+			warn("peer: " + note)
+		}
+		return model
 	}
 }
 

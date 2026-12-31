@@ -40,6 +40,9 @@ func TestLoad_PreRedispatchRow_DecodesWithNilRedispatchOf(t *testing.T) {
 	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
 		t.Fatalf("write pre-redispatch row: %v", err)
 	}
+	if _, err := TrustAll(root); err != nil {
+		t.Fatal(err)
+	}
 
 	row, err := Load(root, "eng_01jq4z8k7m3fa9x2vb6ncwe1aa")
 	if err != nil {
@@ -54,8 +57,8 @@ func TestLoad_PreRedispatchRow_DecodesWithNilRedispatchOf(t *testing.T) {
 }
 
 func TestSaveLoad_RedispatchOf_RoundTrips(t *testing.T) {
-	if SchemaVersion != "3.12.0" {
-		t.Fatalf("expected registry.SchemaVersion 3.12.0, got %s", SchemaVersion)
+	if SchemaVersion != "3.14.0" {
+		t.Fatalf("expected registry.SchemaVersion 3.14.0, got %s", SchemaVersion)
 	}
 	root := mustRoot(t)
 	priorID := "eng_01jq4z8k7m3fa9x2vb6ncwe2bb"

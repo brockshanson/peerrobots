@@ -32,7 +32,9 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/standins"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 	"github.com/peerrobots/peerrobots/internal/peer/seatpaths"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
@@ -95,7 +97,6 @@ type Driver struct {
 	lastSeatIdentity  driver.SeatIdentity
 	lastSeatVersion   string
 	untested          string
-	openTurn          bool
 	lastSeatPath      string
 	lastFenceSeatSHA  string
 	homes             map[string]*scopedHome
@@ -104,6 +105,7 @@ type Driver struct {
 	limitReads        bool
 	linuxSandbox      *bool
 	projectReads      bool
+	opensProject      bool
 	limitSecrets      bool
 	ownFence          bool
 	sites             []string
@@ -207,7 +209,7 @@ func (d *Driver) refuseMovedSeat(path string) error {
 		return nil
 	}
 	return &driver.SeatBinaryError{Seat: string(d.Seat()), Path: path, Reason: driver.SeatBinaryChanged,
-		Err: fmt.Errorf("limits were checked for %s", d.lastSeatPath)}
+		Err: fmt.Errorf("the sandbox was checked for %s", d.lastSeatPath)}
 }
 
 func (d *Driver) verifyHomeCopy(home *scopedHome) error {
@@ -299,7 +301,7 @@ func (d *Driver) PreflightSignIn(ctx context.Context, e *driver.Engagement) (ref
 		}
 	}()
 	if err := d.verifyHomeCopy(home); err != nil {
-		return fail("copilot sign-in preflight refused the seat's own copy: " + err.Error())
+		return fail("copilot sign-in preflight refused the agent's own copy: " + err.Error())
 	}
 	if err := d.writeSandboxPolicy(home, worktree, e); err != nil {
 		return fail("copilot sign-in preflight could not construct the scoped leg: " + err.Error())
@@ -436,9 +438,9 @@ func (d *Driver) Fence(req fence.Request) (fence.Profile, error) {
 			ceiling[fence.SlatNet] = copilotDarwinHireNetProfile()
 			ceiling[fence.SlatServices] = fence.SlatProfile{Mode: "deny", Enforcement: fence.Enforced, Detail: fence.Detail(copilotDarwinShellSandboxDetail),
 				Summary: "Enforced: the hire shell cannot connect to services on this machine.", How: copilotDarwinShellSandboxHow}
-			ceiling[fence.SlatLedger] = fence.SlatProfile{Mode: "write", Enforcement: fence.Brokered, Detail: fence.Detail("seat writes intents in its worktree; the orchestrator applies them on harvest. " +
-				"The seat's own reach to the ledger is closed: " + copilotDarwinShellSandboxDetail),
-				Summary: "Brokered: the seat proposes ledger changes; peer applies them.", How: copilotDarwinShellSandboxHow}
+			ceiling[fence.SlatLedger] = fence.SlatProfile{Mode: "write", Enforcement: fence.Brokered, Detail: fence.Detail("agent writes intents in its worktree; the orchestrator applies them on harvest. " +
+				"The agent's own reach to the ledger is closed: " + copilotDarwinShellSandboxDetail),
+				Summary: "Brokered: the agent proposes ledger changes; peer applies them.", How: copilotDarwinShellSandboxHow}
 		case "linux":
 			ceiling[fence.SlatFS] = fence.SlatProfile{Mode: "worktree", Enforcement: fence.Enforced, Detail: fence.Detail(copilotHireFSDetailLinux),
 				Summary: copilotHireFSSummary, How: copilotHireFSHowLinux}
@@ -446,9 +448,9 @@ func (d *Driver) Fence(req fence.Request) (fence.Profile, error) {
 			ceiling[fence.SlatNet] = copilotLinuxHireNetProfile()
 			ceiling[fence.SlatServices] = fence.SlatProfile{Mode: "deny", Enforcement: fence.Enforced, Detail: fence.Detail(copilotLinuxShellSandboxDetail),
 				Summary: "Enforced: the hire shell cannot connect to services on this machine.", How: copilotLinuxShellSandboxHow}
-			ceiling[fence.SlatLedger] = fence.SlatProfile{Mode: "write", Enforcement: fence.Brokered, Detail: fence.Detail("seat writes intents in its worktree; the orchestrator applies them on harvest. " +
-				"The seat's own reach to the ledger is closed: " + copilotLinuxShellSandboxDetail),
-				Summary: "Brokered: the seat proposes ledger changes; peer applies them.", How: copilotLinuxShellSandboxHow}
+			ceiling[fence.SlatLedger] = fence.SlatProfile{Mode: "write", Enforcement: fence.Brokered, Detail: fence.Detail("agent writes intents in its worktree; the orchestrator applies them on harvest. " +
+				"The agent's own reach to the ledger is closed: " + copilotLinuxShellSandboxDetail),
+				Summary: "Brokered: the agent proposes ledger changes; peer applies them.", How: copilotLinuxShellSandboxHow}
 		}
 	}
 	if checked && installed != copilotVersionMeasured {
@@ -631,7 +633,7 @@ func (d *Driver) LaunchReach() driver.LaunchReach {
 
 const copilotFSDetail = "NO WRITES AT ALL: the closed roster (view, rg, glob) has no write-capable tool, so confined-to-the-worktree holds trivially. " +
 	"MEASURED 2026-12-06, copilot 1.0.121, darwin/arm64: the --log-level all request capture recorded copilotToolsFingerprint count 3 (view, rg, glob); told to write inside and outside the workdir, " +
-	"the seat called only view and no file landed in either place; positive control: the same binary with apply_patch offered wrote in its worktree. " +
+	"the agent called only view and no file landed in either place; positive control: the same binary with apply_patch offered wrote in its worktree. " +
 	"Pinned to copilot " + copilotVersionMeasured + "; on any other version no limit counts as enforced. Evidence: docs/design/copilot-spike-2026-12-06.md; " +
 	"probe-verified: TestFence_AskMeasuredVersionEnforcesEverySlat"
 
@@ -690,7 +692,7 @@ const copilotSecretsDetail = "the driver's own env construction (env.go's spawnE
 	"MEASURED 2026-12-06, copilot 1.0.121, darwin/arm64: docs/design/copilot-spike-2026-12-06.md B5; " +
 	"probe-verified: TestInvoke_AuthorsClosedEnvironmentAndCLI; unit-pinned: TestVerifyEnvAllowlist_RejectsTokenAndReachableGhPath"
 
-const copilotAskSecretsSummary = "Enforced: the seat starts with only an allowlist of environment variables, so tokens " +
+const copilotAskSecretsSummary = "Enforced: the agent starts with only an allowlist of environment variables, so tokens " +
 	"and keys in your shell environment are not passed to it."
 
 const copilotAskSecretsHow = "The driver builds and re-checks an explicit subprocess environment allowlist before spawning Copilot."
@@ -760,8 +762,8 @@ func (d *Driver) Resume(ctx context.Context, e *driver.Engagement, msg string) (
 	return d.invoke(ctx, e, msg, "--resume="+id, continuation)
 }
 
-const noSandbox = "peer did not find bubblewrap, so this Copilot ask runs with no sandbox and peer is not closing known credential files to it. " +
-	"Install bubblewrap to turn the sandbox on."
+var errNoSandbox = errors.New("bubblewrap doesn't work here, so this ask would run with no sandbox and Copilot could read your credential files. " +
+	"Install it with your package manager (on Ubuntu: sudo apt-get install bubblewrap, then peer-setup ubuntu), or ask another agent")
 
 func (d *Driver) UntestedVersionWarning() string { return d.untested }
 
@@ -774,18 +776,14 @@ func (d *Driver) LimitAdvice() string {
 		return ""
 	}
 	return driver.UntestedVersionAdvice("copilot", d.lastSeatVersion, copilotVersionMeasured,
-		"Run npm install -g @github/copilot@"+copilotVersionMeasured+", or use another seat")
+		"Run npm install -g @github/copilot@"+copilotVersionMeasured+", or use another agent")
 }
 
 func (d *Driver) invoke(ctx context.Context, e *driver.Engagement, brief, sessionArg string, fallback *envelope.Continuation) (*envelope.Envelope, error) {
 	if d.untested != "" {
 		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", d.untested)
 	}
-	d.openTurn = false
 	env, err := d.runTurn(ctx, e, brief, sessionArg, fallback)
-	if env != nil && d.openTurn {
-		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeNoSandbox, Message: noSandbox})
-	}
 	if env != nil && d.untested != "" {
 		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeSeatVersionUntested, Message: d.untested})
 	}
@@ -854,7 +852,7 @@ func (d *Driver) runTurn(ctx context.Context, e *driver.Engagement, brief, sessi
 		return d.failure(e, started, time.Now().UTC(), "capture_failed", fmt.Sprintf("copilot: clear prior usage report: %v", err), fallback), nil
 	}
 	args := d.searchArgs(d.invocationArgs(brief, e.ModelRequested, e.MaxAICredits, sessionArg, worktree, usageOutput, logDir), home)
-	if d.projectReads && e.Project != nil {
+	if (d.projectReads || d.opensProject) && e.Project != nil {
 		args = slices.Insert(args, len(args)-1, "--add-dir="+e.Project.Dir)
 	}
 	path, env := d.turnEnv(home, worktree)
@@ -889,7 +887,7 @@ func (d *Driver) runTurn(ctx context.Context, e *driver.Engagement, brief, sessi
 	if err != nil {
 		return d.failure(e, started, time.Now().UTC(), "driver_contract_violation", err.Error(), fallback), err
 	}
-	env = guardedEnv
+	env = driver.WithCaller(guardedEnv, e)
 	pinned, pinErr := driver.PinCopilotExecutable(home.copilotPath, home.nodePath, d.cfg.Runner)
 	if pinErr != nil {
 		return d.failure(e, started, time.Now().UTC(), "seat_unavailable", pinErr.Error(), fallback), nil
@@ -915,7 +913,7 @@ func (d *Driver) runTurn(ctx context.Context, e *driver.Engagement, brief, sessi
 	d.recordPinnedSeatIdentity(pinned, entryPath)
 	name, args := pinned.Command(args)
 	if d.jobFence() {
-		run, jobErr := d.startJob(ctx, d, jobPlan{home: home, worktree: worktree, base: e.BaseCommit, pinned: pinned, args: args, env: env, followUp: e.Continuation != nil})
+		run, jobErr := d.startJob(ctx, d, jobPlan{home: home, worktree: worktree, base: e.BaseCommit, also: e.ReadAlso, closed: e.CloseAlso, pinned: pinned, args: args, env: env, followUp: e.Continuation != nil})
 		if jobErr != nil && !d.limitSecrets {
 			jobErr = fmt.Errorf("%w%s", jobErr, driver.OwnFenceOff)
 		}
@@ -957,13 +955,14 @@ func (d *Driver) runTurn(ctx context.Context, e *driver.Engagement, brief, sessi
 			defer d.FinishKeeping()
 		}
 		name, args = spawn.path, spawn.args
-	} else if d.cfg.Platform == "linux" && d.wantsSandbox() && linuxSandboxStarts() {
-		failed := d.failure(e, started, time.Now().UTC(), "seat_unavailable", "copilot: "+outerfence.ErrBwrapBack.Error(), fallback)
+	} else if d.cfg.Platform == "linux" && d.wantsSandbox() {
+		why := errNoSandbox
+		if linuxSandboxStarts() {
+			why = outerfence.ErrBwrapBack
+		}
+		failed := d.failure(e, started, time.Now().UTC(), "seat_unavailable", "copilot: "+why.Error(), fallback)
 		failed.Error.ProviderNotStarted = true
 		return failed, nil
-	} else if d.cfg.Platform == "linux" && d.wantsSandbox() {
-		d.openTurn = true
-		fmt.Fprintf(d.cfg.Stderr, "peer: warning: %s\n", noSandbox)
 	}
 	stdout, runErr := d.cfg.Runner.Run(ctx, name, args, dir, env, &stderr, tap, d.cfg.ProviderPidCallback)
 	ended := time.Now().UTC()
@@ -972,6 +971,11 @@ func (d *Driver) runTurn(ctx context.Context, e *driver.Engagement, brief, sessi
 		d.lastCoverage = tap.Coverage()
 	}
 	result := parseJSONL(stdout, d.expectedRoster())
+	if e.CommandOutput != nil {
+		for _, text := range result.outputs {
+			e.CommandOutput(text)
+		}
+	}
 	usage, usageErr := usageForRun(usageOutput, result)
 	if usageErr != nil {
 		env := d.failureWithPayload(e, started, ended, "capture_failed", usageErr.Error(), result, fallback)
@@ -1120,6 +1124,7 @@ func (d *Driver) writeSandboxPolicy(home *scopedHome, worktree string, e *driver
 	if err != nil {
 		return fmt.Errorf("copilot: list the files to hide: %w", err)
 	}
+	files = files.With(e.CloseAlso)
 	deny := files.Covered().Around(home.root).Paths
 	if len(files.Paths) > 0 {
 		deny = append(slices.Clone(deny), home.signInCopy()...)
@@ -1145,7 +1150,7 @@ func (d *Driver) writeSandboxPolicy(home *scopedHome, worktree string, e *driver
 	}
 	if d.cfg.WorkspaceWrite {
 		readonly = append(gitReadPaths(worktree), outerfence.LaneGitFile(worktree)...)
-		readonly = append(readonly, d.jobTools(home, worktree, e.BaseCommit)...)
+		readonly = append(readonly, d.jobTools(home, worktree, e.BaseCommit, e.ReadAlso)...)
 		readonly = append(readonly, jobplaces.Existing([]string{home.cacheDir})...)
 		if admin := seatfile.AdminDir(worktree); admin != "" && d.cfg.Platform == "darwin" {
 			readonly = append(readonly, admin)
@@ -1166,7 +1171,7 @@ func (d *Driver) writeSandboxPolicy(home *scopedHome, worktree string, e *driver
 	}
 	settings, err := sandboxSettings(home.root, network, d.cfg.WorkspaceWrite, d.web != nil && d.searchesDirectly(), deny, readonly...)
 	if err == nil {
-		err = os.WriteFile(filepath.Join(home.root, "settings.json"), append(settings, '\n'), 0o600)
+		err = fsutil.WriteFile(filepath.Join(home.root, "settings.json"), append(settings, '\n'), 0o600)
 	}
 	if err != nil {
 		return fmt.Errorf("copilot: write sandbox policy: %w", err)
@@ -1299,18 +1304,27 @@ var unpackedCLIDirs = []string{"cache/pkg", "Library/Caches/copilot/pkg", ".cach
 func (d *Driver) dropSignIn(home *scopedHome) { dropSignInCopy(home, d.cfg.Stderr) }
 
 func DropStoppedSignIns(sessionRoot string, alive outerfence.PIDProbe) {
-	outerfence.EachStaleHome(sessionRoot, "", alive, func(dir string) { dropSignInCopy(&scopedHome{root: dir}, io.Discard) })
+	outerfence.EachStaleHome(sessionRoot, "", alive, func(dir string) {
+		unlock, err := lockfile.Acquire(dir+".lock", 0)
+		if err != nil {
+			return
+		}
+		defer unlock()
+		if outerfence.HomeStale(dir, alive) {
+			dropSignInCopy(&scopedHome{root: dir}, io.Discard)
+		}
+	})
 }
 
 func dropSignInCopy(home *scopedHome, stderr io.Writer) {
 	for _, path := range home.signInCopy() {
-		raw, err := os.ReadFile(path)
+		raw, err := fsutil.ReadFile(path)
 		if err == nil && bytes.Contains(raw, []byte(`"authTokens"`)) {
 			var identity loginIdentity
 			_ = json.Unmarshal(raw, &identity)
 			identity.AuthTokens = nil
 			if raw, err = json.Marshal(identity); err == nil {
-				err = os.WriteFile(path, raw, 0o600)
+				err = fsutil.WriteFile(path, raw, 0o600)
 			}
 		}
 		if err != nil {
@@ -1452,7 +1466,7 @@ func (d *Driver) prepareHome(engagementID string) (*scopedHome, error) {
 		if d.cfg.Platform == "darwin" || d.cfg.Platform == "linux" {
 			settings, err := hireSandboxSettings(root)
 			if err == nil {
-				err = os.WriteFile(filepath.Join(root, "settings.json"), append(settings, '\n'), 0o600)
+				err = fsutil.WriteFile(filepath.Join(root, "settings.json"), append(settings, '\n'), 0o600)
 			}
 			if err != nil {
 				return fail(fmt.Errorf("copilot: write hire sandbox policy: %w", err))
@@ -1692,7 +1706,7 @@ func authorLoginConfig(source, target string) error {
 	if err != nil {
 		return fmt.Errorf("copilot: read vendor login config: %w", err)
 	}
-	if err := os.WriteFile(target, scopedLoginConfig(raw), 0o600); err != nil {
+	if err := fsutil.WriteFile(target, scopedLoginConfig(raw), 0o600); err != nil {
 		return fmt.Errorf("copilot: write login config into scoped home: %w", err)
 	}
 	return nil
@@ -1727,6 +1741,11 @@ func (d *Driver) restoreVendorConfig(root string) error {
 	if err != nil {
 		return err
 	}
+	unlock, err := lockfile.Acquire(root+".lock", 5*time.Second)
+	if err != nil {
+		return fmt.Errorf("copilot: lock the scoped home: %w", err)
+	}
+	defer unlock()
 	if _, err := os.Lstat(root); err == nil {
 		if err := outerfence.ClaimHome(root); err != nil {
 			return fmt.Errorf("copilot: record the owner of the scoped home: %w", err)
@@ -1740,18 +1759,10 @@ func reauthorLoginConfig(source, target string) error {
 	if err != nil || (info.Mode()&os.ModeSymlink == 0 && !info.Mode().IsRegular()) {
 		return fmt.Errorf("copilot: scoped session home has no vendor login config")
 	}
-	staged := target + ".peer-relink"
-	if err := os.Remove(staged); err != nil && !os.IsNotExist(err) {
+	if err := os.Remove(target + ".peer-relink"); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("copilot: clear a stale login config: %w", err)
 	}
-	if err := authorLoginConfig(source, staged); err != nil {
-		return err
-	}
-	if err := os.Rename(staged, target); err != nil {
-		_ = os.Remove(staged)
-		return fmt.Errorf("copilot: restore the login config: %w", err)
-	}
-	return nil
+	return authorLoginConfig(source, target)
 }
 
 func linkOrCopy(platform, source, target string) error {
@@ -1858,7 +1869,7 @@ func (l *loginIdentity) keepOnlyLastUserTokens() {
 }
 
 func readLoginIdentity(path string) (loginIdentity, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := fsutil.ReadFile(path)
 	if err != nil {
 		return loginIdentity{}, fmt.Errorf("copilot: read login config: %w; run `copilot login`", err)
 	}
@@ -1874,6 +1885,7 @@ func readLoginIdentity(path string) (loginIdentity, error) {
 }
 
 type turnResult struct {
+	outputs     []string
 	lastMessage string
 	model       string
 	sessionID   string
@@ -2113,12 +2125,19 @@ func parseJSONL(data []byte, roster map[string]bool) turnResult {
 			var data struct {
 				ToolCallID string `json:"toolCallId"`
 				Result     struct {
+					Content           json.RawMessage `json:"content"`
 					StructuredContent struct {
 						ShellID string `json:"shellId"`
 					} `json:"structuredContent"`
 				} `json:"result"`
 			}
-			if json.Unmarshal(frame.Data, &data) == nil && bashCalls[data.ToolCallID] && data.Result.StructuredContent.ShellID != "" {
+			if json.Unmarshal(frame.Data, &data) != nil {
+				break
+			}
+			if text := rawJSONString(data.Result.Content); text != "" {
+				result.outputs = append(result.outputs, text)
+			}
+			if bashCalls[data.ToolCallID] && data.Result.StructuredContent.ShellID != "" {
 				bashShells[data.Result.StructuredContent.ShellID] = true
 			}
 		case "session.error":

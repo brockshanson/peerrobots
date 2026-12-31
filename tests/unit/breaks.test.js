@@ -1,9 +1,11 @@
 import { afterAll, describe, expect, test } from '@jest/globals';
 import { spawnSync } from 'child_process';
+import fs from 'fs';
 import path from 'path';
 import { buildFixtureRepo, cleanupFixtureRepo } from '../fixtures/floor/build-fixture-repo.js';
 
 const script = path.resolve(process.cwd(), 'tools/floor/breaks.py');
+const slots = path.resolve(process.cwd(), 'tools/floor/slots.py');
 const table = 'tools/floor/mutations/calc.json';
 const roots = [];
 afterAll(() => roots.forEach(cleanupFixtureRepo));
@@ -131,6 +133,44 @@ func TestHome(t *testing.T) {
       [table]: JSON.stringify([{ ...entry('Home', 'a + b', 'a'), specs: ['home_test.go'] }])
     });
     expect(breaks(repoRoot, '--all').report).toMatchObject({ ok: true, selection: { proved: 1 } });
+  }, 180000);
+
+  test('runs a failed test again once the round has ended its tests, and names it', () => {
+    const { repoRoot, cleanupRoot } = repo({ 'NOTES.md': 'words\n' });
+    const [turns, ended, log] = ['turns', 'ended', 'log'].map((name) => path.join(cleanupRoot, name));
+    fs.writeFileSync(path.join(repoRoot, 'calc_test.go'), goTest({
+      add: `\n\tif _, err := os.Stat(${JSON.stringify(ended)}); err != nil {\n\t\tt.Fatal(err)\n\t}`, mul: 7
+    }).replace('import "testing"', 'import (\n\t"os"\n\t"testing"\n)'));
+    spawnSync('git', ['-C', repoRoot, 'commit', '-qam', 'a test that fails while others run'], { encoding: 'utf8' });
+    const run = (env) => spawnSync('bash', ['-c', `
+      : > "$LOG"
+      python3 -I "$SLOTS" create "$PEER_SLOTS" 2
+      ( until grep -q 'baseline waiting' "$LOG"; do sleep 0.1; [ $((n += 1)) -lt 1200 ] || break; done
+        sleep 10; touch "$ENDED" ) | python3 -I "$SLOTS" testing > "$LOG.ready" &
+      until [ -s "$LOG.ready" ]; do sleep 0.1; done
+      python3 -I "$BREAKS" --root "$REPO" --all --passed-later "$LOG.later" 2> "$LOG"
+      rc=$?; echo 'baseline waiting' >> "$LOG"; wait; exit $rc
+    `], {
+      encoding: 'utf8',
+      timeout: 170000,
+      env: { ...process.env, SLOTS: slots, PEER_SLOTS: turns, ENDED: ended, LOG: log, BREAKS: script, REPO: repoRoot, ...env }
+    });
+
+    const round = run({ PEER_SLOTS_LOW: '1' });
+    const report = JSON.parse(round.stdout);
+    expect(round.status).toBe(1);
+    expect(report.selection).toMatchObject({ proved: 2, failed: 1 });
+    expect(report.passed_second_try).toEqual(['calc.TestAdd']);
+    expect(JSON.parse(fs.readFileSync(`${log}.later`, 'utf8'))).toEqual(['calc.TestAdd']);
+    const said = fs.readFileSync(log, 'utf8');
+    expect(said).toContain('breaks: PASSED ON THE SECOND TRY calc.TestAdd');
+    expect(said).toContain('NOT CAUGHT calc.json: Mul: baseline');
+
+    fs.rmSync(ended);
+    fs.rmSync(turns, { recursive: true });
+    const alone = JSON.parse(run({ PEER_SLOTS_LOW: '' }).stdout);
+    expect(alone.selection).toMatchObject({ proved: 1, failed: 2 });
+    expect(alone.passed_second_try).toEqual([]);
   }, 180000);
 
   test('stops on Windows before it does anything', () => {

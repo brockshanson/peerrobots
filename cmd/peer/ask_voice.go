@@ -13,14 +13,14 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	"github.com/peerrobots/peerrobots/internal/peer/hashutil"
 	"github.com/peerrobots/peerrobots/internal/peer/role"
+	"github.com/peerrobots/peerrobots/internal/peer/seats"
 )
 
 const (
-	// maxComposedRequestBytes bounds what one voice receives once its
-	// persona, the shared context, the outline and the request are put
-	// together. codex takes its request as a single argv element, and Linux
-	// caps one argument at MAX_ARG_STRLEN (128 KiB); the 16 KiB left over
-	// covers the attachment and artifact preambles the driver adds.
+	// maxComposedRequestBytes bounds what one voice receives once its persona, the shared context,
+	// the outline and the request are put together. codex takes its request as a single argv
+	// element, and Linux caps one argument at MAX_ARG_STRLEN (128 KiB); the 16 KiB left over covers
+	// the attachment and artifact preambles the driver adds.
 	maxComposedRequestBytes   = 112 << 10
 	maxPanelContextBytes      = maxComposedRequestBytes
 	maxPanelAnswerFormatBytes = 16 << 10
@@ -71,7 +71,7 @@ func resolveAskTarget(positional []string, seatsFlag string, voiceFlags []string
 			return t, err
 		}
 		if len(specs) == 1 && len(voiceFiles) == 0 {
-			return t, fmt.Errorf("a panel needs at least two --voice flags; for one seat use peer ask <seat> \"<request>\"")
+			return t, fmt.Errorf("a panel needs at least two --voice flags; for one agent use peer ask <agent> \"<request>\"")
 		}
 		t.Voices, t.ExternalVoices, t.Panel = specs, voiceFiles, true
 	case seatsFlag != "":
@@ -79,7 +79,7 @@ func resolveAskTarget(positional []string, seatsFlag string, voiceFlags []string
 	case len(positional) > 0:
 		seatList, positional = positional[0], positional[1:]
 	}
-	briefSourceErr := fmt.Errorf("missing request: peer ask <seat> \"<request>\", - or --brief-file <path>")
+	briefSourceErr := fmt.Errorf("missing request: peer ask <agent> \"<request>\", - or --brief-file <path>")
 	if !t.Panel && seatList == "" {
 		return t, briefSourceErr
 	}
@@ -91,7 +91,7 @@ func resolveAskTarget(positional []string, seatsFlag string, voiceFlags []string
 		t.RequestOmitted = true
 	default:
 		if t.Panel {
-			return t, fmt.Errorf("with --voice, give one request and no seat: \"<request>\", -, --brief-file or --context")
+			return t, fmt.Errorf("with --voice, give one request and no agent: \"<request>\", -, --brief-file or --context")
 		}
 		return t, briefSourceErr
 	}
@@ -107,9 +107,18 @@ func resolveAskTarget(positional []string, seatsFlag string, voiceFlags []string
 	return t, nil
 }
 
-func (t *askTarget) loadRoles(shared string, getenv func(string) string) error {
+func (t *askTarget) loadRoles(flags roleFlags, getenv func(string) string) error {
+	shared := flags.Name
 	if shared != "" && t.Panel {
 		return errors.New("with --voice, name the role on each voice: --voice codex:@" + shared)
+	}
+	named := func(v askVoiceSpec) bool { return strings.HasPrefix(v.Persona, "@") }
+	if shared == "" && len(flags.Defined) == 0 && !slices.ContainsFunc(t.Voices, named) {
+		return nil
+	}
+	book, err := openRoleBook(flags.Defined, getenv)
+	if err != nil {
+		return err
 	}
 	for i := range t.Voices {
 		voice := &t.Voices[i]
@@ -120,13 +129,13 @@ func (t *askTarget) loadRoles(shared string, getenv func(string) string) error {
 		if !named {
 			continue
 		}
-		r, err := loadNamedRole(name, getenv)
+		r, err := book.load(name)
 		if err != nil {
 			return err
 		}
 		voice.Role = r
 	}
-	return nil
+	return book.checkAllUsed()
 }
 
 func (t *askTarget) hasRole() bool {
@@ -216,12 +225,12 @@ func parseVoiceSpecs(raw []string) ([]askVoiceSpec, error) {
 		if seat, named, ok := strings.Cut(r, ":@"); ok && !strings.ContainsAny(seat, ":@") {
 			roleName, model, hasModel := strings.Cut(named, "@")
 			if seat == "" || strings.TrimSpace(seat) != seat || strings.ContainsAny(seat, ", \t") || roleName == "" {
-				return nil, fmt.Errorf("--voice %q: give a seat, then :@ and a role name (for example codex:@critic)", r)
+				return nil, fmt.Errorf("--voice %q: give an agent, then :@ and a role name (for example codex:@critic)", r)
 			}
 			if hasModel && (model == "" || strings.IndexFunc(model, unicode.IsSpace) >= 0) {
 				return nil, fmt.Errorf("--voice %q: @ requires a nonempty model", r)
 			}
-			specs = append(specs, askVoiceSpec{Seat: seat, Persona: "@" + roleName, Model: model})
+			specs = append(specs, askVoiceSpec{Seat: seats.Canonical(seat), Persona: "@" + roleName, Model: model})
 			continue
 		}
 		seatRole, model, hasModel := r, "", false
@@ -233,7 +242,7 @@ func parseVoiceSpecs(raw []string) ([]askVoiceSpec, error) {
 		}
 		seat, persona, _ := strings.Cut(seatRole, ":")
 		if seat == "" || strings.TrimSpace(seat) != seat || strings.ContainsAny(seat, ", \t") {
-			return nil, fmt.Errorf("--voice %q: give one seat, then an optional :persona (for example codex:\"Security reviewer\")", r)
+			return nil, fmt.Errorf("--voice %q: give one agent, then an optional :persona (for example codex:\"Security reviewer\")", r)
 		}
 		persona = strings.TrimSpace(persona)
 		if len(persona) > maxVoicePersonaBytes {
@@ -242,7 +251,7 @@ func parseVoiceSpecs(raw []string) ([]askVoiceSpec, error) {
 		if !utf8.ValidString(persona) || strings.ContainsAny(persona, "\x00\n\r") {
 			return nil, fmt.Errorf("--voice %s: persona must be one line of UTF-8 text", seat)
 		}
-		specs = append(specs, askVoiceSpec{Seat: seat, Persona: persona, Model: model})
+		specs = append(specs, askVoiceSpec{Seat: seats.Canonical(seat), Persona: persona, Model: model})
 	}
 	return specs, nil
 }
@@ -294,17 +303,21 @@ func readExternalVoice(spec askExternalVoiceSpec) (askExternalVoice, error) {
 }
 
 func parseSynthesisSpec(raw string) (askSynthesisSpec, error) {
+	return parseSeatModel("--synthesize", raw)
+}
+
+func parseSeatModel(flag, raw string) (askSynthesisSpec, error) {
 	seat, model, hasModel := raw, "", false
 	if at := strings.LastIndexByte(raw, '@'); at >= 0 {
 		seat, model, hasModel = raw[:at], raw[at+1:], true
 	}
 	if seat == "" || strings.TrimSpace(seat) != seat || strings.ContainsAny(seat, ", \t:") {
-		return askSynthesisSpec{}, fmt.Errorf("--synthesize %q: give one seat, then an optional @model", raw)
+		return askSynthesisSpec{}, fmt.Errorf("%s %q: give one agent, then an optional @model", flag, raw)
 	}
 	if hasModel && (model == "" || strings.TrimSpace(model) != model || strings.IndexFunc(model, unicode.IsSpace) >= 0) {
-		return askSynthesisSpec{}, fmt.Errorf("--synthesize %q: @ requires a nonempty model", raw)
+		return askSynthesisSpec{}, fmt.Errorf("%s %q: @ requires a nonempty model", flag, raw)
 	}
-	return askSynthesisSpec{Seat: seat, Model: model}, nil
+	return askSynthesisSpec{Seat: seats.Canonical(seat), Model: model}, nil
 }
 
 func readPanelInput(flag, path string, limit int) (*panelInput, error) {

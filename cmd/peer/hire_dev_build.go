@@ -80,8 +80,11 @@ func hireBuildRecordForRow(row *registry.Row, devBuild bool) *engage.BuildRecord
 }
 
 func storedLedgerGate(command string, localOnly bool, row *registry.Row, stdout, stderr *os.File, asJSON bool) int {
-	if !localOnly || row == nil || row.SkipsSharedLedger() {
+	if row == nil || row.SkipsSharedLedger() {
 		return exitOK
+	}
+	if !localOnly {
+		return beadsTrustGate("hire "+command, stdout, stderr, asJSON, row.EngagementID)
 	}
 	beadID := "(missing bead id)"
 	if row.BeadID != nil && *row.BeadID != "" {

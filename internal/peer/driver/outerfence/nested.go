@@ -16,9 +16,9 @@ import (
 )
 
 var (
-	ErrBwrapOutdated = errors.New("Gemini and Copilot can't work here, because Ubuntu updated bubblewrap and peer's copy of it is older. Run peer-setup ubuntu again")
+	ErrBwrapOutdated = errors.New("Gemini, Copilot and Claude hires can't work here, because Ubuntu updated bubblewrap and peer's copy of it is older. Run peer-setup ubuntu again")
 	ErrBwrapBack     = errors.New("bubblewrap was missing when this job was prepared and is there now, so the job would run without its sandbox. Ask again")
-	ErrBwrapBlocked  = errors.New("Gemini and Copilot can't work here, because bubblewrap is installed but doesn't start. On Ubuntu, run peer-setup ubuntu")
+	ErrBwrapBlocked  = errors.New("Gemini, Copilot and Claude hires can't work here, because bubblewrap is installed but doesn't start. On Ubuntu, run peer-setup ubuntu")
 )
 
 // BwrapRefused reports whether err means a bubblewrap that is there but must not be skipped.

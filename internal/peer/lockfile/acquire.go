@@ -8,6 +8,9 @@ import (
 
 // Acquire locks a stable sibling. Removing it would let another writer lock a different inode.
 func Acquire(path string, wait time.Duration) (func(), error) {
+	if _, err := os.Readlink(path); err == nil {
+		return nil, fmt.Errorf("the lock file %s is a link. Remove it and try again", path)
+	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err

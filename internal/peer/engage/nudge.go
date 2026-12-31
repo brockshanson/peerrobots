@@ -71,7 +71,7 @@ type NudgeResumeUnsupportedError struct {
 }
 
 func (e *NudgeResumeUnsupportedError) Error() string {
-	return fmt.Sprintf("nudge: resume unsupported for recorded seat %q; %s", e.Seat, steerAlternative(e.EngagementID))
+	return fmt.Sprintf("nudge: resume unsupported for recorded agent %q; %s", e.Seat, steerAlternative(e.EngagementID))
 }
 
 // NudgeAdmissionError refuses a stale or active snapshot before a durable
@@ -143,9 +143,7 @@ func nudgeFence(launcher driver.Launcher, row *registry.Row) (fence.Profile, err
 }
 
 func nudgeWorkdirRefusal(row *registry.Row) string {
-	// Every hire row is minted with a git worktree, so a hire without one
-	// has been reaped. (An ask row without a workdir keeps the documented
-	// bare-message fallback.)
+	// A hire always starts with a worktree, so one without it was reaped.
 	if row.Verb == "hire" && (row.Workdir == nil || *row.Workdir == "") {
 		return "workdir_missing"
 	}
@@ -247,7 +245,7 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 	}
 	launcher, model, effort, err := opts.ResolveLauncher(row.Seat, row.ModelRequested, row.EffortRequested, opts.Getenv, opts.Stderr)
 	if err != nil {
-		return nil, fmt.Errorf("nudge: resolve seat %q: %w", row.Seat, err)
+		return nil, fmt.Errorf("nudge: resolve agent %q: %w", row.Seat, err)
 	}
 
 	if row.State == registry.StateRetired {
@@ -292,6 +290,9 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 	if err != nil {
 		return nil, fmt.Errorf("nudge: %w", err)
 	}
+	if err := rules.checkModel(row.Verb, row.Seat, model, effort); err != nil {
+		return nil, err
+	}
 	if err := applyRow(row, launcher); err != nil {
 		return nil, fmt.Errorf("nudge: %w", err)
 	}
@@ -302,6 +303,9 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 	}
 	if row.Verb == "hire" {
 		if err := rules.checkCommitted(row.Seat, opts.RepoRoot, row.BaseCommit); err != nil {
+			return nil, err
+		}
+		if err := rules.checkBorrowed(row.Seat, opts.RepoRoot, opts.Getenv); err != nil {
 			return nil, err
 		}
 	}
@@ -322,24 +326,30 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 			seatfile.KnowGit(*row.Workdir, lane.AdminDir())
 			laneErr = lane.CheckPointer()
 			if laneErr == nil && row.Seat == "gemini" {
-				laneErr = lane.CheckLink(ctx, row.BaseCommit, ".agents")
+				e.AgentsLink.Outer, laneErr = lane.CheckLink(ctx, row.BaseCommit, ".agents")
+				if laneErr == nil && e.AgentsLink.Outer == "" {
+					e.AgentsLink.Inner, _ = lane.CheckLink(ctx, row.BaseCommit, ".agents/agents")
+				}
 			}
 		}
 	}
-	if e.Project, err = projectView(row, rules.limit, opts.Getenv); err != nil {
+	if e.Project, err = projectView(row, rules.limit, launcher, opts.Getenv); err != nil {
+		return nil, fmt.Errorf("nudge: %w", err)
+	}
+	reads, err := openForBuild(e, rules.limit, opts.RepoRoot, opts.Getenv, opts.Stderr)
+	if err != nil {
 		return nil, fmt.Errorf("nudge: %w", err)
 	}
 	e.Fence = turnFence
+	e.Caller = callerForTurn(row, launcher, turnFence, rules.limit)
 	if err := driver.CheckSignIn(ctx, launcher, e); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
 		}
 		return nil, &NudgeNotStartedError{EngagementID: engagementID, Seat: row.Seat, Code: signInRefusalCode(err), Message: err.Error()}
 	}
-	// Reserve the next turn under the shared registry lock BEFORE brief/event
-	// creation. A different process holding the same snapshot must not Resume
-	// or persist its intervention. Keep unresolved failures invoking: clearing
-	// another admission here would require stronger ownership than this CAS.
+	turn := reachOfTurn(row, launcher, turnFence, rules.limit, reads)
+	// Reserve the turn under the lock before anything is saved, so that a second process with the same snapshot neither resumes nor records its message.
 	updated, err := registry.Update(opts.RegistryRoot, row.EngagementID, func(current *registry.Row) error {
 		if _, present := registry.MCPAdmissionOf(current); present {
 			return &NudgeOriginUnsupportedError{EngagementID: engagementID}
@@ -372,18 +382,16 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 			return &NudgeNotStartedError{EngagementID: engagementID, Seat: row.Seat, Code: "worktree_changed", Message: laneErr.Error()}
 		}
 		current.State = registry.StateInvoking
-		// harvested_at acknowledges a TERMINAL row (registry.Row's
-		// documented invariant). A new turn ends that row's terminal
-		// stretch, so the acknowledgement no longer describes it; carrying
-		// it forward filed a new failure under recent instead of needs-you
-		// (docs/state-machines.md SM-2).
+		// harvested_at is about the turn that ended. Kept, it would file a new
+		// failure under recent instead of needs-you (docs/state-machines.md SM-2).
 		current.HarvestedAt = nil
+		turn.saveTo(current)
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("nudge: admit next turn: %w", err)
 	}
-	admittedFrom := row.State
+	admittedFrom := row
 	row = updated
 
 	// Send the stored bytes, so a resumed turn replays exactly what was sent.
@@ -419,18 +427,19 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 	}, row, events, "consultant", launcher)
 	defer lease.stop()
 	e.FirstOutput = lease.firstOutput
+	defer openHistory(ctx, row, opts.RegistryRoot, launcher, e, opts.Stderr)()
 
 	invokingStartedAt := time.Now().UTC()
 	env, err := runChecked(ctx, launcher, opts.Stderr, turnFence, func() (fence.Profile, error) { return nudgeFence(launcher, row) }, e, func(ctx context.Context) (*envelope.Envelope, error) {
 		return launcher.Resume(withSearchHome(ctx, AskOptions{RegistryRoot: opts.RegistryRoot, BlobRoot: opts.BlobRoot, EnvelopeRoot: opts.EnvelopeRoot, LogDir: opts.LogDir,
 			SessionID: opts.SessionID, RunID: opts.RunID, startLease: opts.startLease}), e, resumeMessage)
 	})
+	lease.ended()
 	if err != nil {
-		// Deliberately preserve a driver's own error text. Known unsupported
-		// capability was already refused before reservation;
-		// errors here can follow provider entry and must retain the hold.
+		// The provider may have been reached, so the driver's error keeps the hold.
 		return nil, err
 	}
+	reads.warn(env, row)
 	recordSeatIdentity(env, launcher)
 	if env == nil {
 		return nil, fmt.Errorf("nudge: launcher %q returned a nil envelope", row.Seat)
@@ -442,7 +451,7 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 			if current.State != registry.StateInvoking || current.Turns != row.Turns {
 				return &NudgeAdmissionError{EngagementID: engagementID, Reason: "snapshot_changed"}
 			}
-			current.State = admittedFrom
+			current.State, current.Widest, current.HireReads = admittedFrom.State, admittedFrom.Widest, admittedFrom.HireReads
 			return nil
 		}); rerr != nil {
 			return nil, &NudgePreparationError{EngagementID: engagementID, Operation: "restore state after a turn that did not start", Err: rerr}
@@ -464,9 +473,12 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 	if row.Workdir != nil && artifactContractApplies(artifactFence, writeCapable) {
 		artifactState = ArtifactContractApplied
 		messageBlobSHA256 = enforceAssignedArtifact(opts.BlobRoot, artifactPath(*row.Workdir, row.EngagementID), env)
+	} else {
+		refuseBlankAnswer(opts.BlobRoot, env)
 	}
 	// Capture failure terminalizes env; harvest keeps the provider turn durable.
 	_, recoveredIndexLock, _ := captureHireWorktree(ctx, row, env, hireCaptureOptions{
+		RegistryRoot:      opts.RegistryRoot,
 		RepoRoot:          opts.RepoRoot,
 		BaseRef:           opts.BaseRef,
 		StartedAt:         invokingStartedAt,
@@ -478,5 +490,6 @@ func Nudge(ctx context.Context, engagementID, message string, opts NudgeOptions)
 		RegistryRoot: opts.RegistryRoot,
 		BlobRoot:     opts.BlobRoot,
 		EnvelopeRoot: opts.EnvelopeRoot,
+		Stderr:       opts.Stderr,
 	}, row, events, env, nil, messageBlobSHA256, artifactState, fenceDowngradeForEvent(env, turnFence), recoveredIndexLock)
 }

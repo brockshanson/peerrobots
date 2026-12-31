@@ -8,6 +8,7 @@ import (
 	"runtime"
 
 	"github.com/peerrobots/peerrobots/internal/peer/brewpath"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
 func resolvePeerCommand(env Env, d Detection) (string, string) {
@@ -37,7 +38,7 @@ func rewritePeerMCP(path, command string) error {
 	if !filepath.IsAbs(command) {
 		return fmt.Errorf("absolute peer command unavailable; re-plan after installing peer")
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := fsutil.ReadFile(path)
 	if err != nil {
 		return err
 	}
@@ -58,5 +59,5 @@ func rewritePeerMCP(path, command string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0644)
+	return fsutil.WriteFile(path, append(data, '\n'), 0644)
 }

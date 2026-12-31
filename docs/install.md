@@ -5,7 +5,7 @@ Start with the short version in the [README](../README.md#quick-start). This pag
 ## Requirements
 
 **Platforms:** macOS and Linux. On Windows, use **WSL2**, which builds and behaves
-like Linux. Native Windows isn't supported in v1.0.1. If you try it anyway,
+like Linux. Native Windows isn't supported in v1.1.0. If you try it anyway,
 [this page](windows/support.md) lists what works and what is enforced there.
 
 A release package needs nothing else. For a source build you need **Go 1.26**:
@@ -50,6 +50,34 @@ administrator rights. The default target is `$HOME/.local/bin`; Windows uses
 `peer`; keep it, because GUI apps such as Claude Desktop need it. Add the directory to your shell `PATH`, then run
 `peer version --json`.
 
+### Guided setup
+
+In a terminal, `install.sh` ends by offering to set peer up. You can also start the setup
+yourself, now or later:
+
+```sh
+peer-setup
+```
+
+It works on macOS, Linux and WSL2:
+
+1. It shows which agents you have installed.
+2. On Linux, it sets up what [their sandboxes](#linux-set-up-the-sandboxes) need.
+3. It adds peer to Claude Code and to Codex, if you have them, so you can use it from
+   inside a session.
+4. It says how to put peer on your `PATH`, if it isn't.
+5. It runs `peer doctor`.
+
+It asks before each change, and Enter means no. A step that is already done asks nothing,
+so you can run it again after you install another agent. [Removing peer](uninstall.md) says how
+to undo each step.
+
+Without a terminal, `install.sh` asks nothing and prints the command to run later. To
+turn the question off, set `PEER_SETUP=no`; it is also off where `CI` is set. `peer-setup guide` without a terminal changes
+nothing and lists what it would offer. It exits 1 if there is anything to offer.
+
+### Verify by hand
+
 To verify by hand instead, compare the archive's hash with its `SHA256SUMS`
 line, then extract the two binaries into a directory you control:
 
@@ -76,7 +104,7 @@ recursively.
 
 ## Build from source
 
-For a source install, clone the public repository and install `v1.0.1`
+For a source install, clone the public repository and install `v1.1.0`
 (or the latest release tag). The installer targets `$HOME/.local/bin` by
 default; put it on `PATH` first so the installer's own resolution check
 passes. If you set `BINDIR`, use that directory instead.
@@ -84,7 +112,7 @@ passes. If you set `BINDIR`, use that directory instead.
 ```sh
 git clone https://github.com/brockshanson/peerrobots.git peer
 cd peer
-git checkout v1.0.1
+git checkout v1.1.0
 export PATH="$HOME/.local/bin:$PATH"
 make install                  # -> ~/.local/bin/peer   (BINDIR=… to override)
 peer version
@@ -95,8 +123,8 @@ Persist the `PATH` line in your shell profile (`~/.zshrc`, `~/.bashrc`).
 Expected receipt shape (the release commit, platform, and Go version vary):
 
 ```
-peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.0.1, <release commit>)
-peer v1.0.1 (<release commit>, clean) <os>/<arch> go<version>
+peer install: installed /home/you/.local/bin/peer and /home/you/.local/bin/peer-setup (v1.1.0, <release commit>)
+peer v1.1.0 (<release commit>, clean) <os>/<arch> go<version>
 ```
 
 `make install` checks the Go version, **refuses dirty or untagged trees**,
@@ -148,15 +176,15 @@ clean, tagged checkout reports `"dirty":false` and a real commit instead; see
 After installing, run `peer doctor` before your first ask:
 
 ```sh
-peer doctor                  # installs, sign-ins and limits; no model call
+peer doctor                  # installs, sign-ins and sandboxes; no model call
 peer doctor --json           # schemas/doctor.v1.json
 ```
 
-It prints one line per seat and a fix command for each seat that isn't ready. On
-macOS and Linux it also tests each ready seat's limits, and `CHECKED JUST NOW` names
-the ones that held. That can take up to two minutes. Exit `0` means at least one seat is
-installed and every installed seat is ready; absent seats are fine. Exit `8` means an
-installed seat is not ready, or none is installed. doctor finds your sign-in but
+It prints one line per agent and a fix command for each agent that isn't ready. On
+macOS and Linux it also tests each ready agent's sandbox, and `CHECKED JUST NOW` names
+the limits that held. That can take up to two minutes. Exit `0` means at least one agent is
+installed and every installed agent is ready; absent agents are fine. Exit `8` means an
+installed agent is not ready, or none is installed. doctor finds your sign-in but
 doesn't try it with the vendor, so an expired one still reads as ready.
 
 **Recovery**
@@ -175,48 +203,63 @@ dirty or untagged, but it is refused for shared-state writes. See
 
 ## Seat notes
 
-peer itself needs nothing beyond its binary. Each **seat** is a separate
-vendor CLI that you install and sign in to yourself. Install only the seats
-you want; a missing seat fails with a named error and `peer doctor` prints
+peer itself needs nothing beyond its binary. Each **agent** is a separate
+vendor CLI that you install and sign in to yourself. Install only the agents
+you want; a missing agent fails with a named error and `peer doctor` prints
 the fix.
 
-| Seat name | What it runs | Install | Sign in |
+| Agent name | What it runs | Install | Sign in |
 |---|---|---|---|
-| `codex` | OpenAI's Codex CLI | `npm install -g @openai/codex` (needs Node.js) | `codex login` (a ChatGPT account) |
-| `claude` | Anthropic's Claude Code CLI | `npm install -g @anthropic-ai/claude-code` (needs Node.js) | `claude auth login` (a Claude account) |
-| `gemini` | Google's Antigravity CLI, `agy`, which serves Gemini models | the official installer at <https://antigravity.google/cli> | run `agy` once and complete its browser sign-in |
-| `copilot` | GitHub Copilot CLI | `npm install -g @github/copilot` (needs Node.js), or `brew install copilot-cli`. On native Windows, `npm install -g @github/copilot@1.0.121`, the version peer measured | `copilot login` (Copilot Free plan) |
+| `codex` | OpenAI's Codex CLI | [OpenAI's instructions](https://developers.openai.com/codex/cli) | `codex login` (a ChatGPT account) |
+| `claude` | Anthropic's Claude Code CLI | [Anthropic's instructions](https://code.claude.com/docs/en/setup) | `claude auth login` (a Claude account) |
+| `gemini` | Google's Antigravity CLI, `agy`, which serves Gemini models | [Google's instructions](https://antigravity.google/cli) | run `agy` once and complete its browser sign-in |
+| `copilot` | GitHub Copilot CLI | [GitHub's instructions](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli). On native Windows, `npm install -g @github/copilot@1.0.121`, the version peer measured | `copilot login` (Copilot Free plan) |
 
 Notes that save a round trip:
 
 - peer uses each CLI's own **OAuth login**. It never reads or asks for an
-  API key, and its seat subprocesses run with a short allowlisted environment,
-  so a key exported in your shell is not passed through.
+  API key, and its agent subprocesses run with a short allowlisted environment,
+  so a key exported in your shell is not passed through. The one exception is Claude's
+  own sign-in token, below.
+- **`claude` without a browser or Keychain,** such as in a container or a CI job: run
+  `claude setup-token` on a computer with a browser, and set `CLAUDE_CODE_OAUTH_TOKEN` to
+  the token it prints. It needs a paid Claude plan and lasts a year
+  ([Anthropic's page](https://code.claude.com/docs/en/authentication)). Keep it in your
+  CI's secret store, not in a file in the project. peer gives it to Claude, and to
+  no other agent's jobs. While it is set, Claude uses it even if you also ran `claude auth login`,
+  and `peer doctor` says so. Anything else in that variable, such as an API
+  key or a token with a line break in it, is ignored with a warning.
+  It doesn't reach a `peer` that Claude Code runs, because Claude Code keeps it from the
+  commands it starts. To stop using a token, unset the variable.
+- **A `claude` hire always needs that token,** also on a computer with a browser. Its sandbox
+  closes the sign-in you use for asks. So a hire of Claude can't be started from inside
+  Claude Code. Start it from a terminal.
 - **Installed another way?** peer also finds an agent behind mise, Volta, asdf or pnpm and
   runs the program they start: your default version, never one that a project picks.
-  Codex's single-file download, and Copilot on a Node that keeps its library in its own
-  folder (conda's does), are refused with the command to run.
-- **Updates:** on macOS and Linux, any version of these CLIs can run once it passes
-  peer's test of its limits
-  ([what happens when it doesn't](guides/standalone.md)). On native Windows, `codex`
-  runs only on the version peer measured, and the others warn on another version that
-  no limit is enforced.
-- `gemini` refuses to work in a temp directory.
+  Codex's single-file download also needs `codex-code-mode-host` from the same release in
+  the same folder, because Codex runs no commands without it.
+- **Updates:** any version of these CLIs can run once it passes peer's test of its
+  sandbox. [What happens when it doesn't, and what isn't
+  tested](guides/standalone.md).
+- `gemini` refuses to work in a temporary folder. For a project in one, peer keeps
+  Gemini's own folders in `~/.peerrobots/temporary/` on macOS. This doesn't cover `--at`.
+  For that, and on other systems, set `PEERROBOTS_DIR` to a folder in your home folder.
 - `copilot` hires can run only these programs directly: `git`, `go`, `gofmt`,
   `make`, `npm`, `node`, `python3`, `bash`, `sh`, `rg`, `mkdir`, `rm`, `mv`, `cp`,
   `touch`, `chmod` and `printf`, plus `curl` and `wget` when the role names sites.
   Pushing and `gh` are refused. On native Windows, `copilot` can be asked but [not hired](windows/support.md#why-peer-hire-copilot-is-refused).
 - On a headless Linux box with no keyring, `copilot login` keeps its token in
   `~/.copilot/config.json` (mode 0600). peer does not fall back to a `gh` token.
-- `peer doctor` ([above](#check-readiness)) shows which seats are ready.
+- `peer doctor` ([above](#check-readiness)) shows which agents are ready.
 
 ### Linux: set up the sandboxes
 
-On Linux, every seat works inside a sandbox that needs the `bubblewrap` package.
-`claude` also needs `socat`, and doesn't start without both. Ubuntu 23.10 and later
-also block these sandboxes until you allow them.
+On Linux, install the `bubblewrap` package for every agent, and `socat` for `claude`.
+Ubuntu 23.10 and later also block these sandboxes until you allow them.
+[How the sandbox works](reference/sandbox.md#linux-and-wsl2) says what each agent does
+without them.
 
-On Ubuntu, Debian, or either of them in WSL, install the seats you want. Then run this
+On Ubuntu, Debian, or either of them in WSL, install the agents you want. Then run this
 as yourself, not with `sudo`:
 
 ```sh
@@ -238,11 +281,11 @@ offers to replace it. If you set `PEER_AGY_BIN` before, unset it: it overrides t
 copy that peer runs. `peer-setup apparmor` shows the profile on its own. To undo
 all of this, see [Undo the Ubuntu setup](uninstall.md#2-undo-the-ubuntu-setup).
 
-On other Linux systems, install the packages yourself, such as with
-`sudo dnf install bubblewrap socat`.
+On other Linux systems the same command offers to install the packages with `dnf`,
+`zypper`, `pacman` or `apk`.
 
 If you ran `peer-setup ubuntu` before you upgraded to Ubuntu 26.04, run it again. The older
-permission and the one that Ubuntu now has together stop `bubblewrap` for every seat.
+permission and the one that Ubuntu now has together stop `bubblewrap` for every agent.
 
 #### Ubuntu 26.04: the second sandbox
 

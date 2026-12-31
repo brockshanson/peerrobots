@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/bridge"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
 // PlaceholderPluginRoot is the literal token the payload's hooks.json
@@ -176,7 +177,7 @@ func emitManifest(payload fs.FS, outDir string, layout Layout) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return fmt.Errorf("pluginpkg: create manifest dir: %w", err)
 	}
-	if err := os.WriteFile(dst, data, 0o644); err != nil {
+	if err := fsutil.WriteFile(dst, data, 0o644); err != nil {
 		return fmt.Errorf("pluginpkg: write manifest: %w", err)
 	}
 	return nil
@@ -195,7 +196,7 @@ func emitMCPConfig(payload fs.FS, outDir string, layout Layout) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return fmt.Errorf("pluginpkg: create mcp config dir: %w", err)
 	}
-	if err := os.WriteFile(dst, data, 0o644); err != nil {
+	if err := fsutil.WriteFile(dst, data, 0o644); err != nil {
 		return fmt.Errorf("pluginpkg: write mcp config: %w", err)
 	}
 	return nil
@@ -282,7 +283,7 @@ func emitHooks(payload fs.FS, outDir string, layout Layout, goos string) ([]Omit
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return nil, fmt.Errorf("pluginpkg: create hooks dir: %w", err)
 	}
-	if err := os.WriteFile(dst, append(out, '\n'), 0o644); err != nil {
+	if err := fsutil.WriteFile(dst, append(out, '\n'), 0o644); err != nil {
 		return nil, fmt.Errorf("pluginpkg: write hooks: %w", err)
 	}
 	return omitted, nil
@@ -345,7 +346,7 @@ func emitBridgeVersion(outDir string) error {
 		return fmt.Errorf("pluginpkg: marshal bridge-version.json: %w", err)
 	}
 	data = append(data, '\n')
-	if err := os.WriteFile(filepath.Join(outDir, emittedBridgeVersion), data, 0o644); err != nil {
+	if err := fsutil.WriteFile(filepath.Join(outDir, emittedBridgeVersion), data, 0o644); err != nil {
 		return fmt.Errorf("pluginpkg: write bridge-version.json: %w", err)
 	}
 	return nil
@@ -378,7 +379,7 @@ func emitCapabilityDoc(outDir string, decl CapabilityDecl, hostVersion string) e
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return fmt.Errorf("pluginpkg: create capability document dir: %w", err)
 	}
-	if err := os.WriteFile(dst, data, 0o644); err != nil {
+	if err := fsutil.WriteFile(dst, data, 0o644); err != nil {
 		return fmt.Errorf("pluginpkg: write capability document: %w", err)
 	}
 	return nil
@@ -416,13 +417,7 @@ func copyFileFS(payload fs.FS, srcPath, outDir, destRel string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	// Removed first, not truncated in place: an existing file may already
-	// carry a mode OpenFile would keep, and this function's whole point is
-	// that the emitted mode is decided here and nowhere else.
-	if err := os.Remove(dst); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	return os.WriteFile(dst, data, EmittedFileMode(destRel))
+	return fsutil.WriteFile(dst, data, EmittedFileMode(destRel))
 }
 
 func copyTreeFS(payload fs.FS, srcDir, outDir, destRel string) error {

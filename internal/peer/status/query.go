@@ -25,6 +25,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/resultjson"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 )
 
@@ -405,6 +406,7 @@ type Snapshot struct {
 	Turns        int
 	CreatedAt    string
 	RetireReason string
+	FinishedAt   time.Time
 
 	// Admission is copied from the immutable ask-plan grant as a narrow,
 	// output-specific projection. Nil means this was a singleton ask (or a
@@ -577,6 +579,18 @@ type Snapshot struct {
 	// row. See hire_parent.go.
 	HireParent *HireParent
 
+	// Timing is the current turn's observed provider times, when it started.
+	Timing *registry.TurnTiming
+
+	// Panel is non-nil only on an ask panel's parent row.
+	Panel *Panel
+
+	// FailureReason distinguishes a whole run failing from one voice failing.
+	FailureReason string
+
+	// Judge is non-nil only for a finished `peer judge` run.
+	Judge *JudgeState
+
 	// Outcome is non-nil only for a terminal, successful hire voice row
 	// (verb hire, state idle) with a workdir — see hire_outcome.go.
 	Outcome *Outcome
@@ -631,6 +645,7 @@ type Lifecycle struct {
 
 // Report is what Query returns.
 type Report struct {
+	Wait      *resultjson.WaitOutcome
 	Snapshots []Snapshot
 	// PathOverlaps names paths touched by at least two active or captured hire
 	// rows in this response. It is derived from Snapshot.ChangedPaths after all
@@ -736,6 +751,9 @@ type Options struct {
 	// engage.HireOptions/AskOptions default — see hireParentEnvelopeRoot
 	// in hire_parent.go.
 	EnvelopeRoot string
+	// BlobRoot is where a judge's saved answer is read for its verdict.
+	// Default ".peerrobots/blobs".
+	BlobRoot string
 
 	// EngagementID, when set, restricts the report to exactly that
 	// engagement. ErrNotFound is returned if no row exists for it.
@@ -793,22 +811,12 @@ func (e *ErrNotFound) Error() string {
 	return "status: no engagement " + e.EngagementID
 }
 
-// Query assembles a Report. It is READ-ONLY: it calls registry.Load and
-// os.ReadFile only, never registry.Save, never event.Writer.Append, never
-// a lease write. cmd/peer/status_cmd_test.go's TestStatusIsReadOnly (A4)
-// snapshots the filesystem before and after a Query and asserts byte
-// identity — this function's contract is load-bearing for that test.
-func Query(opts Options) (*Report, error) {
+func (opts *Options) setReadDefaults() {
 	if opts.RegistryRoot == "" {
 		opts.RegistryRoot = stateroot.Path("registry")
 	}
 	if opts.LeaseDir == "" {
 		opts.LeaseDir = opts.RegistryRoot
-	}
-	logPath := filepath.Join(opts.LogDir, pevent.StreamFile)
-	if opts.LogDir == "" {
-		logPath = pevent.ResolveStreamPath("")
-		opts.LogDir = pevent.DefaultLogDir
 	}
 	if opts.Now == nil {
 		opts.Now = time.Now
@@ -822,6 +830,20 @@ func Query(opts Options) (*Report, error) {
 			h = "unknown"
 		}
 		opts.Host = h
+	}
+}
+
+// Query assembles a Report. It is READ-ONLY: it calls registry.Load and
+// os.ReadFile only, never registry.Save, never event.Writer.Append, never
+// a lease write. cmd/peer/status_cmd_test.go's TestStatusIsReadOnly (A4)
+// snapshots the filesystem before and after a Query and asserts byte
+// identity — this function's contract is load-bearing for that test.
+func Query(opts Options) (*Report, error) {
+	opts.setReadDefaults()
+	logPath := filepath.Join(opts.LogDir, pevent.StreamFile)
+	if opts.LogDir == "" {
+		logPath = pevent.ResolveStreamPath("")
+		opts.LogDir = pevent.DefaultLogDir
 	}
 
 	var ids []string
@@ -904,11 +926,13 @@ func Query(opts Options) (*Report, error) {
 		row, err := opts.readRow(opts.RegistryRoot, id)
 		if err != nil {
 			if opts.EngagementID != "" {
-				return nil, &ErrNotFound{EngagementID: id}
+				return nil, readFailure(id, err)
 			}
 			continue
 		}
-		if !opts.IncludeTerminal && isHiddenFromDefault(row) && !freshlyFinished(row, opts.FinishedSince) && opts.EngagementID == "" {
+		judged := judgeStateOf(row, opts)
+		judgeOpen := judged != nil && judged.Open
+		if !judgeOpen && !opts.IncludeTerminal && isHiddenFromDefault(row) && !freshlyFinished(row, opts) && opts.EngagementID == "" {
 			switch {
 			case !isHistory(row.State):
 				report.HarvestedHidden++
@@ -924,7 +948,7 @@ func Query(opts Options) (*Report, error) {
 		if err != nil {
 			return nil, err
 		}
-		state := supervisor.Evaluate(row, lease, now, opts.Probe, opts.Host)
+		state := opts.leaseState(row, lease, now)
 
 		history, historyErr := hireAdmissionForRow(row, opts)
 		if historyErr != nil {
@@ -941,8 +965,13 @@ func Query(opts Options) (*Report, error) {
 			Turns:         row.Turns,
 			CreatedAt:     row.CreatedAt,
 			LeaseState:    state,
+			Timing:        row.LatestTiming(),
 			Admission:     admissionOf(row),
 			HireAdmission: history,
+			Judge:         judged,
+		}
+		if row.State.Terminal() {
+			snap.FinishedAt = finishedAt(row, opts)
 		}
 		if row.RetireReason != nil {
 			snap.RetireReason = *row.RetireReason
@@ -993,10 +1022,13 @@ func Query(opts Options) (*Report, error) {
 		}
 		snap.Assessment = deriveAssessment(&snap, report.EventLogMissing)
 		snap.Recommendation = deriveRecommendation(&snap)
-		snap.Disposition = deriveDisposition(&snap, report.EventLogMissing)
-		if row.ParentKind != "ask" {
+		if row.ParentKind == "ask" {
+			snap.Panel = buildPanel(row, opts, now)
+		} else {
 			snap.HireParent = buildHireParent(row, opts, now)
 		}
+		snap.FailureReason = deriveRunFailure(&snap)
+		snap.Disposition = deriveDisposition(&snap, report.EventLogMissing)
 		snap.Outcome = buildHireOutcome(row, opts)
 		if comparison, ok := comparisonByID[id]; ok {
 			snap.ChangedPaths = comparison.ChangedPaths
@@ -1038,6 +1070,9 @@ func observeChangedPaths(snapshot *Snapshot, row *registry.Row, opts Options) {
 }
 
 func observeChangedPathsContext(ctx context.Context, snapshot *Snapshot, row *registry.Row, opts Options) {
+	if row.RefuseForeign() != nil {
+		return
+	}
 	if row.Fence[fence.SlatFS].Mode == "readonly" {
 		snapshot.pathObservationNotApplicable = true
 		return
@@ -1137,7 +1172,7 @@ func deriveAssessment(s *Snapshot, logMissing bool) string {
 	case s.State.Terminal():
 		return "this engagement is terminal (" + string(s.State) + ")"
 	case s.AttentionReason == AttentionNoSeatOutput:
-		return "the seat has produced no stdout/stream event for " + strconv.Itoa(s.AttentionElapsedSeconds) + "s since provider start"
+		return "the agent has produced no stdout/stream event for " + strconv.Itoa(s.AttentionElapsedSeconds) + "s since provider start"
 	case logMissing:
 		return "no event log is readable, so only registry and lease state were observed"
 	case len(s.Warnings) > 0:
@@ -1212,12 +1247,40 @@ func isHiddenFromDefault(row *registry.Row) bool {
 	return row.HarvestedAt != nil && *row.HarvestedAt != ""
 }
 
-func freshlyFinished(row *registry.Row, since time.Time) bool {
-	if since.IsZero() || row.State != registry.StateIdle || row.LastTurnAt == nil || (row.HarvestedAt != nil && *row.HarvestedAt != "") {
+func freshlyFinished(row *registry.Row, opts Options) bool {
+	if opts.FinishedSince.IsZero() || row.State != registry.StateIdle || (row.HarvestedAt != nil && *row.HarvestedAt != "") {
 		return false
 	}
-	ended, err := time.Parse(time.RFC3339Nano, *row.LastTurnAt)
-	return err == nil && !ended.Before(since)
+	ended := finishedAt(row, opts)
+	return !ended.IsZero() && !ended.Before(opts.FinishedSince)
+}
+
+func finishedAt(row *registry.Row, opts Options) time.Time {
+	var last time.Time
+	latest := func(stamps ...string) {
+		for _, stamp := range stamps {
+			if t, err := time.Parse(time.RFC3339Nano, stamp); err == nil && t.After(last) {
+				last = t
+			}
+		}
+	}
+	if row.LastTurnAt != nil {
+		latest(*row.LastTurnAt)
+	}
+	if timing := row.LatestTiming(); timing != nil {
+		latest(timing.StartedAt, timing.EndedAt)
+	}
+	if row.RetiredAt != nil && (last.IsZero() || row.RetireReason != nil && *row.RetireReason == "cancelled") {
+		latest(*row.RetiredAt)
+	}
+	for _, id := range row.VoiceEngagementIDs {
+		if child, err := opts.readRow(opts.RegistryRoot, id); err == nil && len(child.VoiceEngagementIDs) == 0 && child.State.Terminal() {
+			if t := finishedAt(child, opts); t.After(last) {
+				last = t
+			}
+		}
+	}
+	return last
 }
 
 func listEngagementIDs(root string) ([]string, error) {
@@ -1861,4 +1924,17 @@ func (o Options) readEnvelope(root, id string) (*envelope.Envelope, error) {
 		return o.LoadEnvelope(root, id)
 	}
 	return envelope.LoadLatest(root, id)
+}
+
+const refusedBeforeStartTurn = 0
+
+func (o Options) failureCode(root, id string) string {
+	env, err := o.readEnvelope(root, id)
+	if err != nil && o.LoadEnvelope == nil {
+		env, err = envelope.ReadTurn(root, id, refusedBeforeStartTurn)
+	}
+	if err != nil || env == nil || env.Error == nil {
+		return ""
+	}
+	return env.Error.Code
 }

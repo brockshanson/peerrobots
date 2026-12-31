@@ -8,6 +8,6 @@ Always runs the installed host CLIs, as detect --probe does.
                       (default: whatever detect recommends here)
   --out <path>        write the frozen plan artifact
   --include-host-wide when CLAUDE_CONFIG_DIR or CODEX_HOME isolates the run,
-                      still record seat paths in the host-wide file GUI-launched
+                      still record agent paths in the host-wide file GUI-launched
                       peer reads (skipped by default)
   --json              machine-readable plan

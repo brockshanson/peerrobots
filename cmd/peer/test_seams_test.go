@@ -10,6 +10,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
 const (
@@ -256,5 +257,33 @@ func TestWorkerStateEnvDoesNotInheritFixtureSeams(t *testing.T) {
 	}
 	if !strings.Contains(planned, "PATH=/fixture/bin") {
 		t.Fatalf("planned-hire worker environment discarded ordinary child state:\n%s", planned)
+	}
+}
+
+func TestAWorkerKnowsWhoChoseItsStateFolder(t *testing.T) {
+	root := t.TempDir()
+	own := filepath.Join(root, "own")
+	for name, tc := range map[string]struct {
+		env    map[string]string
+		chosen bool
+	}{
+		"nobody":                    {},
+		"the user":                  {env: map[string]string{"PEERROBOTS_DIR": own}, chosen: true},
+		"peer, for a worker":        {env: map[string]string{"PEERROBOTS_DIR": own, stateroot.WorkerDir: own}},
+		"the user, inside a worker": {env: map[string]string{"PEERROBOTS_DIR": own, stateroot.WorkerDir: root}, chosen: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, key := range []string{"PEERROBOTS_DIR", stateroot.WorkerDir} {
+				t.Setenv(key, tc.env[key])
+			}
+			got := map[string]string{}
+			for _, kv := range workerStateEnv(os.Environ(), root, root, root, root) {
+				key, value, _ := strings.Cut(kv, "=")
+				got[key] = value
+			}
+			if got["PEERROBOTS_DIR"] == "" || stateroot.Chosen(func(key string) string { return got[key] }) != tc.chosen {
+				t.Errorf("PEERROBOTS_DIR %q, %s %q", got["PEERROBOTS_DIR"], stateroot.WorkerDir, got[stateroot.WorkerDir])
+			}
+		})
 	}
 }

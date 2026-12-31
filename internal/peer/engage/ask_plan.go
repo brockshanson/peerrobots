@@ -86,21 +86,21 @@ type AskPlan struct {
 
 func MintAskPlan(ctx context.Context, options []AskOptions, launchers []driver.Launcher) (*AskPlan, error) {
 	if len(options) < 2 || len(options) != len(launchers) {
-		return nil, fmt.Errorf("ask plan needs matching multiple seats")
+		return nil, fmt.Errorf("ask plan needs matching multiple agents")
 	}
 	return mintAskPanel(ctx, options, launchers, nil, nil)
 }
 
 func MintAskPanel(ctx context.Context, options []AskOptions, launchers []driver.Launcher, external []AskExternalVoice) (*AskPlan, error) {
 	if len(options) < 1 || len(options) != len(launchers) || len(options)+len(external) < 2 {
-		return nil, fmt.Errorf("ask panel needs at least two voices and matching provider seats")
+		return nil, fmt.Errorf("ask panel needs at least two voices and matching provider agents")
 	}
 	return mintAskPanel(ctx, options, launchers, external, nil)
 }
 
 func MintAskPanelWithSynthesis(ctx context.Context, options []AskOptions, launchers []driver.Launcher, external []AskExternalVoice, synthesis AskOptions) (*AskPlan, error) {
 	if len(options) < 1 || len(options) != len(launchers) || len(options)+len(external) < 2 {
-		return nil, fmt.Errorf("ask panel needs at least two voices and matching provider seats")
+		return nil, fmt.Errorf("ask panel needs at least two voices and matching provider agents")
 	}
 	return mintAskPanel(ctx, options, launchers, external, &synthesis)
 }
@@ -314,7 +314,10 @@ func ReadAskPlanManifest(parent *registry.Row) ([]AskPlanManifestEntry, error) {
 	if parent.AskPlanGrant == nil {
 		return nil, fmt.Errorf("%s is not an ask plan parent", parent.EngagementID)
 	}
-	raw, err := fsutil.ReadFile(parent.Brief.Path)
+	if err := parent.RefuseForeign(); err != nil {
+		return nil, err
+	}
+	raw, err := fsutil.ReadLimited(parent.Brief.Path, fsutil.MaxSaved)
 	if err != nil {
 		return nil, fmt.Errorf("read ask plan manifest: %w", err)
 	}
@@ -323,6 +326,47 @@ func ReadAskPlanManifest(parent *registry.Row) ([]AskPlanManifestEntry, error) {
 		return nil, fmt.Errorf("ask plan manifest integrity failure")
 	}
 	return decodeAskPlanManifest(raw)
+}
+
+// PlannedAskVoice is one planned voice with the engagement id admission
+// reserved for it. EngagementID is empty for a voice read from a file.
+type PlannedAskVoice struct {
+	AskPlanManifestEntry
+	EngagementID string
+}
+
+// PlannedAskVoices returns every voice an ask parent planned, in plan order,
+// including any with no row yet. When the manifest cannot be trusted it
+// returns the parent row's reserved ids alone, with the error.
+func PlannedAskVoices(parent *registry.Row) ([]PlannedAskVoice, error) {
+	ids, _ := parent.PlannedVoiceIDs()
+	manifest, err := ReadAskPlanManifest(parent)
+	if err == nil {
+		voices := make([]PlannedAskVoice, len(manifest))
+		next := 0
+		for i, entry := range manifest {
+			voices[i].AskPlanManifestEntry = entry
+			if entry.External == nil {
+				if next >= len(ids) {
+					err = fmt.Errorf("ask plan has an unreserved voice")
+					break
+				}
+				voices[i].EngagementID = ids[next]
+				next++
+			}
+		}
+		if err == nil && next == len(ids) {
+			return voices, nil
+		}
+		if err == nil {
+			err = fmt.Errorf("ask plan is missing a reserved voice")
+		}
+	}
+	fallback := make([]PlannedAskVoice, len(ids))
+	for i, id := range ids {
+		fallback[i].EngagementID = id
+	}
+	return fallback, err
 }
 
 func decodeAskPlanManifest(raw []byte) ([]AskPlanManifestEntry, error) {
@@ -344,7 +388,7 @@ func verifyAskManifest(root string, row *registry.Row, brief []byte, launcher dr
 	if err != nil {
 		return err
 	}
-	raw, err := fsutil.ReadFile(parent.Brief.Path)
+	raw, err := fsutil.ReadLimited(parent.Brief.Path, fsutil.MaxSaved)
 	if err != nil {
 		return err
 	}
@@ -384,7 +428,7 @@ func verifyAskManifest(root string, row *registry.Row, brief []byte, launcher dr
 		if err != nil {
 			return err
 		}
-		attachmentAndRequest := projectPreamble(row.Project) + preamble + ran.Compose(m.Request)
+		attachmentAndRequest := projectPreamble(row.Project, row.ReadLimit) + preamble + ran.Compose(m.Request)
 		if string(brief) == briefArtifactPreambleForGrant(row.Fence, launcher, artifactPath(*row.Workdir, row.EngagementID))+attachmentAndRequest {
 			return nil
 		}

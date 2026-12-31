@@ -18,263 +18,7 @@
           "pattern": "^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"
         },
         "budget": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "admission"
-                    },
-                    "uncertain": {
-                      "const": false
-                    },
-                    "decision": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "mode": {
-                          "enum": [
-                            "enforced",
-                            "off"
-                          ]
-                        },
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "count_before": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200000
-                        },
-                        "count_after": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200016
-                        },
-                        "admitted": {
-                          "type": "boolean"
-                        },
-                        "enforced": {
-                          "type": "boolean"
-                        },
-                        "unit": {
-                          "const": "admitted_ask_attempt"
-                        },
-                        "checked_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "effective_now": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "clock_clamped": {
-                          "type": "boolean"
-                        },
-                        "engagement_id": {
-                          "type": "string",
-                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
-                          "maxLength": 160
-                        },
-                        "retry_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "count_unit": {
-                          "const": "admitted_planned_provider_start"
-                        },
-                        "pool_scope": {
-                          "const": "workspace_initial_starts"
-                        },
-                        "charged_units": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 1
-                        }
-                      },
-                      "required": [
-                        "mode",
-                        "limit",
-                        "window_seconds",
-                        "count_before",
-                        "count_after",
-                        "admitted",
-                        "enforced",
-                        "unit",
-                        "checked_at",
-                        "effective_now",
-                        "clock_clamped",
-                        "count_unit",
-                        "pool_scope",
-                        "charged_units"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "decision"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "stored_ticket"
-                    },
-                    "uncertain": {
-                      "const": false
-                    },
-                    "ticket": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "mode": {
-                          "enum": [
-                            "enforced",
-                            "off"
-                          ]
-                        },
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "count_before": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200000
-                        },
-                        "count_after": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200016
-                        },
-                        "engagement_id": {
-                          "type": "string",
-                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
-                          "maxLength": 160
-                        },
-                        "admitted_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "kind": {
-                          "const": "ask"
-                        },
-                        "units": {
-                          "const": 1
-                        }
-                      },
-                      "required": [
-                        "mode",
-                        "limit",
-                        "window_seconds",
-                        "count_before",
-                        "count_after",
-                        "engagement_id",
-                        "admitted_at",
-                        "kind",
-                        "units"
-                      ]
-                    },
-                    "count_unit": {
-                      "const": "admitted_planned_provider_start"
-                    },
-                    "pool_scope": {
-                      "const": "workspace_initial_starts"
-                    },
-                    "charged_units": {
-                      "const": 1
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "ticket",
-                    "count_unit",
-                    "pool_scope",
-                    "charged_units"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "uncertain"
-                    },
-                    "uncertain": {
-                      "const": true
-                    },
-                    "policy": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "off": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "limit",
-                        "window_seconds",
-                        "off"
-                      ]
-                    },
-                    "count_unit": {
-                      "const": "admitted_planned_provider_start"
-                    },
-                    "pool_scope": {
-                      "const": "workspace_initial_starts"
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "count_unit",
-                    "pool_scope"
-                  ]
-                }
-              ]
-            }
-          ]
+          "$ref": "#/$defs/budget"
         },
         "review_skipped": {
           "type": "array",
@@ -334,7 +78,10 @@
                 "folder_hidden",
                 "policy_limit_not_held",
                 "role_over_policy",
+                "role_over_caller",
+                "caller_limit_not_held",
                 "role_limit_not_held",
+                "model_over_policy",
                 "role_need_unmet",
                 "role_config_invalid",
                 "ambiguous_delegation",
@@ -355,267 +102,36 @@
             },
             "message": {
               "type": "string"
+            },
+            "setting": {
+              "type": "string",
+              "description": "The setting that stopped the start, as peer access settings names it."
+            },
+            "fix": {
+              "type": "string",
+              "description": "What whoever asked can change by itself."
+            },
+            "ask_person": {
+              "type": "string",
+              "description": "What only the person who runs peer can allow. Don't do it for them."
+            },
+            "runs_on": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["job", "agent"],
+                "additionalProperties": false,
+                "properties": {
+                  "job": { "enum": ["ask", "hire"] },
+                  "agent": { "type": "string" }
+                }
+              },
+              "description": "Where the same role would start on this computer."
             }
           }
         },
         "budget": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "admission"
-                    },
-                    "uncertain": {
-                      "const": false
-                    },
-                    "decision": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "mode": {
-                          "enum": [
-                            "enforced",
-                            "off"
-                          ]
-                        },
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "count_before": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200000
-                        },
-                        "count_after": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200016
-                        },
-                        "admitted": {
-                          "type": "boolean"
-                        },
-                        "enforced": {
-                          "type": "boolean"
-                        },
-                        "unit": {
-                          "const": "admitted_ask_attempt"
-                        },
-                        "checked_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "effective_now": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "clock_clamped": {
-                          "type": "boolean"
-                        },
-                        "engagement_id": {
-                          "type": "string",
-                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
-                          "maxLength": 160
-                        },
-                        "retry_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "count_unit": {
-                          "const": "admitted_planned_provider_start"
-                        },
-                        "pool_scope": {
-                          "const": "workspace_initial_starts"
-                        },
-                        "charged_units": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 1
-                        }
-                      },
-                      "required": [
-                        "mode",
-                        "limit",
-                        "window_seconds",
-                        "count_before",
-                        "count_after",
-                        "admitted",
-                        "enforced",
-                        "unit",
-                        "checked_at",
-                        "effective_now",
-                        "clock_clamped",
-                        "count_unit",
-                        "pool_scope",
-                        "charged_units"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "decision"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "stored_ticket"
-                    },
-                    "uncertain": {
-                      "const": false
-                    },
-                    "ticket": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "mode": {
-                          "enum": [
-                            "enforced",
-                            "off"
-                          ]
-                        },
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "count_before": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200000
-                        },
-                        "count_after": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200016
-                        },
-                        "engagement_id": {
-                          "type": "string",
-                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
-                          "maxLength": 160
-                        },
-                        "admitted_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "kind": {
-                          "const": "ask"
-                        },
-                        "units": {
-                          "const": 1
-                        }
-                      },
-                      "required": [
-                        "mode",
-                        "limit",
-                        "window_seconds",
-                        "count_before",
-                        "count_after",
-                        "engagement_id",
-                        "admitted_at",
-                        "kind",
-                        "units"
-                      ]
-                    },
-                    "count_unit": {
-                      "const": "admitted_planned_provider_start"
-                    },
-                    "pool_scope": {
-                      "const": "workspace_initial_starts"
-                    },
-                    "charged_units": {
-                      "const": 1
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "ticket",
-                    "count_unit",
-                    "pool_scope",
-                    "charged_units"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "uncertain"
-                    },
-                    "uncertain": {
-                      "const": true
-                    },
-                    "policy": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "off": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "limit",
-                        "window_seconds",
-                        "off"
-                      ]
-                    },
-                    "count_unit": {
-                      "const": "admitted_planned_provider_start"
-                    },
-                    "pool_scope": {
-                      "const": "workspace_initial_starts"
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "count_unit",
-                    "pool_scope"
-                  ]
-                }
-              ]
-            }
-          ]
+          "$ref": "#/$defs/budget"
         }
       },
       "allOf": [
@@ -700,263 +216,7 @@
           "maxItems": 2
         },
         "budget": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "admission"
-                    },
-                    "uncertain": {
-                      "const": false
-                    },
-                    "decision": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "mode": {
-                          "enum": [
-                            "enforced",
-                            "off"
-                          ]
-                        },
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "count_before": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200000
-                        },
-                        "count_after": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200016
-                        },
-                        "admitted": {
-                          "type": "boolean"
-                        },
-                        "enforced": {
-                          "type": "boolean"
-                        },
-                        "unit": {
-                          "const": "admitted_ask_attempt"
-                        },
-                        "checked_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "effective_now": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "clock_clamped": {
-                          "type": "boolean"
-                        },
-                        "engagement_id": {
-                          "type": "string",
-                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
-                          "maxLength": 160
-                        },
-                        "retry_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "count_unit": {
-                          "const": "admitted_planned_provider_start"
-                        },
-                        "pool_scope": {
-                          "const": "workspace_initial_starts"
-                        },
-                        "charged_units": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 1
-                        }
-                      },
-                      "required": [
-                        "mode",
-                        "limit",
-                        "window_seconds",
-                        "count_before",
-                        "count_after",
-                        "admitted",
-                        "enforced",
-                        "unit",
-                        "checked_at",
-                        "effective_now",
-                        "clock_clamped",
-                        "count_unit",
-                        "pool_scope",
-                        "charged_units"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "decision"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "stored_ticket"
-                    },
-                    "uncertain": {
-                      "const": false
-                    },
-                    "ticket": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "mode": {
-                          "enum": [
-                            "enforced",
-                            "off"
-                          ]
-                        },
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "count_before": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200000
-                        },
-                        "count_after": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 200016
-                        },
-                        "engagement_id": {
-                          "type": "string",
-                          "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
-                          "maxLength": 160
-                        },
-                        "admitted_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "maxLength": 20,
-                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
-                        },
-                        "kind": {
-                          "const": "ask"
-                        },
-                        "units": {
-                          "const": 1
-                        }
-                      },
-                      "required": [
-                        "mode",
-                        "limit",
-                        "window_seconds",
-                        "count_before",
-                        "count_after",
-                        "engagement_id",
-                        "admitted_at",
-                        "kind",
-                        "units"
-                      ]
-                    },
-                    "count_unit": {
-                      "const": "admitted_planned_provider_start"
-                    },
-                    "pool_scope": {
-                      "const": "workspace_initial_starts"
-                    },
-                    "charged_units": {
-                      "const": 1
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "ticket",
-                    "count_unit",
-                    "pool_scope",
-                    "charged_units"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "source": {
-                      "const": "uncertain"
-                    },
-                    "uncertain": {
-                      "const": true
-                    },
-                    "policy": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "window_seconds": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 604800
-                        },
-                        "off": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "limit",
-                        "window_seconds",
-                        "off"
-                      ]
-                    },
-                    "count_unit": {
-                      "const": "admitted_planned_provider_start"
-                    },
-                    "pool_scope": {
-                      "const": "workspace_initial_starts"
-                    }
-                  },
-                  "required": [
-                    "source",
-                    "uncertain",
-                    "count_unit",
-                    "pool_scope"
-                  ]
-                }
-              ]
-            }
-          ]
+          "$ref": "#/$defs/budget"
         },
         "next_check_after_seconds": {
           "type": "integer",
@@ -969,6 +229,28 @@
         "hint": {
           "type": "string",
           "minLength": 1
+        },
+        "wait": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ended",
+            "waited_ms"
+          ],
+          "properties": {
+            "ended": {
+              "enum": [
+                "deadline",
+                "changed",
+                "terminal"
+              ]
+            },
+            "waited_ms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "description": "A timed result read reached its deadline. The original ask timeout receipt is unchanged."
         }
       },
       "required": [
@@ -984,9 +266,271 @@
     },
     {
       "$ref": "#/$defs/panel"
+    },
+    {
+      "$ref": "#/$defs/launchFailure"
     }
   ],
   "$defs": {
+    "budget": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "const": "admission"
+                },
+                "uncertain": {
+                  "const": false
+                },
+                "decision": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "enforced",
+                        "off"
+                      ]
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "window_seconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 604800
+                    },
+                    "count_before": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200000
+                    },
+                    "count_after": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200016
+                    },
+                    "admitted": {
+                      "type": "boolean"
+                    },
+                    "enforced": {
+                      "type": "boolean"
+                    },
+                    "unit": {
+                      "const": "admitted_ask_attempt"
+                    },
+                    "checked_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 20,
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                    },
+                    "effective_now": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 20,
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                    },
+                    "clock_clamped": {
+                      "type": "boolean"
+                    },
+                    "engagement_id": {
+                      "type": "string",
+                      "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                      "maxLength": 160
+                    },
+                    "retry_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 20,
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                    },
+                    "count_unit": {
+                      "const": "admitted_planned_provider_start"
+                    },
+                    "pool_scope": {
+                      "const": "workspace_initial_starts"
+                    },
+                    "charged_units": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "limit",
+                    "window_seconds",
+                    "count_before",
+                    "count_after",
+                    "admitted",
+                    "enforced",
+                    "unit",
+                    "checked_at",
+                    "effective_now",
+                    "clock_clamped",
+                    "count_unit",
+                    "pool_scope",
+                    "charged_units"
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "uncertain",
+                "decision"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "const": "stored_ticket"
+                },
+                "uncertain": {
+                  "const": false
+                },
+                "ticket": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "enforced",
+                        "off"
+                      ]
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "window_seconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 604800
+                    },
+                    "count_before": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200000
+                    },
+                    "count_after": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200016
+                    },
+                    "engagement_id": {
+                      "type": "string",
+                      "pattern": "^eng_[A-Za-z0-9_-]{1,156}$",
+                      "maxLength": 160
+                    },
+                    "admitted_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 20,
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+                    },
+                    "kind": {
+                      "const": "ask"
+                    },
+                    "units": {
+                      "const": 1
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "limit",
+                    "window_seconds",
+                    "count_before",
+                    "count_after",
+                    "engagement_id",
+                    "admitted_at",
+                    "kind",
+                    "units"
+                  ]
+                },
+                "count_unit": {
+                  "const": "admitted_planned_provider_start"
+                },
+                "pool_scope": {
+                  "const": "workspace_initial_starts"
+                },
+                "charged_units": {
+                  "const": 1
+                }
+              },
+              "required": [
+                "source",
+                "uncertain",
+                "ticket",
+                "count_unit",
+                "pool_scope",
+                "charged_units"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "const": "uncertain"
+                },
+                "uncertain": {
+                  "const": true
+                },
+                "policy": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "window_seconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 604800
+                    },
+                    "off": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "limit",
+                    "window_seconds",
+                    "off"
+                  ]
+                },
+                "count_unit": {
+                  "const": "admitted_planned_provider_start"
+                },
+                "pool_scope": {
+                  "const": "workspace_initial_starts"
+                }
+              },
+              "required": [
+                "source",
+                "uncertain",
+                "count_unit",
+                "pool_scope"
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "panel_voice": {
       "type": "object",
       "additionalProperties": false,
@@ -1337,7 +881,91 @@
           }
         }
       }
+    },
+    "launchFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "delivery",
+        "code",
+        "budget_state",
+        "recovery"
+      ],
+      "properties": {
+        "delivery": {
+          "enum": [
+            "refused_before_admission",
+            "failed_after_admission",
+            "unknown_delivery"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {"type": "string", "minLength": 1},
+        "budget_state": {
+          "enum": [
+            "recorded",
+            "unknown",
+            "none"
+          ]
+        },
+        "recovery": {
+          "type": "string",
+          "minLength": 1
+        },
+        "budget": {
+          "$ref": "#/$defs/budget"
+        },
+        "engagement_id": {"type":"string", "pattern":"^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"},
+        "parent_engagement_id": {"type":"string", "pattern":"^eng_[0-9abcdefghjkmnpqrstvwxyz]{26}$"},
+        "panel": {
+          "$ref": "#/$defs/panel"
+        }
+      },
+      "if": {
+        "properties": {
+          "delivery": {
+            "const": "failed_after_admission"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "engagement_id"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "engagement_id"
+              ]
+            },
+            {
+              "required": [
+                "parent_engagement_id"
+              ]
+            },
+            {
+              "required": [
+                "panel"
+              ]
+            }
+          ]
+        }
+      },
+      "dependentRequired": {
+        "parent_engagement_id": [
+          "panel"
+        ],
+        "panel": [
+          "parent_engagement_id"
+        ]
+      }
     }
   },
-  "$comment": "schema-version: 1.1.0"
+  "$comment": "schema-version: 1.2.0"
 }

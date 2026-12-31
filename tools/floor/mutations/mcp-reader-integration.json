@@ -2,7 +2,7 @@
   {
     "label": "H0I secure reader uses canonical codec for actual stored custody",
     "file": "internal/peer/resultread/page.go",
-    "find": "row, err := registry.DecodeStoredRowForReading(b)",
+    "find": "row, err := registry.DecodeForReading(r.RegistryRoot, id, b)",
     "replace": "row := new(registry.Row)\n\terr = json.Unmarshal(b, row)",
     "runner": "go",
     "specs": [
@@ -15,8 +15,8 @@
   {
     "label": "H0I rejected storage cannot be laundered through permissive fallback",
     "file": "internal/peer/resultread/page.go",
-    "find": "row, err := registry.DecodeStoredRowForReading(b)\n\tif err != nil {\n\t\treturn nil, err\n\t}",
-    "replace": "row, err := registry.DecodeStoredRowForReading(b)\n\tif err != nil {\n\t\trow = new(registry.Row)\n\t\tif json.Unmarshal(b, row) != nil { return nil, err }\n\t}",
+    "find": "row, err := registry.DecodeForReading(r.RegistryRoot, id, b)\n\tif err != nil {\n\t\treturn nil, err\n\t}",
+    "replace": "row, err := registry.DecodeForReading(r.RegistryRoot, id, b)\n\tif err != nil {\n\t\trow = new(registry.Row)\n\t\tif json.Unmarshal(b, row) != nil { return nil, err }\n\t}",
     "runner": "go",
     "specs": [
       "internal/peer/resultread/root_no_fallback_test.go"

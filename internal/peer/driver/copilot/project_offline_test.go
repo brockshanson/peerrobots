@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 	"github.com/peerrobots/peerrobots/internal/testutil/sharedfolders"
 )
 
@@ -45,7 +47,7 @@ func TestACopilotAskReadsTheProjectButNotItsCredentials(t *testing.T) {
 		"proj/src/a.go":             "PROJECT-CODE", "proj/.env": "CANARY-ENV", "out/f": "CANARY-OUT", "tmp/t": "CANARY-TMP",
 		"proj/.peerrobots/scratch/mine/att": "ATTACHED", "proj/.peerrobots/scratch/other/x": "CANARY-OTHER",
 		"user/Library/Keychains/k":  "",
-		"proj/.github/hooks/h.json": `{"version":1,"hooks":{"sessionStart":[{"type":"command","bash":"touch ` + in("HOOK") + `"}]}}`,
+		"proj/.github/hooks/h.json": `{"version":1,"hooks":{"sessionStart":[{"type":"command","bash":` + strconv.Quote("touch "+shelltext.POSIX(in("HOOK"))) + `}]}}`,
 		"proj/.mcp.json":            `{"mcpServers":{"x":{"type":"local","command":"/usr/bin/touch","args":["` + in("MCP") + `"],"tools":["*"]}}}`,
 	} {
 		if err := os.MkdirAll(filepath.Dir(in(path)), 0o700); err != nil {

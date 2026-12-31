@@ -182,7 +182,7 @@ func codexSecretsSlat(env envVerdict, workspaceWrite bool) fence.SlatProfile {
 		return fence.SlatProfile{Mode: "deny", Enforcement: fence.Honor, HonorReason: fence.ReasonUnmeasured, Detail: fence.Detail(fmt.Sprintf(
 			"env allowlist rehearsal failed, marking this not enforced rather than claiming Enforced without a verified "+
 				"construction: %s", env.Reason)),
-			Summary: fence.UnenforcedSummary(fence.SlatSecrets, "peer could not verify the seat's environment allowlist for this run"),
+			Summary: fence.UnenforcedSummary(fence.SlatSecrets, "peer could not verify the agent's environment allowlist for this run"),
 			How:     codexSecretsFailedHow(env.Reason)}
 	}
 	return fence.SlatProfile{Mode: "deny", Enforcement: fence.Enforced, Summary: codexSecretsSummary, How: codexSecretsHow(workspaceWrite), Detail: fence.Detail(

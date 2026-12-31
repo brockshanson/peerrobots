@@ -36,13 +36,15 @@ const (
 
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
+func ValidName(name string) bool { return namePattern.MatchString(name) }
+
 var reservedNames = []string{"verifier"}
 
 var limitDefs = []struct {
 	name  string
 	words []string
 }{
-	{"read", []string{ReadWorktree, ReadProject, "anything"}},
+	{"read", []string{ReadWorktree, ReadProject, ReadBuild, "anything"}},
 	{"write", []string{"none", "scratch", "worktree", "anything"}},
 	{"web", []string{"off", "on"}},
 	{"net", []string{"none", "anything"}},
@@ -62,6 +64,8 @@ const (
 	ReadWorktree = "worktree"
 	// ReadProject adds the project the ask is about. An ask starts with it.
 	ReadProject = "project"
+	// ReadBuild is what a hire starts with. No role or policy can state it.
+	ReadBuild = "build"
 )
 
 var mayLeaveOut = []string{"read", "secrets"}
@@ -109,17 +113,20 @@ func widest(limit string) string {
 
 // Role is one loaded role file.
 type Role struct {
-	Name        string
-	Description string
-	Needs       []string
-	Limits      Limits
-	Persona     string
+	Name          string
+	Description   string
+	Needs         []string
+	Limits        Limits
+	Model, Effort Choice
+	Persona       string
 	// SHA256 covers the parsed fields and the persona, not the file's bytes.
 	SHA256 string
 	// Text is the file as loaded. Parse(Text) gives the same role back.
 	Text string
 	// Source is the file's path, or SourceBuiltin.
 	Source string
+	// ByCaller marks a role written for one launch, not kept by the operator.
+	ByCaller bool
 }
 
 // SourceBuiltin is the Source of a role that ships with peer.
@@ -285,8 +292,12 @@ func Parse(raw []byte) (*Role, error) {
 			r.Needs, err = parseNeeds(node)
 		case "limits":
 			r.Limits, err = parseLimits(node)
+		case keyModel:
+			r.Model, err = parseChoice(key, node)
+		case keyEffort:
+			r.Effort, err = parseChoice(key, node)
 		default:
-			err = fmt.Errorf("unknown key %q; keys are name, description, needs and limits", key)
+			err = fmt.Errorf("unknown key %q; keys are name, description, needs, limits, model and effort", key)
 		}
 		if err != nil {
 			return nil, err
@@ -312,7 +323,12 @@ func (r *Role) digest() string {
 	for i, d := range limitDefs {
 		limits[i] = [2]string{d.name, r.Limits[d.name]}
 	}
-	raw, _ := json.Marshal([]any{"peer-role-v1", r.Name, r.Description, r.Needs, limits, r.Persona})
+	parts := []any{"peer-role-v1", r.Name, r.Description, r.Needs, limits, r.Persona}
+	// Added only when named, so the hash of a role saved by an older peer stays the same.
+	if len(r.Model) > 0 || len(r.Effort) > 0 {
+		parts = append(parts, r.Model, r.Effort)
+	}
+	raw, _ := json.Marshal(parts)
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
@@ -354,6 +370,11 @@ func mappingOf(what string, node *yaml.Node) (mapping, error) {
 		m.values[key] = node.Content[i+1]
 	}
 	return m, nil
+}
+
+func (m *mapping) take(key string) *yaml.Node {
+	m.keys = slices.DeleteFunc(m.keys, func(k string) bool { return k == key })
+	return m.values[key]
 }
 
 func scalar(key string, node *yaml.Node) (string, error) {
@@ -404,7 +425,7 @@ func parseLimits(node *yaml.Node) (Limits, error) {
 func limitsFrom(m mapping, optional ...string) (Limits, error) {
 	limits := Limits{}
 	for _, key := range m.keys {
-		words := limitWords(key)
+		words := LimitWords(key)
 		if words == nil {
 			return nil, fmt.Errorf("unknown limit %q; limits are %s", key, strings.Join(LimitNames(), ", "))
 		}
@@ -451,16 +472,37 @@ type Hidden struct {
 }
 
 // LoadPolicy returns the operator's limits for every launch, or nil when dir
-// has no policy file or the file states only hidden files.
+// has no policy file or the file states no limit.
 func LoadPolicy(dir string) (Limits, error) {
-	limits, _, err := loadPolicy(dir)
-	return limits, err
+	p, err := loadPolicy(dir)
+	return p.limits, err
+}
+
+func LoadLimits(path string) (Limits, error) {
+	raw, err := readFile(path)
+	if err != nil {
+		return nil, &LoadError{path, err}
+	}
+	m, err := parseMapping(raw)
+	if err != nil {
+		return nil, &LoadError{path, err}
+	}
+	for _, key := range []string{keyModel, keyEffort, "hidden", keyHireReads} {
+		if m.values[key] != nil {
+			return nil, &LoadError{path, fmt.Errorf("%s belongs in %s, which caps every launch; this file takes only the seven limits", key, policyFile)}
+		}
+	}
+	limits, err := limitsFrom(m)
+	if err != nil {
+		return nil, &LoadError{path, err}
+	}
+	return limits, nil
 }
 
 // LoadHidden returns the hidden section of the same file, and the file's path.
 func LoadHidden(dir string) (Hidden, string, error) {
-	_, hidden, err := loadPolicy(dir)
-	return hidden, filepath.Join(dir, policyFile), err
+	p, err := loadPolicy(dir)
+	return p.hidden, filepath.Join(dir, policyFile), err
 }
 
 func StrayPolicy(dir string) string {
@@ -471,51 +513,73 @@ func StrayPolicy(dir string) string {
 	return fmt.Sprintf("warning: %s is ignored; peer reads the policy only from %s", stray, filepath.Join(dir, policyFile))
 }
 
-func loadPolicy(dir string) (Limits, Hidden, error) {
+type policy struct {
+	limits    Limits
+	hidden    Hidden
+	allowed   Allowed
+	hireReads []string
+}
+
+func policyMayLeaveOut(m mapping) []string {
+	if len(m.keys) > 0 && !slices.ContainsFunc(m.keys, func(k string) bool { return !slices.Contains(mayLeaveOut, k) }) {
+		return LimitNames()
+	}
+	return mayLeaveOut
+}
+
+func loadPolicy(dir string) (policy, error) {
 	if dir == "" {
-		return nil, Hidden{}, nil
+		return policy{}, nil
 	}
 	path := filepath.Join(dir, policyFile)
-	fail := func(err error) (Limits, Hidden, error) { return nil, Hidden{}, &LoadError{path, err} }
+	fail := func(err error) (policy, error) { return policy{}, &LoadError{path, err} }
 	raw, err := readFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		if _, lerr := os.Lstat(path); lerr == nil {
 			return fail(errors.New("is a link to a file that does not exist"))
 		}
-		return nil, Hidden{}, nil
+		return policy{}, nil
 	}
 	if err != nil {
 		return fail(err)
 	}
 	m, err := parseMapping(raw)
 	if err != nil {
+		if unquotedPattern.Match(raw) {
+			err = fmt.Errorf("%w; put quotes around a pattern that starts with *, such as \"*.pem\"", err)
+		}
 		return fail(err)
 	}
-	hidden, err := takeHidden(&m)
-	if err != nil {
+	var p policy
+	if p.hidden, err = takeHidden(&m); err != nil {
 		return fail(err)
 	}
-	if len(m.keys) == 0 && (len(hidden.Also) > 0 || len(hidden.Open) > 0) {
-		return nil, hidden, nil
-	}
-	optional := []string{"secrets"}
-	if len(m.keys) > 0 && !slices.ContainsFunc(m.keys, func(k string) bool { return !slices.Contains(mayLeaveOut, k) }) {
-		optional = LimitNames()
-	}
-	limits, err := limitsFrom(m, optional...)
-	if err != nil {
+	if p.allowed, err = takeAllowed(&m); err != nil {
 		return fail(err)
 	}
-	return limits, hidden, nil
+	if p.hireReads, err = takeHireReads(&m); err != nil {
+		return fail(err)
+	}
+	if len(m.keys) == 0 && (len(p.hidden.Also) > 0 || len(p.hidden.Open) > 0 || len(p.hireReads) > 0 || !p.allowed.empty()) {
+		return p, nil
+	}
+	if p.limits, err = limitsFrom(m, policyMayLeaveOut(m)...); err != nil {
+		return fail(err)
+	}
+	if read := p.limits["read"]; len(p.hireReads) > 0 && (read == ReadWorktree || read == ReadProject) {
+		return fail(fmt.Errorf("%s adds folders to what a hire reads by default, and read: %s keeps a hire to its worktree; take one of them out", keyHireReads, read))
+	}
+	return p, nil
 }
+
+var unquotedPattern = regexp.MustCompile(`[\[,\-]\s*\*`)
 
 func takeHidden(m *mapping) (Hidden, error) {
 	var h Hidden
-	node := m.values["hidden"]
+	node := m.take("hidden")
 	if node == nil {
 		return h, nil
 	}
-	m.keys = slices.DeleteFunc(m.keys, func(k string) bool { return k == "hidden" })
 	section, err := mappingOf("hidden", node)
 	if err != nil {
 		return h, err
@@ -529,18 +593,46 @@ func takeHidden(m *mapping) (Hidden, error) {
 		default:
 			return h, fmt.Errorf("unknown setting hidden.%s; use also or open", key)
 		}
-		if section.values[key].Kind != yaml.SequenceNode {
-			return h, fmt.Errorf("hidden.%s must be a list of paths", key)
-		}
-		for _, item := range section.values[key].Content {
-			path, err := scalar("hidden."+key, item)
-			if err != nil {
-				return h, err
-			}
-			*list = append(*list, path)
+		if *list, err = paths("hidden."+key, section.values[key]); err != nil {
+			return h, err
 		}
 	}
 	return h, nil
+}
+
+func paths(key string, node *yaml.Node) (list []string, err error) {
+	if node.Kind != yaml.SequenceNode {
+		return nil, fmt.Errorf("%s must be a list of paths", key)
+	}
+	for _, item := range node.Content {
+		path, err := scalar(key, item)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, path)
+	}
+	return list, nil
+}
+
+const keyHireReads = "hire_reads"
+
+func takeHireReads(m *mapping) ([]string, error) {
+	node := m.take(keyHireReads)
+	if node == nil {
+		return nil, nil
+	}
+	list, err := paths(keyHireReads, node)
+	for _, path := range list {
+		if !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") || strings.ContainsAny(path, "*\n\r") {
+			return nil, fmt.Errorf("%s: %q must be a whole path that starts with / or ~/, without a pattern", keyHireReads, path)
+		}
+	}
+	return list, err
+}
+
+func LoadHireReads(dir string) ([]string, error) {
+	p, err := loadPolicy(dir)
+	return p.hireReads, err
 }
 
 // Compose puts the role's persona ahead of the request.

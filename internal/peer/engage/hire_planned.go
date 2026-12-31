@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -21,6 +20,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/hireauth"
 	"github.com/peerrobots/peerrobots/internal/peer/idgen"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 	"github.com/peerrobots/peerrobots/internal/peer/worktree"
 )
 
@@ -117,7 +117,7 @@ func MintPlannedHire(ctx context.Context, opts HireOptions, launcher driver.Laun
 		}
 	}
 	if string(launcher.Seat()) != opts.Seat || (opts.ModelRequested == "" || !safePlannedString(opts.ModelRequested)) || (opts.EffortRequested != "" && !safePlannedString(opts.EffortRequested)) || (opts.ParentBeadID != "" && !bead.ValidID(opts.ParentBeadID)) {
-		return nil, errors.New("engage: invalid planned seat, model, effort or parent")
+		return nil, errors.New("engage: invalid planned agent, model, effort or parent")
 	}
 	// Every mutable root is explicitly server-owned; avoid ambient root defaults.
 	for _, root := range []string{opts.RepoRoot, opts.WorktreeRoot, opts.ArchiveRoot, opts.RegistryRoot, opts.BlobRoot, opts.EnvelopeRoot, opts.LogDir} {
@@ -267,7 +267,7 @@ func safePlannedString(s string) bool {
 	return true
 }
 func plannedGit(ctx context.Context, repo string, args ...string) (string, error) {
-	c := exec.CommandContext(ctx, "git", args...)
+	c := standin.Git(ctx, args...)
 	c.Dir = repo
 	b, err := c.Output()
 	if err != nil {

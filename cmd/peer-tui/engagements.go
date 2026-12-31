@@ -406,7 +406,7 @@ func (m model) renderCockpitDetail() string {
 		lines = append(lines, "name: "+snapshot.Name)
 	}
 	if snapshot.Seat != "" {
-		lines = append(lines, "seat: "+snapshot.Seat)
+		lines = append(lines, "agent: "+snapshot.Seat)
 	}
 	if snapshot.DriverTier != "" {
 		lines = append(lines, "driver: "+snapshot.DriverTier)

@@ -82,11 +82,59 @@ func fixture(t *testing.T) string {
 }
 
 func mainOf(lane string) string { return filepath.Join(filepath.Dir(lane), "main") }
+func watch(repoRoot, workdir string, readonly bool, baseRef, excludeName string) *Observer {
+	o := New(repoRoot, workdir, readonly, baseRef, excludeName)
+	o.limit = 5 * time.Minute
+	return o
+}
+
+func TestAnObservationStopsAtItsLimit(t *testing.T) {
+	root := fixture(t)
+	if got := New(mainOf(root), root, false, "", "").limit; got != 2*time.Second {
+		t.Errorf("a job's own limit is %s; docs/reference/status-effects.md says two seconds", got)
+	}
+	o := watch(mainOf(root), root, false, "", "")
+	if s := o.Observe(t.Context(), time.Now()); s.Availability != "available" {
+		t.Fatalf("control: %+v", s)
+	}
+	o.limit = 0
+	if s := o.Observe(t.Context(), time.Now()); s.Availability != "unavailable" || s.Added != nil {
+		t.Errorf("no time left: %+v", s)
+	}
+}
+
+func TestAnObservationReadsLineEndingsOnce(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the counting stand-in for Git is a shell script")
+	}
+	root := fixture(t)
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\necho \"$*\" >> '"+log+"'\nexec '"+git+"' \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if s := watch(mainOf(root), root, false, "", "").Observe(t.Context(), time.Now()); s.Availability != "available" {
+		t.Fatalf("%+v", s)
+	}
+	runs, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(runs), "core.autocrlf"); got != 1 {
+		t.Errorf("read core.autocrlf %d times in one observation:\n%s", got, runs)
+	}
+}
+
 func TestWaveJEffectContentClock(t *testing.T) {
 	root := fixture(t)
 	ctx := context.Background()
 	at := time.Date(2026, 10, 17, 1, 0, 0, 0, time.UTC)
-	o := New(mainOf(root), root, false, "", "")
+	o := watch(mainOf(root), root, false, "", "")
 	os.WriteFile(filepath.Join(root, "a"), []byte("one\n"), 0600)
 	first := o.Observe(ctx, at)
 	if first.Availability != "available" || first.LastEffectAt != "" || first.Added == nil || *first.Added != 1 || *first.Deleted != 1 {
@@ -116,13 +164,13 @@ func TestWaveJEffectUncertaintyAndContainment(t *testing.T) {
 	at := time.Now()
 	nested := filepath.Join(root, "scratch")
 	os.Mkdir(nested, 0700)
-	if s := New(mainOf(root), nested, false, "", "").Observe(ctx, at); s.Availability != "unavailable" || s.Added != nil || s.LastEffectAt != "" {
+	if s := watch(mainOf(root), nested, false, "", "").Observe(ctx, at); s.Availability != "unavailable" || s.Added != nil || s.LastEffectAt != "" {
 		t.Fatalf("ancestor leakage %+v", s)
 	}
-	if s := New(mainOf(root), root, true, "", "").Observe(ctx, at); s.Availability != "suppressed" || s.Added != nil {
+	if s := watch(mainOf(root), root, true, "", "").Observe(ctx, at); s.Availability != "suppressed" || s.Added != nil {
 		t.Fatalf("readonly residue %+v", s)
 	}
-	o := New(mainOf(root), root, false, "", "")
+	o := watch(mainOf(root), root, false, "", "")
 	o.Observe(ctx, at)
 	os.WriteFile(filepath.Join(root, "a"), []byte("binary\x00"), 0600)
 	if s := o.Observe(ctx, at.Add(time.Second)); s.Availability != "unavailable" || s.Added != nil {
@@ -133,7 +181,7 @@ func TestWaveJEffectUncertaintyAndContainment(t *testing.T) {
 		t.Fatalf("recovery invented change clock %+v", s)
 	}
 	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "no-git"))
-	if s := New(mainOf(root), root, false, "", "").Observe(ctx, at); s.Availability != "available" {
+	if s := watch(mainOf(root), root, false, "", "").Observe(ctx, at); s.Availability != "available" {
 		t.Fatalf("environment redirected Git %+v", s)
 	}
 	requireEffectSymlink(t, filepath.Join(root, "a"), filepath.Join(root, "link"))
@@ -166,8 +214,8 @@ func TestSks6BasisSurvivesCapture(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "a"), []byte("one\ntwo\nthree\n"), 0600)
 	os.WriteFile(filepath.Join(root, "new"), []byte("x\ny\n"), 0600)
 
-	headMode := New(mainOf(root), root, false, "", "")
-	baseMode := New(mainOf(root), root, false, base, "")
+	headMode := watch(mainOf(root), root, false, "", "")
+	baseMode := watch(mainOf(root), root, false, base, "")
 
 	beforeHead := headMode.Observe(ctx, at)
 	beforeBase := baseMode.Observe(ctx, at.Add(time.Second))
@@ -203,7 +251,7 @@ func TestSks6ExcludesOwnResultMarker(t *testing.T) {
 
 	for _, baseRef := range []string{"", strings.TrimSpace(gitOut(t, root, "rev-parse", "HEAD"))} {
 		os.WriteFile(filepath.Join(root, marker), []byte("{\"ok\":true}\nmore\nlines\n"), 0600)
-		s := New(mainOf(root), root, false, baseRef, marker).Observe(ctx, at)
+		s := watch(mainOf(root), root, false, baseRef, marker).Observe(ctx, at)
 		if s.Availability != "available" || s.Added == nil || *s.Added != 0 || *s.Deleted != 0 {
 			t.Fatalf("baseRef=%q: excluded marker still counted: %+v", baseRef, s)
 		}

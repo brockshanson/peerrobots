@@ -119,6 +119,7 @@
 (deny sysctl-read (sysctl-name-prefix "kern.procargs"))
 (deny process-info*)
 (allow process-info* (target self))
+(allow process-info* (target children))
 (allow process-info*
   (require-all (target same-sandbox) (process-path (param "PROGRAM"))))
 (deny signal)

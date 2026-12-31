@@ -75,7 +75,7 @@ func writeHireHuman(stdout, stderr *os.File, result *engage.HireResult, blobRoot
 		}
 		rows := turnNotes(v.Envelope, "hire")
 		if v.EngagementID == winner {
-			rows = append([]labelled{{label: "gate", text: "winner. " + result.GateDecision.Reasoning}}, rows...)
+			rows = append([]labelled{{label: "suggested", text: result.GateDecision.Reasoning}}, rows...)
 		}
 		if v.Envelope.Error != nil {
 			rows = append(rows, labelled{label: "error", text: v.Envelope.Error.Code + ": " + v.Envelope.Error.Message})
@@ -95,6 +95,10 @@ func writeHireHuman(stdout, stderr *os.File, result *engage.HireResult, blobRoot
 		return
 	}
 	if hireExitCode(result.Voices) == exitOK {
+		if canAsk(stderr) {
+			writeLabelled(stderr, append(next, labelled{label: "review and land", text: "peer hire land " + id, command: true})...)
+			return
+		}
 		next = append(next, labelled{label: "land", text: "peer hire land " + id + " --preview", command: true})
 	}
 	writeLabelled(stderr, append(next, labelled{label: "review", text: "peer hire harvest " + id, command: true})...)
@@ -121,7 +125,7 @@ func hireStateWord(state string) (string, string) {
 	case registry.StateError:
 		return "failed", toneFailed
 	case registry.StateRetired:
-		return "removed", toneNone
+		return "not picked", toneNone
 	}
 	return state, toneNone
 }

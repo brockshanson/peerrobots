@@ -191,6 +191,9 @@ func TestAFollowUpIsRefusedWhenItsOwnFolderHoldsAHiddenFile(t *testing.T) {
 	if noLink != nil && runtime.GOOS != "windows" {
 		t.Fatal(noLink)
 	}
+	if err := os.WriteFile(filepath.Join(folder, "Made.CRT"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	launcher := hidingLauncher{newRoleLauncher(t), true}
 	for _, tc := range []struct {
 		name, verb, id, also string
@@ -201,7 +204,13 @@ func TestAFollowUpIsRefusedWhenItsOwnFolderHoldsAHiddenFile(t *testing.T) {
 		{"an ask in its own folder", "ask", "eng_own", filepath.Join(folder, "secret"), true},
 		{"an ask in the person's folder", "ask", "eng_other", filepath.Join(folder, "secret"), false},
 		{"a file beside it", "hire", "eng_other", filepath.Join(root, "eng_own.secret"), false},
+		{"a pattern", "ask", "eng_own", root + "/**/*.crt", true},
+		{"a pattern, named through a link", "ask", "eng_own", root + "/link/*/*.crt", true},
+		{"a pattern without a match", "ask", "eng_own", root + "/**/*.jwk", false},
 	} {
+		if runtime.GOOS == "windows" && strings.Contains(tc.name, "pattern") {
+			continue
+		}
 		if noLink != nil && strings.Contains(tc.name, "link") {
 			continue
 		}
@@ -220,7 +229,7 @@ func TestAFollowUpIsRefusedWhenItsOwnFolderHoldsAHiddenFile(t *testing.T) {
 			return launcher, model, effort, nil
 		}
 		row.Verb = tc.verb
-		_, background := recheckLaunch(getenv, row, launcher, "")
+		_, background := recheckLaunch(getenv, row, launcher, root)
 		errs := []error{background}
 		if tc.verb == "ask" {
 			before := launcher.calls
@@ -258,7 +267,13 @@ func TestAHireIsRefusedWhenACommitHoldsAHiddenFile(t *testing.T) {
 		{"a file that was never committed", filepath.Join(repo, "loose.txt"), false},
 		{"a committed file", filepath.Join(repo, "keys", "deploy.txt"), true},
 		{"a committed folder, named in another checkout", filepath.Join(other, "keys"), true},
+		{"a pattern for a committed file", filepath.ToSlash(repo) + "/**/DEPLOY.*", true},
+		{"a pattern for another checkout", filepath.ToSlash(other) + "/k?ys", true},
+		{"a pattern without a match", filepath.ToSlash(repo) + "/*.crt", false},
 	} {
+		if runtime.GOOS == "windows" && strings.Contains(tc.name, "pattern") {
+			continue
+		}
 		getenv := policyEnv(t, nil)
 		tighten := func() {
 			if tc.also == "" {

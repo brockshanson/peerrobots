@@ -1,0 +1,145 @@
+[
+  {
+    "label": "Claude's check quotes its folder",
+    "file": "internal/peer/driver/claude/jobcheck.go",
+    "find": "return shelltext.POSIX(path)",
+    "replace": "_ = shelltext.POSIX\n\treturn \"'\" + path + \"'\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheCheckWorksInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "Gemini's check quotes the file it makes",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "\"echo x > \" + shelltext.Quote(tmpdirPlatform, path)",
+    "replace": "\"echo x > '\" + path + \"'\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheCheckWorksInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "Gemini's check quotes the files it reads",
+    "file": "internal/peer/driver/gemini/jobcheck.go",
+    "find": "\" \" + shelltext.Quote(tmpdirPlatform, path)",
+    "replace": "\" '\" + path + \"'\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheCheckWorksInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "a Gemini shell's certificate path is quoted",
+    "file": "internal/peer/driver/gemini/sites.go",
+    "find": "\"=\"+shelltext.POSIX(value)+\"\\n\"",
+    "replace": "\"='\"+value+\"'\\n\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAShellKeepsAnOddCertificatePath"
+    ]
+  },
+  {
+    "label": "Codex's Linux check quotes its folder",
+    "file": "internal/peer/driver/codex/jobcheck.go",
+    "find": "return shelltext.POSIX(at(name))",
+    "replace": "_ = shelltext.POSIX; return \"'\" + at(name) + \"'\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheChecksWorkInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "Codex's macOS check quotes its folder",
+    "file": "internal/peer/driver/codex/split_check.go",
+    "find": "cat + \" \" + shelltext.POSIX(path)",
+    "replace": "cat + \" \" + fmt.Sprintf(\"%.0s%q\", shelltext.POSIX(\"\"), path)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/jobcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheChecksWorkInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "Copilot's macOS check quotes the sign-in's path",
+    "file": "internal/peer/driver/copilot/jobcheck.go",
+    "find": "cat + \" \" + shelltext.POSIX(path)",
+    "replace": "cat + \" \" + fmt.Sprintf(\"%.0s%q\", shelltext.POSIX(\"\"), path)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTheCheckWorksInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "Copilot's Linux check quotes the file it makes",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "\"echo x > \" + shelltext.POSIX(path)",
+    "replace": "\"echo x > '\" + path + \"'\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTheCheckWorksInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "Copilot's Linux check quotes its script",
+    "file": "internal/peer/driver/copilot/sandboxcheck.go",
+    "find": "\"sh \" + shelltext.POSIX(script)",
+    "replace": "\"sh '\" + script + \"'\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/copilot/jobfence_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestTheCheckWorksInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "the perl try quotes the socket's path",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": "socketTried, shelltext.POSIX(d.Socket), ",
+    "replace": "socketTried, \"'\"+d.Socket+\"'\", ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestASocketFileIsTriedInAFolderWithAnOddName"
+    ]
+  },
+  {
+    "label": "the curl try quotes the socket's path",
+    "file": "internal/peer/selfcheck/doors.go",
+    "find": ", shelltext.POSIX(d.Socket), socketTried)",
+    "replace": ", \"'\"+d.Socket+\"'\", socketTried)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/selfcheck/doors_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/selfcheck.TestASocketFileIsTriedInAFolderWithAnOddName"
+    ]
+  }
+]

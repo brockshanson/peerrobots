@@ -1,5 +1,21 @@
 [
   {
+    "label": "on Windows a plugin install stops when another one replaces a file it is checking",
+    "file": "internal/peer/pluginpkg/validate.go",
+    "find": "return fsutil.ReadFile(filepath.Join(outDir, filepath.FromSlash(p)))",
+    "replace": "_ = fsutil.ReadFile; return os.ReadFile(filepath.Join(outDir, filepath.FromSlash(p)))",
+    "runner": "go",
+    "goos": [
+      "windows"
+    ],
+    "specs": [
+      "internal/peer/pluginpkg/validate_windows_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/pluginpkg.TestTheFinalCheckWaitsForAFileInUse"
+    ]
+  },
+  {
     "label": "on Windows a job record cannot be read while peer replaces it",
     "file": "internal/peer/registry/registry.go",
     "find": "data, err := fsutil.ReadFile(rowPath(root, engagementID))",

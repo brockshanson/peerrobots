@@ -227,6 +227,7 @@ func TestToolContractsDeclareOutputSchemasAndAnnotations(t *testing.T) {
 		"peer_status": "https://peerrobots/schemas/peer-status.v1.json",
 		"peer_result": "https://peerrobots/schemas/peer-ask-output.v1.json",
 		"peer_steer":  "https://peerrobots/schemas/peer-result.v1.json",
+		"peer_judge":  "https://peerrobots/schemas/peer-judge-output.v1.json",
 		"peer_doctor": "https://peerrobots/schemas/doctor.v1.json",
 	}
 	for _, raw := range tools {
@@ -248,8 +249,8 @@ func TestToolContractsDeclareOutputSchemasAndAnnotations(t *testing.T) {
 		if !ok || len(list) < 1 || list[0].(map[string]interface{})["$ref"] != wantRef {
 			t.Fatalf("%s outputSchema must refer to its CLI JSON schema, got %#v", name, schema)
 		}
-		if name == peerResultTool.Name && (len(list) != 2 || list[1].(map[string]interface{})["$ref"] != peerFindingsOutputSchemaRef) {
-			t.Fatalf("peer_result outputSchema must also admit findings.v1, got %#v", list)
+		if name == peerResultTool.Name && (len(list) != 3 || list[1].(map[string]interface{})["$ref"] != peerOverviewOutputSchemaRef || list[2].(map[string]interface{})["$ref"] != peerFindingsOutputSchemaRef) {
+			t.Fatalf("peer_result outputSchema must also admit metadata overview and findings.v1, got %#v", list)
 		}
 		if name == peerAskTool.Name || name == peerResultTool.Name || name == peerSteerTool.Name {
 			defs := schema["$defs"].(map[string]interface{})
@@ -259,7 +260,7 @@ func TestToolContractsDeclareOutputSchemasAndAnnotations(t *testing.T) {
 			}
 		}
 		annotations := tool["annotations"].(map[string]interface{})
-		engages := name == "peer_ask" || name == "peer_steer"
+		engages := name == "peer_ask" || name == "peer_steer" || name == "peer_judge"
 		if annotations["readOnlyHint"] != !engages || annotations["openWorldHint"] != engages {
 			t.Fatalf("%s annotations=%#v", name, annotations)
 		}

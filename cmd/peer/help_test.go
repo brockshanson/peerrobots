@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -242,7 +243,7 @@ func TestAskQuickHelpAnswersFirstUseFriction(t *testing.T) {
 	body := defaultHelpBody("ask")
 	compact := strings.Join(strings.Fields(body), " ")
 	for question, want := range map[string]string{
-		"caller context":       "Seats do not inherit your chat, shell or open files",
+		"caller context":       "Agents do not inherit your chat, shell or open files",
 		"per-seat repo access": "peer help seats",
 		"lost response":        "peer result <id>",
 	} {
@@ -252,8 +253,19 @@ func TestAskQuickHelpAnswersFirstUseFriction(t *testing.T) {
 	}
 }
 
+func TestHelpSeatsSaysWhatAClaudeHireNeeds(t *testing.T) {
+	installOfflineNestForHelp(t)
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
+	stdout, stderr := withFakeStdio(t, t.TempDir(), "")
+	runHelp([]string{"seats"}, stdout, stderr)
+	if out := readFile(t, stdout.Name()); runtime.GOOS != "windows" && !strings.Contains(out, "a hire    can't start: a Claude hire needs a sign-in token") {
+		t.Errorf("`peer help seats` does not say what a Claude hire needs:\n%s", out)
+	}
+}
+
 func TestHelpSeatsIsMeasuredNotWritten(t *testing.T) {
 	installOfflineNestForHelp(t)
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-fake-fake-fake-fake-fake")
 	dir := t.TempDir()
 	stdout, stderr := withFakeStdio(t, dir, "")
 	if got := runHelp([]string{"seats"}, stdout, stderr); got != exitOK {
@@ -265,6 +277,9 @@ func TestHelpSeatsIsMeasuredNotWritten(t *testing.T) {
 		if !strings.Contains(out, seat) {
 			t.Errorf("`peer help seats` omits the seat %q", seat)
 		}
+	}
+	if n := strings.Count(out, "  a hire    reads: "); n != len(askseat.HireSeats) {
+		t.Errorf("`peer help seats` says what a hire reads %d times, want once for each of %v:\n%s", n, askseat.HireSeats, out)
 	}
 	for _, slat := range []string{"writes: ", "reads: ", "ledger: ", "net: ", "services: ", "secrets: "} {
 		if !strings.Contains(out, slat) {

@@ -17,4 +17,7 @@ func TryLock(f *os.File) (bool, error) {
 	return err == nil, err
 }
 
+// Hold marks f as in use until this process ends or closes it. Others can still read f.
+func Hold(f *os.File) (bool, error) { return TryLock(f) }
+
 func Unlock(f *os.File) { _ = unix.Flock(int(f.Fd()), unix.LOCK_UN) }

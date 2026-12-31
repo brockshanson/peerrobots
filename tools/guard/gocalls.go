@@ -12,13 +12,16 @@ import (
 
 const peerPath = "github.com/peerrobots/peerrobots/internal/peer/"
 
+const standIns = peerPath + "standin"
+
 var fileModeArg = map[string]int{peerPath + "fsutil.WriteFile": 2, peerPath + "fsutil.WriteNewFile": 2, "os.WriteFile": 2, "os.MkdirAll": 1, "os.Mkdir": 1, "os.OpenFile": 2, "os.Chmod": 1}
 
 var rawFileCalls = map[string]bool{"ReadFile": true, "Open": true, "OpenFile": true, "WriteFile": true, "MkdirAll": true, "Create": true, "ReadDir": true}
 
 func execName(pkg, fn string) bool {
 	return pkg == "os/exec" && (fn == "Command" || fn == "CommandContext") ||
-		strings.HasSuffix(pkg, "/winshim") && fn == "CommandContext"
+		strings.HasSuffix(pkg, "/winshim") && fn == "CommandContext" ||
+		pkg == standIns && (fn == "Exec" || fn == "Git")
 }
 
 func (s *source) calls(decl ast.Decl, scope string) {
@@ -56,7 +59,7 @@ func (s *source) calls(decl ast.Decl, scope string) {
 				}
 			}
 		}
-		if execName(pkg, fn) {
+		if execName(pkg, fn) && dir != "internal/peer/standin" {
 			s.report.saw("exec-bound")
 			if fn == "Command" {
 				s.report.add("exec-bound", s.name, at, scope, "command without a context")
@@ -64,11 +67,14 @@ func (s *source) calls(decl ast.Decl, scope string) {
 			if !selected["WaitDelay"] {
 				s.report.add("exec-bound", s.name, at, scope, "command without a WaitDelay")
 			}
+			direct := pkg == standIns && fn == "Git"
 			for _, arg := range call.Args {
-				if v, _ := text(arg); v == "git" {
-					s.report.saw("raw-git")
-					s.report.add("raw-git", s.name, at, scope, "Git started directly")
-				}
+				v, _ := text(arg)
+				direct = direct || v == "git"
+			}
+			if direct {
+				s.report.saw("raw-git")
+				s.report.add("raw-git", s.name, at, scope, "Git started directly")
 			}
 		}
 		if pkg == peerPath+"registry" && fn == "Save" {

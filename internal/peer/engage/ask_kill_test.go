@@ -374,6 +374,11 @@ func TestAskKill_StopsProviderTree(t *testing.T) {
 	}
 	waitForPIDGone(t, providerPID, 5*time.Second)
 	waitForPIDGone(t, childPID, 5*time.Second)
+	timing := onlyTiming(t, registryRoot, id)
+	requireOrdered(t, timing, 1, timing.StartedAt, timing.EndedAt)
+	if timing.FirstOutputAt != "" {
+		t.Fatalf("a killed silent seat has a first output time: %+v", timing)
+	}
 }
 
 func TestAskKill_ExpiredLeaseDoesNotSignalOrRetire(t *testing.T) {

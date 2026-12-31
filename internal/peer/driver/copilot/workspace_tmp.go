@@ -63,8 +63,13 @@ func prepareWorkspaceGoCache(worktree string) (func(), error) {
 			_ = os.RemoveAll(root)
 			return
 		}
+		top, err := os.OpenRoot(worktree)
+		if err != nil {
+			return
+		}
+		defer top.Close()
 		for i := len(created) - 1; i >= 0; i-- {
-			_ = os.RemoveAll(created[i])
+			_ = top.RemoveAll(filepath.Join(workspaceTmpDirName, filepath.Base(created[i])))
 		}
 	}, nil
 }

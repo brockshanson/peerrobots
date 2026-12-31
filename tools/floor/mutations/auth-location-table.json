@@ -113,7 +113,7 @@
   {
     "label": "prepareFence ignores the resolved agy version and uses the pinned scoped-home layout, so legacy agy 1.5.30 cannot see its token or credential-user-scope file.",
     "file": "internal/peer/driver/gemini/fenceconfig.go",
-    "find": "\tsh, err := newScopedHomeForVersion(mode, realHome, addDir, d.authLocationVersion())\n",
+    "find": "\tsh, err := newScopedHomeForTurn(mode, realHome, addDir, d.authLocationVersion(), d.followUp, d.agentsLink)\n",
     "replace": "\tsh, err := newScopedHome(mode, realHome, addDir) // MUTATION: use the legacy auth layout\n",
     "runner": "go",
     "specs": [

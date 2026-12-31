@@ -35,6 +35,9 @@ func (d *Driver) buildSpawn(ctx context.Context, sh *scopedHome, addDir string, 
 		err = d.checkLinux(ctx, spawn, sh, addDir, agyPath, open.closed)
 	}
 	if err == nil {
+		err = d.checkWindows(ctx, sh, addDir, agyPath)
+	}
+	if err == nil {
 		err = d.openHelper(ctx, sh, &spawn)
 	}
 	return spawn, err
@@ -52,6 +55,17 @@ func (d *Driver) checkLinux(ctx context.Context, spawn outerSpawn, sh *scopedHom
 	}
 	store := &selfcheck.Store{Dir: outerfence.ResultsDir(d.cfg.Getenv, d.cfg.RealHome), Tell: d.cfg.Stderr}
 	if err := d.cfg.checkJob(ctx, d, store, d.linuxKey(sh, spawn, addDir), agyPath); err != nil {
+		return fmt.Errorf("gemini: %w", err)
+	}
+	return nil
+}
+
+func (d *Driver) checkWindows(ctx context.Context, sh *scopedHome, addDir, agyPath string) error {
+	if runtime.GOOS != "windows" || !d.checked() {
+		return nil
+	}
+	store := &selfcheck.Store{Dir: outerfence.ResultsDir(d.cfg.Getenv, d.cfg.RealHome), Tell: d.cfg.Stderr}
+	if err := d.cfg.checkJob(ctx, d, store, d.windowsKey(sh, addDir), agyPath); err != nil {
 		return fmt.Errorf("gemini: %w", err)
 	}
 	return nil
@@ -100,13 +114,15 @@ func (d *Driver) verifyAgyLimit(verdict fenceVerdict) fenceVerdict {
 		return verdict
 	case !verdict.Verified:
 		return fenceVerdict{Reason: "the read limit is not in place: " + verdict.Reason, HardRefuse: true}
-	case CheckAgyVersion(d.lastSeatVersion).Installed != agyReadsMeasuredWindows:
+	case !d.checked() && !d.standIn && CheckAgyVersion(d.lastSeatVersion).Installed != agyReadsMeasuredWindows:
 		return fenceVerdict{Reason: "the read limit was tested on agy " + agyReadsMeasuredWindows + " only", HardRefuse: true}
 	}
 	return verdict
 }
 
 func (d *Driver) walled() bool { return d.jobFence || d.viewLimit }
+
+func (d *Driver) OpensBuildReads() bool { return d.walled() }
 
 func (d *Driver) wall(sh *scopedHome) error {
 	sh.job, sh.walled = d.jobFence, d.walled()
@@ -135,7 +151,7 @@ func windowsReadLimitedFS(fs fence.SlatProfile) fence.SlatProfile {
 		return fs
 	}
 	fs.Mode = "worktree"
-	fs.Summary = "Enforced: the seat can write only inside its engagement folder, and can open only files there, installed programs and system folders."
+	fs.Summary = "Enforced: the agent can write only inside its engagement folder, and can open only files there, installed programs and system folders."
 	fs.How = "agy --sandbox runs commands in a Windows app container that cannot open the user's other files; agy's own rules refuse other folders to its file tool, " +
 		"and such a refusal ends the turn; measured on Windows with agy " + agyReadsMeasuredWindows
 	return fs

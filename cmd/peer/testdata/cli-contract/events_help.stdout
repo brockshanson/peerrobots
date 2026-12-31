@@ -5,7 +5,7 @@ usage: peer events <id> [--since <cursor>] [--limit <n>] [--json]
   --json            one JSON object
   -h, --help        show this message
 
-Print the raw event log. It contains unreviewed seat and tool output.
+Print the raw event log. It contains unreviewed agent and tool output.
 
 More: peer help events --long
 Exit codes: peer help exit-codes

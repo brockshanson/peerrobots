@@ -75,6 +75,8 @@ type VoiceEngagementID struct {
 // HireVoiceDetail is one voice's read-only detail under a HireParent.
 type HireVoiceDetail struct {
 	EngagementID string
+	Seat         string
+	Timing       *registry.TurnTiming
 	State        registry.State
 	Terminal     bool
 	// Branch is the deterministic worktree.BranchName(seat, engagement_id)
@@ -109,12 +111,8 @@ type HireVoiceDetail struct {
 	// (hire_parent.go:387).
 	HasOutput bool
 
-	// FailureReason is "" (null on the wire) until a per-voice
-	// terminalize helper writes a structured reason into an emitted
-	// event — today no registry field records why a voice went to error,
-	// so the only place a reason could come from is the event log, and
-	// this path does not read it yet. "read peer events <voice-id> for
-	// why" is the honest interim answer, not a guess.
+	// FailureReason is the error code of a copy that failed, also after the
+	// copy was put away.
 	FailureReason string
 
 	// AgeSeconds is time since this voice's own CreatedAt (mint time),
@@ -157,11 +155,13 @@ func buildHireParent(row *registry.Row, opts Options, now time.Time) *HireParent
 
 	for _, id := range row.VoiceEngagementIDs {
 		v, err := opts.readRow(opts.RegistryRoot, id)
-		if err != nil {
+		if err != nil || v == nil || v.EngagementID != id || (v.ParentEngagementID != nil && *v.ParentEngagementID != row.EngagementID) {
 			continue
 		}
 		vd := HireVoiceDetail{
 			EngagementID: v.EngagementID,
+			Seat:         v.Seat,
+			Timing:       v.LatestTiming(),
 			State:        v.State,
 			Terminal:     v.State.Terminal(),
 			Branch:       worktree.BranchName(v.Seat, v.EngagementID),
@@ -172,16 +172,7 @@ func buildHireParent(row *registry.Row, opts Options, now time.Time) *HireParent
 
 		if !vd.Terminal {
 			lease, _ := supervisor.LoadLease(opts.LeaseDir, id)
-			if v.State == registry.StateMinting && lease == nil {
-				state := supervisor.Evaluate(v, nil, now, opts.Probe, opts.Host)
-				if state == supervisor.StateMinting {
-					vd.LeaseState = "never_started"
-				} else {
-					vd.LeaseState = string(state)
-				}
-			} else {
-				vd.LeaseState = string(supervisor.Evaluate(v, lease, now, opts.Probe, opts.Host))
-			}
+			vd.LeaseState = voiceLeaseState(v, lease, opts, now)
 			vd.LeaseStateKnown = true
 			if lease != nil {
 				vd.PID = lease.Pid
@@ -197,6 +188,9 @@ func buildHireParent(row *registry.Row, opts Options, now time.Time) *HireParent
 		if env, eerr := opts.readEnvelope(envelopeRoot, id); eerr == nil && env != nil {
 			vd.HasOutput = true
 		}
+		if vd.State == registry.StateError || vd.State == registry.StateRetired {
+			vd.FailureReason = opts.failureCode(envelopeRoot, id)
+		}
 
 		hp.VoiceDetail = append(hp.VoiceDetail, vd)
 	}
@@ -208,4 +202,34 @@ func buildHireParent(row *registry.Row, opts Options, now time.Time) *HireParent
 	}
 
 	return hp
+}
+
+func voiceLeaseState(v *registry.Row, lease *supervisor.Lease, opts Options, now time.Time) string {
+	state := supervisor.Evaluate(v, lease, now, opts.Probe, opts.Host)
+	if v.State == registry.StateMinting && lease == nil && state == supervisor.StateMinting {
+		return "never_started"
+	}
+	return string(state)
+}
+
+func (p *HireParent) everyCopyFailed() bool {
+	if p == nil || len(p.VoiceDetail) == 0 || len(p.VoiceDetail) != len(p.VoiceEngagementIDs) {
+		return false
+	}
+	for _, v := range p.VoiceDetail {
+		if v.State != registry.StateError && v.State != registry.StateRetired {
+			return false
+		}
+	}
+	return p.WinnerEngagementID == ""
+}
+
+func deriveRunFailure(s *Snapshot) string {
+	switch {
+	case s.State == registry.StateError && s.HireParent.everyCopyFailed():
+		return "every copy failed"
+	case s.State == registry.StateError && s.Panel != nil:
+		return "no agent answered"
+	}
+	return ""
 }

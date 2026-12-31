@@ -19,37 +19,37 @@ const geminiGitPointerClause = "On macOS and native Windows, peer ships no outer
 	"the protection there is operator-side capture pinning, which ignores the lane pointer, pins the trusted admin directories, and disables hooks"
 
 var geminiFSWorktreeText = geminiText{
-	summary: "Enforced: the seat can write only inside its engagement worktree.",
+	summary: "Enforced: the agent can write only inside its engagement worktree.",
 	how: "its shell runs in an OS sandbox and its file tools refuse paths outside the workspace: agy --sandbox (Seatbelt) confines shell writes to the worktree, named with --add-dir; " + geminiSettingsClause +
 		" make agy's file-write tool refuse any path outside the workspace",
 }
 
 var geminiFSReadOnlyText = geminiText{
-	summary: "Enforced: the seat cannot write files.",
+	summary: "Enforced: the agent cannot write files.",
 	how: "agy refuses every shell command and every file write in this mode: no --mode flag, so agy's request-review default applies and headless mode denies every shell command before " +
 		"it runs; " + geminiSettingsClause + " deny every file-write tool call; --sandbox is passed as well; the ask agent also declares " +
 		"no shell or file-write tool, so agy offers neither (both cells OMITTED at the measured agy)",
 }
 
 var geminiLedgerText = geminiText{
-	summary: "Enforced: the seat cannot reach the issue ledger; its sandboxed shell cannot open the ledger server's connection.",
+	summary: "Enforced: the agent cannot reach the issue ledger; its sandboxed shell cannot open the ledger server's connection.",
 	how: "peer's agy invocation makes no ledger call, and agy --sandbox refuses the loopback TCP connection the ledger " +
 		"server needs; a ledger reachable another way (a local file, a socket inside the worktree) is not covered",
 }
 
 var geminiLedgerBrokeredText = geminiText{
-	summary: "Brokered: the seat cannot write the issue ledger itself; it leaves change requests in its worktree, and " +
+	summary: "Brokered: the agent cannot write the issue ledger itself; it leaves change requests in its worktree, and " +
 		"peer applies them only when you harvest.",
-	how: fmt.Sprintf("the seat writes intents to %s in its worktree; peer applies them on harvest, and agy --sandbox "+
+	how: fmt.Sprintf("the agent writes intents to %s in its worktree; peer applies them on harvest, and agy --sandbox "+
 		"refuses the ledger server's TCP connection", bead.IntentFileName),
 }
 
 var geminiServicesText = geminiText{
-	summary: "Enforced: the seat cannot connect to localhost TCP ports or to Unix sockets (AF_UNIX) outside its worktree.",
+	summary: "Enforced: the agent cannot connect to localhost TCP ports or to Unix sockets (AF_UNIX) outside its worktree.",
 	how:     "agy --sandbox (Seatbelt) refuses outbound TCP to loopback and connects to Unix sockets (AF_UNIX) outside the worktree; a socket inside the worktree is not covered",
 }
 
-const geminiSecretsSummary = "Enforced: the seat starts with only an allowlist of environment variables, so tokens " +
+const geminiSecretsSummary = "Enforced: the agent starts with only an allowlist of environment variables, so tokens " +
 	"and keys in your shell environment are not passed to it."
 
 func geminiSecretsHow() string {
@@ -60,7 +60,7 @@ func geminiSecretsHow() string {
 }
 
 var geminiNetOmittedText = geminiText{
-	summary: "Enforced: the seat's shell cannot open network connections and agy's web tools are withheld; the model " +
+	summary: "Enforced: the agent's shell cannot open network connections and agy's web tools are withheld; the model " +
 		"call itself still goes to Google.",
 	how: "shell egress: agy --sandbox (Seatbelt) denies outbound connections; provider-side web tools: a driver-authored " +
 		"custom agent (--agent, excludeDefaultComponents: true, a tools: allowlist naming no web tool), and peer refuses " +
@@ -75,7 +75,7 @@ var geminiNetUnbuiltText = geminiText{
 }
 
 var geminiNetLocalText = geminiText{
-	summary: "Enforced: commands the seat runs cannot open network connections.",
+	summary: "Enforced: commands the agent runs cannot open network connections.",
 	how:     "agy --sandbox (Seatbelt) denies the shell's outbound connections",
 }
 

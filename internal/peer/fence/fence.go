@@ -804,7 +804,7 @@ func WarningLine(subject string, p Profile) string {
 	if len(honor) == 0 || OnlyKnownSecretsGap(p) {
 		return ""
 	}
-	line := fmt.Sprintf("peer: warning: fence for %s — not enforced (the seat is only asked to comply): %s", subject, joinSlats(honor))
+	line := fmt.Sprintf("peer: warning: fence for %s — not enforced (the agent is only asked to comply): %s", subject, joinSlats(honor))
 	if len(enforced) > 0 {
 		line += fmt.Sprintf("; enforced: %s", joinSlats(enforced))
 	}

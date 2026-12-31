@@ -16,7 +16,6 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/bead"
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
-	"github.com/peerrobots/peerrobots/internal/peer/gate"
 	"github.com/peerrobots/peerrobots/internal/peer/hireauth"
 	"github.com/peerrobots/peerrobots/internal/peer/reporoot"
 )
@@ -64,9 +63,12 @@ func runHireRedispatch(args []string, stdout, stderr *os.File) int {
 		reportCLIError(stderr, "hire redispatch", "command refused", err)
 		return exitTransactionError
 	}
-	launcher, model, effort, err := resolveHireLauncher(old.Seat, old.ModelRequested, old.EffortRequested, getenv, stderr)
+	agents, err := engage.UnresolvedHireAgents(registryRoot, old)
+	if err == nil {
+		agents, err = resolveHireAgents(agents, nil, getenv, stderr)
+	}
 	if err != nil {
-		reportCLIError(stderr, "hire redispatch", "could not resolve seat", err)
+		reportCLIError(stderr, "hire redispatch", "could not resolve agent", err)
 		return exitTransactionError
 	}
 	repoRoot, err := reporoot.ResolveStrict()
@@ -77,8 +79,9 @@ func runHireRedispatch(args []string, stdout, stderr *os.File) int {
 
 	opts := engage.HireOptions{
 		Seat:            old.Seat,
-		ModelRequested:  model,
-		EffortRequested: effort,
+		ModelRequested:  old.ModelRequested,
+		EffortRequested: old.EffortRequested,
+		Agents:          agents,
 		RepoRoot:        repoRoot,
 		RegistryRoot:    registryRoot,
 		BlobRoot:        blobRootFromEnv(getenv),
@@ -87,7 +90,6 @@ func runHireRedispatch(args []string, stdout, stderr *os.File) int {
 		LogDir:          logDirFromEnv(getenv),
 		SessionID:       sessionIDFromEnv(getenv),
 		RunID:           runIDFromEnv(getenv),
-		Judge:           gate.ClaudeJudge{},
 		Stderr:          stderr,
 		Build:           hireBuildRecordForRow(old, devBuild),
 		Getenv:          getenv,
@@ -110,7 +112,7 @@ func runHireRedispatch(args []string, stdout, stderr *os.File) int {
 		return exitTransactionError
 	}
 
-	result, err := redispatchParentHire(context.Background(), opts, launcher, events, oldParentID)
+	result, err := redispatchParentHire(context.Background(), opts, nil, events, oldParentID)
 	if err != nil {
 		if errors.Is(err, engage.ErrRedispatchDecided) {
 			reportCLIError(stderr, "hire redispatch", "command failed", err)
@@ -118,6 +120,11 @@ func runHireRedispatch(args []string, stdout, stderr *os.File) int {
 		}
 		if code, ok := reportRoleError(stdout, stderr, "hire redispatch", false, "", err); ok {
 			return code
+		}
+		var unavailable *engage.HireAgentUnavailableError
+		if errors.As(err, &unavailable) {
+			reportCLIError(stderr, "hire redispatch", "nothing was started, because one agent can't be hired here", unavailable.Err)
+			return exitRefused
 		}
 		reportCLIError(stderr, "hire redispatch", "command failed", err)
 		return exitTransactionError

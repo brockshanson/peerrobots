@@ -9,8 +9,12 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
+	"time"
 
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/seatpaths"
 )
 
@@ -22,14 +26,15 @@ const (
 )
 
 type AppArmorEnv struct {
-	GOOS     string
-	Root     string
-	EUID     int
-	AgyPath  string
-	Getenv   func(string) string
-	LookPath func(string) (string, error)
-	Lstat    func(string) (AppArmorPathInfo, error)
-	Run      func(name string, args ...string) ([]byte, error)
+	GOOS          string
+	Root          string
+	EUID          int
+	AgyPath       string
+	Getenv        func(string) string
+	LookPath      func(string) (string, error)
+	Lstat         func(string) (AppArmorPathInfo, error)
+	Run           func(name string, args ...string) ([]byte, error)
+	profileLocked bool
 }
 
 type AppArmorPathInfo struct {
@@ -184,7 +189,7 @@ func (e AppArmorEnv) refuseDestination(name, p string) error {
 }
 
 func AppArmorCheck(e AppArmorEnv) AppArmorStatus {
-	st := AppArmorStatus{ProfilePath: e.path(filepath.Join(appArmorDir, AppArmorProfileName))}
+	st := AppArmorStatus{ProfilePath: e.path(appArmorProfileFile)}
 	if e.GOOS != "linux" {
 		st.Notes = append(st.Notes, "not Linux: nothing to do")
 		return st
@@ -225,13 +230,13 @@ func AppArmorCheck(e AppArmorEnv) AppArmorStatus {
 			}
 		}
 	}
-	got, _ := os.ReadFile(st.ProfilePath)
+	got, readErr := e.readProfile()
 	st.stale = grantBwrap != st.BwrapPath && st.BwrapPath != "" && bytes.Contains(got, []byte("\nprofile peerrobots-bwrap "+st.BwrapPath+" "))
 	if grantBwrap == "" && st.AgyPath == "" && st.BwrapPath != "" {
 		st.Installed = len(got) > 0
 	} else if prof, err := AppArmorProfile(grantBwrap, st.AgyPath); err == nil {
 		st.Profile = prof
-		if got, err := os.ReadFile(st.ProfilePath); err == nil {
+		if readErr == nil {
 			st.Installed = true
 			st.coversAgy = bytes.Contains(got, []byte("\nprofile peerrobots-agy "))
 			st.Current = bytes.Equal(got, []byte(prof))
@@ -256,7 +261,53 @@ func AppArmorCheck(e AppArmorEnv) AppArmorStatus {
 
 var ErrNeedsRoot = errors.New("this writes /etc/apparmor.d and loads the profile into the kernel: run it with sudo")
 
+// LockProfile uses the directory because Ubuntu setup runs as the user and
+// cannot create or write the root-owned files its privileged steps replace.
+func (e *AppArmorEnv) LockProfile() (func(), error) { return e.lockProfile(30 * time.Second) }
+
+func (e *AppArmorEnv) lockProfile(wait time.Duration) (func(), error) {
+	if e.GOOS != "linux" || e.profileLocked {
+		return func() {}, nil
+	}
+	dir := e.path(appArmorDir)
+	var unlock func()
+	var err error
+	if runtime.GOOS == "windows" {
+		unlock, err = lockfile.Acquire(filepath.Join(dir, "."+AppArmorProfileName+".lock"), wait)
+	} else {
+		f, openErr := os.Open(dir)
+		if openErr != nil {
+			return nil, openErr
+		}
+		unlock, err = lockfile.AcquireFile(f, wait)
+	}
+	if err != nil {
+		return nil, err
+	}
+	e.profileLocked = true
+	return func() {
+		e.profileLocked = false
+		unlock()
+	}, nil
+}
+
+func (e AppArmorEnv) readProfile() ([]byte, error) {
+	// Setup holds the lock while it waits for a sudo password, so a reader goes on without it.
+	unlock, err := e.lockProfile(time.Second)
+	if err == nil {
+		defer unlock()
+	} else if !errors.Is(err, os.ErrDeadlineExceeded) {
+		return nil, err
+	}
+	return fsutil.ReadFile(e.path(appArmorProfileFile))
+}
+
 func AppArmorApply(e AppArmorEnv) (AppArmorStatus, error) {
+	unlock, err := e.LockProfile()
+	if err != nil {
+		return AppArmorStatus{ProfilePath: e.path(appArmorProfileFile)}, err
+	}
+	defer unlock()
 	st := AppArmorCheck(e)
 	switch {
 	case e.GOOS != "linux":
@@ -277,7 +328,7 @@ func AppArmorApply(e AppArmorEnv) (AppArmorStatus, error) {
 			return st, fmt.Errorf("apparmor_parser -R %s failed: %v %s", st.ProfilePath, err, strings.TrimSpace(string(out)))
 		}
 	}
-	if err := os.WriteFile(st.ProfilePath, []byte(st.Profile), 0o644); err != nil {
+	if err := fsutil.WriteFile(st.ProfilePath, []byte(st.Profile), 0o644); err != nil {
 		return st, fmt.Errorf("write %s: %w", st.ProfilePath, err)
 	}
 	if out, err := e.Run("apparmor_parser", "-r", st.ProfilePath); err != nil {
@@ -289,11 +340,19 @@ func AppArmorApply(e AppArmorEnv) (AppArmorStatus, error) {
 }
 
 func AppArmorRemove(e AppArmorEnv) (AppArmorStatus, error) {
+	unlock, err := e.LockProfile()
+	if errors.Is(err, os.ErrNotExist) {
+		return AppArmorCheck(e), nil
+	}
+	if err != nil {
+		return AppArmorStatus{ProfilePath: e.path(appArmorProfileFile)}, err
+	}
+	defer unlock()
 	st := AppArmorCheck(e)
 	if e.EUID != 0 {
 		return st, ErrNeedsRoot
 	}
-	got, err := os.ReadFile(st.ProfilePath)
+	got, err := fsutil.ReadFile(st.ProfilePath)
 	if errors.Is(err, os.ErrNotExist) {
 		return st, nil
 	}

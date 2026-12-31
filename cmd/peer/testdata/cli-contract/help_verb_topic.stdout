@@ -1,17 +1,19 @@
-usage: peer hire <seat> "<brief>" [flags]
+usage: peer hire <agent> "<brief>" [flags]
        peer hire harvest <id> [--diff-voice <id>] [--max-bytes <n>] [--offset <n>]
-       peer hire land <id> [--voice <id>] [--keep-worktree] --preview
+       peer hire land <id> [--voice <id>] [--keep-worktree] [--preview]
        peer hire land <id> --apply <preview-id>
        peer hire kill <id> [--remove-worktrees]
        peer hire finish <id> | redispatch <id> | reap [--dry-run] [--force]
 
-  <seat>                      codex or gemini or copilot
+  <agent>                     codex or gemini or claude or copilot
   - | --brief-file <path>     brief from stdin or a UTF-8 file; -- ends flags
   --actor <name>              also record it in Beads, or set PEER_HIRE_ACTOR
-  --voices <n>                run n copies on the same brief
+  --voices <n>                make n attempts at the same brief, under one id;
+                              codex,gemini gives each of them one attempt
+  --judge <agent>[@<model>]   who suggests the best attempt; Claude unless set
   --model <name>              model for this call
   --effort <level>            codex only: reasoning effort
-  --role <name>               a persona with limits peer checks first
+  --role <name> [--define-role="<text>"]  a persona with limits checked first
   --base-ref <ref>            start from this ref instead of HEAD
   --parent <bead-id>          record it in Beads under this bead
   --detach                    print the id and return

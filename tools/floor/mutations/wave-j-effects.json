@@ -119,8 +119,8 @@
   {
     "label": "peer status (effect) counts files with Windows line endings as changed",
     "file": "internal/peer/effect/observer.go",
-    "find": "append(lane.LineEndings(ctx), args...)...)",
-    "replace": "args...)",
+    "find": "slices.Concat(lane.lineEndings, args)...)",
+    "replace": "slices.Clone(args)...)",
     "runner": "go",
     "specs": [
       "internal/peer/effect/line_endings_test.go"
@@ -166,6 +166,32 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/status.TestOnlyLineEndingsComeFromTheUsersConfig"
+    ]
+  },
+  {
+    "label": "watching a job's changes has no time limit",
+    "file": "internal/peer/effect/observer.go",
+    "find": "context.WithTimeout(ctx, o.limit)",
+    "replace": "context.WithTimeout(ctx, o.limit+time.Hour)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/effect/wave_j_observer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/effect.TestAnObservationStopsAtItsLimit"
+    ]
+  },
+  {
+    "label": "every Git run reads the line-ending settings again",
+    "file": "internal/peer/effect/observer.go",
+    "find": "slices.Concat(lane.lineEndings, args)...)",
+    "replace": "slices.Concat(lane.LineEndings(ctx), args)...)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/effect/wave_j_observer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/effect.TestAnObservationReadsLineEndingsOnce"
     ]
   }
 ]

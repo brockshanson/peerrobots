@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -217,5 +218,31 @@ func TestResolve_GitAbsent_FallsBackToCwd(t *testing.T) {
 	}
 	if got := r.Resolve(); got != dir {
 		t.Errorf("Resolve() with git absent = %q, want cwd fallback %q", got, dir)
+	}
+}
+
+func TestPromiseNoSettingMovesPeerToAnotherFolder(t *testing.T) {
+	requireGit(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, unpacked := filepath.Join(root, "private"), filepath.Join(root, "unpacked")
+	for _, dir := range []string{private, unpacked} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, dir, "init")
+	}
+	t.Chdir(unpacked)
+	if got, err := ResolveStrict(); err != nil || got != unpacked {
+		t.Errorf("an ordinary repository: %q, %v", got, err)
+	}
+	runGit(t, unpacked, "config", "core.worktree", private)
+	if got, err := ResolveStrict(); err == nil || !strings.Contains(err.Error(), "core.worktree") {
+		t.Errorf("another repository's folder: %q, %v", got, err)
+	}
+	if got := Resolve(); got != unpacked {
+		t.Errorf("events went to %q", got)
 	}
 }

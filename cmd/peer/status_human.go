@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,9 +30,8 @@ type statusLine struct {
 	turn                                          int
 }
 
-func statusLineOf(s *status.Snapshot, registryRoot, envelopeRoot string, now time.Time) statusLine {
+func statusLineOf(s *status.Snapshot, envelopeRoot string, now time.Time) statusLine {
 	l := statusLine{snap: s, section: sectionFinished, state: string(s.State), tokens: "-", took: "-", turn: s.Turns}
-	row, _ := registry.LoadForReading(registryRoot, s.EngagementID)
 	var env *envelope.Envelope
 	if s.State.Terminal() {
 		if env, _, _, _ = loadEnvelopeTurn(envelopeRoot, s.EngagementID, 0); env == nil {
@@ -46,8 +44,8 @@ func statusLineOf(s *status.Snapshot, registryRoot, envelopeRoot string, now tim
 		}
 	}
 	last := parseStamp(s.CreatedAt)
-	if row != nil && row.LastTurnAt != nil && s.State.Terminal() {
-		last = parseStamp(*row.LastTurnAt)
+	if !s.FinishedAt.IsZero() {
+		last = s.FinishedAt
 	}
 	l.age = ageSince(last, now)
 	if s.ElapsedKnown {
@@ -77,8 +75,11 @@ func statusLineOf(s *status.Snapshot, registryRoot, envelopeRoot string, now tim
 				l.note = env.Error.Code
 			}
 		}
-		if everyCopyFailed(s.HireParent) {
-			l.note = "every copy failed"
+		if s.FailureReason != "" {
+			l.note = s.FailureReason
+		}
+		if resultread.CaptureFailed(env) {
+			l.note = resultread.CaptureFailureNotice
 		}
 		if resultread.CaptureFailed(env) {
 			l.note = resultread.CaptureFailureNotice
@@ -86,6 +87,16 @@ func statusLineOf(s *status.Snapshot, registryRoot, envelopeRoot string, now tim
 		if !s.Harvested {
 			l.section = sectionNeedsYou
 		}
+	case s.Judge != nil && s.Judge.Verdict != "":
+		l.state, l.note = s.Judge.Verdict, "on "+shortID(s.Judge.JudgedEngagementID)
+		if s.Judge.Open {
+			l.section, l.tone = sectionNeedsYou, verdictTone(s.Judge.Verdict)
+		} else if !s.Harvested && !last.IsZero() && now.Sub(last) < finishedWindow {
+			l.section = sectionNeedsYou
+		}
+	case s.Judge != nil && s.Judge.Open:
+		l.section, l.state, l.tone = sectionNeedsYou, "unreadable", toneFailed
+		l.note = "the saved verdict on " + shortID(s.Judge.JudgedEngagementID) + " can't be read"
 	case s.State == registry.StateIdle:
 		l.state = "done"
 		if s.Harvested {
@@ -95,6 +106,11 @@ func statusLineOf(s *status.Snapshot, registryRoot, envelopeRoot string, now tim
 		}
 	case s.State == registry.StateRetired:
 		l.state, l.note = "removed", s.RetireReason
+		if s.Verb == "hire" {
+			l.state = "not picked"
+		}
+	case s.Disposition.NeedsAttention():
+		l.section, l.state, l.tone, l.note = sectionNeedsYou, "failing", toneFailed, "the agent reported a failure"
 	case s.State == registry.StateMinting:
 		l.section, l.state = sectionRunning, "starting"
 	default:
@@ -108,8 +124,6 @@ func statusLineOf(s *status.Snapshot, registryRoot, envelopeRoot string, now tim
 			l.note = "no output for " + shortSpan(time.Duration(s.SecondsSinceLastEvent)*time.Second)
 		case s.Disposition == status.DispositionStale:
 			l.state, l.tone, l.note = "quiet", toneLook, "no events recorded"
-		case s.Disposition == status.DispositionNeedsYou:
-			l.section, l.state, l.tone, l.note = sectionNeedsYou, "failing", toneFailed, "the seat reported a failure"
 		}
 	}
 	return l
@@ -146,7 +160,7 @@ func reportTime(report *status.Report) time.Time {
 	return time.Now()
 }
 
-func writeStatusList(w *os.File, report *status.Report, registryRoot, envelopeRoot string) {
+func writeStatusList(w *os.File, report *status.Report, envelopeRoot string) {
 	if report.Unchanged {
 		fmt.Fprintln(w, "unchanged")
 		return
@@ -154,11 +168,17 @@ func writeStatusList(w *os.File, report *status.Report, registryRoot, envelopeRo
 	now := reportTime(report)
 	sections, listID := map[string][]statusLine{}, listIDs(report.Snapshots)
 	idWidth, seatWidth := len("ID"), len("copilot")
-	for i := range report.Snapshots {
-		s := &report.Snapshots[i]
-		l := statusLineOf(s, registryRoot, envelopeRoot, now)
+	for _, s := range report.DisplayRows() {
+		l := statusLineOf(s, envelopeRoot, now)
+		if parent := s.PanelID(); parent != "" {
+			label := listID[parent]
+			if label == "" {
+				label = parent
+			}
+			l.note = strings.TrimSpace(l.note + "  panel " + label)
+		}
 		sections[l.section] = append(sections[l.section], l)
-		idWidth, seatWidth = max(idWidth, len(listID[s.EngagementID])), max(seatWidth, len(s.Seat))
+		idWidth, seatWidth = max(idWidth, len(listID[s.EngagementID])), max(seatWidth, len(s.SeatLabel()))
 	}
 	if len(report.Snapshots) == 0 {
 		fmt.Fprintln(w, "no engagements")
@@ -171,14 +191,14 @@ func writeStatusList(w *os.File, report *status.Report, registryRoot, envelopeRo
 			}
 			fmt.Fprintln(w, strings.TrimRight(line, " "))
 		}
-		row("ID", "SEAT", "VERB", "STATE", toneNone, "AGE", "TIME", "TOKENS", "")
+		row("ID", "AGENT", "VERB", "STATE", toneNone, "AGE", "TIME", "TOKENS", "")
 		for _, name := range []string{sectionNeedsYou, sectionRunning, sectionFinished} {
 			if len(sections[name]) == 0 {
 				continue
 			}
 			fmt.Fprintf(w, "\n%s\n", paint(w, toneBold, name))
 			for _, l := range sections[name] {
-				row(listID[l.snap.EngagementID], l.snap.Seat, l.snap.Verb, l.state, l.tone, l.age, l.took, l.tokens, l.note)
+				row(listID[l.snap.EngagementID], l.snap.SeatLabel(), l.snap.Verb, l.state, l.tone, l.age, l.took, l.tokens, l.note)
 			}
 		}
 	}
@@ -233,14 +253,14 @@ func reportGaps(report *status.Report) []labelled {
 	return rows
 }
 
-func writeStatusDetail(w *os.File, report *status.Report, registryRoot, envelopeRoot string) {
+func writeStatusDetail(w *os.File, report *status.Report, envelopeRoot string) {
 	if report.Unchanged || len(report.Snapshots) == 0 {
-		writeStatusList(w, report, registryRoot, envelopeRoot)
+		writeStatusList(w, report, envelopeRoot)
 		return
 	}
 	s := &report.Snapshots[0]
-	l := statusLineOf(s, registryRoot, envelopeRoot, reportTime(report))
-	left := []string{s.Seat, s.Verb}
+	l := statusLineOf(s, envelopeRoot, reportTime(report))
+	left := []string{s.SeatLabel(), s.Verb}
 	if s.Turns > 1 {
 		left = append(left, fmt.Sprintf("%d turns", s.Turns))
 	}
@@ -256,6 +276,9 @@ func writeStatusDetail(w *os.File, report *status.Report, registryRoot, envelope
 		if text != "" {
 			rows = append(rows, labelled{label: label, text: text})
 		}
+	}
+	if parent := s.PanelID(); parent != "" {
+		rows = append(rows, labelled{label: "panel", text: "peer status " + parent, command: true})
 	}
 	add("note", l.note)
 	if s.ActiveToolPresent {
@@ -305,17 +328,9 @@ func writeStatusDetail(w *os.File, report *status.Report, registryRoot, envelope
 			add("overlap", fileName(o.Path)+" also changed by "+strings.Join(others, ", "))
 		}
 	}
-	if p := s.HireParent; p != nil {
-		for _, v := range p.VoiceDetail {
-			text := shortID(v.EngagementID) + "  " + voiceWord(v)
-			if v.EngagementID == p.WinnerEngagementID {
-				text += "  winner"
-			}
-			rows = append(rows, labelled{label: "voice", text: text, command: true})
-		}
-		if p.Stuck {
-			add("stuck", p.StuckReason)
-		}
+	rows = append(rows, statusVoices(w, s)...)
+	if p := s.HireParent; p != nil && p.Stuck {
+		add("stuck", p.StuckReason)
 	}
 	for _, o := range s.RepeatedToolTargets {
 		add("repeat", o.Evidence)
@@ -326,34 +341,21 @@ func writeStatusDetail(w *os.File, report *status.Report, registryRoot, envelope
 	writeLabelled(w, statusNext(s, l, hintID(w, s.EngagementID))...)
 }
 
-func everyCopyFailed(p *status.HireParent) bool {
-	return p != nil && len(p.VoiceDetail) > 0 && !slices.ContainsFunc(p.VoiceDetail, func(v status.HireVoiceDetail) bool {
-		return v.State != registry.StateError
-	})
-}
-
-func voiceWord(v status.HireVoiceDetail) string {
-	switch {
-	case v.State == registry.StateError:
-		return "failed"
-	case v.State == registry.StateRetired:
-		return "removed"
-	case v.State.Terminal():
-		return "done"
-	case v.LeaseState == "never_started":
-		return "not started"
-	case v.LeaseState == string(supervisor.StateAbandoned):
-		return "lost"
-	}
-	return "working"
-}
-
 func statusNext(s *status.Snapshot, l statusLine, id string) []labelled {
 	switch {
 	case l.state == "lost" || l.state == "failing":
 		return []labelled{{label: "events", text: "peer events " + id, command: true}}
 	case s.State.Terminal():
 		next := []labelled{{label: "read", text: "peer result " + id, command: true}}
+		if s.Judge != nil && s.Judge.Open && s.Judge.Verdict != "" {
+			judged := s.Judge.JudgedEngagementID
+			if id != s.EngagementID {
+				judged = shortID(judged)
+			}
+			return append(next,
+				labelled{label: "done", text: resultjson.AckCommand(judged, s.Judge.JudgedTurn), command: true},
+				labelled{text: resultjson.AckCommand(id, l.turn), command: true})
+		}
 		if !s.Harvested && s.State != registry.StateRetired {
 			next = append(next, labelled{label: "done", text: resultjson.AckCommand(id, l.turn), command: true})
 		}

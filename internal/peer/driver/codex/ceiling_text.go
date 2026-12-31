@@ -27,7 +27,7 @@ func tmpExcludeText(platform string) string {
 
 func codexFSReadOnlyText(platform string) codexText {
 	return codexText{
-		summary: "Enforced: the seat cannot write files.",
+		summary: "Enforced: the agent cannot write files.",
 		how:     "codex runs it inside its read-only OS sandbox: " + sandboxText(platform, false),
 	}
 }
@@ -38,32 +38,32 @@ func codexFSWorktreeText(platform string) codexText {
 		roots[i] = strings.TrimSuffix(r, "/")
 	}
 	return codexText{
-		summary: "Enforced: the seat can write only inside its engagement worktree.",
+		summary: "Enforced: the agent can write only inside its engagement worktree.",
 		how: fmt.Sprintf("codex's OS sandbox refuses writes anywhere else; it can still read other files your account can read. %s with the working directory pinned to the worktree; %s "+
-			"take /tmp and $TMPDIR out of the writable set and the seat's TMPDIR moves to <worktree>/%s; codex also "+
+			"take /tmp and $TMPDIR out of the writable set and the agent's TMPDIR moves to <worktree>/%s; codex also "+
 			"refuses writes to %s at the worktree root",
 			sandboxText(platform, true), tmpExcludeText(platform), workspaceTmpDirName, strings.Join(roots, ", ")),
 	}
 }
 
 var codexLedgerText = codexText{
-	summary: "Enforced: the seat cannot reach the issue ledger; the sandbox that blocks its network also blocks the " +
+	summary: "Enforced: the agent cannot reach the issue ledger; the sandbox that blocks its network also blocks the " +
 		"ledger server's connection.",
 	how: "peer's codex invocation makes no ledger call, and the sandbox's network deny refuses the TCP connection a " +
 		"ledger client needs; inferred from the network measurement, not measured on its own",
 }
 
 var codexLedgerBrokeredText = codexText{
-	summary: "Brokered: the seat cannot write the issue ledger itself; it leaves change requests in its worktree, and " +
+	summary: "Brokered: the agent cannot write the issue ledger itself; it leaves change requests in its worktree, and " +
 		"peer applies them only when you harvest.",
-	how: fmt.Sprintf("the seat writes intents to %s in its worktree; peer applies them on harvest, and the seat has no "+
+	how: fmt.Sprintf("the agent writes intents to %s in its worktree; peer applies them on harvest, and the agent has no "+
 		"ledger connection of its own", bead.IntentFileName),
 }
 
 func codexNetText(platform string, workspaceWrite bool) codexText {
 	sandbox := sandboxText(platform, workspaceWrite)
 	return codexText{
-		summary: "Enforced: commands the seat runs cannot open network connections, and codex's hosted web and apps " +
+		summary: "Enforced: commands the agent runs cannot open network connections, and codex's hosted web and apps " +
 			"tools are switched off; the model call itself still goes to OpenAI.",
 		how: fmt.Sprintf("shell egress: %s (Seatbelt on macOS; bubblewrap and seccomp with a private network namespace "+
 			"on Linux); hosted tools: %s keep web search, the apps server and image generation out of the model "+
@@ -75,7 +75,7 @@ func codexNetText(platform string, workspaceWrite bool) codexText {
 func codexServicesText(platform string) codexText {
 	if platform == measuredPlatform {
 		return codexText{
-			summary: "Enforced: the seat cannot connect to services on this machine, including localhost ports and " +
+			summary: "Enforced: the agent cannot connect to services on this machine, including localhost ports and " +
 				"Unix sockets.",
 			how: "the sandbox's network deny (" + netOffText() + ") also refuses outbound TCP " +
 				"to loopback and AF_UNIX sockets",
@@ -83,20 +83,20 @@ func codexServicesText(platform string) codexText {
 	}
 	if platform == "windows" {
 		return codexText{
-			summary: "Enforced: the seat cannot connect to services on this machine, including localhost TCP ports, " +
+			summary: "Enforced: the agent cannot connect to services on this machine, including localhost TCP ports, " +
 				"named pipes, and AF_UNIX sockets.",
 			how: "codex's " + windowsMeasuredMode + " sandbox on Windows refuses outbound loopback TCP, host named pipes, " +
-				"and AF_UNIX sockets from the seat's shell",
+				"and AF_UNIX sockets from the agent's shell",
 		}
 	}
 	return codexText{
-		summary: "Enforced: the seat cannot connect to services on this machine, through localhost ports or Unix sockets.",
+		summary: "Enforced: the agent cannot connect to services on this machine, through localhost ports or Unix sockets.",
 		how: "the sandbox's network deny (" + netOffText() + ") also refuses outbound TCP to " +
 			"loopback and Unix socket connections",
 	}
 }
 
-const codexSecretsSummary = "Enforced: the seat starts with only an allowlist of environment variables, so tokens " +
+const codexSecretsSummary = "Enforced: the agent starts with only an allowlist of environment variables, so tokens " +
 	"and keys in your shell environment are not passed to it."
 
 func codexSecretsHow(workspaceWrite bool) string {
@@ -158,7 +158,7 @@ func annotateCodexNetSubClaims(subs []fence.SubClaim, platform, windowsMode stri
 				subs[i].Summary = codexUnverifiedSummary(fence.SlatNet, platform, windowsMode)
 				subs[i].How = how + "; wired, but never verified on " + codexPlatformLabel(platform, windowsMode)
 			} else {
-				subs[i].Summary = "Enforced: commands the seat runs cannot open network connections."
+				subs[i].Summary = "Enforced: commands the agent runs cannot open network connections."
 				subs[i].How = how + "; " + codexMeasuredOn(platform)
 			}
 		case fence.SubNetMediated:

@@ -117,6 +117,8 @@ func TestWhatAnAskMayRead(t *testing.T) {
 		"role says project":          {role: read("project"), want: "project"},
 		"role says worktree":         {role: read("worktree"), want: "worktree"},
 		"policy says anything":       {policy: read("anything"), want: "open"},
+		"anything, own folder":       {policy: read("anything"), cannot: true, own: true, want: "open", note: "cannot open your project to it on this system, so attach the files it needs"},
+		"anything, home folder":      {policy: read("anything"), dir: "HOME", want: "open"},
 		"policy says worktree":       {policy: read("worktree"), want: "worktree"},
 		"role narrower than policy":  {role: read("worktree"), policy: read("anything"), want: "worktree"},
 		"policy narrower than role":  {role: read("project"), policy: read("worktree"), refused: true},
@@ -161,6 +163,14 @@ func TestWhatAnAskMayRead(t *testing.T) {
 				t.Fatal(err)
 			}
 			view := l.views[0]
+			if tc.want == "open" && tc.policy["read"] == "anything" {
+				told := tc.dir != "HOME" && !tc.own
+				if view != nil || (row.Project != nil && row.Project.Dir == repo) != told || strings.Contains(l.briefs[0], `The project is at "`+repo+`". You may read it, not change it.`) != told ||
+					strings.Contains(l.briefs[0], "closed to you") {
+					t.Errorf("row %+v view %+v brief %q", row.Project, view, l.briefs[0])
+				}
+				return
+			}
 			if tc.want != "project" {
 				if view != nil || row.Project != nil || strings.Contains(l.briefs[0], repo) {
 					t.Errorf("an ask without the project was told about it: %+v %+v", view, row.Project)
@@ -271,12 +281,109 @@ func TestLaterTurnsKeepTheProject(t *testing.T) {
 	}
 }
 
-func TestAHireKeepsItsReadsAsTheyWere(t *testing.T) {
-	for word, want := range map[string]string{"": "open", "anything": "open", "project": "worktree", "worktree": "worktree"} {
+type openingLauncher struct {
+	*projectLauncher
+	opens, opened bool
+}
+
+func (l *openingLauncher) OpenProject() bool {
+	l.opened = l.opens
+	return l.opens
+}
+
+func (l *openingLauncher) ResetLimits() {
+	l.projectLauncher.ResetLimits()
+	l.opened = false
+}
+
+func (l *openingLauncher) Invoke(ctx context.Context, e *driver.Engagement, brief string) (*envelope.Envelope, error) {
+	if (e.Project != nil) != (l.opened || l.now == role.ReadProject) {
+		return nil, errors.New("the agent's own rules and its project do not match")
+	}
+	return l.projectLauncher.Invoke(ctx, e, brief)
+}
+
+func (l *openingLauncher) Resume(ctx context.Context, e *driver.Engagement, msg string) (*envelope.Envelope, error) {
+	if (e.Project != nil) != (l.opened || l.now == role.ReadProject) {
+		return nil, errors.New("the agent's own rules and its project do not match")
+	}
+	return l.projectLauncher.Resume(ctx, e, msg)
+}
+
+func TestAnAskThatMayReadAnythingGetsItsProjectOpened(t *testing.T) {
+	repo := projectRepo(t)
+	for name, tc := range map[string]struct {
+		cannot      bool
+		dir, since  string
+		first, then bool
+		hides       bool
+		note        string
+	}{
+		"opens":                 {first: true, then: true},
+		"cannot":                {cannot: true, note: "so attach the files it needs"},
+		"home folder":           {dir: "HOME"},
+		"policy narrowed since": {since: "worktree", first: true},
+		"policy removed since":  {since: "removed", first: true, then: true},
+		"project since":         {since: "project", first: true, then: true, hides: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			opts, stderr := testOpts(t, "question"), &bytes.Buffer{}
+			opts.BudgetGetenv, opts.ProjectDir, opts.Stderr = policyEnv(t, map[string]string{"read": "anything"}), repo, stderr
+			if tc.dir != "" {
+				opts.ProjectDir = opts.BudgetGetenv(tc.dir)
+			}
+			l := &openingLauncher{projectLauncher: &projectLauncher{roleLauncher: newRoleLauncher(t), own: true}, opens: !tc.cannot}
+			result, err := Ask(t.Context(), opts, l)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := stderr.String(); !strings.Contains(got, tc.note) || tc.note == "" && strings.Contains(got, "attach") {
+				t.Errorf("notes %q, want %q", got, tc.note)
+			}
+			if told := strings.Contains(l.briefs[0], repo); told != tc.first {
+				t.Errorf("told %v: %q", told, l.briefs[0])
+			}
+			switch tc.since {
+			case "":
+			case "removed":
+				dir, err := role.Dir(opts.BudgetGetenv)
+				if err == nil {
+					err = os.Remove(filepath.Join(dir, "policy.yaml"))
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			default:
+				writePolicy(t, opts.BudgetGetenv, map[string]string{"read": tc.since})
+			}
+			id := "before"
+			if _, err := registry.Update(opts.RegistryRoot, result.EngagementID, func(row *registry.Row) error {
+				row.Continuation = &registry.ContinuationRef{Kind: "conversation", ID: &id, Scope: envelope.ScopeAnySession}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			nudge := testNudgeOptions(t.TempDir())
+			nudge.RegistryRoot, nudge.BlobRoot, nudge.Getenv = opts.RegistryRoot, opts.BlobRoot, opts.BudgetGetenv
+			nudge.ResolveLauncher = func(_, model, effort string, _ func(string) string, _ io.Writer) (driver.Launcher, string, string, error) {
+				return l, model, effort, nil
+			}
+			if _, err := Nudge(t.Context(), result.EngagementID, "more", nudge); err != nil {
+				t.Fatal(err)
+			}
+			for i, want := range []bool{tc.first, tc.then} {
+				if view := l.views[i]; (view != nil) != want || want && (view.Dir != repo || (len(view.Hide) != 0) != (i == 1 && tc.hides)) {
+					t.Errorf("turn %d: %+v, want it open: %v", i, view, want)
+				}
+			}
+		})
+	}
+}
+
+func TestAStatedReadLimitMeansTheSameForAHire(t *testing.T) {
+	for word, want := range map[string]string{"anything": "open", "project": "worktree", "worktree": "worktree"} {
 		opts := testHireOptsWithResolvedBase(t, gitTestRepo(t))
-		if word != "" {
-			opts.Role = testRole(t, map[string]string{"read": word}, "")
-		}
+		opts.Role = testRole(t, map[string]string{"read": word}, "")
 		l := &projectLauncher{roleLauncher: newRoleLauncher(t)}
 		result, err := Hire(context.Background(), opts, l)
 		if err != nil || !slices.Equal(l.turns, []string{want}) || l.views[0] != nil {
@@ -296,14 +403,14 @@ func TestRoleCheckSaysWhatAnAskReads(t *testing.T) {
 		want   string
 	}{{want: "project"}, {cannot: true, want: "anything"}, {policy: role.Limits{"read": "anything"}, want: "anything"}} {
 		l := &projectLauncher{roleLauncher: newRoleLauncher(t), cannot: tc.cannot}
-		reach := LaunchReach("ask", l, testRole(t, nil, ""), tc.policy)
+		reach := LaunchReach("ask", l, testRole(t, nil, ""), tc.policy, nil)
 		if got := reach.Bounds["read"].Word; got != tc.want {
 			t.Errorf("%+v: read is %q", tc, got)
 		}
 	}
 	l := &projectLauncher{roleLauncher: newRoleLauncher(t)}
 	l.honour = map[fence.Slat]bool{fence.SlatFS: true}
-	if got := LaunchReach("ask", l, testRole(t, nil, ""), role.Limits{}).Bounds["read"].Word; got != "anything" {
+	if got := LaunchReach("ask", l, testRole(t, nil, ""), role.Limits{}, nil).Bounds["read"].Word; got != "anything" {
 		t.Errorf("a limit the seat cannot hold is reported as %q", got)
 	}
 }

@@ -144,7 +144,7 @@ func TestTheJobCheckCoversEachPlaceAndBothPrograms(t *testing.T) {
 		"plain":          {change: func(p *JobPaths, _ *QuickCheck) { p.Plain = true }},
 		"plain, network": {rules: `(allow network-outbound)`, change: func(p *JobPaths, _ *QuickCheck) { p.Plain = true }, want: "a connection to another program"},
 		"outside":        {rules: `(allow file-read-data (regex #"/planted$"))`, want: "a read outside the job's folder"},
-		"seat's files":   {rules: `(allow file-read-data (subpath (param "HOME_DIR")))`, want: "a command's read of the seat's own files"},
+		"seat's files":   {rules: `(allow file-read-data (subpath (param "HOME_DIR")))`, want: "a command's read of the agent's own files"},
 		"hidden":         {rules: `(allow file-read-data (regex #"/\.env$"))`, want: "a read of a hidden file"},
 		"extra":          {rules: `(allow file-read-data (regex #"/out/f$"))`, want: "a read of a hidden file"},
 		"results":        {rules: `(allow file-write* (regex #"/results/"))`, want: "a write to peer's saved checks"},

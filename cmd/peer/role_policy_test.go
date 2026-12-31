@@ -21,7 +21,7 @@ func (l *limitingLauncher) CanLimitJobReads() bool { return true }
 func (l *limitingLauncher) LimitJobReads() bool    { return true }
 func (l *limitingLauncher) LimitSecrets() bool     { return true }
 
-var policySample = regexp.MustCompile(`(?m)^( *)read: .*\n(?:^ *(?:write|web|net|services|ledger|secrets): .*\n){5}`)
+var policySample = regexp.MustCompile(`(?m)^( *)write: worktree\n(?:^ *(?:web|net|services|ledger): .*\n){4}`)
 
 var readmePolicy = regexp.MustCompile("(?m)^```yaml\n(read: .*\n)()```")
 
@@ -84,7 +84,7 @@ func TestBuiltInRolesRunUnderEveryPolicyWeRecommend(t *testing.T) {
 			}
 			searchIsOff := builtin.SearchesWeb() && got.Policy["web"] == "off"
 			for _, f := range got.Fits {
-				if searchIsOff && (f.Code != role.CodeOverPolicy || !strings.HasSuffix(f.Reason, "set web: on in policy.yaml")) {
+				if searchIsOff && (f.Code != role.CodeOverPolicy || !strings.HasSuffix(f.Reason, "with web: on in policy.yaml")) {
 					t.Errorf("%s under the %s: %+v, want the line to change", name, from, f)
 				}
 				if !searchIsOff && f.Code == role.CodeOverPolicy {

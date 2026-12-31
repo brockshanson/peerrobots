@@ -1,0 +1,263 @@
+[
+  {
+    "label": "a team starts although a member cannot run",
+    "file": "cmd/peer/team_cmd.go",
+    "find": "if verb == \"check\" || !runs {",
+    "replace": "if verb == \"check\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/team_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestTeamRefusesWholeBeforeAnyoneStarts"
+    ]
+  },
+  {
+    "label": "a team member runs without its caller's limits",
+    "file": "cmd/peer/team_cmd.go",
+    "find": "return append(env, role.Caller{ID: r.lead, Limits: limits}.Env()...)",
+    "replace": "return append(env, role.Caller{ID: r.lead}.Env()...)",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/team_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestTeamMembersAreStartedInTheLeadsNameAndItsCallersLimits"
+    ]
+  },
+  {
+    "label": "a failed team call reads as an answer",
+    "file": "cmd/peer/team_cmd.go",
+    "find": "case got.Status != string(envelope.StatusSuccess):",
+    "replace": "case false && got.Status != string(envelope.StatusSuccess):",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/team_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestATeamCallThatFailsIsAProblemNotAnAnswer"
+    ]
+  },
+  {
+    "label": "a voice that said nothing reads as working",
+    "file": "cmd/peer/voice_lines.go",
+    "find": "if v.Timing.FirstOutputAt == \"\" {",
+    "replace": "if false && v.Timing.FirstOutputAt == \"\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/voice_lines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestVoiceLabelsRespectThePlanAndCurrentTurn"
+    ]
+  },
+  {
+    "label": "a voice that lost its process reads as running",
+    "file": "cmd/peer/voice_lines.go",
+    "find": "case \"abandoned\":",
+    "replace": "case \"never\":",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/voice_lines_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestVoiceLabelsRespectThePlanAndCurrentTurn"
+    ]
+  },
+  {
+    "label": "a role an agent wrote escapes the plain launch limits",
+    "file": "internal/peer/engage/role.go",
+    "find": "if caller.Limits == nil && r != nil && r.ByCaller {",
+    "replace": "if false && caller.Limits == nil && r != nil && r.ByCaller {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestARoleAnAgentWroteNeverOpensMoreThanAPlainLaunch"
+    ]
+  },
+  {
+    "label": "a launch ignores its caller's limits",
+    "file": "internal/peer/engage/role.go",
+    "find": "role.CheckFor(r.role, r.policy, r.caller.Limits, ",
+    "replace": "role.CheckFor(r.role, r.policy, nil, ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestARoleOneNotchAboveItsCallerIsRefused",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestACallersLimitsCoverALaunchWithNoRole"
+    ]
+  },
+  {
+    "label": "a follow-up passes on the older, wider limits",
+    "file": "internal/peer/engage/role.go",
+    "find": "current := reachOf(row.Verb, launcher, row.FenceRequest, granted, read).Grant()",
+    "replace": "current := role.Limits(row.Grant)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/role_caller_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgePassesOnTheCurrentReadLimit"
+    ]
+  },
+  {
+    "label": "a new turn keeps the previous turn's times",
+    "file": "internal/peer/registry/turn_timing.go",
+    "find": "if row.Timing != nil && row.Timing.Turn >= turn {",
+    "replace": "if row.Timing != nil {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/turn_timing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestTurnTimingKeepsWhatWasSeen"
+    ]
+  },
+  {
+    "label": "a follow-up that has not started shows the last turn's times",
+    "file": "internal/peer/registry/turn_timing.go",
+    "find": " || (!r.State.Terminal() && r.Timing.Turn == r.Turns)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/turn_timing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestLatestTimingNeverShowsAnEarlierTurnAsRunning"
+    ]
+  },
+  {
+    "label": "a nudge keeps the earlier turn's first output",
+    "file": "internal/peer/registry/turn_timing.go",
+    "find": "row.Timing = &TurnTiming{Turn: turn, StartedAt: timingStamp(at)}",
+    "replace": "if row.Timing == nil {\n\t\t\trow.Timing = &TurnTiming{}\n\t\t}\n\t\trow.Timing.Turn, row.Timing.StartedAt = turn, timingStamp(at)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/turn_timing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestNudgeReplacesThePreviousTurnsTimes"
+    ]
+  },
+  {
+    "label": "a role written over MCP never reaches the launch",
+    "file": "internal/peer/mcpserver/roles.go",
+    "find": "argv = append(argv, \"--define-role=\"+text)",
+    "replace": "_ = text",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/roles_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestDefinedRolesReachTheCLIAsRoleFiles"
+    ]
+  },
+  {
+    "label": "a flag passes as a role name over MCP",
+    "file": "internal/peer/mcpserver/roles.go",
+    "find": "if a.Role != \"\" && !role.ValidName(a.Role) {",
+    "replace": "if false && !role.ValidName(a.Role) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/roles_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestBadRoleArgumentsNeverReachTheCLI"
+    ]
+  },
+  {
+    "label": "an imported reader may write",
+    "file": "internal/peer/role/import.go",
+    "find": "d.Limits[\"write\"], d.Limits[\"ledger\"] = \"scratch\", \"none\"",
+    "replace": "_ = d",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/import_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestAgentToolsDecideTheLimits"
+    ]
+  },
+  {
+    "label": "an imported agent keeps a tool its file denies",
+    "file": "internal/peer/role/import.go",
+    "find": "return slices.Contains(denied, t) })",
+    "replace": "return false && slices.Contains(denied, t) })",
+    "runner": "go",
+    "specs": [
+      "internal/peer/role/import_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/role.TestAgentToolsDecideTheLimits"
+    ]
+  },
+  {
+    "label": "a team spends the lead's closing start",
+    "file": "internal/peer/team/run.go",
+    "find": "if r.left() < 2 {",
+    "replace": "if r.left() < 1 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/team/team_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/team.TestTheBudgetStopsALeadThatNeverFinishes"
+    ]
+  },
+  {
+    "label": "a lead starts someone outside the team",
+    "file": "internal/peer/team/run.go",
+    "find": "if !known {",
+    "replace": "if false && !known {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/team/team_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/team.TestWhatALeadMayNotStart"
+    ]
+  },
+  {
+    "label": "a quoted second block is obeyed",
+    "file": "internal/peer/team/run.go",
+    "find": "if strings.Contains(\"\\n\"+rest, \"\\n\"+fence) {",
+    "replace": "if false && strings.Contains(\"\\n\"+rest, \"\\n\"+fence) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/team/team_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/team.TestAReplyIsOneStrictBlock"
+    ]
+  },
+  {
+    "label": "a sample hire with no successful copy shows a winner",
+    "file": "tools/mcp-inspector/runs.cjs",
+    "find": "winner_engagement_id:over&&!run.failed?run.voices[0].id:null",
+    "replace": "winner_engagement_id:over?run.voices[0].id:null",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/mcp-inspector-runs.test.js"
+    ],
+    "expect_fail": [
+      "inspector sample runs a hire with no successful copy keeps the failure and has no winner"
+    ]
+  },
+  {
+    "label": "an older row keeps its version after it gains new fields",
+    "file": "internal/peer/registry/registry.go",
+    "find": "if r.Timing != nil || r.Grant != nil",
+    "replace": "if false && r.Timing != nil || r.Grant != nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/registry/turn_timing_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/registry.TestNewFieldsRaiseAnOlderRowsVersion"
+    ]
+  }
+]

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -102,5 +103,38 @@ func askWireResultMatchesSchema(t *testing.T, check *envelope.LimitCheck) {
 	cmd.Stdin = strings.NewReader(string(payload))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("peer_ask structuredContent violates its advertised schema: %v\n%s", err, out)
+	}
+}
+
+func TestReplySchemaKeepsEnvelopeFieldConstraints(t *testing.T) {
+	const prefix = schemaIDPrefix + "envelope.v1.json#/"
+	src := schemaDocument("envelope.v1.json")
+	for _, group := range []string{"properties", "$defs"} {
+		for name, want := range src[group].(map[string]interface{}) {
+			if leaf, ok := envelopeLeaves[prefix+group+"/"+name]; ok && !reflect.DeepEqual(leaf, want) {
+				t.Fatalf("changed envelope field %s/%s", group, name)
+			}
+		}
+	}
+	if _, ok := envelopeLeaves[prefix+"$defs/usage"]; ok {
+		t.Fatal("usage contains relative references and must retain its scope")
+	}
+	defs := peerAskTool.OutputSchema.(map[string]interface{})["$defs"].(map[string]interface{})
+	if _, ok := defs["envelope.v1"]; ok {
+		t.Fatal("bundled the entire envelope for leaf references")
+	}
+	reply := defs["peer-result.v1"].(map[string]interface{})["properties"].(map[string]interface{})
+	for _, name := range []string{"model", "error", "response", "vendor_log", "limit_check"} {
+		if _, ok := envelopeLeaves[prefix+"properties/"+name]; !ok {
+			t.Errorf("missing envelope leaf %s", name)
+			continue
+		}
+		want := src["properties"].(map[string]interface{})[name].(map[string]interface{})
+		got := reply[name].(map[string]interface{})
+		for _, key := range []string{"type", "required", "additionalProperties", "enum"} {
+			if !reflect.DeepEqual(got[key], want[key]) {
+				t.Errorf("lost %s constraint on %s", key, name)
+			}
+		}
 	}
 }

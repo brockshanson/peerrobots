@@ -14,7 +14,7 @@ func openPlanFile(path string) (*os.File, error) {
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}
-	h, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil,
+	h, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_DELETE, nil,
 		windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
@@ -37,6 +37,9 @@ func checkPlanFile(path string, h windows.Handle) error {
 	}
 	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
 		return unsafePlan(path, "is a link")
+	}
+	if info.NumberOfLinks == 0 {
+		return errPlanReplaced
 	}
 	if info.NumberOfLinks != 1 {
 		return unsafePlan(path, "is a hard link")

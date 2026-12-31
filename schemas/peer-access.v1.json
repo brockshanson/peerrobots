@@ -1,0 +1,703 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peerrobots/schemas/peer-access.v1.json",
+  "$comment": "schema-version: 1.0.0. Within v1 a field is never removed, renamed or narrowed; new optional fields and enum values can be added.",
+  "title": "Peer access output",
+  "description": "Every object `peer access --json` and MCP peer_access can return. No answer here started a job, called a model or saved a file.",
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "job",
+        "agent",
+        "starts",
+        "settings",
+        "hidden",
+        "policy_file",
+        "notes",
+        "not_checked",
+        "reads"
+      ],
+      "properties": {
+        "kind": {
+          "const": "access_explain"
+        },
+        "job": {
+          "enum": [
+            "ask",
+            "hire"
+          ]
+        },
+        "agent": {
+          "type": "string"
+        },
+        "role": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "source",
+            "sha256"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          }
+        },
+        "starts": {
+          "type": "boolean",
+          "description": "false: peer would refuse this job; see refusal."
+        },
+        "refusal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "setting": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "fix": {
+              "type": "string",
+              "description": "What you can change."
+            },
+            "ask_person": {
+              "type": "string",
+              "description": "What only the person who runs peer can allow."
+            },
+            "runs_on": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "job",
+                  "agent"
+                ],
+                "properties": {
+                  "job": {
+                    "enum": [
+                      "ask",
+                      "hire"
+                    ]
+                  },
+                  "agent": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "project": {
+          "type": "string"
+        },
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value",
+              "from",
+              "means"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string",
+                "description": "What peer starts the job with, or unknown when peer can't tell for this agent here."
+              },
+              "held": {
+                "type": "boolean",
+                "description": "false: nothing on this computer keeps the agent to value. Absent when nothing wider exists, and when value is unknown."
+              },
+              "limit": {
+                "type": "string",
+                "description": "The narrowest value anyone stated."
+              },
+              "from": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Who stated it: policy, role, caller, call, default or an environment variable."
+              },
+              "stated": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "means": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "hidden": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "built_in",
+            "also",
+            "open",
+            "also_count",
+            "open_count"
+          ],
+          "properties": {
+            "built_in": {
+              "type": "boolean"
+            },
+            "also": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Empty inside a job that peer started; also_count still counts them."
+            },
+            "open": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Empty inside a job that peer started; open_count still counts them."
+            },
+            "also_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "open_count": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "policy_file": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "not_checked": {
+          "type": "string"
+        },
+        "reads": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "means",
+            "opens",
+            "closes"
+          ],
+          "properties": {
+            "means": {
+              "type": "string",
+              "description": "What the read value lets the agent open."
+            },
+            "opens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Folders that peer opens for a hire besides its worktree. Empty for an agent whose own sandbox runs the hire."
+            },
+            "closes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Files inside those folders that stay closed because they can hold a sign-in."
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "draft",
+        "valid",
+        "problems",
+        "changes",
+        "widens",
+        "agents_checked",
+        "jobs_changed",
+        "warnings"
+      ],
+      "properties": {
+        "kind": {
+          "const": "access_check"
+        },
+        "draft": {
+          "enum": [
+            "role",
+            "policy"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "setting",
+              "message",
+              "fix"
+            ],
+            "properties": {
+              "setting": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "message": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Every mistake that stops the draft from loading."
+        },
+        "compared_to": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "setting",
+              "now",
+              "draft",
+              "effect"
+            ],
+            "properties": {
+              "setting": {
+                "type": "string"
+              },
+              "now": {
+                "type": "string"
+              },
+              "draft": {
+                "type": "string"
+              },
+              "effect": {
+                "enum": [
+                  "wider",
+                  "narrower",
+                  "same",
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "widens": {
+          "type": "boolean",
+          "description": "true: some change lets agents do more, so the person who runs peer must save it."
+        },
+        "agents_checked": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "jobs_changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "job",
+              "agent",
+              "now",
+              "draft"
+            ],
+            "properties": {
+              "job": {
+                "enum": [
+                  "ask",
+                  "hire"
+                ]
+              },
+              "agent": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "now": {
+                "type": "string"
+              },
+              "draft": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "apply": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "by",
+            "why",
+            "path",
+            "after"
+          ],
+          "properties": {
+            "by": {
+              "enum": [
+                "person",
+                "anyone"
+              ]
+            },
+            "why": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            },
+            "after": {
+              "type": "string"
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The draft loads, but would not do what it seems meant for."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "checked",
+        "wider",
+        "not_held",
+        "not_recorded",
+        "unreadable",
+        "matched",
+        "jobs",
+        "note",
+        "unknown"
+      ],
+      "properties": {
+        "kind": {
+          "const": "access_audit"
+        },
+        "wider_than": {
+          "type": "string"
+        },
+        "compared_with": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wider": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Jobs that were allowed more."
+        },
+        "not_held": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Jobs given the right value that nothing enforced."
+        },
+        "not_recorded": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Jobs from an older peer, which can't be judged."
+        },
+        "unreadable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matched": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "jobs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "engagement_id",
+              "job",
+              "agent",
+              "state",
+              "created_at",
+              "started_by",
+              "recorded",
+              "not_held"
+            ],
+            "properties": {
+              "engagement_id": {
+                "type": "string"
+              },
+              "job": {
+                "type": "string"
+              },
+              "agent": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "started_by": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "job",
+                      "app",
+                      "not_recorded"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "role": {
+                "type": "string"
+              },
+              "role_by": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "effort": {
+                "type": "string"
+              },
+              "recorded": {
+                "type": "boolean"
+              },
+              "settings": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "The most that any turn was allowed, follow-ups included. unknown: the record doesn't say."
+              },
+              "not_held": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Settings that nothing enforced in some turn."
+              },
+              "wider": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "setting",
+                    "ran",
+                    "allowed"
+                  ],
+                  "properties": {
+                    "setting": {
+                      "type": "string"
+                    },
+                    "ran": {
+                      "type": "string"
+                    },
+                    "allowed": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "description": "Settings where the job was allowed more. Values that nothing enforced are in not_held."
+              },
+              "hire_reads": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Entries of the policy's hire_reads that some turn could read."
+              },
+              "unknown": {
+                "type": "string",
+                "description": "Why nothing is known about what this job was allowed. Then no setting is given."
+              }
+            }
+          }
+        },
+        "note": {
+          "type": "string"
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Jobs whose record doesn't say what held a limit, was edited or saved elsewhere, or comes from a newer peer."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "settings",
+        "policy_file",
+        "rule"
+      ],
+      "properties": {
+        "kind": {
+          "const": "access_settings"
+        },
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "values",
+              "in",
+              "required_in",
+              "unstated",
+              "means"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Narrowest first."
+              },
+              "in": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "role",
+                    "policy"
+                  ]
+                }
+              },
+              "required_in": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "role",
+                    "policy"
+                  ]
+                }
+              },
+              "unstated": {
+                "type": "string"
+              },
+              "means": {
+                "type": "string"
+              },
+              "policy": {
+                "type": "string",
+                "description": "What the saved policy.yaml states. Absent when it states nothing. Inside a job, hidden.also and hidden.open are only counted."
+              }
+            }
+          }
+        },
+        "policy_file": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "error"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cli_error"
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

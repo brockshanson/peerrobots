@@ -393,8 +393,8 @@
   {
     "label": "the check's look at other programs doesn't need the other run to be going",
     "file": "internal/peer/driver/codex/split_check.go",
-    "find": " + \"$(\" + selfcheck.LookAt(os.Getpid()) + \")\" +\n",
-    "replace": " +\n",
+    "find": "+\"$(\"+selfcheck.LookAt(os.Getpid())+\")\")\n}",
+    "replace": ")\n}",
     "runner": "go",
     "specs": [
       "internal/peer/driver/codex/split_test.go"
@@ -406,8 +406,8 @@
   {
     "label": "a look that was cut short counts as one that ran",
     "file": "internal/peer/driver/codex/split_check.go",
-    "find": "cmd := cat + \" \" +",
-    "replace": "cmd := \"echo \" + ranText + \"$((6*7)); \" + cat + \" \" +",
+    "find": "\"cmd\": selfcheck.ToItsEnd(\"; \", steps...)",
+    "replace": "\"cmd\": \"echo \" + ranText + \"$((6*7)); \" + selfcheck.ToItsEnd(\"; \", steps...)",
     "runner": "go",
     "specs": [
       "internal/peer/driver/codex/split_test.go"

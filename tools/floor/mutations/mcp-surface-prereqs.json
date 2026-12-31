@@ -1,0 +1,139 @@
+[
+  {
+    "label": "next_call must name the strict peer_result decoder; calling peer_status with page arguments makes the advertised continuation unusable.",
+    "file": "internal/peer/resultjson/resultjson.go",
+    "find": "operation := NextCall{Tool: \"peer_result\", Arguments: NextArguments{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset, MaxBytes: page.MaxBytes, ExpectedSHA256: env.Response.SHA256}}",
+    "replace": "operation := NextCall{Tool: \"peer_status\", Arguments: NextArguments{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset, MaxBytes: page.MaxBytes, ExpectedSHA256: env.Response.SHA256}} // MUTATION: page arguments routed to the wrong strict decoder",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/continuation_contract_test.go",
+      "internal/peer/mcpserver/replay_corpus_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAdvertisedContinuationCallsUseTheRealResultDecoder",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReplayCorpusRegeneratesByteIdentically"
+    ]
+  },
+  {
+    "label": "peer_status accepts no turn selector; recovery text must not advertise one.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "return fmt.Sprintf(\"No verified answer text (status: %s, digest not verified). Inspect with peer_status id %s.\", status, id)",
+    "replace": "return fmt.Sprintf(\"No verified answer text (status: %s, digest not verified). Inspect with peer_status id %s turn %d.\", status, id, int(turn)) // MUTATION: advertise unsupported status turn",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/ask_object_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestMetadataOnlyUnverifiedDigestDoesNotClaimStoredAnswer"
+    ]
+  },
+  {
+    "label": "peer_ask has no wait_seconds counterpart on peer ask --timeout; a wait object leaking from its internal peer_result --wait read breaks shape parity with the CLI object.",
+    "file": "internal/peer/mcpserver/ask_wait.go",
+    "find": "\tdelete(page, \"wait\")\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/mcp_ask_wait_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestMCPAskWaitSecondsAgainstTheRealCLI"
+    ]
+  },
+  {
+    "label": "the CLI's own native wait must not be re-derived and overwritten; statusWaitTerminal's partial reimplementation misses the staleTerminalLease exception and turns a true terminal into a false changed.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "if _, hasNativeWait := structured[\"wait\"]; !hasNativeWait {",
+    "replace": "if hasNativeWait := false; !hasNativeWait { // MUTATION: always re-derive, discarding the CLI's native wait",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/timed_wait_outcome_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestTimedWaitExplainsDeadlinePublicationAndAbandonment"
+    ]
+  },
+  {
+    "label": "a timed MCP read must carry why it ended; dropping wait makes a deadline indistinguishable from terminal publication.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "structured[\"wait\"] = wait",
+    "replace": "_ = wait",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/timed_wait_outcome_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestTimedWaitExplainsDeadlinePublicationAndAbandonment",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestTimedWaitOutcomeIsOnTheMCPWire"
+    ]
+  },
+  {
+    "label": "an ask parent metadata read must select the bounded overview before the legacy panel body reader.",
+    "file": "cmd/peer/result_cmd.go",
+    "find": "if parsed.overview {\n\t\treader := resultread.Reader",
+    "replace": "if false && parsed.overview {\n\t\treader := resultread.Reader",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/result_page_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestResultMetadataOnlyAskParentReturnsBoundedOverview"
+    ]
+  },
+  {
+    "label": "answer evidence in an overview must count only a recorded response, preserving answerless refusals and missing slots.",
+    "file": "internal/peer/resultread/overview.go",
+    "find": "if env.Response != nil {",
+    "replace": "if false && env.Response != nil { // MUTATION: erase recorded answer evidence",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/metadata_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestReadOverviewPreservesRequestedSlotsWithoutOpeningBodies"
+    ]
+  },
+  {
+    "label": "a metadata overview needs its body-free human boundary, not the generic single-result fallback.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "if structured[\"kind\"] == \"metadata_overview\" {",
+    "replace": "if false && structured[\"kind\"] == \"metadata_overview\" { // MUTATION: hide overview boundary",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/panel_test.go",
+      "internal/peer/mcpserver/replay_corpus_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPanelMetadataOverviewIsBoundedAndMakesOneBodyFreeRequest",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReplayCorpusRegeneratesByteIdentically"
+    ]
+  },
+  {
+    "label": "peer_result's advertised union must include the parent metadata overview alongside ordinary results and findings.",
+    "file": "internal/peer/mcpserver/read_tools.go",
+    "find": "OutputSchema: cliOutputSchema(peerAskOutputSchemaRef, peerOverviewOutputSchemaRef, peerFindingsOutputSchemaRef),",
+    "replace": "OutputSchema: cliOutputSchema(peerAskOutputSchemaRef, peerFindingsOutputSchemaRef), // MUTATION: omit metadata overview schema",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/presentation_contract_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestToolContractsDeclareOutputSchemasAndAnnotations"
+    ]
+  },
+  {
+    "label": "the 64-voice overview fixture used by the panel and replay-corpus tests must build every requested slot, or a shrunk panel silently passes as the full one.",
+    "file": "internal/peer/mcpserver/overview_fixture_test.go",
+    "find": "ids := make([]string, voices)",
+    "replace": "ids := make([]string, voices-1) // MUTATION: build one fewer slot than requested",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/overview_fixture_test.go",
+      "internal/peer/mcpserver/panel_test.go",
+      "internal/peer/mcpserver/replay_corpus_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestPanelMetadataOverviewIsBoundedAndMakesOneBodyFreeRequest"
+    ]
+  }
+]

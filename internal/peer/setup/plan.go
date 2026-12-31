@@ -501,11 +501,11 @@ func seatPathsRecorded(path string, want map[string]string) bool {
 }
 
 func seatPathsStep(env Env, path string, want map[string]string) Step {
-	s := Step{ID: "seats.paths", Kind: "seat_paths", Capability: CapRuntime, Summary: "record detected absolute seat executable paths for GUI-launched peer", Effect: EffectModify, Reversible: true, Targets: []string{path}, Because: "GUI clients may start peer with a minimal PATH"}
+	s := Step{ID: "seats.paths", Kind: "seat_paths", Capability: CapRuntime, Summary: "record detected absolute agent executable paths for GUI-launched peer", Effect: EffectModify, Reversible: true, Targets: []string{path}, Because: "GUI clients may start peer with a minimal PATH"}
 	unchanged := func(s Step) Step {
 		if seatPathsRecorded(path, want) {
 			s.Effect = EffectNone
-			s.Summary = "seat-paths file already records the detected seat executables; no change"
+			s.Summary = "seat-paths file already records the detected agent executables; no change"
 			s.Because = "recorded paths match this detection"
 		}
 		return s

@@ -5,7 +5,10 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
+
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
 var textExtensions = map[string]bool{
@@ -23,7 +26,7 @@ var textExtensions = map[string]bool{
 // exists to prevent, by a different route.
 func validatePayload(payload fs.FS) error {
 	var symlinks []string
-	if err := walkNoParentRefs(payload, func(p string, d fs.DirEntry) error {
+	if err := walkNoParentRefs(payload, func(p string) ([]byte, error) { return fs.ReadFile(payload, p) }, func(p string, d fs.DirEntry) error {
 		if d.Type()&fs.ModeSymlink != 0 {
 			symlinks = append(symlinks, p)
 		}
@@ -44,10 +47,10 @@ func validateEmittedNoParentRefs(outDir string) error {
 		}
 		return err
 	}
-	return walkNoParentRefs(os.DirFS(outDir), nil)
+	return walkNoParentRefs(os.DirFS(outDir), func(p string) ([]byte, error) { return fsutil.ReadFile(filepath.Join(outDir, filepath.FromSlash(p))) }, nil)
 }
 
-func walkNoParentRefs(fsys fs.FS, inspect func(p string, d fs.DirEntry) error) error {
+func walkNoParentRefs(fsys fs.FS, read func(p string) ([]byte, error), inspect func(p string, d fs.DirEntry) error) error {
 	var violations []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -64,7 +67,7 @@ func walkNoParentRefs(fsys fs.FS, inspect func(p string, d fs.DirEntry) error) e
 		if !textExtensions[strings.ToLower(path.Ext(p))] {
 			return nil
 		}
-		data, err := fs.ReadFile(fsys, p)
+		data, err := read(p)
 		if err != nil {
 			return err
 		}

@@ -1,0 +1,330 @@
+[
+  {
+    "label": "letter case never matters",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "path.Match(strings.ToLower(seg), strings.ToLower(name))",
+    "replace": "path.Match(seg, name)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestUnderCoversEveryPlaceAPatternNames"
+    ]
+  },
+  {
+    "label": "a bracket in a real folder's name is not a wildcard",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "\"?\", \"\\\\?\", \"[\", \"\\\\[\")\n\nvar loose",
+    "replace": "\"?\", \"\\\\?\")\n\nvar loose",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestUnderCoversEveryPlaceAPatternNames"
+    ]
+  },
+  {
+    "label": "a search ends on a loop of links",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "if f.seen[at] {",
+    "replace": "if f.seen[at] && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestFindFollowsLinksAndEndsOnALoop"
+    ]
+  },
+  {
+    "label": "a search follows links to folders",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "folder = true\n",
+    "replace": "folder = false\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestFindFollowsLinksAndEndsOnALoop"
+    ]
+  },
+  {
+    "label": "too many matches are an error",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "if len(f.found) > MaxFound {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestTooManyMatchesAreAnError"
+    ]
+  },
+  {
+    "label": "unsupported pattern characters are refused",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "case strings.ContainsAny(seg, \"[]{}!\\\\\"):",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestAPatternPeerCannotKeepIsRefused"
+    ]
+  },
+  {
+    "label": "a job's folder is searched under its real path too",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "dirs = append(dirs, real)",
+    "replace": "_ = real",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestInLooksThroughAJobsFolder"
+    ]
+  },
+  {
+    "label": "native Windows refuses a pattern",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": "if goos == \"windows\" {\n\t\treturn filepattern",
+    "replace": "if false {\n\t\treturn filepattern",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hidden/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hidden.TestAPatternThatCannotHoldIsAnError"
+    ]
+  },
+  {
+    "label": "braces without a wildcard are not taken as a path",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": "if !exists && strings.ContainsAny(p, \"[]{}\") {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hidden/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hidden.TestAPatternThatCannotHoldIsAnError"
+    ]
+  },
+  {
+    "label": "an opened place cannot match a pattern",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": "out.Patterns.Under(filepath.Dir(full), filepath.Base(full)); hides {",
+    "replace": "out.Patterns.Under(filepath.Dir(full), filepath.Base(full)); hides && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hidden/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hidden.TestAPatternThatCannotHoldIsAnError"
+    ]
+  },
+  {
+    "label": "a pattern's files are closed by path",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": "list = append(list, f)",
+    "replace": "_ = f",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hidden/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hidden.TestPatternsCloseTheFilesThatExist"
+    ]
+  },
+  {
+    "label": "a file in a covered folder is not covered twice",
+    "file": "internal/peer/hidden/hidden.go",
+    "find": "if !slices.ContainsFunc(list, func(l string) bool { return within(f, l) }) {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/hidden/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/hidden.TestPatternsCloseTheFilesThatExist"
+    ]
+  },
+  {
+    "label": "a pattern closes files in the project",
+    "file": "internal/peer/project/project.go",
+    "find": "if hidden || secretName(name)",
+    "replace": "if secretName(name)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAPatternClosesItsFilesInTheProject"
+    ]
+  },
+  {
+    "label": "a pattern closes folders in the project",
+    "file": "internal/peer/project/project.go",
+    "find": "case hidden:\n\t\t\t\tout.hide",
+    "replace": "case false:\n\t\t\t\tout.hide",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAPatternClosesItsFilesInTheProject"
+    ]
+  },
+  {
+    "label": "history is searched on every branch",
+    "file": "internal/peer/project/project.go",
+    "find": "logged(\"--all\", \"--reflog\", \"--diff-filter=AMT\")\n\tstaged",
+    "replace": "logged(\"--diff-filter=AMT\")\n\tstaged",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAPatternClosesHistoryThatHoldsItsFiles"
+    ]
+  },
+  {
+    "label": "a renamed file in history counts",
+    "file": "internal/peer/project/project.go",
+    "find": "\"-m\", \"--no-renames\", ",
+    "replace": "\"-m\", ",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAPatternClosesHistoryThatHoldsItsFiles"
+    ]
+  },
+  {
+    "label": "a staged file counts",
+    "file": "internal/peer/project/project.go",
+    "find": "staged := []string{\"ls-files\", \"--cached\",",
+    "replace": "staged := []string{\"ls-files\", \"--unmerged\",",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAPatternClosesHistoryThatHoldsItsFiles"
+    ]
+  },
+  {
+    "label": "a submodule's history counts",
+    "file": "internal/peer/project/project.go",
+    "find": "for _, repo := range repos[1:] {\n\t\tfor _, args",
+    "replace": "for _, repo := range repos[:0] {\n\t\tfor _, args",
+    "runner": "go",
+    "specs": [
+      "internal/peer/project/project_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/project.TestAPatternClosesHistoryThatHoldsItsFiles"
+    ]
+  },
+  {
+    "label": "a name alone needs reads that are kept to the project",
+    "file": "internal/peer/engage/role.go",
+    "find": "if limit := r.readLimit(verb); limit == \"\" || !limitReads(verb, launcher, limit) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/model_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAPatternHoldsOnlyWhereReadsStayInTheProject"
+    ]
+  },
+  {
+    "label": "a follow-up looks for patterns in its own folder",
+    "file": "internal/peer/engage/role.go",
+    "find": "path, err := r.hidden.Patterns.In(dir)",
+    "replace": "path, err := \"\", error(nil)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAFollowUpIsRefusedWhenItsOwnFolderHoldsAHiddenFile"
+    ]
+  },
+  {
+    "label": "a hire looks for patterns in history",
+    "file": "internal/peer/engage/role.go",
+    "find": "path, err = project.CommittedMatch(git, patterns, commits...)",
+    "replace": "path = \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hidden_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireIsRefusedWhenACommitHoldsAHiddenFile"
+    ]
+  },
+  {
+    "label": "a hidden file is not attached",
+    "file": "internal/peer/engage/attachments.go",
+    "find": "if entry := files.Added(workspace, at); entry != \"\" {",
+    "replace": "if entry := files.Added(workspace, at); false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/model_policy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHiddenFileIsNotAttached"
+    ]
+  },
+  {
+    "label": "a review does not send a hidden file",
+    "file": "cmd/peer/ask_review.go",
+    "find": "func(r rune) bool { return r == 0 })); err != nil {",
+    "replace": "func(r rune) bool { return r == 0 })); err != nil && false {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/role_model_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAReviewOfAHiddenFileIsRefused"
+    ]
+  },
+  {
+    "label": "the folder part of a pattern is compared with letter case",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "all[:len(above)], strings.EqualFold)",
+    "replace": "all[:len(above)], func(a, b string) bool { return a == b })",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestUnderCoversEveryPlaceAPatternNames"
+    ]
+  },
+  {
+    "label": "a pattern looks only in the folder spelled as it is",
+    "file": "internal/peer/filepattern/filepattern.go",
+    "find": "if strings.EqualFold(entry.Name(), names[0]) {",
+    "replace": "if entry.Name() == names[0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/filepattern/filepattern_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/filepattern.TestFindIgnoresLetterCaseInTheFoldersToo"
+    ],
+    "goos": [
+      "linux"
+    ]
+  }
+]

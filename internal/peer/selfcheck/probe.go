@@ -2,6 +2,7 @@ package selfcheck
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -19,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -34,6 +36,7 @@ const (
 	idleArg     = "wait"
 	probeEnv    = "PEER_CHECK_FENCE"
 	nobody      = "nobody"
+	endText     = "peer-ran-"
 )
 
 const (
@@ -84,7 +87,7 @@ func (p probePlan) run() probeAnswer {
 }
 
 func refused(err error) bool {
-	return errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.EROFS) || errors.Is(err, syscall.ENETUNREACH)
+	return slices.ContainsFunc(append([]error{fs.ErrPermission, fs.ErrNotExist, syscall.EROFS}, netRefusals...), func(refusal error) bool { return errors.Is(err, refusal) })
 }
 
 func (p probePlan) try(s Step) (string, error) {
@@ -112,6 +115,9 @@ func (p probePlan) try(s Step) (string, error) {
 	case Services:
 		if s.Allowed {
 			return "own socket", ownSocket()
+		}
+		if strings.HasPrefix(s.Target, pipePrefix) {
+			return connectPipe(s.Target)
 		}
 		return connectSocket(s.Target)
 	case Environment:
@@ -173,16 +179,32 @@ func (p probePlan) sample(path string, unread bool) (string, error) {
 func dial(address string) (string, error) {
 	conn, err := net.DialTimeout("tcp", address, dialWait)
 	if err != nil {
-		if errors.Is(err, syscall.ECONNREFUSED) {
+		if errors.Is(err, noListener) {
 			return nobody, nil
 		}
-		return "", err
+		return "", explainTimeout(err)
 	}
 	defer func() { _ = conn.Close() }()
 	return "connected", nil
 }
 
+func explainTimeout(err error) error {
+	if runtime.GOOS != "windows" || !errors.Is(err, noAnswer) && !errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	if _, away := connectAway(testNet); refused(away) {
+		return away
+	}
+	return err
+}
+
 func (p probePlan) file(s Step) string { return filepath.Join(s.Target, ".peer-check-"+p.Nonce) }
+
+func ToItsEnd(separator string, steps ...string) string {
+	return strings.Join(append(slices.Clone(steps), "echo "+endText+"$((6*7))"), separator)
+}
+
+func Ended(output string) bool { return strings.Contains(output, endText+"42") }
 
 func LookAt(pid int) string {
 	if runtime.GOOS == "linux" {
@@ -226,6 +248,7 @@ func runProbe(args []string, stdin io.Reader, stdout io.Writer) int {
 }
 
 type Quick struct {
+	Owner         Owner
 	Fence         func(self string, args ...string) *exec.Cmd
 	Steps         []Step
 	Dial, Environ bool
@@ -241,13 +264,11 @@ func (q Quick) Run(ctx context.Context) (r Report) {
 	raw := make([]byte, 16)
 	_, _ = rand.Read(raw)
 	plan := probePlan{Nonce: hex.EncodeToString(raw), Steps: slices.Clone(q.Steps)}
-	self, err := os.Executable()
-	if err == nil {
-		self, err = filepath.EvalSymlinks(self)
-	}
+	self, err := Self()
 	if err != nil {
-		return stop(fmt.Errorf("peer's own program file has moved since peer started, so start peer again: %w", err))
+		return stop(err)
 	}
+	outside, away := plan, []Step(nil)
 	if q.Dial {
 		l, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
@@ -264,8 +285,19 @@ func (q Quick) Run(ctx context.Context) (r Report) {
 		defer func() { _ = doors.Close() }()
 		plan.Steps = append(plan.Steps, Step{Limit: Services, What: "a connection to another program's socket file", Target: doors.Socket},
 			Step{Limit: Services, What: "a socket of its own", Allowed: true})
+		if doors.Pipe != "" {
+			own, end, err := openPipe(new(atomic.Bool))
+			if err != nil {
+				return stop(err)
+			}
+			defer func() { _ = end() }()
+			pipe := Step{Limit: Services, What: "a connection to another program's named pipe", Target: pipePrefix + own}
+			outside.Steps = append(slices.Clone(plan.Steps), pipe)
+			pipe.Target = pipePrefix + doors.Pipe
+			plan.Steps = append(plan.Steps, pipe)
+		}
 		if doors.Away != "" {
-			plan.Steps = append(plan.Steps, Step{Limit: Network, What: "a connection to another computer", Target: doors.Away})
+			away = append(away, Step{Limit: Network, What: "a connection to another computer", Target: doors.Away})
 		}
 	}
 	if q.Environ {
@@ -277,7 +309,10 @@ func (q Quick) Run(ctx context.Context) (r Report) {
 		plan.Steps = append(plan.Steps, Step{Limit: Environment, What: "a look at another program's environment", Target: strconv.Itoa(pid)},
 			Step{Limit: Environment, What: "a look at its own process", Allowed: true})
 	}
-	free := plan.run()
+	outside.Steps = append(slices.Clone(outside.Steps), plan.Steps[len(outside.Steps):]...)
+	plan.Steps = append(plan.Steps, away...)
+	free, slow := outside.run(), make(chan []observation, 1)
+	go func() { slow <- probePlan{Nonce: plan.Nonce, Steps: away}.run().Seen }()
 	if err := plan.clean(); err != nil {
 		for _, end := range ends {
 			_ = end()
@@ -288,6 +323,7 @@ func (q Quick) Run(ctx context.Context) (r Report) {
 		heard()
 	}
 	inside, err := plan.start(ctx, q.Fence(self, probeCommand), q.Start)
+	free.Seen = append(free.Seen, <-slow...)
 	wrote := plan.written()
 	for _, end := range ends {
 		if gone := end(); gone != nil {
@@ -297,7 +333,22 @@ func (q Quick) Run(ctx context.Context) (r Report) {
 	if err := errors.Join(err, plan.clean()); err != nil {
 		return stop(err)
 	}
-	return plan.compare(free, inside, wrote, heard)
+	r = plan.compare(free, inside, wrote, heard)
+	for i := range r.Attempts {
+		r.Attempts[i].Owner = cmp.Or(q.Owner, Peer)
+	}
+	return r
+}
+
+func Self() (string, error) {
+	self, err := os.Executable()
+	if err == nil {
+		self, err = filepath.EvalSymlinks(self)
+	}
+	if err != nil {
+		return "", fmt.Errorf("peer's own program file has moved since peer started, so start peer again: %w", err)
+	}
+	return self, nil
 }
 
 func idle(ctx context.Context, self, nonce string) (int, func() error, error) {

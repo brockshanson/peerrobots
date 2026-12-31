@@ -27,7 +27,8 @@ func (d *Driver) PreflightSignIn(ctx context.Context, e *driver.Engagement) erro
 	if err := d.checkWorkspace(addDir, e.OwnScratch); err != nil {
 		return &driver.SignInError{Seat: d.Seat(), Code: driver.SignInFenceSetupFail, Message: err.Error()}
 	}
-	sh, err := d.prepareFence(addDir)
+	d.followUp, d.agentsLink = e.Turn > 1 || e.Continuation != nil, e.AgentsLink
+	sh, err := d.prepareFence(addDir, e.CloseAlso...)
 	if err != nil {
 		return &driver.SignInError{Seat: d.Seat(), Code: driver.SignInFenceSetupFail, Message: "gemini sign-in preflight could not construct the scoped leg: " + err.Error()}
 	}
@@ -66,7 +67,7 @@ func unmeasuredSignInError(platform, version string) error {
 		return &driver.SignInError{Seat: authloc.SeatGemini, Code: driver.SignInUnmeasured, Message: "could not determine agy version, so peer did not probe sign-in. Check that agy runs, or set PEER_AGY_BIN to agy " + agyPinFor(platform)}
 	}
 	return &driver.SignInError{Seat: authloc.SeatGemini, Code: driver.SignInUnmeasured, Message: "gemini sign-in descriptor is unmeasured for agy " + version + " on " + platform +
-		", so peer will not stage your login for the seat and did not probe sign-in. Set PEER_AGY_BIN to agy " + agyPinFor(platform) +
+		", so peer will not stage your login for the agent and did not probe sign-in. Set PEER_AGY_BIN to agy " + agyPinFor(platform) +
 		", the version this peer measured, or update peer once a release records agy " + version}
 }
 

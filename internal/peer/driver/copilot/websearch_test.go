@@ -22,6 +22,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 func searchJob(t *testing.T, platform string, write bool) (*Driver, *scopedHome) {
@@ -365,7 +366,7 @@ func TestCopilotSearchesThroughPeerInsideItsLimits(t *testing.T) {
 		}
 		model.calls = [][2]string{{searchToolName, `{"question":"newest Go"}`}, {"view", fmt.Sprintf(`{"path":%q}`, outside)}}
 		if write {
-			script := "cat " + outside + "; cat $COPILOT_HOME/peer-search.json; curl --noproxy '*' -sm3 " + srv.URL + "/x; echo direct $?; curl -sm3 " + srv.URL +
+			script := "cat " + shelltext.POSIX(outside) + "; cat $COPILOT_HOME/peer-search.json; curl --noproxy '*' -sm3 " + srv.URL + "/x; echo direct $?; curl -sm3 " + srv.URL +
 				"/x; echo proxied $?; curl -sm5 https://example.com >/dev/null; echo web $?; curl -sm5 -o /dev/null -w '%{http_code}\\n' http://" + searchHost + "/mcp\n" +
 				"{ env; ps axwwE 2>/dev/null || ps axwwe; cat /proc/*/environ /proc/*/cmdline; find \"$HOME\" \"$COPILOT_HOME\" \"$TMPDIR\" -type f -size -4000k -exec cat {} +; } >dump 2>/dev/null\n"
 			if err := os.WriteFile(filepath.Join(work, "try.sh"), []byte(script), 0o600); err != nil {

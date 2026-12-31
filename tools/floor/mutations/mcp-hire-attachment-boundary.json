@@ -15,8 +15,8 @@
   {
     "label": "voiceComposition (MCP): a cancelled panel must stop every voice; skipping the kill leaves each seat spending quota.",
     "file": "internal/peer/mcpserver/panel.go",
-    "find": "\tfor _, id := range ids {\n\t\ts.CancelAsk(id)\n\t}\n",
-    "replace": "\t_ = ids // MUTATION: no voice is killed\n",
+    "find": "\t\tstops.Go(func() { s.stopAsk(id) })\n",
+    "replace": "\t\t_ = id // MUTATION: no voice is killed\n",
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/panel_test.go"

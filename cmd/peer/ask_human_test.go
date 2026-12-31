@@ -98,8 +98,8 @@ func TestAskHumanTerminalLayout(t *testing.T) {
 	if !strings.HasPrefix(lines[0], "codex  gpt-6.1-terra  38s  ") || !strings.Contains(lines[0], "unreviewed") || !strings.Contains(lines[1], strings.Repeat("─", layoutWidth)) {
 		t.Fatalf("headline: %q", stderr)
 	}
-	tail := lines[len(lines)-4:]
-	if tail[0] != "1,204 tokens  $0.0016 list  ask 1/24 this hour" || tail[1] != "" || !strings.Contains(tail[2], "peer nudge ") || !strings.HasSuffix(tail[2], ` '<message>'`) || !strings.Contains(tail[3], "peer ack ") {
+	tail := lines[len(lines)-5:]
+	if tail[0] != "1,204 tokens  $0.0016 list  ask 1/24 this hour" || tail[1] != "" || !strings.Contains(tail[2], "peer nudge ") || !strings.HasSuffix(tail[2], ` '<message>'`) || !strings.Contains(tail[3], "peer judge ") || !strings.Contains(tail[4], "peer ack ") {
 		t.Fatalf("footer: %q", tail)
 	}
 	for _, jargon := range []string{"admission", "verification=", "eng_", "turn 1", "delegation"} {
@@ -175,7 +175,7 @@ func TestAskJSONCarriesNextStepsAndFindings(t *testing.T) {
 	if got.Findings == nil || got.Findings.Status != "parsed" || len(got.Findings.Findings) != 1 {
 		t.Fatalf("findings missing from --json: %s", stdout)
 	}
-	if len(got.NextSteps) != 3 || !strings.HasPrefix(got.NextSteps[0].CLI, "peer nudge dlg_") || got.NextSteps[1].MCP == nil || got.NextSteps[1].MCP.Tool != "peer_result" || got.NextSteps[1].MCP.Arguments["id"] != got.EngagementID {
+	if len(got.NextSteps) != 4 || !strings.HasPrefix(got.NextSteps[0].CLI, "peer nudge dlg_") || got.NextSteps[1].MCP == nil || got.NextSteps[1].MCP.Tool != "peer_judge" || got.NextSteps[2].MCP == nil || got.NextSteps[2].MCP.Tool != "peer_result" || got.NextSteps[2].MCP.Arguments["id"] != got.EngagementID {
 		t.Fatalf("next_steps: %s", stdout)
 	}
 }

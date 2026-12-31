@@ -575,7 +575,7 @@ func TestDoctorGeminiVersionDriftIsUnknownInCLIOutput(t *testing.T) {
 	}
 
 	code, text, stderr := doctorRun(t)
-	wantHuman := "NOT ENFORCED\ngemini  warns and runs: no limits enforced on " + installed + ";"
+	wantHuman := "NOT ENFORCED\ngemini  warns and runs: sandbox not tested on " + installed + ","
 	if code != exitOK || stderr != "" || !strings.Contains(text, wantHuman) {
 		t.Fatalf("doctor human output: exit=%d stderr=%q stdout=%q\nwant %q", code, stderr, text, wantHuman)
 	}
@@ -907,7 +907,7 @@ func TestDoctorCopilotUnavailableOrUnparseableVersionKeepsOfflineEvidence(t *tes
 			}
 
 			code, human, stderr := doctorRun(t)
-			if code != exitOK || stderr != "" || !strings.Contains(human, "NOT ENFORCED\ncopilot  version unknown; limits were tested on ") {
+			if code != exitOK || stderr != "" || !strings.Contains(human, "NOT ENFORCED\ncopilot  version unknown; its sandbox was tested on ") {
 				t.Fatalf("Copilot human output lost version qualification or local evidence: exit=%d stderr=%q output=%q", code, stderr, human)
 			}
 			if tc.raw != "" && strings.Contains(human, tc.raw) {
@@ -927,6 +927,7 @@ func TestDoctorGeminiUnavailableDefaultModelRendersHumanAndJSON(t *testing.T) {
 "models") printf '`+alternative+`\tGemini 4 Helium (Medium)\n';;
 *) echo 'MODEL CALL FORBIDDEN' >&2; exit 99;; esac`)
 	t.Setenv("PEER_AGY_BIN", agy)
+	t.Setenv("PEER_MODEL_GEMINI", gemini.DefaultModel)
 	token := filepath.Join(root, ".gemini", "antigravity-cli", "antigravity-oauth-token")
 	if err := os.MkdirAll(filepath.Dir(token), 0700); err != nil {
 		t.Fatal(err)
@@ -1092,7 +1093,7 @@ func TestDoctorGeminiUnrecognizedVersionKeepsDriverNote(t *testing.T) {
 		t.Fatalf("unrecognized version record: %+v", seat)
 	}
 	code, text, stderr := doctorRun(t)
-	if code != exitDoctorNotReady || stderr != "" || !strings.Contains(text, "NOT ENFORCED\ngemini  version unknown; limits were tested on ") {
+	if code != exitDoctorNotReady || stderr != "" || !strings.Contains(text, "NOT ENFORCED\ngemini  version unknown; its sandbox was tested on ") {
 		t.Fatalf("unrecognized version human output: exit=%d stderr=%q stdout=%q", code, stderr, text)
 	}
 }
@@ -1121,7 +1122,7 @@ func TestDoctorJSONSchemaAndUsage(t *testing.T) {
 		t.Fatalf("report boundary: %d %q", code, stderr)
 	}
 	code, human, stderr := doctorRun(t)
-	if code != 8 || stderr != "" || !strings.Contains(human, "deny list  seats can't start in this folder") {
+	if code != 8 || stderr != "" || !strings.Contains(human, "deny list  agents can't start in this folder") {
 		t.Fatalf("human start-gate report: code=%d stderr=%q output=%q", code, stderr, human)
 	}
 	if err := os.Chdir(originalCWD); err != nil {
@@ -1143,7 +1144,7 @@ func TestDoctorJSONSchemaAndUsage(t *testing.T) {
 		t.Fatalf("help: %d %q %q", code, out, stderr)
 	}
 	var b bytes.Buffer
-	if err := helpExitCodes(&b, false); err != nil || !strings.Contains(b.String(), "8  doctor") || !strings.Contains(b.String(), "a different seat version alone does not exit 8") {
+	if err := helpExitCodes(&b, false); err != nil || !strings.Contains(b.String(), "8  doctor") || !strings.Contains(b.String(), "a different agent version alone does not exit 8") {
 		t.Fatalf("exit table: %v %s", err, b.String())
 	}
 }
@@ -1376,16 +1377,15 @@ func TestDoctorDriftGoldenAllFourSeats(t *testing.T) {
 		t.Fatalf("doctor JSON omitted drift seats: %v", wantJSONDrift)
 	}
 	wantGolden := strings.Join([]string{
-		"SEAT     STATE       VERSION    TESTED",
+		"AGENT    STATE       VERSION    TESTED",
 		"codex    ready       0.154.0    " + codexPin,
 		"gemini   ready       1.2.0      " + geminiPin,
 		"claude   ready       2.1.1      " + claudePin,
 		"copilot  ready       1.0.122    " + copilotPin,
 		"",
 		"NOT ENFORCED",
-		"gemini   warns and runs: no limits enforced on 1.2.0; tested on " + geminiPin,
-		"copilot  warns and runs: no limits enforced on 1.0.122; tested on",
-		"         " + copilotPin,
+		"gemini   warns and runs: sandbox not tested on 1.2.0, only on " + geminiPin,
+		"copilot  warns and runs: sandbox not tested on 1.0.122, only on " + copilotPin,
 	}, "\n") + "\n"
 
 	code, human, stderr := doctorRun(t)

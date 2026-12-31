@@ -7,9 +7,8 @@ Added a retry cap.
 gates     not run; run them before you land this
 worktree  /work/shop-voice-a
 
-bead    shop-1a2
-land    peer hire land ARENT1 --preview
-review  peer hire harvest ARENT1
+bead             shop-1a2
+review and land  peer hire land ARENT1
 
 == hire, failed voice
 codex  gpt-6.1-terra  4m12s                               failed  OICEA2

@@ -20,6 +20,13 @@ func nativeCopilot(platform, path, goarch string) (string, error) {
 	if platform == "darwin" {
 		return driver.NPMCopilotProgram(path, platform)
 	}
+	if platform == "linux" && driver.NodeNeedsItsFolder("node") {
+		native, err := driver.NPMCopilotProgram(path, platform)
+		if errors.Is(err, driver.ErrNoNPMCopilot) {
+			return path, nil
+		}
+		return native, err
+	}
 	if platform != "windows" {
 		return path, nil
 	}

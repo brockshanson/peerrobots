@@ -129,7 +129,7 @@ export function setupNeededText(problem) {
     "",
     "To fix:",
     `1. Install peer: ${install}.`,
-    "2. Run `peer-setup apply` so peer can find your claude, codex, and agy seats.",
+    "2. Run `peer-setup apply` so peer can find your claude, codex, and agy.",
     "3. If peer lives somewhere else, set its absolute path in this extension's settings (peer executable); check the Project folders setting too.",
     "4. Restart Claude Desktop, or disable and re-enable the extension.",
   ].join("\n");

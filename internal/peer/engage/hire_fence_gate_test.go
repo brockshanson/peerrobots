@@ -197,13 +197,13 @@ func TestNudgeAppliesTheRuleItsEngagementStartedUnder(t *testing.T) {
 func TestNudgeUsesTheSeatTableOfItsVerb(t *testing.T) {
 	opts := testNudgeOptions(t.TempDir())
 	id, dir := "session-before", t.TempDir()
-	row := nudgeTestRow("eng_nudge_table", "claude", &registry.ContinuationRef{Kind: "session", ID: &id, Scope: envelope.ScopeAnySession}, nil)
+	row := nudgeTestRow("eng_nudge_table", "nonesuch", &registry.ContinuationRef{Kind: "session", ID: &id, Scope: envelope.ScopeAnySession}, nil)
 	row.Verb, row.State, row.Workdir = "hire", registry.StateIdle, &dir
 	if err := registry.Create(opts.RegistryRoot, row); err != nil {
 		t.Fatal(err)
 	}
 	opts.ResolveLauncher = nil
-	if _, err := Nudge(context.Background(), row.EngagementID, "more", opts); err == nil || !strings.Contains(err.Error(), "claude is ask-only") {
+	if _, err := Nudge(context.Background(), row.EngagementID, "more", opts); err == nil || !strings.Contains(err.Error(), "peer can't hire") {
 		t.Fatalf("a hire was resumed from the ask table: %v", err)
 	}
 }

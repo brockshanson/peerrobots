@@ -7,9 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/peerrobots/peerrobots/internal/agyfreeze"
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
@@ -55,6 +58,9 @@ func roleHarness(t *testing.T, hire bool) (starts *int, root string) {
 	}
 	resolveAskLauncher = resolver(driver.LaunchReach{RunsCommands: true})
 	resolveHireLauncher = resolver(driver.LaunchReach{WritesWorkdir: true, RunsCommands: true})
+	wasInstalled := agentInstalled
+	agentInstalled = func(string) bool { return true }
+	t.Cleanup(func() { agentInstalled = wasInstalled })
 	return starts, root
 }
 
@@ -314,5 +320,150 @@ func TestAHireRefusedInTheBackgroundShowsWhy(t *testing.T) {
 		if got := out + errout; !strings.Contains(got, role.CodePolicyNotHeld) || strings.Contains(got, "nothing recorded") {
 			t.Errorf("peer %v hides the reason (state in %s):\n%s", args, root, got)
 		}
+	}
+}
+
+func TestDefinedRoleRunsOrIsRefusedBeforeAnything(t *testing.T) {
+	define := func(name, write, web string) string {
+		limits := role.UnstatedLimits()
+		limits["write"], limits["web"], limits["ledger"] = write, web, "none"
+		return role.Definition{Name: name, Description: "One call.", Persona: "Try to break it.", Limits: limits}.Text()
+	}
+	tight := role.UnstatedLimits()
+	tight["write"] = "none"
+	for name, tc := range map[string]struct {
+		args   []string
+		caller string
+		exit   int
+		code   string
+	}{
+		"past a plain launch":  {args: []string{"--define-role=" + define("tester", "scratch", "on"), "--role", "tester"}, exit: exitRefused, code: role.CodeOverCaller},
+		"past its caller":      {args: []string{"--define-role=" + define("tester", "scratch", "off"), "--role", "tester"}, caller: tight.Summary(), exit: exitRefused, code: role.CodeOverCaller},
+		"a built-in name":      {args: []string{"--define-role=" + define("critic", "scratch", "off"), "--role", "critic"}, exit: exitUsage},
+		"defined but not used": {args: []string{"--define-role=" + define("tester", "scratch", "off")}, exit: exitUsage},
+		"defined twice":        {args: []string{"--define-role=" + define("tester", "scratch", "off"), "--define-role=" + define("tester", "none", "off"), "--role", "tester"}, exit: exitUsage},
+		"not a role file":      {args: []string{"--define-role=be nice", "--role", "tester"}, exit: exitUsage},
+	} {
+		t.Run(name, func(t *testing.T) {
+			starts, root := roleHarness(t, false)
+			t.Setenv(role.EnvCallerID, "")
+			t.Setenv(role.EnvCallerLimits, tc.caller)
+			code, out, errout := runPeer(t, append([]string{"ask", "codex", "q", "--json"}, tc.args...)...)
+			if code != tc.exit || !strings.Contains(out, tc.code) {
+				t.Fatalf("exit %d, want %d\n%s%s", code, tc.exit, out, errout)
+			}
+			wantNoState(t, root, starts)
+		})
+	}
+	starts, _ := roleHarness(t, false)
+	if code, out, errout := runPeer(t, "ask", "codex", "q", "--define-role="+define("tester", "scratch", "off"), "--role", "tester"); code != exitOK || *starts != 1 {
+		t.Fatalf("a role inside every limit did not run: exit %d, starts %d\n%s%s", code, *starts, out, errout)
+	}
+}
+
+func TestServerLimitsRefuseADefinedRoleWithoutAModelCall(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX program names and PATH")
+	}
+	root := t.TempDir()
+	binary := filepath.Join(root, "peer")
+	if out, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v %s", err, out)
+	}
+	bin := filepath.Join(root, "bin")
+	if err := os.Mkdir(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	buildNativeSeat(t, filepath.Join(bin, "codex"), nativeSeatConfig{ArtifactText: "answer", ResponseText: "answer"})
+	most := role.UnstatedLimits()
+	most["write"] = "scratch"
+	limits := limitsFile(t, most)
+	env := []string{"HOME=" + root, "PATH=" + bin + ":/usr/bin:/bin", "PEERROBOTS_DIR=" + filepath.Join(root, "state"), "XDG_CONFIG_HOME=" + filepath.Join(root, "config"), "TMPDIR=" + root}
+	t.Cleanup(func() {
+		agyfreeze.SweepStale(root, "peer-seat-frozen-", func(int) bool { return false })
+	})
+	call := func(write string) string {
+		stated := role.UnstatedLimits()
+		stated["write"] = write
+		request, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "peer_ask", "arguments": map[string]any{
+			"seat": "codex", "request": "q", "role": "tester", "detach": true,
+			"define_roles": []role.Definition{{Name: "tester", Description: "One call.", Persona: "Try to break it.", Needs: []string{}, Limits: stated}},
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(binary, "mcp-serve", "--limits", limits)
+		cmd.Dir = root
+		cmd.Env = env
+		cmd.Stdin = strings.NewReader(string(request) + "\n")
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	over := "write is worktree; its caller is allowed scratch"
+	if out := call("worktree"); !strings.Contains(out, over) {
+		t.Fatalf("a role one notch above the server's limits: %s", out)
+	}
+	if _, err := os.Stat(filepath.Join(root, "state", "registry")); !os.IsNotExist(err) {
+		t.Fatalf("the refused role left a record: %v", err)
+	}
+	out := call("scratch")
+	if strings.Contains(out, "its caller is allowed") || strings.Contains(out, "usage_error") || strings.Contains(out, "unknown flag") {
+		t.Fatalf("a role at the server's limits met them as a refusal: %s", out)
+	}
+	id := regexp.MustCompile(`eng_[0-9a-z]+`).FindString(out)
+	if id == "" || strings.Contains(out, `"isError":true`) {
+		t.Fatalf("the accepted role started no job: %s", out)
+	}
+	wait := exec.Command(binary, "wait", id, "--timeout", "60s")
+	wait.Dir, wait.Env = root, env
+	if out, err := wait.CombinedOutput(); err != nil {
+		t.Fatalf("the accepted role's job did not finish: %v %s", err, out)
+	}
+}
+
+func TestRoleImportSavesOnlyWhenAskedAndNeverReplaces(t *testing.T) {
+	_, root := roleHarness(t, false)
+	t.Setenv(role.EnvCallerID, "")
+	t.Setenv(role.EnvCallerLimits, "")
+	agent := filepath.Join(root, "reviewer.md")
+	if err := os.WriteFile(agent, []byte("---\nname: reviewer\ndescription: Reviews.\ntools: Read, Grep\n---\nReview it.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := role.Dir(os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := filepath.Join(dir, "roles", "reviewer.md")
+	if code, out, errout := runPeer(t, "role", "import", agent); code != exitOK || !strings.Contains(out, "write: scratch") {
+		t.Fatalf("import: exit %d\n%s%s", code, out, errout)
+	}
+	if _, err := os.Stat(saved); !os.IsNotExist(err) {
+		t.Fatalf("import saved a role without --save: %v", err)
+	}
+	t.Setenv(role.EnvCallerID, "eng_01arz3ndektsv4rrffq69g5fav")
+	t.Setenv(role.EnvCallerLimits, role.UnstatedLimits().Summary())
+	if code, _, _ := runPeer(t, "role", "import", agent, "--save"); code != exitUsage {
+		t.Fatalf("a peer saved a role: exit %d", code)
+	}
+	t.Setenv(role.EnvCallerID, "")
+	if code, _, _ := runPeer(t, "role", "import", agent, "--save"); code != exitUsage {
+		t.Fatalf("a caller under limits saved a role: exit %d", code)
+	}
+	t.Setenv(role.EnvCallerLimits, "")
+	if code, out, errout := runPeer(t, "role", "import", agent, "--save"); code != exitOK {
+		t.Fatalf("--save: exit %d\n%s%s", code, out, errout)
+	}
+	before, err := os.ReadFile(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := runPeer(t, "role", "import", agent, "--save"); code != exitUsage {
+		t.Fatalf("a second --save: exit %d", code)
+	}
+	if after, _ := os.ReadFile(saved); string(after) != string(before) {
+		t.Fatal("import replaced a saved role")
 	}
 }

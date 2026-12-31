@@ -22,6 +22,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,6 +34,7 @@ import (
 
 const maxBytes = 8 << 20
 const maxFiles = 4096
+const sampleLimit = 2 * time.Second
 
 type Snapshot struct {
 	Availability string `json:"availability"`
@@ -56,6 +58,7 @@ type Observer struct {
 	excludeName string
 	baseline    string
 	last        string
+	limit       time.Duration
 }
 
 // New observes the bounded Git residue of workdir, a worktree of repoRoot.
@@ -69,7 +72,7 @@ type Observer struct {
 // level that is never counted — pass the engagement's own artifact marker
 // (<engagement-id>.result) so it never inflates the reported shape.
 func New(repoRoot, workdir string, readonly bool, baseRef, excludeName string) *Observer {
-	return &Observer{repoRoot: repoRoot, root: workdir, readonly: readonly, baseRef: baseRef, excludeName: excludeName}
+	return &Observer{repoRoot: repoRoot, root: workdir, readonly: readonly, baseRef: baseRef, excludeName: excludeName, limit: sampleLimit}
 }
 
 // Observe invalidates continuity after any failed sample: recovering cannot
@@ -83,7 +86,7 @@ func (o *Observer) Observe(ctx context.Context, at time.Time) Snapshot {
 	if !seatfile.Supported() {
 		return Snapshot{Availability: "unavailable", ObservedAt: at.UTC().Format(time.RFC3339Nano)}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, o.limit)
 	defer cancel()
 	compareRef, basis := "HEAD", "head"
 	if o.baseRef != "" {
@@ -129,15 +132,25 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 	}
 	return b.Buffer.Write(p)
 }
-func openLane(ctx context.Context, repoRoot, root string) (worktree.Lane, error) {
-	if repoRoot == "" {
-		return worktree.Lane{}, errors.New("no owning repository")
-	}
-	return worktree.OpenLane(ctx, root, repoRoot)
+
+type watchedLane struct {
+	worktree.Lane
+	lineEndings []string
 }
 
-func git(ctx context.Context, lane worktree.Lane, args ...string) ([]byte, error) {
-	argv := append([]string{"--no-optional-locks", "-c", "core.untrackedCache=false", "-c", "core.quotePath=false", "-c", "diff.external="}, append(lane.LineEndings(ctx), args...)...)
+func openLane(ctx context.Context, repoRoot, root string) (watchedLane, error) {
+	if repoRoot == "" {
+		return watchedLane{}, errors.New("no owning repository")
+	}
+	lane, err := worktree.OpenLane(ctx, root, repoRoot)
+	if err != nil {
+		return watchedLane{}, err
+	}
+	return watchedLane{lane, lane.LineEndings(ctx)}, nil
+}
+
+func git(ctx context.Context, lane watchedLane, args ...string) ([]byte, error) {
+	argv := append([]string{"--no-optional-locks", "-c", "core.untrackedCache=false", "-c", "core.quotePath=false", "-c", "diff.external="}, slices.Concat(lane.lineEndings, args)...)
 	cmd := lane.Command(ctx, argv...)
 	// System and global configuration and attributes cannot run tools.
 	cmd.Env = append(cmd.Env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull, "GIT_OPTIONAL_LOCKS=0", "GIT_ATTR_NOSYSTEM=1")
@@ -149,7 +162,7 @@ func git(ctx context.Context, lane worktree.Lane, args ...string) ([]byte, error
 	}
 	return out.Bytes(), nil
 }
-func sample(ctx context.Context, lane worktree.Lane, root, compareRef, excludeName string) (string, int, int, error) {
+func sample(ctx context.Context, lane watchedLane, root, compareRef, excludeName string) (string, int, int, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return "", 0, 0, err

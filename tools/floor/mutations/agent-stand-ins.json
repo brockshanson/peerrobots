@@ -14,7 +14,7 @@
   },
   {
     "label": "a mise stand-in asks mise for the program",
-    "file": "internal/peer/driver/launcher.go",
+    "file": "internal/peer/standin/standin.go",
     "find": "\t\ttarget = askManager(resolved, name)\n",
     "replace": "\t\ttarget = \"\" // MUTATION: never ask mise\n",
     "runner": "go",
@@ -27,7 +27,7 @@
   },
   {
     "label": "a Volta stand-in asks volta, not its shim",
-    "file": "internal/peer/driver/launcher.go",
+    "file": "internal/peer/standin/standin.go",
     "find": "filepath.Join(filepath.Dir(resolved), \"volta\")",
     "replace": "resolved",
     "runner": "go",
@@ -40,7 +40,7 @@
   },
   {
     "label": "an asdf script asks asdf for the program",
-    "file": "internal/peer/driver/launcher.go",
+    "file": "internal/peer/standin/standin.go",
     "find": "\t\treturn askManager(string(found[1])+string(found[2]), string(found[3])), true\n",
     "replace": "\t\treturn \"\", true // MUTATION: never ask asdf\n",
     "runner": "go",
@@ -53,7 +53,7 @@
   },
   {
     "label": "a pnpm script names the program",
-    "file": "internal/peer/driver/launcher.go",
+    "file": "internal/peer/standin/standin.go",
     "find": "strings.TrimSpace(to), true",
     "replace": "to[:0], true",
     "runner": "go",
@@ -66,7 +66,7 @@
   },
   {
     "label": "a version manager runs outside the project",
-    "file": "internal/peer/driver/launcher.go",
+    "file": "internal/peer/standin/standin.go",
     "find": "cmd.Dir, cmd.WaitDelay = envallow.ProbeDir(cmd.Path), time.Second",
     "replace": "cmd.Dir, cmd.WaitDelay = \"\", time.Second",
     "runner": "go",
@@ -79,7 +79,7 @@
   },
   {
     "label": "a version manager gets no settings or tokens of its own",
-    "file": "internal/peer/driver/launcher.go",
+    "file": "internal/peer/standin/standin.go",
     "find": "\tcmd.Env = envallow.VersionProbe(os.Environ())\n\tcmd.Dir",
     "replace": "\tcmd.Env = append(envallow.VersionProbe(nil), os.Environ()...)\n\tcmd.Dir",
     "runner": "go",
@@ -92,7 +92,7 @@
   },
   {
     "label": "a stand-in that peer can't follow is never run",
-    "file": "internal/peer/driver/launcher.go",
+    "file": "internal/peer/standin/standin.go",
     "find": "\tif !filepath.IsAbs(target) {\n\t\treturn \"\"\n",
     "replace": "\tif !filepath.IsAbs(target) {\n\t\treturn resolved\n",
     "runner": "go",
@@ -157,7 +157,7 @@
   },
   {
     "label": "a manager is not taken for the program",
-    "file": "internal/peer/driver/launcher.go",
+    "file": "internal/peer/standin/standin.go",
     "find": "slices.Contains([]string{\"mise\", \"volta-shim\"}, filepath.Base(real))",
     "replace": "slices.Contains([]string{}, filepath.Base(real))",
     "runner": "go",
@@ -296,6 +296,19 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/driver/copilot.TestCopilotRefusesAStandInItCannotFollow"
+    ]
+  },
+  {
+    "label": "peer runs asdf's own stand-in when its folder has a space",
+    "file": "internal/peer/standin/standin.go",
+    "find": "|([^\\s\"][^\"\\n]*)) exec",
+    "replace": "|([^\\s\"]+)) exec",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/launcher_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver.TestAStandInIsFollowedToTheProgramItStarts/old_asdf_in_a_folder_with_a_space"
     ]
   },
   {

@@ -3,12 +3,16 @@ package engage
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"github.com/peerrobots/peerrobots/internal/peer/askbudget"
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
+	"github.com/peerrobots/peerrobots/internal/peer/role"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -321,6 +325,28 @@ func TestMintAskPlan_NonEnforcedFenceChildAcceptsLegacyArtifactBrief(t *testing.
 		row.Fence[fence.SlatFS] = fence.SlatProfile{Mode: row.Fence[fence.SlatFS].Mode, Enforcement: fence.Brokered}
 		if err := verifyAskManifest(opts.RegistryRoot, row, []byte(legacyBrief), launchers[i]); err != nil {
 			t.Fatalf("pre-sample0130 brokered child %d did not verify its durable legacy brief: %v", i, err)
+		}
+	}
+}
+
+func TestOriginalRequestDropsWhatPeerPutInFront(t *testing.T) {
+	scratch := t.TempDir()
+	place := &project.Place{Dir: "/srv/app"}
+	ran := testRole(t, nil, "")
+	input := FrozenAttachment{Metadata: envelope.Attachment{Name: "01-a.txt", Size: 1, SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte("a")))}, data: []byte("a")}
+	for _, inPrompt := range []bool{false, true} {
+		folder := filepath.Join(scratch, fmt.Sprint(inPrompt))
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		files, preamble, err := copyAttachments(folder, []FrozenAttachment{input}, inPrompt)
+		if err != nil || preamble == "" {
+			t.Fatal(preamble, err)
+		}
+		row := &registry.Row{EngagementID: "eng_01hzy8v2q3r4s5t6v7w8x9y0za", Workdir: &folder, Attachments: files, Project: place, ReadLimit: role.ReadProject, Role: roleRecord(ran)}
+		brief := assignedArtifactPreamble(artifactPath(folder, row.EngagementID)) + projectPreamble(place, row.ReadLimit) + preamble + ran.Compose("the question")
+		if request, persona, err := OriginalRequest(row, brief); request != "the question" || persona != ran.Persona || err != nil {
+			t.Errorf("text in prompt %v: %q, role %q, %v", inPrompt, request, persona, err)
 		}
 	}
 }

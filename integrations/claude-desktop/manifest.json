@@ -31,7 +31,7 @@
   "tools": [
     {
       "name": "peer_ask",
-      "description": "Ask another model family for one bounded second opinion."
+      "description": "Ask one agent or a panel for a bounded second opinion."
     },
     {
       "name": "peer_status",
@@ -39,15 +39,27 @@
     },
     {
       "name": "peer_result",
-      "description": "Read a saved answer."
+      "description": "Read a saved answer or panel."
     },
     {
       "name": "peer_steer",
       "description": "Send one correction to an existing engagement."
     },
     {
+      "name": "peer_judge",
+      "description": "Have another agent check a saved answer."
+    },
+    {
       "name": "peer_doctor",
-      "description": "Check which seats are installed and signed in."
+      "description": "Check which agents are installed and signed in."
+    },
+    {
+      "name": "peer_ack",
+      "description": "Mark one finished turn as seen after review."
+    },
+    {
+      "name": "peer_access",
+      "description": "See what a job may read, change and reach, check a draft role or policy, and audit past jobs."
     }
   ],
   "tools_generated": false,

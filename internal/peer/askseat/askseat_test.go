@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	claudedriver "github.com/peerrobots/peerrobots/internal/peer/driver/claude"
 	codexdriver "github.com/peerrobots/peerrobots/internal/peer/driver/codex"
 	copilotdriver "github.com/peerrobots/peerrobots/internal/peer/driver/copilot"
 	geminidriver "github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
@@ -32,7 +33,9 @@ func installOfflineSeatProbes(launcher driver.Launcher) {
 }
 
 func TestResolveHireLauncher_RosterAndPosture(t *testing.T) {
-	getenv := func(string) string { return "" }
+	getenv := func(name string) string {
+		return map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-fake-fake-fake-fake-fake"}[name]
+	}
 
 	for _, seat := range HireSeats {
 		launcher, model, _, err := ResolveHireLauncher(seat, "", "", getenv, io.Discard)
@@ -73,19 +76,27 @@ func TestResolveHireLauncher_RefusalNamesBothRosters(t *testing.T) {
 	}
 }
 
-func TestResolveHireLauncher_ClaudeIsAskOnly(t *testing.T) {
-	for _, seat := range []string{"claude"} {
-		t.Run(seat, func(t *testing.T) {
-			_, _, _, err := ResolveHireLauncher(seat, "", "", func(string) string { return "" }, io.Discard)
-			if err == nil {
-				t.Fatal("claude is not on HireSeats and must be refused for hire")
+func TestClaudeIsHiredWhereItsSandboxWorks(t *testing.T) {
+	none := func(string) string { return "" }
+	token := func(name string) string {
+		return map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-fake-fake-fake-fake-fake"}[name]
+	}
+	for _, tc := range []struct {
+		platform string
+		getenv   func(string) string
+		want     string
+	}{{"linux", token, ""}, {"darwin", token, ""}, {"linux", none, "claude setup-token"}, {"darwin", none, "claude setup-token"}, {"windows", token, "Use peer ask claude"}} {
+		launcher, model, _, err := resolveHireLauncherForPlatform(tc.platform, "claude", "", "", tc.getenv, io.Discard)
+		if tc.want != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.want) || launcher != nil {
+				t.Errorf("%s: %v, want %q", tc.platform, err, tc.want)
 			}
-			for _, want := range []string{"claude", "ask-only", "peer ask claude"} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("the hire pre-flight refusal must contain %q, got: %v", want, err)
-				}
-			}
-		})
+			continue
+		}
+		d, ok := launcher.(*claudedriver.Driver)
+		if err != nil || !ok || model != claudedriver.DefaultModel || !d.LaunchReach().RunsCommands || d.NoFSWriteTool() {
+			t.Errorf("%s: %T, %q, %v", tc.platform, launcher, model, err)
+		}
 	}
 }
 
@@ -148,15 +159,10 @@ func TestResolveHireLauncher_NativeWindowsPosturePrecedesEffortRefusal(t *testin
 	}
 }
 
-func TestResolveHireLauncher_ClaudeAskOnlyPrecedesEffortRefusal(t *testing.T) {
-	launcher, model, effort, err := resolveHireLauncherForPlatform("darwin", "claude", "", "high", func(string) string { return "" }, io.Discard)
-	if launcher != nil || model != "" || effort != "" || err == nil {
-		t.Fatalf("claude hire --effort = %T, %q, %q, %v; want an ask-only refusal", launcher, model, effort, err)
-	}
-	for _, want := range []string{"claude", "ask-only", "peer ask claude"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("ask-only refusal must contain %q, got: %v", want, err)
-		}
+func TestResolveHireLauncher_ClaudeTakesNoEffort(t *testing.T) {
+	launcher, model, effort, err := resolveHireLauncherForPlatform("linux", "claude", "", "high", func(string) string { return "" }, io.Discard)
+	if launcher != nil || model != "" || effort != "" || err == nil || !strings.Contains(err.Error(), "--effort is not supported") {
+		t.Fatalf("claude hire --effort = %T, %q, %q, %v", launcher, model, effort, err)
 	}
 }
 

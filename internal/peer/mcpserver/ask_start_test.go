@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -43,7 +45,7 @@ func TestAnAskThatIsSlowToStartStillAnswersTheHost(t *testing.T) {
 
 func TestACancelledAskThatIsSlowToStartIsStopped(t *testing.T) {
 	was := startGrace
-	startGrace = time.Millisecond
+	startGrace = 100 * time.Millisecond
 	t.Cleanup(func() { startGrace = was })
 	srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
 	call := &inflightCall{cancel: func() {}}
@@ -56,7 +58,7 @@ func TestACancelledAskThatIsSlowToStartIsStopped(t *testing.T) {
 		srv.inflight.mu.Lock()
 		call.cancelled = true
 		srv.inflight.mu.Unlock()
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(time.Second)
 		return []byte(detachedObject), nil
 	})
 	ctx := context.WithValue(context.Background(), inflightKey{}, call)
@@ -79,5 +81,37 @@ func TestASlowStartSendsProgress(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "Still starting the ask") {
 		t.Errorf("progress %q", out.String())
+	}
+}
+
+func TestACancelThatFailsIsTriedAgain(t *testing.T) {
+	was := stopAskPause
+	stopAskPause = time.Millisecond
+	t.Cleanup(func() { stopAskPause = was })
+	for name, stop := range map[string]func(*Server){
+		"an ask":  func(s *Server) { s.stopAsk("eng_01m6vq5rb8qv646cmt1g839myg") },
+		"a panel": func(s *Server) { s.cancelPanel([]string{"eng_01m6vq5rb8qv646cmt1g839myg"}) },
+	} {
+		for failures, wantCalls := range map[int]int{1: 2, 9: stopAskAttempts} {
+			t.Run(fmt.Sprintf("%s, %d failures", name, failures), func(t *testing.T) {
+				srv, _, _ := newTestServer(t, &fakeLauncher{seat: "codex"})
+				var said bytes.Buffer
+				srv.cfg.Stderr = &said
+				calls := 0
+				srv.cfg.RunCLI = func(context.Context, []string) ([]byte, []byte, error) {
+					if calls++; calls <= failures {
+						return nil, []byte("not yet"), errors.New("exit status 1")
+					}
+					return []byte(`{}`), nil, nil
+				}
+				stop(srv)
+				if calls != wantCalls {
+					t.Errorf("%d tries, want %d", calls, wantCalls)
+				}
+				if told := strings.Contains(said.String(), "run peer ask kill eng_01m6vq5rb8qv646cmt1g839myg"); told != (failures > 1) {
+					t.Errorf("told the operator: %v, %q", told, said.String())
+				}
+			})
+		}
 	}
 }

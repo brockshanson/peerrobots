@@ -87,7 +87,7 @@ func TestAHireThatContinuesRefusesAnOldGitBeforeStartingTheSeat(t *testing.T) {
 	if !errors.As(err, &refused) || refused.Code != "git_unsupported" || !strings.Contains(refused.Message, "2.39.5") {
 		t.Errorf("nudge: %v", err)
 	}
-	if _, err := ResumeHire(context.Background(), minted.EngagementID, opts, launcher); err == nil || !strings.Contains(err.Error(), "the seat was not started") {
+	if _, err := ResumeHire(context.Background(), minted.EngagementID, opts, launcher); err == nil || !strings.Contains(err.Error(), "the agent was not started") {
 		t.Errorf("resumed hire: %v", err)
 	}
 	if launcher.calls != 0 || launcher.preflightCalls != 0 {

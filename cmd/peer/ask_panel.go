@@ -93,31 +93,21 @@ type askPanelTokens struct {
 
 func collectAskPanel(parent *registry.Row, registryRoot, envelopeRoot string) (askPanelOutput, int) {
 	out := askPanelOutput{ParentEngagementID: parent.EngagementID, Verb: "ask", State: "complete", Warnings: []string{}}
-	manifest, err := engage.ReadAskPlanManifest(parent)
+	plan, err := engage.PlannedAskVoices(parent)
 	if err != nil {
 		out.Warnings = append(out.Warnings, fmt.Sprintf("roles and shared inputs unavailable: %v", err))
-		manifest = make([]engage.AskPlanManifestEntry, len(parent.VoiceEngagementIDs))
-		for i, id := range parent.VoiceEngagementIDs {
-			if row, loadErr := registry.LoadForReading(registryRoot, id); loadErr == nil {
-				manifest[i].Seat = row.Seat
-			}
-		}
 	}
 	voiceIndex := 0
-	for index, planned := range manifest {
+	for _, planned := range plan {
 		if planned.Synthesis {
 			continue
 		}
 		if planned.External != nil {
-			out.Voices = append(out.Voices, loadExternalPanelVoice(voiceIndex, planned))
+			out.Voices = append(out.Voices, loadExternalPanelVoice(voiceIndex, planned.AskPlanManifestEntry))
 			voiceIndex++
 			continue
 		}
-		id := ""
-		if index < len(parent.VoiceEngagementIDs) {
-			id = parent.VoiceEngagementIDs[index]
-		}
-		out.Voices = append(out.Voices, loadPanelVoice(voiceIndex, id, planned, registryRoot, envelopeRoot))
+		out.Voices = append(out.Voices, loadPanelVoice(voiceIndex, planned.EngagementID, planned.AskPlanManifestEntry, registryRoot, envelopeRoot))
 		voiceIndex++
 		// Every voice shares one context and outline; the first to record them is enough.
 		if v := planned.Voice; v != nil && out.Context == nil && v.ContextSHA256 != "" {
@@ -127,7 +117,7 @@ func collectAskPanel(parent *registry.Row, registryRoot, envelopeRoot string) (a
 			out.AnswerFormat = &askPanelFileRef{SHA256: v.AnswerFormatSHA256, Bytes: v.AnswerFormatBytes}
 		}
 	}
-	stored, synthesisErr := readPanelSynthesis(registryRoot, parent.EngagementID)
+	stored, synthesisErr := registry.LoadPanelSynthesis(registryRoot, parent.EngagementID)
 	if synthesisErr != nil {
 		out.Warnings = append(out.Warnings, fmt.Sprintf("synthesis unavailable: %v", synthesisErr))
 	} else if stored != nil {
@@ -182,7 +172,7 @@ func loadExternalPanelVoice(index int, planned engage.AskPlanManifestEntry) askP
 	}
 	label := external.Label
 	v.Label, v.AnswerSHA256 = &label, external.SHA256
-	data, err := fsutil.ReadFile(external.BlobPath)
+	data, err := fsutil.ReadLimited(external.BlobPath, fsutil.MaxSaved)
 	if err != nil || hashutil.SHA256Hex(data) != external.SHA256 {
 		v.Status = "error"
 		message := "the saved copy of the file is unreadable"
@@ -491,7 +481,7 @@ func writePanelTurn(w *os.File, seat, role, status, id string, result *resultjso
 
 func panelSpend(panel askPanelOutput) string {
 	var tokens, charged, list int64
-	missing, noun := 0, "voice"
+	missing, unpriced, noun := 0, 0, "voice"
 	add := func(result *resultjson.Output) {
 		if result == nil || result.Cost.Tokens == nil {
 			missing++
@@ -502,6 +492,8 @@ func panelSpend(panel askPanelOutput) string {
 			charged += *c
 		} else if c := result.Cost.ListEquivalentMicros; c != nil {
 			list += *c
+		} else {
+			unpriced++
 		}
 	}
 	for _, v := range panel.Voices {
@@ -510,8 +502,8 @@ func panelSpend(panel askPanelOutput) string {
 		}
 	}
 	if s := panel.Synthesis; s != nil && s.Result != nil {
-		before := missing
-		if add(s.Result); missing > before {
+		before := missing + unpriced
+		if add(s.Result); missing+unpriced > before {
 			noun = "turn"
 		}
 	}
@@ -521,6 +513,9 @@ func panelSpend(panel askPanelOutput) string {
 	}
 	if list > 0 {
 		parts = append(parts, dollars(list)+" list")
+	}
+	if unpriced > 0 {
+		parts = append(parts, fmt.Sprintf("incomplete: no price for %s", counted(unpriced, noun)))
 	}
 	if missing > 0 {
 		parts = append(parts, fmt.Sprintf("%s did not report usage", counted(missing, noun)))

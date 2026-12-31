@@ -42,7 +42,7 @@
   {
     "label": "printed text must not regain the private words slat and honor",
     "file": "internal/peer/driver/gemini/fenceconfig.go",
-    "find": "peer: gemini limits are not enforced: %s\\n",
+    "find": "peer: gemini's sandbox is not enforced: %s\\n",
     "replace": "peer: every slat degrades to honor: %s\\n",
     "runner": "go",
     "specs": [
@@ -55,8 +55,8 @@
   {
     "label": "user docs must not regain the private words slat and honor",
     "file": "README.md",
-    "find": "can read outside its worktree until you set a limit.",
-    "replace": "can read outside its worktree until you set a slat.",
+    "find": "package caches and the project's installed dependencies.",
+    "replace": "package caches and the project's installed slats.",
     "runner": "go",
     "specs": [
       "cmd/peer/plain_words_test.go"
@@ -102,6 +102,32 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/engage.TestAskLimitsSaysWhatAnAskStartsWith"
+    ]
+  },
+  {
+    "label": "printed text must call Codex, Claude, Gemini and Copilot agents, not seats",
+    "file": "cmd/peer/doctor_human.go",
+    "find": "agents can't start in this folder",
+    "replace": "seats can't start in this folder",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/plain_words_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlainWords_AgentsAreNotSeatsOrModels"
+    ]
+  },
+  {
+    "label": "an agent is not a model family; a model is one version, such as gpt-5.6-terra",
+    "file": "internal/peer/mcpserver/prompts.go",
+    "find": "Ask one other agent (codex",
+    "replace": "Ask one other model family (codex",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/plain_words_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestPlainWords_AgentsAreNotSeatsOrModels"
     ]
   }
 ]

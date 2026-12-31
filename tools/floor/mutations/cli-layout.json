@@ -67,8 +67,8 @@
   {
     "label": "command text must not shout for emphasis",
     "file": "cmd/peer/default_help.go",
-    "find": "Seats do not inherit your chat, shell or open files",
-    "replace": "Seats do NOT inherit your chat, shell or open files",
+    "find": "Agents do not inherit your chat, shell or open files",
+    "replace": "Agents do NOT inherit your chat, shell or open files",
     "runner": "go",
     "specs": [
       "cmd/peer/plain_words_test.go"

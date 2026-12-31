@@ -16,22 +16,22 @@ hosts that do support it.
 
 ## Assigned output path — `peer:ask` and `peer:hire`
 
-Both verbs assign the seat a deterministic file to write its complete
+Both verbs assign the agent a deterministic file to write its complete
 answer to, and say so in the brief before your own request text — never
 in this file, since the brief is the only per-invocation channel that
-actually reaches the seat (`peer ask`/`peer hire` inject it; there is no
-system-prompt lever for any seat). The terminal or chat
-text the seat prints during that turn is corroboration, not the
+actually reaches the agent (`peer ask`/`peer hire` inject it; there is no
+system-prompt lever for any agent). The terminal or chat
+text the agent prints during that turn is corroboration, not the
 deliverable, and is never mined as one.
 
 If an engagement fails with `error.code` `harvest_output_missing`, that
-means the seat never wrote its assigned file — a missing or empty file
+means the agent never wrote its assigned file — a missing or empty file
 is a loud, terminal failure by design, not a partial
 success to reconstruct from stderr, stdout, or whatever text did print.
 Do not retry by scraping a different channel; report the failure as-is.
 
 `peer ask`'s per-engagement scratch directory (`.peerrobots/scratch/
-<engagement-id>/`) is the one place a seat may write
+<engagement-id>/`) is the one place an agent may write
 anything at all under the default fence — it is disposable, not
 archived, and nothing there is deleted automatically.
 

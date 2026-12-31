@@ -11,6 +11,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/blob"
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 )
 
@@ -34,7 +35,7 @@ func RecoverStaged(root, id string) (int, error) {
 		if entry.IsDir() || !strings.HasPrefix(entry.Name(), ".envelope-store-") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		data, err := fsutil.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			continue
 		}

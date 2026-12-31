@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
 func TestAgentBind_BindAndLookupRoundTrip(t *testing.T) {
@@ -29,6 +31,25 @@ func TestAgentBind_BindAndLookupRoundTrip(t *testing.T) {
 	}
 	if miss != "" {
 		t.Fatalf("Lookup (miss) = %q, want empty", miss)
+	}
+}
+
+func TestAgentBind_RefusesALinkedLog(t *testing.T) {
+	t.Setenv("PEERROBOTS_DIR", t.TempDir())
+	root, outside := stateroot.Path("harness"), filepath.Join(t.TempDir(), "none")
+	path := agentBindPath(root, "s1")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, path); err != nil {
+		t.Skip(err)
+	}
+	var linked *stateroot.LinkedError
+	if err := Bind(root, "s1", "a1", "worker", "eng_1"); !errors.As(err, &linked) {
+		t.Errorf("got %v", err)
+	}
+	if _, err := os.Lstat(outside); !os.IsNotExist(err) {
+		t.Errorf("a file outside: %v", err)
 	}
 }
 

@@ -55,8 +55,8 @@ describe('floor signed-out runs', () => {
 
   test('the floor runs every kind of test signed out', () => {
     for (const line of [
-      'signed_out home-go "$GO_BIN_RESOLVED" test',
-      'signed_out home-cassette "$GO_BIN_RESOLVED" test',
+      'signed_out home-go python3 -I "$SCRIPT_DIR/go_tests.py"',
+      'signed_out home-cassette python3 -I "$SCRIPT_DIR/go_tests.py"',
       'signed_out home-jest bash -c "$JEST_CMD',
       '"$SCRIPT_DIR/signed-out.sh" --report-only "$WORKDIR/home-mutants" python3',
       '    "$SCRIPT_DIR/signed-out.sh" "$home" "$@"',

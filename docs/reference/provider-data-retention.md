@@ -1,6 +1,6 @@
 # Provider data retention
 
-For operators choosing a seat and account. Sources read **2026-10-15**, and Google's **2026-12-27**; recheck them when the account, plan, client, or vendor terms change.
+For operators choosing an agent and account. Sources read **2026-10-15**, and Google's **2026-12-27**; recheck them when the account, plan, client, or vendor terms change.
 
 Peer's fence describes local permissions. It does not determine what a provider stores or uses for training. Training exclusion, a retention period, and zero data retention (ZDR) are separate properties.
 
@@ -8,7 +8,7 @@ Peer's fence describes local permissions. It does not determine what a provider 
 
 ## Authentication in this integration
 
-**Source-verified:** the Codex driver preserves the operator's `HOME`/`CODEX_HOME` for cached login; the Gemini driver gives `agy` a scoped home with the existing OAuth token; the Claude driver preserves its login configuration while filtering ambient API-key variables.[^drivers] These paths do not identify the subscription tier or prove an organization's retention entitlement. The discussion below concerns those login paths, not an assumed API-key deployment.
+**Source-verified:** the Codex driver preserves the operator's `HOME`/`CODEX_HOME` for cached login; the Gemini driver gives `agy` a scoped home with the existing OAuth token; the Claude driver preserves its login configuration while filtering ambient API-key variables, and also passes Claude's own `CLAUDE_CODE_OAUTH_TOKEN`, a subscription sign-in.[^drivers] These paths do not identify the subscription tier or prove an organization's retention entitlement. The discussion below concerns those login paths, not an assumed API-key deployment.
 
 ## Codex through ChatGPT login
 

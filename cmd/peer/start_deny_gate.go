@@ -27,8 +27,8 @@ func refuseUntrustedFolder(verb string, stderr io.Writer) error {
 }
 
 var (
-	folderVerbs = []string{"hire", "nudge", "reap", "promote"}
-	recordVerbs = []string{"status", "result", "receipt", "wait", "watch", "events", "ack", "role"}
+	folderVerbs = []string{"hire", "nudge", "reap", "promote", "trust"}
+	recordVerbs = []string{"status", "result", "receipt", "wait", "watch", "events", "ack", "role", accessVerb}
 )
 
 func folderRefused(verb string, args []string, stdout, stderr *os.File) bool {

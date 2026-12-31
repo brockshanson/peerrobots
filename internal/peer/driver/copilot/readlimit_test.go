@@ -169,14 +169,22 @@ func TestALimitedAskGetsATemporaryFolderOfItsOwn(t *testing.T) {
 }
 
 func TestCopilotIsToldWhereTheProjectIs(t *testing.T) {
+	t.Run("the default", func(t *testing.T) { copilotIsTold(t, (*Driver).ReadProject) })
+	t.Run("read: anything", func(t *testing.T) { copilotIsTold(t, (*Driver).OpenProject) })
+	if New(Config{Platform: "darwin", WorkspaceWrite: true}).OpenProject() || New(Config{Platform: "windows"}).OpenProject() {
+		t.Error("a hire or a Windows ask opens a project")
+	}
+}
+
+func copilotIsTold(t *testing.T, open func(*Driver) bool) {
 	r := &fakeRunner{stdout: fixture(t, "ask-ok-1.0.121.jsonl")}
 	d := testDriver(t, r)
 	d.cfg.Platform = "darwin"
 	if err := os.MkdirAll(filepath.Join(d.cfg.RealHome, "Library", "Keychains"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if !d.ReadProject() {
-		t.Fatal("the project limit was refused")
+	if !open(d) {
+		t.Fatal("the project was refused")
 	}
 	e, work := engagement(), t.TempDir()
 	e.Workdir, e.Project = &work, &project.View{Place: project.Place{Dir: t.TempDir()}}

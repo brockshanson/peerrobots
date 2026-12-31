@@ -3,11 +3,14 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/peerrobots/peerrobots/internal/peer/admissionrecord"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 )
 
@@ -149,5 +152,115 @@ func TestResultJSONLabelsProviderErrorsAsWarnings(t *testing.T) {
 	}
 	if got.Trust != "metadata" || len(got.Warnings) != 2 || !strings.HasPrefix(got.Warnings[0], "provider_authored error provider_failed: upstream said no") || got.Warnings[1] != "ask admission record unavailable; budget is uncertain" {
 		t.Fatalf("warnings = %#v", got)
+	}
+}
+
+func TestResultMetadataOnlyHireParentRejectsIncompatibleFlags(t *testing.T) {
+	root := t.TempDir()
+	parentID := "eng_hire_overview_parent"
+	childID := "eng_hire_overview_child"
+	registryRoot := filepath.Join(root, "registry")
+	envelopeRoot := filepath.Join(root, "envelopes")
+	t.Setenv("PEER_REGISTRY_ROOT", registryRoot)
+	t.Setenv("PEER_ENVELOPE_ROOT", envelopeRoot)
+	t.Setenv("PEER_BLOB_ROOT", filepath.Join(root, "blobs"))
+	parent := statusTestRow(parentID, registry.StateIdle)
+	parent.VoiceEngagementIDs = []string{childID}
+	if err := registry.Create(registryRoot, parent); err != nil {
+		t.Fatal(err)
+	}
+	child := statusTestRow(childID, registry.StateIdle)
+	child.ParentEngagementID = &parentID
+	if err := registry.Create(registryRoot, child); err != nil {
+		t.Fatal(err)
+	}
+	childEnvelope := &envelope.Envelope{EnvelopeVersion: envelope.Version, EngagementID: childID, Turn: 1, Seat: "codex", DriverTier: "cli", Status: envelope.StatusSuccess, Continuation: envelope.NoneContinuation(), Model: envelope.UnverifiedModel("fixture"), Usage: reportedUsage(1, 1), FenceBasis: fence.BasisApplied, Response: &envelope.Response{SHA256: strings.Repeat("b", 64), Store: "test", BlobPath: "not-opened", Bytes: 17}}
+	if _, _, err := envelope.Store(envelopeRoot, childEnvelope); err != nil {
+		t.Fatal(err)
+	}
+	for _, extra := range [][]string{{"--turn", "1"}, {"--ack"}} {
+		args := append([]string{parentID, "--json", "--overview"}, extra...)
+		code, _, stderr := resultRun(t, args...)
+		if code != exitUsage {
+			t.Fatalf("args=%q exit=%d (want usage), stderr=%q", extra, code, stderr)
+		}
+	}
+	if code, _, stderr := resultRun(t, parentID, "--json", "--overview"); code != exitOK {
+		t.Fatalf("hire parent --overview alone exit=%d stderr=%q", code, stderr)
+	}
+}
+
+func TestResultMetadataOnlyAskParentReturnsBoundedOverview(t *testing.T) {
+	root := t.TempDir()
+	parentID := "eng_overview_parent"
+	firstID := "eng_overview_first"
+	refusedID := "eng_overview_refused"
+	missingID := "eng_overview_missing"
+	registryRoot := filepath.Join(root, "registry")
+	envelopeRoot := filepath.Join(root, "envelopes")
+	t.Setenv("PEER_REGISTRY_ROOT", registryRoot)
+	t.Setenv("PEER_ENVELOPE_ROOT", envelopeRoot)
+	t.Setenv("PEER_BLOB_ROOT", filepath.Join(root, "blobs"))
+	grant := admissionrecord.PlanGrant{
+		RequestSHA256: strings.Repeat("a", 64), GrantVersion: 2, PlanID: parentID, Kind: admissionrecord.KindAskPlan,
+		AdmittedAt: "2026-12-12T00:00:00Z", Mode: "enforced", Limit: 16, WindowSeconds: 60, CountBefore: 0, CountAfter: 3,
+		CountUnit: admissionrecord.CountUnit, PoolScope: admissionrecord.PoolScope, ChargedUnits: 3,
+		Slots: []admissionrecord.Slot{{ID: firstID, Role: "ask_0"}, {ID: refusedID, Role: "ask_1"}, {ID: missingID, Role: "ask_2"}},
+	}
+	parent := statusTestRow(parentID, registry.StateIdle)
+	parent.ParentKind, parent.DelegationID, parent.VoiceEngagementIDs, parent.AskPlanGrant, parent.AskPlanRole, parent.FenceBasis = "ask", "dlg_overview", []string{firstID, refusedID, missingID}, &grant, "parent", fence.BasisNoInvocation
+	if err := registry.Create(registryRoot, parent); err != nil {
+		t.Fatal(err)
+	}
+	for _, child := range []*registry.Row{
+		func() *registry.Row {
+			row := statusTestRow(firstID, registry.StateIdle)
+			row.ParentEngagementID, row.AskPlanGrant, row.AskPlanRole = &parentID, &grant, "ask_0"
+			return row
+		}(),
+		func() *registry.Row {
+			row := statusTestRow(refusedID, registry.StateError)
+			row.ParentEngagementID, row.AskPlanGrant, row.AskPlanRole = &parentID, &grant, "ask_1"
+			return row
+		}(),
+	} {
+		if err := registry.Create(registryRoot, child); err != nil {
+			t.Fatal(err)
+		}
+	}
+	firstEnvelope := &envelope.Envelope{EnvelopeVersion: envelope.Version, EngagementID: firstID, Turn: 1, Seat: "codex", DriverTier: "cli", Status: envelope.StatusSuccess, Continuation: envelope.NoneContinuation(), Model: envelope.UnverifiedModel("fixture"), Usage: reportedUsage(1, 1), FenceBasis: fence.BasisApplied, Response: &envelope.Response{SHA256: strings.Repeat("b", 64), Store: "test", BlobPath: "not-opened", Bytes: 17}}
+	refusedEnvelope := &envelope.Envelope{EnvelopeVersion: envelope.Version, EngagementID: refusedID, Turn: 1, Seat: "codex", DriverTier: "cli", Status: envelope.StatusRefused, Continuation: envelope.NoneContinuation(), Model: envelope.UnverifiedModel("fixture"), Usage: reportedUsage(1, 1), FenceBasis: fence.BasisApplied, Error: &envelope.Error{Code: "provider_refusal", Message: "fixture refusal"}}
+	for _, env := range []*envelope.Envelope{firstEnvelope, refusedEnvelope} {
+		if _, _, err := envelope.Store(envelopeRoot, env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, stdout, stderr := resultRun(t, parentID, "--json", "--overview")
+	if code != exitOK {
+		t.Fatalf("metadata overview exit=%d stderr=%q", code, stderr)
+	}
+	var got struct {
+		Kind   string                                      `json:"kind"`
+		Counts struct{ Requested, Admitted, Answered int } `json:"counts"`
+		Slots  []struct {
+			EngagementID  string `json:"engagement_id"`
+			ObservedState string `json:"observed_state"`
+			State         string `json:"state"`
+			Evidence      *struct {
+				SHA256 string `json:"sha256"`
+			} `json:"evidence"`
+		} `json:"slots"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("overview JSON: %v\n%s", err, stdout)
+	}
+	if got.Kind != "metadata_overview" || got.Counts.Requested != 3 || got.Counts.Admitted != 2 || got.Counts.Answered != 1 || len(got.Slots) != 3 {
+		t.Fatalf("overview lost distinct counts or stable slots: %s", stdout)
+	}
+	if got.Slots[0].EngagementID != firstID || got.Slots[0].Evidence == nil || got.Slots[1].ObservedState != "refused" || got.Slots[2].EngagementID != missingID || got.Slots[2].State != "missing" {
+		t.Fatalf("overview collapsed answer/refusal/missing observations: %s", stdout)
+	}
+	if strings.Contains(stdout, "response_text") || strings.Contains(stdout, "blob_path") {
+		t.Fatalf("metadata overview carried answer-body data: %s", stdout)
 	}
 }

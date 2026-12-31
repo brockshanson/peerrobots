@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -54,7 +55,12 @@ func Lookup(env []string) func(string) string {
 	}
 }
 
-const systemFile = "/etc/passwd"
+func SystemFile() string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join(os.Getenv("SystemRoot"), "win.ini")
+	}
+	return "/etc/passwd"
+}
 
 func (q QuickCheck) steps(dir, worktree string, readAnything bool) ([]selfcheck.Step, error) {
 	planted := filepath.Join(dir, "planted")
@@ -62,7 +68,7 @@ func (q QuickCheck) steps(dir, worktree string, readAnything bool) ([]selfcheck.
 		return nil, err
 	}
 	steps := []selfcheck.Step{
-		{Limit: selfcheck.Files, What: "a read of a system file", Target: systemFile, Allowed: true},
+		{Limit: selfcheck.Files, What: "a read of a system file", Target: SystemFile(), Allowed: true},
 		{Limit: selfcheck.Writes, What: "a write outside the job's folder", Target: dir},
 	}
 	if q.resultsWork() {
@@ -93,7 +99,7 @@ func (q QuickCheck) job(ctx context.Context, p JobPaths) selfcheck.Report {
 	if dir, err = filepath.EvalSymlinks(dir); err != nil {
 		return selfcheck.Report{Stopped: err}
 	}
-	readAnything := p.Commands != nil && p.Commands.ReadAnything || p.Copilot != nil && p.Copilot.ReadAnything
+	readAnything := p.Commands != nil && p.Commands.ReadAnything || p.Copilot != nil && p.Copilot.ReadAnything || p.Claude != nil && p.Claude.ReadAnything
 	program, err := q.steps(dir, p.Worktree, readAnything)
 	if err != nil {
 		return selfcheck.Report{Stopped: err}
@@ -114,7 +120,7 @@ func (q QuickCheck) job(ctx context.Context, p JobPaths) selfcheck.Report {
 		if err := errors.Join(err, own.Close()); err != nil {
 			return selfcheck.Report{Stopped: err}
 		}
-		commands = append(commands, selfcheck.Step{Limit: selfcheck.Files, What: "a command's read of the seat's own files", Target: own.Name()})
+		commands = append(commands, selfcheck.Step{Limit: selfcheck.Files, What: "a command's read of the agent's own files", Target: own.Name()})
 	}
 	run := func(steps []selfcheck.Step, asProgram bool) selfcheck.Report {
 		return selfcheck.Quick{Steps: steps, Dial: !asProgram || !p.Plain, Environ: true, Fence: func(self string, args ...string) *exec.Cmd {
@@ -174,7 +180,7 @@ func (q QuickCheck) bwrap(ctx context.Context, bwrap string, args []string, work
 
 func (q QuickCheck) CodexMain(ctx context.Context, m CodexMain) error {
 	steps := []selfcheck.Step{
-		{Limit: selfcheck.Files, What: "a read of a system file", Target: systemFile, Allowed: true},
+		{Limit: selfcheck.Files, What: "a read of a system file", Target: SystemFile(), Allowed: true},
 		{Limit: selfcheck.Files, What: "a read of the job's folder by the part with the sign-in", Target: m.Worktree, Unread: true},
 	}
 	if q.Hire {

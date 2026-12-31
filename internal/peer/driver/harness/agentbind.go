@@ -94,20 +94,21 @@ func releaseEngagementClaim(root, sessionID, engagementID string) error {
 	return nil
 }
 
-// Bind records that agentID (running as agentType) is the engagement
-// engagementID, for sessionID. It is idempotent SEQUENTIALLY: binding an
-// already-bound agentID again is a no-op success, since the binding is
-// immutable once learned (mirrors parent_engagement_id's own immutability).
-// It is NOT, by itself, safe against two CONCURRENT callers for the same
-// never-yet-bound agentID — both can pass the read at :104 before either
-// appends, producing two lines for one agent_id. resolveAgentBinding is
-// what closes that gap (its re-Lookup-and-defer, below); a caller that
-// invokes Bind directly with a fixed, externally-unique engagementID (as
-// this package's own tests do to pre-seed fixtures) does not hit this case.
+// Bind keeps the first binding immutable. Competing hooks for the same
+// agent may have claimed different engagements before reaching this log.
 func Bind(root, sessionID, agentID, agentType, engagementID string) error {
 	if agentID == "" {
 		return fmt.Errorf("harness: agentbind: empty agent_id")
 	}
+	path := agentBindPath(root, sessionID)
+	if err := stateroot.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("harness: agentbind: mkdir %s: %w", filepath.Dir(path), err)
+	}
+	unlock, err := lockfile.Acquire(path+".lock", 5*time.Second)
+	if err != nil {
+		return fmt.Errorf("harness: agentbind: lock %s: %w", path, err)
+	}
+	defer unlock()
 	existing, err := Lookup(root, sessionID, agentID)
 	if err != nil {
 		return err
@@ -115,15 +116,14 @@ func Bind(root, sessionID, agentID, agentType, engagementID string) error {
 	if existing != "" {
 		return nil
 	}
-	path := agentBindPath(root, sessionID)
-	if err := stateroot.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("harness: agentbind: mkdir %s: %w", filepath.Dir(path), err)
-	}
 	line, err := json.Marshal(binding{AgentID: agentID, AgentType: agentType, EngagementID: engagementID})
 	if err != nil {
 		return fmt.Errorf("harness: agentbind: marshal: %w", err)
 	}
 	line = append(line, '\n')
+	if err := stateroot.RefuseLinks(path); err != nil {
+		return fmt.Errorf("harness: agentbind: %w", err)
+	}
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		return fmt.Errorf("harness: agentbind: open %s: %w", path, err)
@@ -224,16 +224,16 @@ func resolveAgentBinding(bindRoot, pendingRoot, sessionID, agentID, agentType st
 		}
 		return winner, diag, nil
 	}
-	if !sawUnboundCandidate {
-		return "", diag, nil
+	deadline := time.Now()
+	if sawUnboundCandidate {
+		deadline = deadline.Add(100 * time.Millisecond)
 	}
-	deadline := time.Now().Add(100 * time.Millisecond)
 	for {
 		bound, err := Lookup(bindRoot, sessionID, agentID)
 		if err != nil {
 			return "", diag, err
 		}
-		if bound != "" || time.Now().After(deadline) {
+		if bound != "" || !time.Now().Before(deadline) {
 			return bound, diag, nil
 		}
 		time.Sleep(time.Millisecond)

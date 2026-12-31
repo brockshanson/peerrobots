@@ -441,6 +441,7 @@ PHASE_TMPDIR="$WORKDIR/t"
 mkdir -p "$PHASE_TMPDIR"
 
 ACTIVE_CHILD_PID=""
+BESIDE_PIDS=""
 CLEANUP_STARTED=0
 SPAWN_IN_PROGRESS=0
 PENDING_SIGNAL_STATUS=""
@@ -448,11 +449,20 @@ SIGNAL_EXIT_STARTED=0
 GOCACHE_LOCK_DIR=""
 
 terminate_active_child() {
-  local pid="$ACTIVE_CHILD_PID"
+  local pids="$ACTIVE_CHILD_PID $BESIDE_PIDS" pid
   ACTIVE_CHILD_PID=""
-  [ -n "$pid" ] || return 0
-  kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  BESIDE_PIDS=""
+  for pid in $pids; do
+    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  done
   local deadline=$((SECONDS + 5))
+  for pid in $pids; do
+    stop_child "$pid" "$deadline"
+  done
+}
+
+stop_child() {
+  local pid="$1" deadline="$2"
   while kill -0 -- "-$pid" 2>/dev/null; do
     if [ "$SECONDS" -ge "$deadline" ]; then
       kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
@@ -566,6 +576,21 @@ else
   mkdir -p "$GOCACHE"
 fi
 export GOCACHE
+
+SHARE=1
+JEST_LIMIT=""
+if [ "$SYNTHETIC" -eq 0 ]; then
+  if [ -z "${PEER_SLOTS:-}" ]; then
+    export PEER_SLOTS="$WORKDIR/slots"
+    python3 -I "$SCRIPT_DIR/slots.py" create "$PEER_SLOTS" || exit 1
+  fi
+  SHARE="$(python3 -I "$SCRIPT_DIR/slots.py" part 3)"
+  JEST_LIMIT="--maxWorkers=$(python3 -I "$SCRIPT_DIR/slots.py" part 1)"
+fi
+in_turns() {
+  python3 -I "$SCRIPT_DIR/slots.py" run -n "$SHARE" -- "$@"
+}
+
 signed_out() {
   local home="$WORKDIR/$1"
   shift
@@ -595,14 +620,30 @@ spawn_child() {
   fi
 }
 
+start_ahead_of_run_child() {
+  local name
+  name="$(basename -- "${1%.*}")"
+  spawn_child "$@"
+  BESIDE_PIDS="$BESIDE_PIDS $ACTIVE_CHILD_PID"
+  eval "BESIDE_$name=\"$ACTIVE_CHILD_PID $SECONDS\""
+  ACTIVE_CHILD_PID=""
+}
+
 run_child() {
   local stdout_path="$1"
   local stderr_path="$2"
   shift 2
-  spawn_child "$stdout_path" "$stderr_path" "$@"
-  local pid="$ACTIVE_CHILD_PID"
-  local rc=0
-  local started="$SECONDS"
+  local rc=0 pid="" started="" beside
+  beside="BESIDE_$(basename -- "${stdout_path%.*}")"
+  read -r pid started <<<"${!beside:-}" || true
+  if [ -n "$pid" ]; then
+    ACTIVE_CHILD_PID="$pid"
+    unset "$beside"
+  else
+    spawn_child "$stdout_path" "$stderr_path" "$@"
+    pid="$ACTIVE_CHILD_PID"
+    started="$SECONDS"
+  fi
   if wait "$pid"; then
     rc=0
   else
@@ -626,6 +667,11 @@ run_phase() {
     tail -20 "$out" >&2
     return 1
   fi
+}
+
+JEST_JSON="$WORKDIR/jest.json"
+run_jest() {
+  signed_out home-jest bash -c "$JEST_CMD --ci --json $JEST_LIMIT --outputFile=\"\$1\"" jest "$JEST_JSON"
 }
 
 OVERALL_OK=1
@@ -748,17 +794,13 @@ if [ -f "$REPO_ROOT/go.mod" ]; then
     if [ -n "${FLOOR_GO_CROSSBUILD_CMD:-}" ]; then
       eval "$FLOOR_GO_CROSSBUILD_CMD"
     else
-      GOOS=darwin GOARCH=arm64 "$GO_BIN_RESOLVED" build ./... &&
-        GOOS=linux GOARCH=amd64 "$GO_BIN_RESOLVED" build ./... &&
-        GOOS=windows GOARCH=amd64 "$GO_BIN_RESOLVED" build ./... &&
-        GOOS=windows GOARCH=amd64 "$GO_BIN_RESOLVED" vet ./... &&
-        GOOS=windows GOARCH=arm64 "$GO_BIN_RESOLVED" build ./...
+      in_turns env GOOS=darwin GOARCH=arm64 "$GO_BIN_RESOLVED" build -p "$SHARE" ./... &&
+        in_turns env GOOS=linux GOARCH=amd64 "$GO_BIN_RESOLVED" build -p "$SHARE" ./... &&
+        in_turns env GOOS=windows GOARCH=amd64 "$GO_BIN_RESOLVED" build -p "$SHARE" ./... &&
+        in_turns env GOOS=windows GOARCH=amd64 "$GO_BIN_RESOLVED" vet -p "$SHARE" ./... &&
+        in_turns env GOOS=windows GOARCH=arm64 "$GO_BIN_RESOLVED" build -p "$SHARE" ./...
     fi
   }
-  if ! run_phase go_crossbuild run_go_crossbuild; then
-    OVERALL_OK=0
-  fi
-
   export PEER_TEST_GIT_PRESENT="$([ "$NO_GIT" -eq 1 ] && echo 0 || echo 1)"
   run_go_test() {
     if [ -n "${FLOOR_GO_TEST_CMD:-}" ]; then
@@ -766,11 +808,36 @@ if [ -f "$REPO_ROOT/go.mod" ]; then
     else
       : "${PEER_TEST_GEMINI_FENCE_PROBES:=0}"
       export PEER_TEST_GEMINI_FENCE_PROBES
-      PEER_TEST_REQUIRE_FENCE_PROBES=1 PEER_TEST_CODEX_SANDBOX_PROBES=1 PEER_TEST_REAL_SEAT_BINARIES=1 signed_out home-go "$GO_BIN_RESOLVED" test -count=1 -timeout 40m -json ./...
+      PEER_TEST_REQUIRE_FENCE_PROBES=1 PEER_TEST_CODEX_SANDBOX_PROBES=1 PEER_TEST_REAL_SEAT_BINARIES=1 signed_out home-go python3 -I "$SCRIPT_DIR/go_tests.py" -timeout 40m -json ./...
     fi
   }
   GO_TEST_JSON="$WORKDIR/go_test.json"
   GO_TEST_STDERR="$WORKDIR/go_test.stderr"
+  CASSETTE_PKGS=()
+  CASSETTE_DISCOVER_RC=0
+  if [ -z "${FLOOR_GO_TEST_CASSETTE_CMD:-}" ]; then
+    CASSETTE_PKGS_FILE="$WORKDIR/cassette_pkgs.txt"
+    CASSETTE_DISCOVER_STDERR="$WORKDIR/cassette_discover.stderr"
+    GO_BIN="$GO_BIN_RESOLVED" python3 "$SCRIPT_DIR/cassette_packages.py" "$REPO_ROOT" >"$CASSETTE_PKGS_FILE" 2>"$CASSETTE_DISCOVER_STDERR" || CASSETTE_DISCOVER_RC=$?
+    while IFS= read -r pkg; do
+      [ -n "$pkg" ] && CASSETTE_PKGS+=("$pkg")
+    done <"$CASSETTE_PKGS_FILE"
+  fi
+  run_go_test_cassette() {
+    signed_out home-cassette python3 -I "$SCRIPT_DIR/go_tests.py" -tags cassette -json "${CASSETTE_PKGS[@]}"
+  }
+  CASSETTE_TEST_JSON="$WORKDIR/cassette_test.json"
+  CASSETTE_TEST_STDERR="$WORKDIR/cassette_test.stderr"
+  if [ "$SYNTHETIC" -eq 0 ]; then
+    start_ahead_of_run_child "$GO_TEST_JSON" "$GO_TEST_STDERR" run_go_test
+    start_ahead_of_run_child "$WORKDIR/jest.log" "$WORKDIR/jest.log" run_jest
+    start_ahead_of_run_child "$WORKDIR/go_crossbuild.log" "$WORKDIR/go_crossbuild.log" run_go_crossbuild
+    [ "${#CASSETTE_PKGS[@]}" -eq 0 ] ||
+      start_ahead_of_run_child "$CASSETTE_TEST_JSON" "$CASSETTE_TEST_STDERR" run_go_test_cassette
+  fi
+  if ! run_phase go_crossbuild run_go_crossbuild; then
+    OVERALL_OK=0
+  fi
   if run_child "$GO_TEST_JSON" "$GO_TEST_STDERR" run_go_test; then
     GO_TEST_RC=0
   else
@@ -836,13 +903,6 @@ PYFAIL
       CASSETTE_STATUS="ok"
     fi
   else
-    CASSETTE_PKGS_FILE="$WORKDIR/cassette_pkgs.txt"
-    CASSETTE_DISCOVER_STDERR="$WORKDIR/cassette_discover.stderr"
-    if GO_BIN="$GO_BIN_RESOLVED" python3 "$SCRIPT_DIR/cassette_packages.py" "$REPO_ROOT" >"$CASSETTE_PKGS_FILE" 2>"$CASSETTE_DISCOVER_STDERR"; then
-      CASSETTE_DISCOVER_RC=0
-    else
-      CASSETTE_DISCOVER_RC=$?
-    fi
     if [ "$CASSETTE_DISCOVER_RC" -ne 0 ]; then
       echo "floor: go_test_cassette discovery FAILED — tail:" >&2
       tail -20 "$CASSETTE_DISCOVER_STDERR" >&2
@@ -850,11 +910,6 @@ PYFAIL
       CASSETTE_STATUS="discovery_failed"
       OVERALL_OK=0
     else
-      CASSETTE_PKGS=()
-      while IFS= read -r pkg; do
-        [ -n "$pkg" ] && CASSETTE_PKGS+=("$pkg")
-      done <"$CASSETTE_PKGS_FILE"
-
       if [ "${#CASSETTE_PKGS[@]}" -eq 0 ]; then
         CASSETTE_CONSTRAINT_FILES="$WORKDIR/cassette_constraint_files.txt"
         find "$REPO_ROOT" -name '*.go' \
@@ -873,11 +928,6 @@ PYFAIL
           CASSETTE_STATUS="skipped_no_packages"
         fi
       else
-        run_go_test_cassette() {
-          signed_out home-cassette "$GO_BIN_RESOLVED" test -count=1 -tags cassette -json "${CASSETTE_PKGS[@]}"
-        }
-        CASSETTE_TEST_JSON="$WORKDIR/cassette_test.json"
-        CASSETTE_TEST_STDERR="$WORKDIR/cassette_test.stderr"
         if run_child "$CASSETTE_TEST_JSON" "$CASSETTE_TEST_STDERR" run_go_test_cassette; then
           CASSETTE_RC=0
         else
@@ -953,7 +1003,7 @@ else
 	if [ ! -f "$AGY_PIN_PATH" ]; then
 		AGY_PIN_PATH="$AGY_CEILING_PATH"
 	fi
-	AGY_PIN="$(grep -o "$AGY_PIN_DECLARATION = \"[^\"]*\"" "$AGY_PIN_PATH" | head -1 | sed -E 's/.*"([^"]*)"/\1/')"
+	AGY_PIN="$(grep -o "$AGY_PIN_DECLARATION  *= \"[^\"]*\"" "$AGY_PIN_PATH" | head -1 | sed -E 's/.*"([^"]*)"/\1/')"
   if [ -z "$AGY_PIN" ]; then
     AGY_PIN_STATUS="unmeasured"
 		echo "floor: $AGY_PIN_NAME WARN — unmeasured: could not extract $AGY_PIN_DECLARATION for $AGY_PIN_PLATFORM (advisory, does not fail the floor)" >&2
@@ -989,10 +1039,6 @@ print(json.dumps({'name': name, 'status': status, 'pin': (pin or None), 'install
 
 export PEER_TEST_GIT_PRESENT="$([ "$NO_GIT" -eq 1 ] && echo 0 || echo 1)"
 
-JEST_JSON="$WORKDIR/jest.json"
-run_jest() {
-  signed_out home-jest bash -c "$JEST_CMD --ci --json --outputFile=\"\$1\"" jest "$JEST_JSON"
-}
 if run_child "$WORKDIR/jest.log" "$WORKDIR/jest.log" run_jest; then
   JEST_RC=0
 else

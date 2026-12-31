@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peerrobots/schemas/peer-status.v1.json",
-  "$comment": "schema-version: 1.5.0",
+  "$comment": "schema-version: 1.7.0",
   "title": "Peer status output",
   "type": "object",
   "additionalProperties": false,
@@ -77,6 +77,28 @@
     "path_overlaps_complete": {
       "type": "boolean",
       "description": "False when one or more active/captured hire rows could not yield a bounded changed-path observation, or when an unchanged response suppresses rows and therefore makes no overlap claim. In either case path_overlaps is not a complete negative comparison."
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ended",
+        "waited_ms"
+      ],
+      "properties": {
+        "ended": {
+          "enum": [
+            "deadline",
+            "changed",
+            "terminal"
+          ]
+        },
+        "waited_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "Present when this read performed a timed wait, including MCP wait_seconds reads and CLI peer wait --json. The reason the wait returned is distinct from row state, lease state, receipt availability and answer integrity."
     },
     "total_rows": {
       "type": "integer",
@@ -332,6 +354,10 @@
         "engagement_id": {
           "$ref": "#/$defs/engagement_id"
         },
+        "seat": {
+          "description": "New replies include the seat. A saved hire detail from v1.0.0 may omit it.",
+          "type": "string"
+        },
         "state": {
           "type": "string"
         },
@@ -364,6 +390,9 @@
         },
         "age_seconds": {
           "type": "integer"
+        },
+        "timing": {
+          "$ref": "#/$defs/turn_timing"
         }
       }
     },
@@ -417,6 +446,80 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/hire_voice_detail"
+          }
+        }
+      }
+    },
+    "panel_voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engagement_id",
+        "seat",
+        "state",
+        "terminal",
+        "has_output"
+      ],
+      "properties": {
+        "engagement_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/engagement_id"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null for an answer the caller read from a file."
+        },
+        "seat": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "description": "The persona this voice was given, or a file answer's name."
+        },
+        "state": {
+          "type": "string",
+          "description": "A registry state, or not_started, unreadable or supplied."
+        },
+        "terminal": {
+          "type": "boolean"
+        },
+        "synthesis": {
+          "const": true,
+          "description": "Present only on the voice that reconciles the others."
+        },
+        "lease_state": {
+          "type": "string"
+        },
+        "has_output": {
+          "type": "boolean"
+        },
+        "failure_reason": {
+          "type": "string"
+        },
+        "timing": {
+          "$ref": "#/$defs/turn_timing"
+        }
+      }
+    },
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voices"
+      ],
+      "description": "1.6.0: an ask panel's planned voices, in plan order. Present only on the panel's parent row.",
+      "properties": {
+        "plan_error": {
+          "type": "string",
+          "description": "Why the plan could not be read. voices then lists the reserved ids alone."
+        },
+        "voices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/panel_voice"
           }
         }
       }
@@ -485,11 +588,30 @@
         "hire_parent": {
           "$ref": "#/$defs/hire_parent"
         },
+        "panel": {
+          "$ref": "#/$defs/panel"
+        },
+        "failure_reason": {
+          "type": "string",
+          "description": "1.6.0: why a panel or a hire as a whole failed. Present only on a parent row. When every copy failed the hire has no winner. Read the reason alongside state."
+        },
         "disposition": {
           "type": "string"
         },
         "harvested_at": {
           "type": "string"
+        },
+        "judge": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "1.7.0: present on a finished peer judge run.",
+          "required": ["judged_engagement_id", "judged_turn", "open"],
+          "properties": {
+            "judged_engagement_id": { "type": "string" },
+            "judged_turn": { "type": "integer", "minimum": 1 },
+            "verdict": { "enum": ["accept", "revise", "reject"], "description": "Absent when the judge's reply could not be read." },
+            "open": { "type": "boolean", "description": "True while a revise or reject waits for the judged answer to be acknowledged or replaced. Also true, without a verdict, while peer can't read the judge's saved answer and the judge's own job isn't acknowledged." }
+          }
         },
         "elapsed_seconds": {
           "type": "integer"
@@ -585,6 +707,9 @@
         },
         "outcome": {
           "$ref": "#/$defs/outcome"
+        },
+        "timing": {
+          "$ref": "#/$defs/turn_timing"
         }
       },
       "allOf": [
@@ -982,6 +1107,33 @@
         {"if": {"properties": {"planned_voice_ids": {"minItems": 3, "maxItems": 3}}}, "then": {"properties": {"charged_units": {"const": 4}, "judge_slot_reserved": {"const": true}}}},
         {"if": {"properties": {"planned_voice_ids": {"minItems": 4, "maxItems": 4}}}, "then": {"properties": {"charged_units": {"const": 5}, "judge_slot_reserved": {"const": true}}}}
       ]
+    },
+    "turn_timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turn",
+        "started_at"
+      ],
+      "description": "1.6.0: what was observed of the current turn's provider process. A time nobody saw is absent.",
+      "properties": {
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "first_output_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ended_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     }
   }
 }

@@ -148,9 +148,9 @@ func discloseCodexVersion(c fence.Ceiling, d CodexVersionDrift) fence.Ceiling {
 
 func untestedVersionWarning(installed, platform string) string {
 	tested, _, _ := MeasurementFor(platform)
-	limits := "it still applies the same limits"
+	limits := "it still gets the same sandbox settings"
 	if platform == "windows" {
-		limits = "on Windows its limits are not enforced"
+		limits = "on Windows its sandbox is not enforced"
 	}
 	if installed == "" || installed == tested {
 		return ""

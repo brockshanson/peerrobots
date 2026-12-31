@@ -58,6 +58,8 @@ func checkPlanFile(path string, fd int) error {
 		return unsafePlan(path, "belongs to another user")
 	case st.Mode&(unix.S_IWGRP|unix.S_IWOTH) != 0:
 		return unsafePlan(path, fmt.Sprintf("can be changed by other users (mode %04o)", st.Mode&0o777))
+	case st.Nlink == 0:
+		return errPlanReplaced
 	case st.Nlink != 1:
 		return unsafePlan(path, "is a hard link")
 	}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a mutation table's source anchor no longer matches exactly once.
+"""Fail when a mutation entry loses its source anchor or names an absent test.
 
 This is deliberately separate from mutate_engine.py. The engine validates an
 anchor only for entries selected by a changed test file; this checker scans the
@@ -19,7 +19,8 @@ import tempfile
 script_dir = os.path.dirname(os.path.abspath(__file__))
 if script_dir not in sys.path:
     sys.path.insert(0, script_dir)
-from mutation_anchors import check_anchor
+from mutation_anchors import check_anchor, go_import_paths
+
 
 def package_dir(relpath):
     directory = os.path.dirname(relpath) or "."
@@ -361,6 +362,93 @@ def entry_changed(entry, paths):
     return entry.get("file") in paths or bool(set(entry.get("specs", [])) & paths)
 
 
+def test_index(command, paths):
+    try:
+        result = subprocess.run(
+            command, input=json.dumps(sorted(paths)), text=True,
+            capture_output=True, timeout=120, env={**os.environ, "GOTOOLCHAIN": "local"},
+        )
+        if result.returncode:
+            raise ValueError(result.stderr.strip()[:1024] or "no parser output")
+        index = json.loads(result.stdout)
+        if not isinstance(index, dict) or set(index) != set(paths):
+            raise ValueError("incomplete test index")
+        return index
+    except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        raise ToolchainFailure(command[0], f"cannot index test declarations: {exc}") from exc
+
+
+def go_test_exists(name, package, names):
+    if not name.startswith(package + "."):
+        return False
+    test = name[len(package) + 1:]
+    if test in names:
+        return True
+    while "/" in test:
+        test = test.rsplit("/", 1)[0]
+        if names.get(test):
+            return None
+    return False
+
+
+def missing_tests(root, entries, failures, record_toolchain_failure):
+    root = os.path.realpath(root)
+    checks = {"go": [], "jest": []}
+    for source, entry in entries:
+        runner = entry.get("runner", "jest")
+        names, specs = entry["expect_fail"], entry.get("specs")
+        if not all(isinstance(values, list) and values and all(isinstance(v, str) and v.strip() for v in values)
+                   for values in (specs, names)):
+            failures.append({**source, "error": "specs and expect_fail must be non-empty lists of strings"})
+            continue
+        if not isinstance(runner, str) or runner not in checks:
+            failures.append({**source, "error": f"unknown test runner {runner!r}"})
+            continue
+        paths = []
+        for spec in specs:
+            path = os.path.realpath(os.path.join(root, spec))
+            suffix = "_test.go" if runner == "go" else ".test.js"
+            if (os.path.isabs(spec) or os.path.commonpath([root, path]) != root
+                    or not path.endswith(suffix) or not os.path.isfile(path)):
+                failures.append({**source, "error": f"missing or invalid {runner} spec {spec!r}"})
+                break
+            paths.append(os.path.dirname(path) if runner == "go" else path)
+        else:
+            checks[runner].append((source, names, paths))
+
+    for runner, jobs in checks.items():
+        if not jobs:
+            continue
+        paths = sorted({p for _, _, group in jobs for p in group})
+        try:
+            if runner == "go":
+                packages = {path: (go_import_paths([path]) or [None])[0] for path in paths}
+                module = (go_import_paths([root]) or [""])[0]
+                index = test_index([configured_go_bin(), "run", "-p", "2", os.path.join(script_dir, "testnames", "main.go"), root, module], paths)
+            else:
+                index = test_index(["node", os.path.join(script_dir, "jest_names.cjs"), root], paths)
+        except ToolchainFailure as exc:
+            record_toolchain_failure(exc)
+            continue
+        for source, names, group in jobs:
+            for name in names:
+                if runner == "go":
+                    if any(not packages[p] for p in group):
+                        failures.append({**source, "error": f"no Go module for expect_fail test {name!r}"})
+                        continue
+                    matches = {go_test_exists(name, packages[p], index[p]) for p in group}
+                else:
+                    matches = {None if ".*" in pattern else True
+                               for p in group for pattern in index[p] if re.fullmatch(pattern, name)}
+                if True in matches:
+                    continue
+                if None in matches:
+                    error = f"cannot resolve generated test {name!r} in the selected {runner} specs"
+                else:
+                    error = f"expect_fail test {name!r} does not exist in the selected {runner} specs"
+                failures.append({**source, "error": error})
+
+
 def check(repo_root, compile_mutants=False, changed_since=None):
     """Return a stable result for every invalid, non-unique, or duplicate table entry."""
     mutation_dir = os.path.join(repo_root, "tools", "floor", "mutations")
@@ -369,6 +457,7 @@ def check(repo_root, compile_mutants=False, changed_since=None):
     go_groups = {}
     failed_toolchains = set()
     declarations = {}
+    test_entries = []
     changed = None
     compile_checked = 0
 
@@ -479,6 +568,9 @@ def check(repo_root, compile_mutants=False, changed_since=None):
                 })
                 continue
 
+            if "expect_fail" in entry:
+                test_entries.append(({"table": filename, "label": label, "file": entry["file"]}, entry))
+
             should_compile_entry = compile_mutants and (changed is None or entry_changed(entry, changed))
             if not should_compile_entry:
                 continue
@@ -563,6 +655,7 @@ def check(repo_root, compile_mutants=False, changed_since=None):
                         "detail": detail,
                     })
 
+    missing_tests(repo_root, test_entries, failures, record_toolchain_failure)
     accepted = set()
     by_goos = {}
     for (entry_cwd, compile_goos, _, tags), entries in go_groups.items():

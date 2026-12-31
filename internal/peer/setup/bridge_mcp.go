@@ -3,9 +3,9 @@ package setup
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/pluginpkg"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"sort"
 )
@@ -132,7 +132,7 @@ func confirmBridgeMCP(env Env, d Detection, host string, e Entry) Entry {
 		}
 		file := filepath.Join(dir, filepath.FromSlash(inst.MarketplaceRootRel), filepath.FromSlash(inst.PluginDirRel), ".mcp.json")
 		if host == "codex" {
-			manifest, err := os.ReadFile(filepath.Join(filepath.Dir(file), ".codex-plugin/plugin.json"))
+			manifest, err := fsutil.ReadFile(filepath.Join(filepath.Dir(file), ".codex-plugin/plugin.json"))
 			if err == nil {
 				err = checkCodexMCPManifest(manifest)
 			}
@@ -141,7 +141,7 @@ func confirmBridgeMCP(env Env, d Detection, host string, e Entry) Entry {
 				return e
 			}
 		}
-		data, err := os.ReadFile(file)
+		data, err := fsutil.ReadFile(file)
 		if err == nil {
 			err = checkPeerMCP(data)
 		}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -75,32 +76,33 @@ type Launch struct {
 }
 
 func (l Launch) Hash() string {
-	values := make([]string, 0, len(l.PerJob))
-	for value := range l.PerJob {
+	names := map[string]string{}
+	for value, name := range l.PerJob {
 		if value != "" {
-			values = append(values, value)
+			names[value], names[strings.ReplaceAll(value, `\`, `\\`)], names[strings.ReplaceAll(value, `\`, "/")] = name, name, name
 		}
 	}
+	values := slices.Collect(maps.Keys(names))
 	slices.SortFunc(values, func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
 	var pairs []string
 	for _, value := range values {
-		pairs = append(pairs, value, "<"+l.PerJob[value]+">")
+		pairs = append(pairs, value, "<"+names[value]+">")
 	}
 	fixed := strings.NewReplacer(pairs...).Replace
 	args := make([]string, len(l.Args))
 	for i, arg := range l.Args {
 		args[i] = fixed(arg)
 	}
-	names := make([]string, len(l.Env))
+	variables := make([]string, len(l.Env))
 	for i, entry := range l.Env {
-		names[i], _, _ = strings.Cut(entry, "=")
+		variables[i], _, _ = strings.Cut(entry, "=")
 	}
-	slices.Sort(names)
+	slices.Sort(variables)
 	settings := make(map[string]string, len(l.Settings))
 	for name, text := range l.Settings {
 		settings[fixed(name)] = fixed(text)
 	}
-	return hashOf([]any{args, slices.Compact(names), settings, fixed(l.Policy)})
+	return hashOf([]any{args, slices.Compact(variables), settings, fixed(l.Policy)})
 }
 
 func HashInstall(paths ...string) (string, error) {
@@ -125,6 +127,13 @@ func HashInstall(paths ...string) (string, error) {
 			switch {
 			case info.Mode()&fs.ModeSymlink != 0:
 				content, err = os.Readlink(path)
+				if to, statErr := os.Stat(path); err == nil && statErr == nil && to.Mode().IsRegular() {
+					sum, readErr := agyfreeze.SHA256File(path)
+					if err = readErr; errors.Is(err, fs.ErrPermission) {
+						sum, err = "unreadable", nil
+					}
+					content += " " + sum
+				}
 			case info.Mode().IsRegular():
 				content, err = agyfreeze.SHA256File(path)
 			case !info.IsDir():

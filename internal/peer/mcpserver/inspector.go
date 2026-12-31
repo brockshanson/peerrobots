@@ -100,18 +100,25 @@ func (s *Server) serverCapabilities() map[string]interface{} {
 	return caps
 }
 
-func (s *Server) inspectorTools(apps bool) []tool {
-	if !s.experimental() {
-		return nil
-	}
+func inspectorToolDefinitions() []tool {
 	inspect := peerInspectTool
-	if !apps {
-		return []tool{inspect}
-	}
 	inspect.Meta = map[string]interface{}{"ui": map[string]interface{}{"resourceUri": mcpinspector.ResourceURI, "visibility": []string{"model"}}}
 	reader := peerInspectorReadTool
 	reader.Meta = map[string]interface{}{"ui": map[string]interface{}{"visibility": []string{"app"}}}
 	return []tool{inspect, reader}
+}
+
+func (s *Server) inspectorTools(apps bool) []tool {
+	if !s.experimental() {
+		return nil
+	}
+	defs := inspectorToolDefinitions()
+	if !apps {
+		inspect := defs[0]
+		inspect.Meta = nil
+		return []tool{inspect}
+	}
+	return defs
 }
 
 func (s *Server) callInspect(ctx context.Context, raw json.RawMessage) *toolResult {
@@ -127,9 +134,26 @@ func (s *Server) callInspect(ctx context.Context, raw json.RawMessage) *toolResu
 	if !resultread.ValidID(a.ID) {
 		return errorResult("peer_inspect: requires one exact engagement id")
 	}
-	r := s.callCLI(ctx, []string{"status", "--json", a.ID})
+	dir, err := s.resolveProjectForID(a.ID)
+	if err != nil {
+		return errorResult("peer_inspect: " + err.Error())
+	}
+	r := s.callCLI(withCLIDir(ctx, dir), []string{"status", "--json", a.ID})
 	if !r.IsError {
-		r.Content = []contentBlock{{Type: "text", Text: "Peer engagement " + a.ID + ": status loaded. Read its answers with peer_result id " + a.ID + "."}}
+		label := "Peer engagement "
+		hint := ""
+		if data, ok := r.StructuredContent.(map[string]any); ok {
+			row := statusRowForID(data, a.ID)
+			if row["panel"] != nil {
+				label = "Peer panel "
+			}
+			if admission, ok := row["admission"].(map[string]any); ok && admission["role"] == "child" {
+				if parent, _ := admission["plan_id"].(string); resultread.ValidID(parent) && parent != a.ID {
+					hint = " Open the whole panel with peer_status id " + parent + "."
+				}
+			}
+		}
+		r.Content = []contentBlock{{Type: "text", Text: label + a.ID + ": status loaded. Read its answers with peer_result id " + a.ID + "." + hint}}
 	}
 	return r
 }
@@ -138,14 +162,18 @@ func (s *Server) callInspectorRead(ctx context.Context, raw json.RawMessage, app
 	if !apps {
 		return nil, &rpcError{Code: -32602, Message: "inspector callback requires the negotiated Apps capability on an experimental server"}
 	}
-	argv, err := inspectorReadArgv(raw)
+	argv, id, err := inspectorReadArgv(raw)
 	if err != nil {
 		return errorResult("peer_inspector_read: " + err.Error()), nil
 	}
-	return s.callCLI(ctx, argv), nil
+	dir, resolveErr := s.resolveProjectForID(id)
+	if resolveErr != nil {
+		return errorResult("peer_inspector_read: " + resolveErr.Error()), nil
+	}
+	return s.callCLI(withCLIDir(ctx, dir), argv), nil
 }
 
-func inspectorReadArgv(raw json.RawMessage) ([]string, error) {
+func inspectorReadArgv(raw json.RawMessage) ([]string, string, error) {
 	var a struct {
 		Operation      string  `json:"operation"`
 		ID             string  `json:"id"`
@@ -155,20 +183,20 @@ func inspectorReadArgv(raw json.RawMessage) ([]string, error) {
 		ExpectedSHA256 *string `json:"expected_sha256"`
 	}
 	if err := decodeStrict(raw, &a); err != nil {
-		return nil, fmt.Errorf("invalid arguments: %v", err)
+		return nil, "", fmt.Errorf("invalid arguments: %v", err)
 	}
 	if !resultread.ValidID(a.ID) {
-		return nil, errors.New("requires an exact engagement id")
+		return nil, "", errors.New("requires an exact engagement id")
 	}
 	switch a.Operation {
 	case "status":
 		if a.Turn != nil || a.Offset != nil || a.MaxBytes != nil || a.ExpectedSHA256 != nil {
-			return nil, errors.New("status takes an exact id only")
+			return nil, "", errors.New("status takes an exact id only")
 		}
-		return []string{"status", "--json", a.ID}, nil
+		return []string{"status", "--json", a.ID}, a.ID, nil
 	case "result":
 		if a.Turn == nil || *a.Turn < 1 {
-			return nil, errors.New("result requires an exact positive turn")
+			return nil, "", errors.New("result requires an exact positive turn")
 		}
 		max := resultread.DefaultPageBytes
 		if a.MaxBytes != nil {
@@ -181,9 +209,9 @@ func inspectorReadArgv(raw json.RawMessage) ([]string, error) {
 		if a.ExpectedSHA256 != nil {
 			argv = append(argv, "--expected-sha256", *a.ExpectedSHA256)
 		}
-		return argv, nil
+		return argv, a.ID, nil
 	}
-	return nil, errors.New("only status or result reads are allowed")
+	return nil, "", errors.New("only status or result reads are allowed")
 }
 
 func (s *Server) readInspectorResource(apps bool, era requestEra) (interface{}, *rpcError) {

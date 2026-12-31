@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/oneline"
+	"github.com/peerrobots/peerrobots/internal/peer/resultjson"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 )
 
@@ -56,6 +58,22 @@ func writeInspectReference(out *strings.Builder, label, id string) {
 	fmt.Fprintf(out, "%s: peer status %s\n", label, id)
 }
 
+// DisplayRows keeps the report in engagement-ID order for JSON and cursors.
+// Tied or unknown finish times retain that order within a disposition.
+func (report *Report) DisplayRows() []*Snapshot {
+	rows := make([]*Snapshot, len(report.Snapshots))
+	for i := range report.Snapshots {
+		rows[i] = &report.Snapshots[i]
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].Disposition != rows[j].Disposition {
+			return dispositionRank(rows[i].Disposition) < dispositionRank(rows[j].Disposition)
+		}
+		return rows[i].FinishedAt.After(rows[j].FinishedAt)
+	})
+	return rows
+}
+
 // FormatTable renders the human-readable listing (`peer status`,
 // `peer status --all`) — one line per engagement. The listing stays a
 // table: the digest's depth (calls, warnings, assessment) belongs to
@@ -67,10 +85,7 @@ func writeInspectReference(out *strings.Builder, label, id string) {
 // disposition IS the answer to "which pile is this in" — the same
 // deriveDisposition reducer the TUI cockpit groups its shell around —
 // but state/lease remain the raw inputs a human reaches for once
-// disposition says something needs a look. Rows are grouped by pile
-// (dispositionRank), stable within a pile by the reducer's own
-// engagement_id order, so the attention pile is always at the top of the
-// terminal rather than scattered through an alphabetical listing.
+// disposition says something needs a look.
 func FormatTable(report *Report, verbose ...bool) string {
 	showVerbose := formatVerbose(verbose)
 	var out strings.Builder
@@ -80,13 +95,9 @@ func FormatTable(report *Report, verbose ...bool) string {
 	if len(report.Snapshots) == 0 {
 		out.WriteString("peer status: no engagements\n")
 	} else {
-		rows := make([]Snapshot, len(report.Snapshots))
-		copy(rows, report.Snapshots)
-		sort.SliceStable(rows, func(i, j int) bool {
-			return dispositionRank(rows[i].Disposition) < dispositionRank(rows[j].Disposition)
-		})
-
+		rows := report.DisplayRows()
 		hasShortID := false
+		hasPanel := false
 		hasRetireReason := false
 		hasAttention := false
 		hasOverlap := len(report.PathOverlaps) > 0
@@ -94,6 +105,7 @@ func FormatTable(report *Report, verbose ...bool) string {
 			if shortDisplayID(s.EngagementID) != s.EngagementID {
 				hasShortID = true
 			}
+			hasPanel = hasPanel || s.PanelID() != ""
 			hasRetireReason = hasRetireReason || s.RetireReason != ""
 			hasAttention = hasAttention || s.AttentionReason != ""
 		}
@@ -111,6 +123,9 @@ func FormatTable(report *Report, verbose ...bool) string {
 		if hasRetireReason {
 			fmt.Fprint(tw, "\tretire_reason")
 		}
+		if hasPanel {
+			fmt.Fprint(tw, "\tpanel")
+		}
 		if hasShortID {
 			fmt.Fprint(tw, "\tinspect")
 		}
@@ -119,12 +134,12 @@ func FormatTable(report *Report, verbose ...bool) string {
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s",
 				shortDisplayID(s.EngagementID),
 				dash(string(s.Disposition)),
-				dash(s.Seat),
+				dash(s.SeatLabel()),
 				dash(s.Verb),
 				dash(string(s.LeaseState)),
-				tableSummaryLine(&s),
-				changedPathCountLabel(&s),
-				dash(activeToolLabel(&s)),
+				tableSummaryLine(s),
+				changedPathCountLabel(s),
+				dash(activeToolLabel(s)),
 				dash(s.LastEventType),
 				dash(relativeAge(s.LastEventAt, report.Freshness.CheckedAt)),
 			)
@@ -132,13 +147,20 @@ func FormatTable(report *Report, verbose ...bool) string {
 				fmt.Fprintf(tw, "\t%s", dash(s.LastEventAt))
 			}
 			if hasAttention {
-				fmt.Fprintf(tw, "\t%s", dash(attentionLabel(&s)))
+				fmt.Fprintf(tw, "\t%s", dash(attentionLabel(s)))
 			}
 			if hasOverlap {
 				fmt.Fprintf(tw, "\t%s", dash(overlapLabel(s.EngagementID, report.PathOverlaps)))
 			}
 			if hasRetireReason {
 				fmt.Fprintf(tw, "\t%s", dash(s.RetireReason))
+			}
+			if hasPanel {
+				ref := "—"
+				if parent := s.PanelID(); parent != "" {
+					ref = "peer status " + parent
+				}
+				fmt.Fprint(tw, "\t"+ref)
 			}
 			if hasShortID {
 				fmt.Fprintf(tw, "\t%s", inspectCommand(s.EngagementID))
@@ -440,7 +462,7 @@ func FormatDetail(report *Report, verbose ...bool) string {
 			out.WriteString("changed_paths:  none\n")
 		} else {
 			for _, changedPath := range s.ChangedPaths {
-				fmt.Fprintf(&out, "changed_path:   %s\n", changedPath.Path)
+				fmt.Fprintf(&out, "changed_path:   %s\n", oneline.Text(changedPath.Path))
 			}
 		}
 	}
@@ -453,7 +475,10 @@ func FormatDetail(report *Report, verbose ...bool) string {
 	writeReadCommands(&out, s.EngagementID)
 	fmt.Fprintf(&out, "name:           %s\n", s.Name)
 	fmt.Fprintf(&out, "verb:           %s\n", s.Verb)
-	fmt.Fprintf(&out, "seat:           %s\n", s.Seat)
+	fmt.Fprintf(&out, "seat:           %s\n", s.SeatLabel())
+	if parent := s.PanelID(); parent != "" {
+		fmt.Fprintf(&out, "panel:          peer status %s\n", parent)
+	}
 	if showVerbose {
 		fmt.Fprintf(&out, "driver_tier:    %s\n", s.DriverTier)
 	}
@@ -525,7 +550,7 @@ func FormatDetail(report *Report, verbose ...bool) string {
 	}
 	if s.RunningUsage != nil {
 		u := s.RunningUsage
-		label := "as reported by the seat"
+		label := "as reported by the agent"
 		if u.Source != "" {
 			label += ", source " + u.Source
 		}
@@ -633,7 +658,7 @@ func writePathOverlapWarningsFor(out *strings.Builder, id string, overlaps []Pat
 			otherIDs = append(otherIDs, shortDisplayID(overlapID))
 		}
 		if containsID && len(otherIDs) > 0 {
-			fmt.Fprintf(out, "warning:        changed path overlaps %s with %s\n", overlap.Path, strings.Join(otherIDs, ", "))
+			fmt.Fprintf(out, "warning:        changed path overlaps %s with %s\n", oneline.Text(overlap.Path), strings.Join(otherIDs, ", "))
 		}
 	}
 }
@@ -655,6 +680,12 @@ type jsonSnapshot struct {
 	HireAdmission *HireAdmission `json:"hire_admission,omitempty"`
 
 	HireParent *jsonHireParent `json:"hire_parent,omitempty"`
+	Panel      *jsonPanel      `json:"panel,omitempty"`
+	Timing     *jsonTiming     `json:"timing,omitempty"`
+
+	FailureReason string `json:"failure_reason,omitempty"`
+
+	Judge *JudgeState `json:"judge,omitempty"`
 
 	Disposition string `json:"disposition"`
 
@@ -740,15 +771,17 @@ type jsonHireParent struct {
 }
 
 type jsonHireVoiceDetail struct {
-	EngagementID  string  `json:"engagement_id"`
-	State         string  `json:"state"`
-	Terminal      bool    `json:"terminal"`
-	Branch        string  `json:"branch"`
-	LeaseState    *string `json:"lease_state"`
-	PID           *int    `json:"pid"`
-	HasOutput     bool    `json:"has_output"`
-	FailureReason *string `json:"failure_reason"`
-	AgeSeconds    int     `json:"age_seconds"`
+	EngagementID  string      `json:"engagement_id"`
+	Seat          string      `json:"seat"`
+	State         string      `json:"state"`
+	Terminal      bool        `json:"terminal"`
+	Branch        string      `json:"branch"`
+	LeaseState    *string     `json:"lease_state"`
+	PID           *int        `json:"pid"`
+	HasOutput     bool        `json:"has_output"`
+	FailureReason *string     `json:"failure_reason"`
+	AgeSeconds    int         `json:"age_seconds"`
+	Timing        *jsonTiming `json:"timing,omitempty"`
 }
 
 func writeHireParentDetail(out *strings.Builder, hp *HireParent) {
@@ -824,6 +857,8 @@ func jsonHireParentOf(hp *HireParent) *jsonHireParent {
 	for _, vd := range hp.VoiceDetail {
 		jvd := jsonHireVoiceDetail{
 			EngagementID: vd.EngagementID,
+			Seat:         vd.Seat,
+			Timing:       jsonTimingOf(vd.Timing),
 			State:        string(vd.State),
 			Terminal:     vd.Terminal,
 			Branch:       vd.Branch,
@@ -925,13 +960,14 @@ type jsonReport struct {
 	Hint        string      `json:"hint,omitempty"`
 	StateFresh  bool        `json:"state_fresh,omitempty"`
 
-	StatusVersion        string            `json:"status_version"`
-	Unchanged            bool              `json:"unchanged,omitempty"`
-	TotalRows            *int              `json:"total_rows,omitempty"`
-	NextCursor           string            `json:"next_cursor,omitempty"`
-	Freshness            jsonFreshness     `json:"freshness"`
-	PathOverlaps         []jsonPathOverlap `json:"path_overlaps"`
-	PathOverlapsComplete bool              `json:"path_overlaps_complete"`
+	StatusVersion        string                  `json:"status_version"`
+	Unchanged            bool                    `json:"unchanged,omitempty"`
+	TotalRows            *int                    `json:"total_rows,omitempty"`
+	NextCursor           string                  `json:"next_cursor,omitempty"`
+	Freshness            jsonFreshness           `json:"freshness"`
+	PathOverlaps         []jsonPathOverlap       `json:"path_overlaps"`
+	PathOverlapsComplete bool                    `json:"path_overlaps_complete"`
+	Wait                 *resultjson.WaitOutcome `json:"wait,omitempty"`
 }
 
 type jsonPathOverlap struct {
@@ -1022,6 +1058,7 @@ func FormatJSON(report *Report) (string, error) {
 		out.Freshness.DiffDeleted = &d
 		out.Freshness.DiffBasis = report.Freshness.EffectBasis
 	}
+	out.Wait = report.Wait
 	for _, s := range report.Snapshots {
 		js := jsonSnapshot{
 			HireAdmission:        s.HireAdmission,
@@ -1049,6 +1086,10 @@ func FormatJSON(report *Report) (string, error) {
 			AttentionReason:      s.AttentionReason,
 			ProviderChildPresent: providerChildPresentString(&s),
 			HireParent:           jsonHireParentOf(s.HireParent),
+			Panel:                jsonPanelOf(s.Panel),
+			Timing:               jsonTimingOf(s.Timing),
+			FailureReason:        s.FailureReason,
+			Judge:                s.Judge,
 			RunningUsage:         s.RunningUsage,
 			Outcome:              jsonOutcomeOf(s.Outcome),
 		}

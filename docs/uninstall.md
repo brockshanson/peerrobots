@@ -12,7 +12,7 @@ bindir="${BINDIR:-$HOME/.local/bin}"
 
 ## 1. Remove it from your agents
 
-Skip this if you never ran `peer-setup apply`. Claude Desktop is at the end of
+Skip this if you never added peer to an agent with `peer-setup`. Claude Desktop is at the end of
 this step.
 
 `peer-setup uninstall` removes only what one setup receipt lists, and each app you
@@ -110,6 +110,11 @@ peer-setup windows --undo
 
 ## 4. Remove or roll back the programs
 
+**Don't go back to v1.0.0 from a later release.** It can't read the jobs saved since,
+shows finished panel answers as failed, and can refuse new asks in that project. Go
+back to v1.0.1, which shows those jobs but doesn't change them. If your backup is
+v1.0.0, install the v1.0.1 package instead of restoring it.
+
 To go back to the previous version instead of uninstalling, restore both
 backups as a pair:
 
@@ -140,7 +145,7 @@ Removing the binaries leaves per-repository records in place:
 and what it cost. It also leaves the per-user config and state locations.
 Delete those yourself if you mean to.
 
-Stored seat CLIs are locked, so unlock them before you delete them. If you set
+Stored agent CLIs are locked, so unlock them before you delete them. If you set
 `XDG_DATA_HOME`, do the same for `$XDG_DATA_HOME/peerrobots/seats`:
 
 ```sh

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 var adminDirs sync.Map
@@ -50,7 +52,7 @@ func StillPointsHome(dir string) bool {
 
 // GitAt runs Git on one repository folder. Its settings can name programs, so it runs no hook and fetches nothing for a missing object.
 func GitAt(ctx context.Context, gitDir string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks", "-c", NoHooks, "-c", "core.fsmonitor=false", "--git-dir", gitDir}, args...)...)
+	cmd := standin.Git(ctx, append([]string{"--no-optional-locks", "-c", NoHooks, "-c", "core.fsmonitor=false", "--git-dir", gitDir}, args...)...)
 	cmd.Env = append(WithoutGitEnv(os.Environ()), NoFetch...)
 	return cmd
 }

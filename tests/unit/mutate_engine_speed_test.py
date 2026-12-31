@@ -21,27 +21,34 @@ import threading
 import time
 import types
 import unittest
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / "tools" / "floor" / "mutate_engine.py"
 LAST_GREEN = ROOT / "tools" / "floor" / "last_green.py"
 FLOOR = ROOT / "tools" / "floor" / "floor.sh"
+sys.path.insert(0, str(ENGINE.parent))
 
 
 def load_engine_symbols(*names, assignments=()):
     """Load selected production functions without invoking the engine CLI."""
     tree = ast.parse(ENGINE.read_text(), filename=str(ENGINE))
+    if "go_import_paths" in names:
+        shared = ENGINE.with_name("mutation_anchors.py")
+        tree.body.extend(ast.parse(shared.read_text(), filename=str(shared)).body)
     wanted = set(names)
     wanted_assignments = set(assignments)
     if wanted & {"run_runner", "interrupted", "_kill_live_runner_groups"}:
         wanted.update((
             "_block_runner_signals", "_kill_runner_process_group", "_kill_live_runner_groups",
-            "_restore_runner_signals", "runner_process_groups_supported",
+            "_restore_runner_signals", "runner_process_groups_supported", "_group_still_runs",
         ))
         wanted_assignments.update((
             "_live_runner_lock", "_live_runner_pgroups", "_runner_interrupted", "_runner_signal_kinds",
         ))
+    if "progress" in wanted:
+        wanted_assignments.add("_engine_started")
     if "run_go" in wanted:
         wanted.add("go_test_env")
     if "run_jest" in wanted:
@@ -67,6 +74,7 @@ def load_engine_symbols(*names, assignments=()):
         "shlex": __import__("shlex"),
         "shutil": shutil,
         "signal": __import__("signal"),
+        "slots": __import__("slots"),
         "subprocess": subprocess,
         "sys": sys,
         "tempfile": tempfile,
@@ -117,12 +125,15 @@ class MutationEngineSpeedTests(unittest.TestCase):
             "find_node_modules",
             "_slot_git",
             "_reset_slot",
+            "_is_clean",
+            "_clone_checkout",
+            "_pristine_checkout",
             "_freshen_slot",
             "_retire_slot",
             "acquire_slot",
             "release_slot",
             "release_all_slots",
-            assignments=("_slot_lock", "_free_slots", "_slot_seq", "_head_sha", "_slot_root"),
+            assignments=("_slot_lock", "_free_slots", "_slot_seq", "_head_sha", "_slot_root", "_pristine", "_pristine_lock"),
         )
         engine["repo_root"] = str(repo)
         engine["workdir"] = str(workdir)
@@ -166,6 +177,9 @@ class MutationEngineSpeedTests(unittest.TestCase):
         )
         leftovers = [line for line in status.stdout.splitlines() if line[3:] != "node_modules"]
         self.assertEqual(leftovers, [], "a stable path must be recreated clean before handoff")
+
+        (workdir / "pristine" / "repo" / "guarded.txt").write_text("CLEAN\n")
+        self.assertFalse(engine["_freshen_slot"](holder, checkout), "a copy of a changed original must not be handed out")
 
     def test_slot_refresh_does_not_hold_the_pool_lock(self):
         root, repo, workdir = self.make_repo({"guarded.txt": "clean\n"})
@@ -400,7 +414,7 @@ class MutationEngineSpeedTests(unittest.TestCase):
         self.assertNotIn("-t", calls[1])
 
     def test_parallel_baselines_never_overlap_on_one_target(self):
-        engine = load_engine_symbols("run_baselines")
+        engine = load_engine_symbols("run_baselines", assignments=("_baseline_locks",))
         engine["concurrent"] = __import__("concurrent.futures")
         busy, overlaps, peak = set(), [], [0]
         guard = threading.Lock()
@@ -422,6 +436,31 @@ class MutationEngineSpeedTests(unittest.TestCase):
         self.assertEqual(engine["run_baselines"](groups, {0: "done"}, 6), {0: "done", 1: 1, 2: 2, 3: 3, 4: 4, 5: 5})
         self.assertEqual(overlaps, [])
         self.assertGreater(peak[0], 2, "independent baselines should run together")
+
+    def test_a_mutant_starts_as_soon_as_its_own_baseline_is_green(self):
+        engine = load_engine_symbols("run_baselines", "prove_alone", assignments=("_baseline_locks",))
+        started, in_time = threading.Event(), []
+
+        def run_baseline(index, _group):
+            if index == 0:
+                in_time.append(started.wait(10))
+            return {"index": index}, 0, [], []
+
+        def run_mutant(context):
+            started.set()
+            return context["idx"], {**context["result"], "ok": True}, None
+
+        contexts = [{"idx": i, "baseline_key": ("go", (name,)), "runner": "go", "expect_fail": [], "result": {}}
+                    for i, name in enumerate(["slow", "quick"])]
+        engine.update({
+            "concurrent": __import__("concurrent.futures"), "run_baseline": run_baseline, "run_mutant": run_mutant,
+            "go_union_baseline": lambda _: {}, "requested_workers": 2, "workers_error": None,
+            "mutation_results": [None, None], "critical_errors": [],
+        })
+        turns = types.SimpleNamespace(acquire=lambda: None, release=lambda turn: None)
+        self.assertEqual(engine["prove_alone"](contexts, turns), [{"index": 0}, {"index": 1}])
+        self.assertEqual(in_time, [True], "a mutant waited for another group's baseline")
+        self.assertEqual([r["ok"] for r in engine["mutation_results"]], [True, True])
 
     def test_runner_timeout_kills_the_entire_process_group(self):
         root, _repo, _workdir = self.make_repo({"tracked.txt": "clean\n"})
@@ -656,6 +695,38 @@ with open({str(orphan)!r}, 'w') as signal:
             engine["os"].killpg = original_killpg
         self.assertCountEqual(calls, [(101, signal.SIGKILL), (202, signal.SIGKILL)])
         self.assertEqual(engine["_live_runner_pgroups"], set())
+
+    @unittest.skipUnless(os.name == "posix", "process groups are POSIX-only")
+    def test_a_refused_kill_passes_on_macos_only_when_the_group_has_ended(self):
+        engine = load_engine_symbols("_kill_runner_process_group", "_group_still_runs")
+        ended = subprocess.Popen([sys.executable, "-c", ""], process_group=0)
+        running = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], process_group=0)
+        self.addCleanup(ended.wait)
+        self.addCleanup(running.wait)
+        self.addCleanup(running.kill)
+        os.waitid(os.P_PID, ended.pid, os.WEXITED | os.WNOWAIT)
+        engine["_kill_runner_process_group"](ended)
+
+        def refused(_pgid, _signal):
+            raise PermissionError("Operation not permitted")
+
+        engine["os"] = types.SimpleNamespace(name="posix", killpg=refused, getpid=os.getpid)
+        for platform, process, passes in (("darwin", ended, True), ("darwin", running, False), ("linux", ended, False)):
+            engine["sys"] = types.SimpleNamespace(platform=platform)
+            with self.subTest(platform=platform, passes=passes):
+                if passes:
+                    engine["_kill_runner_process_group"](process)
+                else:
+                    with self.assertRaises(PermissionError):
+                        engine["_kill_runner_process_group"](process)
+
+        engine["sys"] = types.SimpleNamespace(platform="darwin")
+        for answer in ({"return_value": types.SimpleNamespace(returncode=0, stdout="")},
+                       {"side_effect": subprocess.TimeoutExpired("ps", 10)}):
+            with self.subTest(ps=answer), mock.patch.object(subprocess, "run", **answer) as ps:
+                with self.assertRaises(PermissionError):
+                    engine["_kill_runner_process_group"](ended)
+                self.assertEqual(ps.call_args.kwargs["timeout"], 10)
 
     @unittest.skipUnless(hasattr(signal, "pthread_sigmask") and os.name == "posix", "POSIX signal masks are required")
     def test_runner_registers_a_main_thread_child_before_delivering_a_pending_interrupt(self):

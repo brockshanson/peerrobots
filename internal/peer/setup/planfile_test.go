@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func planFile(t *testing.T, env Env, path string) Plan {
@@ -39,5 +40,17 @@ func TestWritePlanFileMakesNoOtherFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, "typo")); !os.IsNotExist(err) {
 		t.Fatalf("created a mistyped folder: %v", err)
+	}
+}
+
+func TestAPlanThatWasJustReplacedIsOpenedAgain(t *testing.T) {
+	replaced := time.Now().Add(20 * time.Millisecond)
+	if _, err := openCurrentPlan(func() (*os.File, error) {
+		if time.Now().Before(replaced) {
+			return nil, errPlanReplaced
+		}
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

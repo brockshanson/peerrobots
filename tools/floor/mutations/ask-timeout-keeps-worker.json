@@ -2,8 +2,8 @@
   {
     "label": "ask --timeout cancels the turn at expiry (kills the detached worker) instead of leaving it running",
     "file": "cmd/peer/ask_timeout.go",
-    "find": "\t\tif !time.Now().Before(deadline) {\n\t\t\treturn reportAskTimeoutWithReviewSkipped(stdout, stderr, jsonOut, id, timeout, report.Freshness.NextCheckAfterSeconds, reviewSkipped, b)\n",
-    "replace": "\t\tif !time.Now().Before(deadline) {\n\t\t\tif s := report.Snapshots; len(s) == 1 && s[0].LeasePID > 0 { // MUTATION: cancel on expiry\n\t\t\t\tif p, e := os.FindProcess(s[0].LeasePID); e == nil {\n\t\t\t\t\t_ = p.Kill()\n\t\t\t\t}\n\t\t\t}\n\t\t\treturn reportAskTimeoutWithReviewSkipped(stdout, stderr, jsonOut, id, timeout, report.Freshness.NextCheckAfterSeconds, reviewSkipped, b)\n",
+    "find": "\treturn reportAskTimeoutWithReviewSkipped(stdout, stderr, jsonOut, id, timeout, report.Freshness.NextCheckAfterSeconds, reviewSkipped, b)",
+    "replace": "\tif s := report.Snapshots; len(s) == 1 && s[0].LeasePID > 0 {\n\t\tif p, e := os.FindProcess(s[0].LeasePID); e == nil {\n\t\t\t_ = p.Kill()\n\t\t}\n\t}\n\treturn reportAskTimeoutWithReviewSkipped(stdout, stderr, jsonOut, id, timeout, report.Freshness.NextCheckAfterSeconds, reviewSkipped, b)",
     "runner": "go",
     "specs": [
       "cmd/peer/ask_timeout_test.go"

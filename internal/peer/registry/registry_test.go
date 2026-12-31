@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -236,6 +237,7 @@ func TestCreate_T6_ConcurrentCreateSameIDExactlyOneWinner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadDir: %v", err)
 	}
+	entries = slices.DeleteFunc(entries, func(e os.DirEntry) bool { return !IsRowFileName(e.Name()) })
 	if len(entries) != 1 {
 		t.Fatalf("expected exactly one row on disk, got %d: %v", len(entries), entries)
 	}
@@ -814,13 +816,69 @@ func TestAcquireLock_NonRetryableOpenErrorReturnsImmediately(t *testing.T) {
 	}
 }
 
+func TestASlowWriterKeepsItsLock(t *testing.T) {
+	root := mustRoot(t)
+	const id = "eng_slow_writer"
+	if err := Create(root, minimalRow(id, StateIdle, nil)); err != nil {
+		t.Fatal(err)
+	}
+	loaded, save, done := make(chan struct{}), make(chan struct{}), make(chan error)
+	go func() {
+		_, err := Update(root, id, func(row *Row) error {
+			close(loaded)
+			<-save
+			row.Name += " first"
+			return nil
+		})
+		done <- err
+	}()
+	<-loaded
+	old := time.Now().Add(-10 * staleLockAfter)
+	if err := os.Chtimes(lockPath(root, id), old, old); err != nil {
+		t.Fatal(err)
+	}
+	second := func() error {
+		_, err := Update(root, id, func(row *Row) error { row.Name += " second"; return nil })
+		return err
+	}
+	if err := second(); !errors.Is(err, ErrLocked) {
+		t.Errorf("a second command changed a job that a slow one was changing: %v", err)
+	}
+	close(save)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := second(); err != nil {
+		t.Fatal(err)
+	}
+	if row, err := Load(root, id); err != nil || !strings.HasSuffix(row.Name, " first second") {
+		t.Errorf("lost a change: %+v, %v", row, err)
+	}
+	if tombs := lockTombstones(t, root); len(tombs) != 0 {
+		t.Errorf("tombstones left behind: %v", tombs)
+	}
+}
+
 func TestAcquireLock_M4_EndToEnd(t *testing.T) {
 	root := mustRoot(t)
 	const id = "eng_m4_e2e"
 	lp := lockPath(root, id)
-	releaseA, err := acquireLock(root, id)
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	older := pathLockOps
+	older.hold = func(*os.File) (bool, error) { return false, errors.New("an older peer closes its lock's file") }
+	var lockA *os.File
+	older.openFile = func(path string, flag int, mode os.FileMode) (f *os.File, err error) {
+		lockA, err = pathLockOps.openFile(path, flag, mode)
+		return lockA, err
+	}
+	releaseA, err := acquireLockPath(t.Context(), lp, 1, older)
 	if err != nil {
 		t.Fatalf("A acquireLock: %v", err)
+	}
+	if err := lockA.Close(); err != nil {
+		t.Fatal(err)
 	}
 	stale := time.Now().Add(-(staleLockAfter + 5*time.Second))
 	if err := os.Chtimes(lp, stale, stale); err != nil {

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -22,6 +24,13 @@ func TestJobsThatDifferOnlyInTheirOwnPathsShareAHash(t *testing.T) {
 	}
 	if beside("/tmp/a", "/tmp/a-work") != beside("/tmp/a", "/tmp/b") {
 		t.Error("a path that starts with another one was not replaced as a whole")
+	}
+	windows := func(root string) string {
+		return Launch{Args: []string{root + `\work`}, Settings: map[string]string{"settings": `{"dir":"` + strings.ReplaceAll(root, `\`, `\\`) + `\\work","url":"file:///` + strings.ReplaceAll(root, `\`, "/") + `"}`},
+			PerJob: map[string]string{root: "root"}}.Hash()
+	}
+	if windows(`C:\a`) != windows(`C:\Temp\longer`) {
+		t.Error("a Windows path in JSON or with forward slashes was not replaced")
 	}
 	for name, change := range map[string]func(*Launch){
 		"option":       func(l *Launch) { l.Args = append(l.Args, "--x") },
@@ -159,6 +168,37 @@ func TestThisSystemNoticesAnUpdatedSandboxProgram(t *testing.T) {
 				t.Errorf("mode %v, %q: %q", mode, text, got)
 			}
 			seen[got] = true
+		}
+	}
+}
+
+func TestPromiseALinkedPolicyThatChangesNeedsANewCheck(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need rights on Windows")
+	}
+	folder, target := t.TempDir(), filepath.Join(t.TempDir(), "requirements.toml")
+	if err := os.Symlink(target, filepath.Join(folder, "requirements.toml")); err != nil {
+		t.Fatal(err)
+	}
+	hash := func() string {
+		got, err := HashInstall(folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	missing := hash()
+	seen := []string{missing}
+	for _, text := range []string{"a = 1\n", "a = 2\n"} {
+		if err := os.WriteFile(target, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if now := hash(); slices.Contains(seen, now) {
+			t.Errorf("the link's target changed to %q, and the hash did not", text)
+		} else if now != hash() {
+			t.Error("the same target has two hashes")
+		} else {
+			seen = append(seen, now)
 		}
 	}
 }

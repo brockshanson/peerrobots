@@ -1,0 +1,1000 @@
+{
+  "replay_version": "peer-replay.v1",
+  "case": "metadata-overview-64-voices",
+  "summary": "A 64-voice overview keeps stable slot identities and recorded answer evidence without opening or serializing any answer body.",
+  "steps": [
+    {
+      "name": "64-voice metadata overview",
+      "permitted_next_actions": [
+        "peer_result id \u003cslot engagement_id\u003e"
+      ],
+      "wire": {
+        "content": [
+          {
+            "type": "text",
+            "text": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo  64 requested, 64 admitted, 64 answered. No response bodies were opened. Read one voice with peer_result and its engagement id."
+          }
+        ],
+        "structuredContent": {
+          "counts": {
+            "admitted": 64,
+            "answered": 64,
+            "requested": 64
+          },
+          "delegation_id": "dlg_overview_fixture",
+          "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo",
+          "kind": "metadata_overview",
+          "parent": {
+            "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo",
+            "parent_kind": "hire",
+            "state": "idle",
+            "verb": "hire"
+          },
+          "slots": [
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v0",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 0,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v1",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 1,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v2",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 2,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v3",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 3,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v4",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 4,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v5",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 5,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v6",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 6,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v7",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 7,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v8",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 8,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v9",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 9,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v10",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 10,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v11",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 11,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v12",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 12,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v13",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 13,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v14",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 14,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v15",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 15,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v16",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 16,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v17",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 17,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v18",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 18,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v19",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 19,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v20",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 20,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v21",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 21,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v22",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 22,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v23",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 23,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v24",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 24,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v25",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 25,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v26",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 26,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v27",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 27,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v28",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 28,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v29",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 29,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v30",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 30,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v31",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 31,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v32",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 32,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v33",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 33,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v34",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 34,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v35",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 35,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v36",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 36,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v37",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 37,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v38",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 38,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v39",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 39,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v40",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 40,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v41",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 41,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v42",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 42,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v43",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 43,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v44",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 44,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v45",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 45,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v46",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 46,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v47",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 47,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v48",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 48,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v49",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 49,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v50",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 50,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v51",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 51,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v52",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 52,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v53",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 53,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v54",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 54,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v55",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 55,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v56",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 56,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v57",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 57,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v58",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 58,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v59",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 59,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v60",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 60,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v61",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 61,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v62",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 62,
+              "seat": "codex",
+              "state": "idle"
+            },
+            {
+              "available_turns": [
+                1
+              ],
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo_v63",
+              "evidence": {
+                "bytes": 128,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "turn": 1
+              },
+              "observed_state": "success",
+              "requested_slot": 63,
+              "seat": "codex",
+              "state": "idle"
+            }
+          ]
+        }
+      },
+      "human": "eng_01hzy8v2q3r4s5t6v7w8x9y0zo  64 requested, 64 admitted, 64 answered. No response bodies were opened. Read one voice with peer_result and its engagement id."
+    }
+  ]
+}

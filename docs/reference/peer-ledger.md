@@ -57,18 +57,18 @@ column is the headline denominator — turns whose usage was reported at all —
 and an individual cell's own coverage can be lower.
 
 This replaces an earlier one-way latch under which a single
-unmeasured turn set the whole seat's summary to `unknown`, destroying the
+unmeasured turn set the whole agent's summary to `unknown`, destroying the
 measured arithmetic beside it. The invariant it was defending is intact: a sum
 that omits turns is never presented as a total, and an absence is never
 rendered as zero. What changed is that "we measured nothing" and "we measured
-43 of 48" no longer print the same word. A seat with no turns at all still
+43 of 48" no longer print the same word. An agent with no turns at all still
 reads `0.0` over `0/0` — nothing was missed there.
 
 `cache_r(k)`, `cache_w(k)`, and `thinking(k)` are displayed as useful
 breakdowns. `usage.charged_micros` / `usage.list_equivalent_micros`
 (replacing the single `cost_micros` field) are not
 displayed or summed here either: a list-price figure is a list-price figure
-on one seat and structurally absent on the other two, not a common
+on one agent and structurally absent on the other two, not a common
 currency, and quota burn — what this report is for — is computed
 independently below, never from either cost field.
 
@@ -109,5 +109,5 @@ the pricebook handle Agy model labels such as `Gemini 3.5 Flash (Medium)`.
 `registry.Row.BeadID` matches. Its footer explicitly calls this a **SCREENING
 ONLY** query: it can compare captured turns and attributed burn, but it cannot
 see rework performed after a seemingly cheap turn. It is evidence for deciding
-whether a similarly shaped bead should use a frontier seat, not a verdict on
+whether a similarly shaped bead should use a frontier agent, not a verdict on
 the completed work.

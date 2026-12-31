@@ -104,7 +104,7 @@ func TestClaudeFence_Net_LocalHalfWasUnsetAndIsNoLonger(t *testing.T) {
 			"whose fence cannot be trusted to describe it", sub.Enforcement)
 	}
 
-	t.Log("HEADSTONE, deliberate: net-local on this seat was UNSET — no wired mechanism, nothing for a probe to " +
+	t.Log("HEADSTONE, deliberate: net-local on this agent was UNSET — no wired mechanism, nothing for a probe to " +
 		"isolate — and sample0057 wired one. The negative result this replaces was right that the obstruction " +
 		"was to the PROBE and not to the enforcement, and right to refuse the word `structural`. Both halves of " +
 		"net are now backed by a mechanism, by two different levers: an OS sandbox for the local half, capability " +

@@ -59,7 +59,7 @@ func ClassWords(r HonorReason) string {
 	case ReasonUnset:
 		return "a control exists but peer does not switch it on here"
 	case ReasonUnbuilt:
-		return "no mechanism exists for this seat"
+		return "no mechanism exists for this agent"
 	case ReasonUnderived:
 		return "it follows from the other limits"
 	case ReasonStructural:
@@ -72,7 +72,7 @@ func ClassWords(r HonorReason) string {
 // reason the user should hear: "Not enforced: <why>; treat the seat as able
 // to <exposure>." why is a short clause in user terms.
 func UnenforcedSummary(slat Slat, why string) string {
-	return fmt.Sprintf("Not enforced: %s; treat the seat as able to %s.", why, Exposure(slat))
+	return fmt.Sprintf("Not enforced: %s; treat the agent as able to %s.", why, Exposure(slat))
 }
 
 // PlainSummary is the one sentence the help surface prints for a slat: the
@@ -87,9 +87,9 @@ func PlainSummary(slat Slat, p SlatProfile) string {
 	}
 	switch p.Enforcement {
 	case Enforced:
-		return fmt.Sprintf("Enforced: a mechanism peer sets up holds this seat to %q.", p.Mode)
+		return fmt.Sprintf("Enforced: a mechanism peer sets up holds this agent to %q.", p.Mode)
 	case Brokered:
-		return "Brokered: the seat cannot act on this directly; peer applies its requests when you harvest."
+		return "Brokered: the agent cannot act on this directly; peer applies its requests when you harvest."
 	}
 	return UnenforcedSummary(slat, ClassWords(p.HonorReason))
 }
@@ -122,9 +122,9 @@ func PlainSubHow(s SubClaim) string {
 func genericHow(e Enforcement, r HonorReason) string {
 	switch e {
 	case Enforced:
-		return "enforced by the seat's driver; no mechanism description recorded"
+		return "enforced by the agent's driver; no mechanism description recorded"
 	case Brokered:
-		return "brokered: the seat records intents and peer applies them on harvest"
+		return "brokered: the agent records intents and peer applies them on harvest"
 	}
 	return "nothing enforces this: " + ClassWords(r)
 }

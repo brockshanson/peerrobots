@@ -18,7 +18,7 @@ func TestSetupHelpGolden(t *testing.T) {
 			selected = os.Args[i+1]
 		}
 	}
-	for _, verb := range []string{"detect", "plan", "apply", "verify", "journey", "uninstall", "version", "help"} {
+	for _, verb := range []string{"guide", "detect", "plan", "apply", "verify", "journey", "uninstall", "version", "help"} {
 		t.Run(verb, func(t *testing.T) {
 			oldEnv := newEnv
 			newEnv = func() setup.Env { t.Fatal("help attempted machine detection"); return setup.Env{} }

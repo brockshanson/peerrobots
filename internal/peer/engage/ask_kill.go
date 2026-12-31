@@ -1,6 +1,7 @@
 package engage
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -30,11 +31,9 @@ type AskKillResult struct {
 	Warnings          []string
 }
 
-// KillAsk cancels one detached ask. It is deliberately separate from the
-// caller-side --timeout budget: that budget only stops waiting, while this is
-// an explicit operator action that signals the tracked worker and retires its
-// registry row. A terminal row is a successful no-op, matching hire kill's
-// idempotency contract.
+// KillAsk cancels one detached ask. It holds the row's lock from the check to
+// the record, and saves its receipt before it signals. So the worker can't
+// start meanwhile, record the cancel as a failure, or die with the lock.
 func KillAsk(opts AskOptions, events *pevent.Writer, engagementID string) (*AskKillResult, error) {
 	if engagementID == "" {
 		return nil, fmt.Errorf("engage: ask kill: empty engagement id")
@@ -48,7 +47,7 @@ func KillAsk(opts AskOptions, events *pevent.Writer, engagementID string) (*AskK
 		return nil, fmt.Errorf("engage: ask kill: %s is not an ask engagement", engagementID)
 	}
 	if row.State.Terminal() {
-		return &AskKillResult{EngagementID: engagementID, Outcome: string(row.State), NoOp: true}, nil
+		return stopOutlivedAsk(opts, row)
 	}
 	if row.ParentKind == "ask" {
 		if open := settleAskPanel(opts.RegistryRoot, engagementID, true); len(open) > 0 {
@@ -59,114 +58,153 @@ func KillAsk(opts AskOptions, events *pevent.Writer, engagementID string) (*AskK
 		}
 		return &AskKillResult{EngagementID: engagementID, Outcome: string(row.State), NoOp: true}, nil
 	}
-
-	lease, err := supervisor.LoadLease(opts.RegistryRoot, engagementID)
-	if err != nil {
-		return nil, fmt.Errorf("engage: ask kill: load lease: %w", err)
-	}
-	// A missing lease is not evidence that an invoking worker stopped: it
-	// covers both the failed-first-write and pre-lease windows. Refuse rather
-	// than retire a row we cannot signal and falsely call cancelled.
-	if lease == nil && row.State == registry.StateInvoking {
-		return nil, fmt.Errorf("engage: ask kill: %s is invoking with no local lease; refusing to claim cancellation without a signalable worker pid", engagementID)
+	if opts.afterKillLoad != nil {
+		opts.afterKillLoad()
 	}
 
-	result := &AskKillResult{EngagementID: engagementID, Outcome: "cancelled"}
-	if lease != nil {
-		host, hostErr := os.Hostname()
-		if hostErr != nil {
-			return nil, fmt.Errorf("engage: ask kill: resolve local host: %w", hostErr)
-		}
-		if lease.Host == "" || lease.Host != host {
-			return nil, fmt.Errorf("engage: ask kill: refusing to signal %s lease from host %q", engagementID, lease.Host)
-		}
-		if lease.Pid <= 0 {
-			return nil, fmt.Errorf("engage: ask kill: lease has no worker pid")
-		}
-		expiresAt, expiryErr := lease.ExpiresAt()
-		if expiryErr != nil || !time.Now().Before(expiresAt) {
-			// A stale (or malformed) lease is not authority to signal: its PID
-			// may already name an unrelated process. Leave the row invoking so
-			// this command never claims a cancellation it could not effect.
-			result.Outcome = "not_signalled"
-			result.Warnings = append(result.Warnings, "lease expired; no signal sent and engagement remains invoking")
-			return result, nil
-		}
-		// Keep ask kill on the one process-tree termination mechanism that
-		// hire kill uses. It reaches Lease.Pid and ProviderPid, process groups
-		// on Unix, and the engagement Job Object on Windows; a second direct
-		// sendKill path would strand a provider child.
-		signaled, killErr := killVoiceProcess(opts.RegistryRoot, engagementID, supervisor.DefaultPidProbe, killGraceTerminate)
-		if killErr != nil {
-			return nil, fmt.Errorf("engage: ask kill: terminate process tree: %w", killErr)
-		}
-		result.Signaled = signaled
-	}
-
-	now := time.Now().UTC().Format(time.RFC3339)
-	retireReason := "cancelled"
-	const cancellationMessage = "ask cancelled by operator"
-	updated, err := registry.Update(opts.RegistryRoot, engagementID, func(current *registry.Row) error {
+	result := &AskKillResult{EngagementID: engagementID, Outcome: askCancelled}
+	var receipt askCancelReceipt
+	updated, err := updateStartedRow(opts.RegistryRoot, engagementID, func(current *registry.Row, lease *supervisor.Lease) error {
 		if current.State.Terminal() {
-			result.NoOp = true
-			result.Outcome = string(current.State)
-			return nil
+			return errAskEnded
 		}
-		current.State = registry.StateRetired
-		current.RetiredAt = &now
-		current.RetireReason = &retireReason
+		if lease == nil && current.State == registry.StateInvoking {
+			return fmt.Errorf("%s is invoking with no local lease; refusing to claim cancellation without a signalable worker pid", engagementID)
+		}
+		if lease != nil {
+			if err := askLeaseSignalable(lease); err != nil {
+				return err
+			}
+		}
+		now, reason := time.Now().UTC().Format(time.RFC3339), askCancelled
+		receipt = storeAskCancellation(opts, current, now)
+		if lease != nil {
+			// The mechanism that hire kill uses, because a direct sendKill would strand a provider child.
+			var err error
+			if result.Signaled, _, err = signalVoiceProcess(opts.RegistryRoot, engagementID, supervisor.DefaultPidProbe, killGraceTerminate); err != nil {
+				receipt.withdraw()
+				return fmt.Errorf("terminate process tree: %w", err)
+			}
+		}
+		current.State, current.RetiredAt, current.RetireReason = registry.StateRetired, &now, &reason
 		return nil
 	})
-	if err != nil {
-		return nil, fmt.Errorf("engage: ask kill: record cancellation: %w", err)
+	dropStoppedHomes()
+	switch {
+	case errors.Is(err, errAskEnded):
+		if row, err = registry.Load(opts.RegistryRoot, engagementID); err != nil {
+			return nil, fmt.Errorf("engage: ask kill: reload %s: %w", engagementID, err)
+		}
+		return stopOutlivedAsk(opts, row)
+	case errors.Is(err, errAskLeaseExpired):
+		result.Outcome = "not_signalled"
+		result.Warnings = append(result.Warnings, "lease expired; no signal sent and engagement remains invoking")
+		return result, nil
+	case err != nil:
+		return nil, fmt.Errorf("engage: ask kill: %w", err)
 	}
-	if result.NoOp {
+	if result.Signaled {
+		_ = registry.RecordTurnEnded(opts.RegistryRoot, engagementID, 0, time.Now())
+	}
+	// The worker's late harvest never reaches finalizeAskParent, so settle the plan parent here or it stays invoking forever.
+	finalizeAskParent(opts.RegistryRoot, updated)
+	if receipt.err != nil {
+		result.Warnings = append(result.Warnings, receipt.err.Error())
+	} else if err := emitAskCancellation(events, engagementID, updated.Seat, receipt.turn, receipt.path, receipt.sha, askCancelledMessage); err != nil {
+		result.Warnings = append(result.Warnings, fmt.Sprintf("emit cancellation event: %v", err))
+	}
+	supervisor.ReleaseLease(opts.RegistryRoot, engagementID)
+	return result, nil
+}
+
+type askCancelReceipt struct {
+	turn      int
+	path, sha string
+	err       error
+}
+
+func (r askCancelReceipt) withdraw() {
+	if r.path != "" {
+		_ = os.Remove(r.path)
+	}
+}
+
+// storeAskCancellation never replaces a receipt: a partial result that the worker managed to write wins.
+func storeAskCancellation(opts AskOptions, row *registry.Row, now string) askCancelReceipt {
+	hasReceipt, err := hasAskReceipt(opts.EnvelopeRoot, row.EngagementID, row.Turns+1)
+	if err != nil {
+		return askCancelReceipt{err: fmt.Errorf("inspect existing receipt: %w", err)}
+	}
+	if hasReceipt {
+		return askCancelReceipt{turn: row.Turns}
+	}
+	receipt := askCancelReceipt{turn: row.Turns + 1}
+	path, sha, stored, err := envelope.StoreIfAbsent(opts.EnvelopeRoot, &envelope.Envelope{
+		EnvelopeVersion: envelope.Version,
+		EngagementID:    row.EngagementID,
+		Turn:            receipt.turn,
+		Seat:            row.Seat,
+		DriverTier:      row.DriverTier,
+		Status:          envelope.StatusCancelled,
+		Continuation:    envelope.NoneContinuation(),
+		Model:           envelope.UnverifiedModel(row.ModelRequested),
+		Usage:           envelope.CaptureFailedUsage(),
+		Fence:           row.Fence,
+		FenceBasis:      row.FenceBasis,
+		Error:           &envelope.Error{Code: "cancelled", Message: askCancelledMessage},
+		StartedAt:       now,
+		EndedAt:         now,
+	})
+	if err != nil {
+		receipt.err = fmt.Errorf("store cancellation receipt: %w", err)
+	} else if stored {
+		receipt.path, receipt.sha = path, sha
+	}
+	return receipt
+}
+
+const (
+	askCancelled        = "cancelled"
+	askCancelledMessage = "ask cancelled by operator"
+)
+
+var (
+	errAskEnded        = errors.New("the ask has ended")
+	errAskLeaseExpired = errors.New("lease expired")
+)
+
+func askLeaseSignalable(lease *supervisor.Lease) error {
+	host, err := os.Hostname()
+	if err != nil {
+		return fmt.Errorf("resolve local host: %w", err)
+	}
+	if lease.Host == "" || lease.Host != host {
+		return fmt.Errorf("refusing to signal %s lease from host %q", lease.EngagementID, lease.Host)
+	}
+	if lease.Pid <= 0 {
+		return fmt.Errorf("lease has no worker pid")
+	}
+	if expiresAt, err := lease.ExpiresAt(); err != nil || !time.Now().Before(expiresAt) {
+		return errAskLeaseExpired
+	}
+	return nil
+}
+
+// stopOutlivedAsk ends a cancelled ask's worker that still runs. Before v1.1.0 an early cancel could leave one.
+func stopOutlivedAsk(opts AskOptions, row *registry.Row) (*AskKillResult, error) {
+	result := &AskKillResult{EngagementID: row.EngagementID, Outcome: string(row.State), NoOp: true}
+	if row.State != registry.StateRetired || row.RetireReason == nil || *row.RetireReason != askCancelled {
 		return result, nil
 	}
-	// A cancelled ask-plan child is a terminal child like any other. The
-	// worker's late harvest stops at the terminal row and never reaches
-	// finalizeAskParent, so settle the plan parent here or it stays invoking
-	// forever.
-	finalizeAskParent(opts.RegistryRoot, updated)
-
-	// A durable provider receipt always wins over this terminal receipt. The
-	// kill records its own outcome only when no receipt exists at all; it never
-	// replaces a partial result that a worker managed to write before dying.
-	hasReceipt, err := hasAskReceipt(opts.EnvelopeRoot, engagementID, updated.Turns+1)
-	if err != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("inspect existing receipt: %v", err))
-	} else if !hasReceipt {
-		env := &envelope.Envelope{
-			EnvelopeVersion: envelope.Version,
-			EngagementID:    engagementID,
-			Turn:            updated.Turns + 1,
-			Seat:            updated.Seat,
-			DriverTier:      updated.DriverTier,
-			Status:          envelope.StatusCancelled,
-			Continuation:    envelope.NoneContinuation(),
-			Model:           envelope.UnverifiedModel(updated.ModelRequested),
-			Usage:           envelope.CaptureFailedUsage(),
-			Fence:           updated.Fence,
-			FenceBasis:      updated.FenceBasis,
-			Error:           &envelope.Error{Code: "cancelled", Message: cancellationMessage},
-			StartedAt:       now,
-			EndedAt:         now,
-		}
-		path, sha, stored, storeErr := envelope.StoreIfAbsent(opts.EnvelopeRoot, env)
-		if storeErr != nil {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("store cancellation receipt: %v", storeErr))
-		} else if stored {
-			if eventErr := emitAskCancellation(events, engagementID, updated.Seat, env.Turn, path, sha, cancellationMessage); eventErr != nil {
-				result.Warnings = append(result.Warnings, fmt.Sprintf("emit cancellation receipt: %v", eventErr))
-			}
-		} else if eventErr := emitAskCancellation(events, engagementID, updated.Seat, env.Turn, "", "", cancellationMessage); eventErr != nil {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("emit cancellation event: %v", eventErr))
-		}
-	} else if eventErr := emitAskCancellation(events, engagementID, updated.Seat, updated.Turns, "", "", cancellationMessage); eventErr != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("emit cancellation event: %v", eventErr))
+	lease, err := supervisor.LoadLease(opts.RegistryRoot, row.EngagementID)
+	if err != nil || lease == nil || askLeaseSignalable(lease) != nil || !supervisor.DefaultPidProbe(lease.Pid) {
+		return result, nil
 	}
-
-	supervisor.ReleaseLease(opts.RegistryRoot, engagementID)
+	if result.Signaled, err = killVoiceProcess(opts.RegistryRoot, row.EngagementID, supervisor.DefaultPidProbe, killGraceTerminate); err != nil {
+		return nil, fmt.Errorf("engage: ask kill: stop the worker of a cancelled ask: %w", err)
+	}
+	supervisor.ReleaseLease(opts.RegistryRoot, row.EngagementID)
+	result.Outcome, result.NoOp = askCancelled, false
 	return result, nil
 }
 
@@ -209,7 +247,7 @@ func ConfirmStrandedAsk(opts AskOptions, events *pevent.Writer, engagementID str
 	}
 	snapTurns := row.Turns
 	result := &AskKillResult{EngagementID: engagementID, Outcome: "stranded", ConfirmedStranded: true}
-	updated, err := registry.Update(opts.RegistryRoot, engagementID, func(current *registry.Row) error {
+	updated, err := updateStartedRow(opts.RegistryRoot, engagementID, func(current *registry.Row, currentLease *supervisor.Lease) error {
 		if current.State.Terminal() {
 			result.NoOp = true
 			result.Outcome = string(current.State)
@@ -220,10 +258,6 @@ func ConfirmStrandedAsk(opts AskOptions, events *pevent.Writer, engagementID str
 		}
 		if current.Turns != snapTurns {
 			return fmt.Errorf("turn count changed from %d to %d", snapTurns, current.Turns)
-		}
-		currentLease, err := supervisor.LoadLease(opts.RegistryRoot, engagementID)
-		if err != nil {
-			return fmt.Errorf("reload lease under registry lock: %w", err)
 		}
 		if currentLease != nil && leaseSignalAuthority(currentLease, time.Now()) == nil {
 			return fmt.Errorf("engagement has a live local lease; run peer ask kill without --confirm-stranded to signal it")

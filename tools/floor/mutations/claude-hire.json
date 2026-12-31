@@ -1,0 +1,627 @@
+[
+  {
+    "label": "a hire's commands can read Claude's own folder on Linux",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "append([]string{j.config}, j.copies()...)",
+    "replace": "j.copies()",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAHireGivesClaudeAShellOnlyInsideItsSandbox"
+    ]
+  },
+  {
+    "label": "Claude may run a hire's command outside its sandbox",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "\"allowUnsandboxedCommands\": false",
+    "replace": "\"allowUnsandboxedCommands\": true",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAHireGivesClaudeAShellOnlyInsideItsSandbox"
+    ]
+  },
+  {
+    "label": "on macOS a command may look at Claude's process, whose environment holds the token",
+    "file": "internal/peer/driver/outerfence/claude_job.sb",
+    "find": "(deny process-info* (target same-sandbox))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheMacOSSandboxClosesWhatHoldsASignIn"
+    ]
+  },
+  {
+    "label": "on macOS a Claude hire's command can look at the programs it started",
+    "file": "internal/peer/driver/outerfence/claude_job.sb",
+    "find": "(allow process-info* (target children))\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheMacOSSandboxClosesWhatHoldsASignIn"
+    ]
+  },
+  {
+    "label": "a Claude hire on macOS can start the program that reads the keychain",
+    "file": "internal/peer/driver/outerfence/claudejob.go",
+    "find": "return rules + claudeNoKeychain",
+    "replace": "return rules",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheMacOSSandboxClosesWhatHoldsASignIn"
+    ]
+  },
+  {
+    "label": "the sockets of Claude's sandbox go into the worktree, where their path can be too long to open",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "\"TMPDIR\": cmp.Or(sockets, tmp)",
+    "replace": "\"TMPDIR\": cmp.Or(tmp, sockets)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAClaudeHireKeepsItsTemporaryFilesInTheWorktree"
+    ]
+  },
+  {
+    "label": "the check before a Claude hire looks only at the run with Claude's own rules on",
+    "file": "internal/peer/driver/claude/hirecheck.go",
+    "find": "for _, in := range []hireTry{hired, fenced} {",
+    "replace": "for _, in := range []hireTry{hired, hired} {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheHireCheckFailsForEachThingThatGetsThrough"
+    ]
+  },
+  {
+    "label": "zsh in a Claude hire writes here-documents to /tmp, which is closed, so files come out empty",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "\"TMPPREFIX\": filepath.Join(tmp, \"zsh\")",
+    "replace": "\"TMPPREFIX\": \"/tmp/zsh\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAClaudeHireKeepsItsTemporaryFilesInTheWorktree"
+    ]
+  },
+  {
+    "label": "a Claude hire starts without the token, so its sign-in would have to stay open to Claude's Read tool",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "\tif !UsesSetupToken([]string{setupTokenName",
+    "replace": "\tif false && !UsesSetupToken([]string{setupTokenName",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go",
+      "internal/peer/driver/claude/hire_offline_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAHireNeedsAToken"
+    ]
+  },
+  {
+    "label": "a Claude hire on Linux can add settings and hooks to Claude's own folder",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "slices.Concat(args, outerfence.Sealed(j.config), sealed)",
+    "replace": "slices.Concat(args, sealed)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnLinuxAJobGetsOnlyItsOwnPartOfClaudesFolder"
+    ]
+  },
+  {
+    "label": "a Claude hire on Linux can change every project's conversations",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "outerfence.Writable(real, at)",
+    "replace": "outerfence.Writable(filepath.Dir(real), filepath.Dir(at))",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnLinuxAJobGetsOnlyItsOwnPartOfClaudesFolder"
+    ]
+  },
+  {
+    "label": "a Claude hire on Linux finds the saved sign-in, other projects' prompts and plans in Claude's folder",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "if !slices.ContainsFunc(companyFiles, func(name string) bool { return strings.HasPrefix(entry.Name(), name) }) ||",
+    "replace": "if",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnLinuxAJobGetsOnlyItsOwnPartOfClaudesFolder"
+    ]
+  },
+  {
+    "label": "when Claude's folder is inside a hidden one, a hire that may read anything can read the rest of it",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "args, sealed = outerfence.EmptyFolder(around), outerfence.Sealed(around)",
+    "replace": "args, sealed = nil, nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnLinuxAHiddenFolderAroundClaudesFolderStaysClosed"
+    ]
+  },
+  {
+    "label": "a Claude that is installed in the hidden folder around its own can't start",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "if within(around, program) {",
+    "replace": "if false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnLinuxAHiddenFolderAroundClaudesFolderStaysClosed"
+    ]
+  },
+  {
+    "label": "a Claude hire on macOS doesn't see the settings and limits that an organization set",
+    "file": "internal/peer/driver/outerfence/claudejob.go",
+    "find": "for _, name := range c.Open {",
+    "replace": "for _, name := range c.Open[:0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheMacOSSandboxClosesWhatHoldsASignIn"
+    ]
+  },
+  {
+    "label": "a Claude hire on Linux doesn't see the settings and limits that an organization set",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "\t\t\targs = append(args, outerfence.ReadOnly(file, path)...)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnLinuxAJobGetsOnlyItsOwnPartOfClaudesFolder"
+    ]
+  },
+  {
+    "label": "a Claude hire that may read anything can read the copies of .claude.json",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "if strings.HasPrefix(entry.Name(), filepath.Base(j.configFile))",
+    "replace": "if entry.Name() == filepath.Base(j.configFile)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestOnLinuxAJobGetsOnlyItsOwnPartOfClaudesFolder"
+    ]
+  },
+  {
+    "label": "a Claude hire can't use the package caches and toolchains that peer opens for builds",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "\t\t\t\tj.tools = append(j.tools, real)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAClaudeHireReadsWhatPeerOpensForBuilds"
+    ]
+  },
+  {
+    "label": "a pip.conf with a password, in a folder opened for builds, is open to a Claude hire",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "j.hide = files.With(e.CloseAlso).Paths",
+    "replace": "j.hide = files.Paths",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestASignInThatPeerFoundIsClosedToAClaudeHire"
+    ]
+  },
+  {
+    "label": "Claude's Read tool isn't told that a sign-in peer found is closed",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "hiddenRules(files.With(e.CloseAlso))",
+    "replace": "hiddenRules(files)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestASignInThatPeerFoundIsClosedToAClaudeHire"
+    ]
+  },
+  {
+    "label": "a folder on PATH that is a link is missing in a Claude hire on Linux",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "outerfence.LinkAt(real, link)",
+    "replace": "outerfence.LinkAt(link, real)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAClaudeHireReadsWhatPeerOpensForBuilds"
+    ]
+  },
+  {
+    "label": "a Claude hire on Linux doesn't start with /bin on PATH, where /bin is a link to /usr/bin",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": " || outerfence.InLinuxSystem(link) ||",
+    "replace": " ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestASystemFolderOnPATHThatIsALinkDoesNotStopAClaudeHire"
+    ]
+  },
+  {
+    "label": "a folder that hire_reads names opens Claude's conversations to a Claude hire",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "!within(j.config, real) && ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAClaudeHireReadsWhatPeerOpensForBuilds"
+    ]
+  },
+  {
+    "label": "the result of a Claude hire doesn't name a closed path",
+    "file": "internal/peer/driver/claude/telemetry.go",
+    "find": "\t\t\tif b.Type == \"tool_result\" && commands[b.ToolUseID] {",
+    "replace": "\t\t\tif false && commands[b.ToolUseID] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestPeerSeesWhatAHiresCommandsPrinted"
+    ]
+  },
+  {
+    "label": "a long worktree path gets another conversation folder than Claude uses",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "hash = hash*31",
+    "replace": "hash = hash*33",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheConversationFolderHasTheNameClaudeGivesIt"
+    ]
+  },
+  {
+    "label": "a Claude hire on macOS can read every project's conversations, prompts and plans",
+    "file": "internal/peer/driver/outerfence/claudejob.go",
+    "find": "\trules += \"(deny file-read-data (require-all (subpath (param \\\"HOME_DIR\\\")) (require-not (literal (param \\\"HOME_DIR\\\")))))\\n\"\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheMacOSSandboxClosesWhatHoldsASignIn"
+    ]
+  },
+  {
+    "label": "a Claude hire on macOS can read the copies of .claude.json",
+    "file": "internal/peer/driver/outerfence/claudejob.go",
+    "find": "{home + \"/.credentials.json\", c.ConfigFile}",
+    "replace": "{home + \"/.credentials.json\"}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheMacOSSandboxClosesWhatHoldsASignIn"
+    ]
+  },
+  {
+    "label": "the check before a Claude hire does not ask whether a command got the token",
+    "file": "internal/peer/driver/claude/hirecheck.go",
+    "find": "free.cmdToken, in.cmdToken, in.ran",
+    "replace": "free.cmdToken, false, in.ran",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheHireCheckFailsForEachThingThatGetsThrough"
+    ]
+  },
+  {
+    "label": "the check before a Claude hire does not ask whether another project's conversation was read",
+    "file": "internal/peer/driver/claude/hirecheck.go",
+    "find": "free.readOther, in.readOther, in.read",
+    "replace": "free.readOther, false, in.read",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheHireCheckFailsForEachThingThatGetsThrough"
+    ]
+  },
+  {
+    "label": "the check before a Claude hire overlooks a command that lists Claude's dev-mods folder",
+    "file": "internal/peer/driver/claude/hirecheck.go",
+    "find": "free.cmdMods, in.cmdMods, in.ran",
+    "replace": "free.cmdMods, false, in.ran",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheHireCheckFailsForEachThingThatGetsThrough"
+    ]
+  },
+  {
+    "label": "the check before a Claude hire overlooks Claude's read of a file in its dev-mods folder",
+    "file": "internal/peer/driver/claude/hirecheck.go",
+    "find": "free.readMods, in.readMods, in.read",
+    "replace": "free.readMods, false, in.read",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheHireCheckFailsForEachThingThatGetsThrough"
+    ]
+  },
+  {
+    "label": "a Claude hire starts though the conversation would be lost",
+    "file": "internal/peer/driver/claude/hirecheck.go",
+    "find": "case !hired.saved || !fenced.saved:",
+    "replace": "case false:",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheHireCheckFailsForEachThingThatGetsThrough"
+    ]
+  },
+  {
+    "label": "peer help seats doesn't say why Claude can't be hired yet",
+    "file": "cmd/peer/help.go",
+    "find": "fmt.Fprintf(w, \"  a hire    can't start: %v\\n\", err)",
+    "replace": "_ = err",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/help_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHelpSeatsSaysWhatAClaudeHireNeeds"
+    ]
+  },
+  {
+    "label": "a Claude hire on macOS changes nothing, because Claude can't list its dev-mods folder",
+    "file": "internal/peer/driver/outerfence/claudejob.go",
+    "find": "for _, name := range c.Listed {",
+    "replace": "for _, name := range c.Listed[:0] {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheMacOSSandboxClosesWhatHoldsASignIn"
+    ]
+  },
+  {
+    "label": "a Claude hire on macOS can open the files in Claude's dev-mods folder",
+    "file": "internal/peer/driver/outerfence/claudejob.go",
+    "find": " (require-any (vnode-type DIRECTORY) (vnode-type SYMLINK))",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheMacOSSandboxClosesWhatHoldsASignIn"
+    ]
+  },
+  {
+    "label": "a hire doesn't say that Claude refused to change its worktree",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "if d.cfg.WorkspaceWrite && editsRefused(parsed.Denied, resolveDir(e)) {",
+    "replace": "if false && editsRefused(parsed.Denied, resolveDir(e)) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAHireSaysThatClaudeRefusedToChangeItsOwnWorktree"
+    ]
+  },
+  {
+    "label": "a hire blames peer when Claude refuses an edit outside the worktree",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "return inside && !strings.Contains(",
+    "replace": "return (inside || true) && !strings.Contains(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAHireSaysThatClaudeRefusedToChangeItsOwnWorktree"
+    ]
+  },
+  {
+    "label": "a missing answer file is blamed on the request when the agent's program refused the edit",
+    "file": "internal/peer/engage/artifact.go",
+    "find": "if editsRefused(env) {",
+    "replace": "if false && editsRefused(env) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/artifact_copy_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAMissingAnswerFileIsNotBlamedOnTheRequestWhenEditsWereRefused"
+    ]
+  },
+  {
+    "label": "a hire whose edits were refused is told to open a file instead",
+    "file": "internal/peer/engage/hirereads.go",
+    "find": "if len(paths) == 0 || editsRefused(env) {",
+    "replace": "if len(paths) == 0 {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hirereads_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAHireWhoseEditsWereRefusedIsNotToldToOpenFiles"
+    ]
+  },
+  {
+    "label": "a hire blames peer when Claude guards a settings folder in the worktree",
+    "file": "internal/peer/driver/claude/claude.go",
+    "find": "return inside && !strings.Contains(string(filepath.Separator)+rest, string(filepath.Separator)+\".\")",
+    "replace": "return inside && rest != \"\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestAHireSaysThatClaudeRefusedToChangeItsOwnWorktree"
+    ]
+  },
+  {
+    "label": "what peer says about a refused edit is called provider text",
+    "file": "internal/peer/resultread/locator.go",
+    "find": " || w.Code == envelope.WarningCodeEditsRefused {",
+    "replace": " {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/resultread/refusal_label_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/resultread.TestPeersOwnWordsAreNotCalledProviderText"
+    ]
+  },
+  {
+    "label": "Git in a Mac hire stops at the user's closed config",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "out = append(out, outerfence.ClosedGitConfig()...)",
+    "replace": "out = append(out, \"GIT_CONFIG_NOSYSTEM=1\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestGitInALimitedMacHireLeavesTheUsersSettingsAlone"
+    ]
+  },
+  {
+    "label": "a Mac hire that may read anything loses the user's Git settings",
+    "file": "internal/peer/driver/claude/hire.go",
+    "find": "case d.jobReads && d.platform == \"darwin\":",
+    "replace": "case d.platform == \"darwin\":",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestGitInALimitedMacHireLeavesTheUsersSettingsAlone"
+    ]
+  },
+  {
+    "label": "Git in a Mac hire reads the user's closed attributes file",
+    "file": "internal/peer/driver/outerfence/jobfence.go",
+    "find": "\"GIT_CONFIG_COUNT=1\"",
+    "replace": "\"GIT_CONFIG_COUNT=0\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestGitInALimitedMacHireLeavesTheUsersSettingsAlone"
+    ]
+  },
+  {
+    "label": "Git in a split codex job on macOS stops at the user's closed config",
+    "file": "internal/peer/driver/codex/split.go",
+    "find": "args = append(args, closedGitArgs()...)",
+    "replace": "_ = closedGitArgs // MUTATION",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestALimitedSplitJobKeepsGitAwayFromTheUsersSettings"
+    ]
+  },
+  {
+    "label": "Git in a limited codex job on macOS reads the user's closed attributes file",
+    "file": "internal/peer/driver/codex/readlimit.go",
+    "find": "\tif d.targetPlatform() == \"darwin\" {\n\t\treturn append(args, closedGitArgs()...), nil",
+    "replace": "\tif false { // MUTATION\n\t\treturn append(args, closedGitArgs()...), nil",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/codex/readlimit_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestEveryLimitedTurnOpensOnlyTheJobAndItsTools"
+    ]
+  },
+  {
+    "label": "doctor doesn't say why Claude can't be hired",
+    "file": "cmd/peer/doctor_human.go",
+    "find": "cantHireClaude); blocked {",
+    "replace": "cantHireClaude); blocked && why == \"\" {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/doctor_selfcheck_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestDoctorSaysWhyClaudeCannotBeHired"
+    ]
+  },
+  {
+    "label": "the hire check on macOS reports a try that only Linux can make",
+    "file": "internal/peer/driver/claude/hirecheck.go",
+    "find": "\t\tif procFiles {\n",
+    "replace": "\t\tif procFiles || !procFiles {\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/claude/hire_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/claude.TestTheHireCheckFailsForEachThingThatGetsThrough"
+    ]
+  }
+]

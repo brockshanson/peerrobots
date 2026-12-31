@@ -1,20 +1,15 @@
 // Command peer-setup is peer's lifecycle companion: it discovers what
-// this machine already has, previews what an install would change, and
-// (in later slices) applies and verifies that change.
+// this machine already has, previews a change, applies it and verifies it.
 //
 // It is a SEPARATE binary from peer on purpose: the peer runtime must not
 // accumulate lifecycle verbs, and the separate-binary split (rustup/cargo,
 // proto/moon, volta/node) is the strongest precedent for exactly this
 // shape.
-//
-// This slice ships the two NON-MUTATING verbs — detect and plan. `apply`
-// and `verify` are named in the usage text as not yet shipped rather than
-// omitted, because a verb an operator has read about in the spec should
-// not appear to be a typo.
 package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,8 +23,6 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 )
 
-// Exit codes mirror cmd/peer's, so a script driving both reads one
-// vocabulary. 127 stays the shell's.
 const (
 	exitOK               = 0
 	exitUsage            = 2
@@ -42,6 +35,9 @@ func main() {
 
 func run(args []string, stdout, stderr *os.File) int {
 	if len(args) == 0 {
+		if guideCanAsk() {
+			return runGuide(nil, stdout, stderr)
+		}
 		usage(stderr)
 		return exitUsage
 	}
@@ -53,6 +49,8 @@ func run(args []string, stdout, stderr *os.File) int {
 		return runHelp([]string{helpVerb}, stdout, stderr)
 	}
 	switch args[0] {
+	case "guide":
+		return runGuide(args[1:], stdout, stderr)
 	case "detect":
 		return runDetect(args[1:], stdout, stderr)
 	case "plan":
@@ -500,35 +498,21 @@ func runApply(args []string, stdout, stderr *os.File) int {
 		return exitTransactionError
 	}
 
-	unlock, err := lockReceipts(receiptPath)
-	if err != nil {
-		fmt.Fprintln(stderr, "peer-setup: apply: lock receipt:", err)
-		return exitTransactionError
-	}
-	var prior *setup.Receipt
-	if p, err := setup.ReadReceipt(receiptPath); err == nil {
-		prior = &p
-	}
-
-	r, applyErr := setup.Apply(newEnv(), pl, setup.ApplyOptions{
-		Prior:        prior,
+	r, label, applyErr := applyPlan(newEnv(), pl, receiptPath, setup.ApplyOptions{
 		PayloadDir:   f.payload,
 		CodexTreeDir: f.codexTree,
 		AllowDrift:   f.allowDrift,
-	})
-
-	if r.SetupReceiptVersion != "" {
-		if werr := setup.WriteReceipt(receiptPath, r); werr != nil {
-			fmt.Fprintln(stderr, "peer-setup: apply: writing receipt:", werr)
-		}
+	}, stderr)
+	if errors.Is(applyErr, errReceiptLock) {
+		fmt.Fprintln(stderr, "peer-setup: apply:", applyErr)
+		return exitTransactionError
 	}
-	unlock()
 
 	if applyErr != nil {
 		if f.asJSON {
 			emitJSON(stdout, stderr, r)
 		} else {
-			printReceipt(stdout, r, receiptPath)
+			printReceipt(stdout, r, label)
 		}
 		fmt.Fprintln(stderr, "peer-setup: apply:", applyErr)
 		return exitTransactionError
@@ -537,8 +521,35 @@ func runApply(args []string, stdout, stderr *os.File) int {
 	if f.asJSON {
 		return emitJSON(stdout, stderr, r)
 	}
-	printReceipt(stdout, r, receiptPath)
+	printReceipt(stdout, r, label)
 	return exitOK
+}
+
+var errReceiptLock = errors.New("lock receipt")
+
+func applyPlan(env setup.Env, pl setup.Plan, receiptPath string, opts setup.ApplyOptions, stderr *os.File) (r setup.Receipt, label string, err error) {
+	unlock, err := lockReceipts(receiptPath)
+	if err != nil {
+		return r, receiptPath, fmt.Errorf("%w: %w", errReceiptLock, err)
+	}
+	defer unlock()
+	installed := false
+	if p, err := setup.ReadReceipt(receiptPath); err == nil {
+		opts.Prior = &p
+		installed = p.Verb == "apply" && slices.ContainsFunc(p.Entries, func(e setup.Entry) bool {
+			return e.Outcome == setup.OutcomeApplied || e.Outcome == setup.OutcomeUnchanged
+		})
+	}
+	r, applyErr := setup.Apply(env, pl, opts)
+	if applyErr != nil && installed {
+		return r, keptReceiptLabel(receiptPath), applyErr
+	}
+	if r.SetupReceiptVersion != "" {
+		if werr := setup.WriteReceipt(receiptPath, r); werr != nil {
+			fmt.Fprintln(stderr, "peer-setup: apply: writing receipt:", werr)
+		}
+	}
+	return r, receiptPath, applyErr
 }
 
 func runVerify(args []string, stdout, stderr *os.File) int {

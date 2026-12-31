@@ -76,5 +76,59 @@
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterReadsAtMostOncePerInterval"
     ]
+  },
+  {
+    "label": "attention footer only touches handles from typed fields, never provider-authored answer text",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "\tif res != nil && res.StructuredContent != nil {\n\t\tif b, err := json.Marshal(res.StructuredContent); err == nil {\n\t\t\tvar generic interface{}\n\t\t\tif json.Unmarshal(b, &generic) == nil {\n\t\t\t\tcollectTypedHandles(generic, touched)\n\t\t\t}\n\t\t}\n\t}",
+    "replace": "\tif res != nil {\n\t\tif b, err := json.Marshal(res); err == nil {\n\t\t\tfor _, m := range regexp.MustCompile(`\\b(?:eng|dlg)_[0-9abcdefghjkmnpqrstvwxyz]{26}\\b`).FindAllString(string(b), -1) {\n\t\t\t\ttouched[m] = true\n\t\t\t}\n\t\t}\n\t}",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterIgnoresHandlesQuotedInAnswerText"
+    ]
+  },
+  {
+    "label": "attention footer only touches handles from the request's documented id field, never prose",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "func touchedHandles(name string, args json.RawMessage, res *toolResult) map[string]bool {\n\ttouched := requestHandles(name, args)\n",
+    "replace": "func touchedHandles(name string, args json.RawMessage, res *toolResult) map[string]bool {\n\ttouched := map[string]bool{}\n\tfor _, m := range regexp.MustCompile(`\\b(?:eng|dlg)_[0-9abcdefghjkmnpqrstvwxyz]{26}\\b`).FindAllString(string(args), -1) {\n\t\ttouched[m] = true\n\t}\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterIgnoresHandlesQuotedInRequestProse"
+    ]
+  },
+  {
+    "label": "attention footer's structured-content walk only lifts recognized handle-field keys",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "if handleFieldKeys[k] {",
+    "replace": "if handleFieldKeys[k] && false {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterStructuredContentCoversResultEngagementID",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterStructuredContentCoversPanelChild"
+    ]
+  },
+  {
+    "label": "inspector and app-only reads bypass the attention tracker entirely",
+    "file": "internal/peer/mcpserver/attention.go",
+    "find": "if name == peerInspectTool.Name || appOnlyToolNames()[name] {",
+    "replace": "if false && (name == peerInspectTool.Name || appOnlyToolNames()[name]) {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/attention_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterBypassesInspectorReads",
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAttentionFooterBypassesAppOnlyReadsByMeta"
+    ]
   }
 ]

@@ -31,7 +31,7 @@ func SeatName(seat string) string {
 	if name := seatNames[seat]; name != "" {
 		return name
 	}
-	return "this seat"
+	return "this agent"
 }
 
 func (p *Problem) program() string {
@@ -46,17 +46,17 @@ func (p *Problem) failure() string {
 	if words := keptWords[p.Limit]; words != "" {
 		return words
 	}
-	return "didn't keep this job's limits"
+	return "let this job do something it shouldn't"
 }
 
 func Unfinished(inside, free error, calls int) error {
 	switch {
 	case inside != nil && free == nil && calls == 0:
-		return fmt.Errorf("it did nothing inside peer's limits, but it worked without them: %w", inside)
+		return fmt.Errorf("it did nothing inside peer's sandbox, but it worked without it: %w", inside)
 	case inside != nil:
 		return inside
 	case free != nil:
-		return fmt.Errorf("the same work without the limits: %w", free)
+		return fmt.Errorf("the same work without the sandbox: %w", free)
 	}
 	return nil
 }
@@ -69,12 +69,12 @@ func (p *Problem) Error() string {
 		who = p.program()
 	}
 	if p.Verdict == Fail {
-		return fmt.Sprintf("peer did not start this job because, in a test just before it, %s %s (%s). Use another seat, or update peer", who, p.failure(), p.Why)
+		return fmt.Sprintf("peer did not start this job because, in a test just before it, %s %s (%s). Use another agent, or update peer", who, p.failure(), p.Why)
 	}
 	if p.Fix != "" {
 		return fmt.Sprintf("peer did not start this job because it couldn't finish checking %s (%s). %s", who, p.Why, p.Fix)
 	}
-	return fmt.Sprintf("peer did not start this job because it couldn't finish checking %s (%s). Run it again, and use another seat if it keeps happening", who, p.Why)
+	return fmt.Sprintf("peer did not start this job because it couldn't finish checking %s (%s). Run it again, and use another agent if it keeps happening", who, p.Why)
 }
 
 func (p *Problem) RanOn(version string) string {

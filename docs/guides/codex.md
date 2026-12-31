@@ -11,7 +11,8 @@ extra instructions in the prompt:
 - `consult Peer for a second opinion: read sample.go and list its exported
   types` → the skill loaded and ran a real `peer ask`.
 
-Install:
+To install it, run `peer-setup` in a terminal and answer yes for Codex.
+To do the same step by step, or in a script:
 
 ```sh
 peer-setup plan --preset codex --out "$HOME/.peerrobots/plan.json" &&
@@ -38,7 +39,7 @@ instead of `"$(pwd)/integrations/codex/marketplace"`.
 outside the workspace.** This is Codex's sandbox, not a peer bug. Try the
 narrow fix first: point `PEERROBOTS_DIR` at a directory of its own and let
 Codex write only that one, keeping `workspace-write`. That sandbox also blocks
-the network by default, and a seat started inside it cannot reach its provider,
+the network by default, and an agent started inside it cannot reach its provider,
 so turn network access on too:
 
 ```sh
@@ -74,7 +75,7 @@ instead: you get an answer but no engagement.
 | Symptom | Do this |
 |---|---|
 | `operation not permitted` on `.peerrobots` or `.agents` | set `PEERROBOTS_DIR` and `--add-dir` it, as above; raise the sandbox only if that fails |
-| the seat fails with a connection or DNS error | Codex's sandbox is blocking the network; add the `network_access=true` setting above |
-| `gemini` or `codex` refuses with `peer is already inside a macOS Seatbelt sandbox` | those seats start their own sandbox, and macOS doesn't allow one inside another. Approve running the `peer` command outside Codex's sandbox when it asks, or ask `claude`, which works inside |
+| the agent fails with a connection or DNS error | Codex's sandbox is blocking the network; add the `network_access=true` setting above |
+| `gemini` or `codex` refuses with `peer is already inside a macOS Seatbelt sandbox` | those agents start their own sandbox, and macOS doesn't allow one inside another. Approve running the `peer` command outside Codex's sandbox when it asks, or ask `claude`, which works inside |
 | the skill never activates | say what you want in intent terms ("consult Peer for a second opinion…"); implicit activation is deliberately conservative |
 | you cannot tell whether `peer` ran | **do not** grep the `codex exec --json` stream: a sandbox-denied command emits no item at all. Check for a registry row: `ls .peerrobots/registry` |

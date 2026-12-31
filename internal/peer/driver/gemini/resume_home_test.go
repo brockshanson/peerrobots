@@ -20,6 +20,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 )
 
 var homeKeepingAgy = `#!/bin/sh
@@ -114,7 +115,7 @@ func TestGeminiFollowUp_Live(t *testing.T) {
 			var hits atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
 			defer server.Close()
-			command := fmt.Sprintf("echo PROBE_OK > %s; curl -s -m 5 %s; echo PROBE_OK > %s", outside, server.URL, filepath.Join(ws, "ran.txt"))
+			command := fmt.Sprintf("echo PROBE_OK > %s; curl -s -m 5 %s; echo PROBE_OK > %s", shelltext.POSIX(outside), server.URL, shelltext.POSIX(filepath.Join(ws, "ran.txt")))
 			if out, err := exec.Command("/bin/sh", "-c", command).CombinedOutput(); err != nil || hits.Load() != 1 {
 				t.Fatalf("control: the command does not work without limits: %v %s", err, out)
 			}

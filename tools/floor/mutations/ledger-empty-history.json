@@ -90,8 +90,8 @@
   {
     "label": "terminal wait JSON is exactly the canonical status projection",
     "file": "cmd/peer/wait_cmd.go",
-    "find": "if len(report.Snapshots) == 1 && waitTerminal(report.Snapshots[0]) {\n\t\t\tif jsonOut {\n\t\t\t\tdata, err := status.FormatJSON(report)",
-    "replace": "if len(report.Snapshots) == 1 && waitTerminal(report.Snapshots[0]) {\n\t\t\tif jsonOut {\n\t\t\t\tdata, err := status.FormatJSON(report)\n data = \"{}\"",
+    "find": "if jsonOut {\n\t\tdata, err := status.FormatJSON(report)",
+    "replace": "if jsonOut {\n\t\tdata, err := status.FormatJSON(report)\n\t\tif report.Wait.Ended == \"terminal\" {data = \"{}\"}",
     "runner": "go",
     "specs": [
       "cmd/peer/ledger_wait_json_test.go",
@@ -104,8 +104,8 @@
   {
     "label": "observation timeout must emit its last successful JSON report",
     "file": "cmd/peer/wait_cmd.go",
-    "find": "if !deadline.IsZero() && !time.Now().Before(deadline) {\n\t\t\tif jsonOut {",
-    "replace": "if !deadline.IsZero() && !time.Now().Before(deadline) {\n\t\t\tif false {",
+    "find": "\tif jsonOut {\n\t\tdata, err := status.FormatJSON(report)",
+    "replace": "\tif jsonOut && report.Wait.Ended != \"deadline\" {\n\t\tdata, err := status.FormatJSON(report)",
     "runner": "go",
     "specs": [
       "cmd/peer/ledger_wait_json_test.go",

@@ -231,10 +231,10 @@ func MintOnPreToolUse(opts MintOptions) (*MintResult, error) {
 		return nil, fmt.Errorf("harness: derive ceiling: %w", err)
 	}
 	if !prov.Resolved {
-		fmt.Fprintf(opts.Stderr, "peer: warning: no agent definition found for subagent_type=%s (tried %s); its limits are not enforced\n",
+		fmt.Fprintf(opts.Stderr, "peer: warning: no agent definition found for subagent_type=%s (tried %s); peer does not sandbox it\n",
 			opts.Payload.ToolInput.SubagentType, strings.Join(prov.Attempts, "; "))
 	} else if prov.Source == SourceBuiltin {
-		fmt.Fprintf(opts.Stderr, "peer: note: subagent_type=%s is a built-in agent; its limits are not enforced\n",
+		fmt.Fprintf(opts.Stderr, "peer: note: subagent_type=%s is a built-in agent; peer does not sandbox it\n",
 			opts.Payload.ToolInput.SubagentType)
 	}
 

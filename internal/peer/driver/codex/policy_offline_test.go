@@ -116,7 +116,7 @@ exec 'REAL/codex' "${args[@]}"
 		if write && !d.LimitJobReads() || !write && !d.ReadProject() {
 			t.Fatal("the read limit was refused")
 		}
-		plan := launchPlan{program: program, source: pinned.Source(), sha: pinned.SHA256(), env: d.spawnEnv(env), write: write,
+		plan := launchPlan{model: DefaultModel, program: program, source: pinned.Source(), sha: pinned.SHA256(), env: d.spawnEnv(env), write: write,
 			job: jobReads{dir: work, project: &project.View{Place: project.Place{Dir: work}}}}
 		for turn := range 2 {
 			d.checkNote = ""

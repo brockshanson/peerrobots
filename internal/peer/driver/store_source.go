@@ -25,14 +25,16 @@ func StoreSource(seat, command, node string) (seatstore.Source, error) {
 		if r.LayoutRoot != "" {
 			return seatstore.Source{Dir: r.LayoutRoot, Command: r.LayoutExecutable}, nil
 		}
-		return nativeSource(seat, r.Path)
+		src, err := nativeSource(seat, r.Path)
+		src.Beside = r.Beside
+		return src, err
 	}
 	resolved, err := resolveSeatBinary(seat, command, nil, wsl.Current())
 	if err != nil {
 		return seatstore.Source{}, err
 	}
 	switch {
-	case seat == "copilot" && runtime.GOOS == "darwin":
+	case seat == "copilot" && (runtime.GOOS == "darwin" || runtime.GOOS == "linux" && NodeNeedsItsFolder(node)):
 		resolved, err = NPMCopilotProgram(resolved, runtime.GOOS)
 	case seat == "gemini":
 		resolved, err = AgyProgram(resolved)

@@ -1,0 +1,94 @@
+[
+ {
+  "label": "a removed Codex feature is passed to --disable.",
+  "file": "internal/peer/driver/codex/toolswitches.go",
+  "find": "len(f) > 2 && !slices.Contains(f, \"removed\")",
+  "replace": "len(f) > 2 /* MUTATION */",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolswitches_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlySwitchesThatThisCodexListsAreTurnedOff"
+  ]
+ },
+ {
+  "label": "listing Codex's features hands it the user's API keys.",
+  "file": "internal/peer/driver/codex/toolswitches.go",
+  "find": "envallow.VersionProbe(env)",
+  "replace": "env /* MUTATION */",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolswitches_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlySwitchesThatThisCodexListsAreTurnedOff",
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheCheckAndTheJobTurnOffTheSameTools"
+  ]
+ },
+ {
+  "label": "every listed feature is turned off, not only the ones that add an unknown tool.",
+  "file": "internal/peer/driver/codex/toolswitches.go",
+  "find": "if name == feature {",
+  "replace": "if name != feature /* MUTATION */ {",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolswitches_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestOnlySwitchesThatThisCodexListsAreTurnedOff"
+  ]
+ },
+ {
+  "label": "the job keeps the tools that its check turned off.",
+  "file": "internal/peer/driver/codex/split.go",
+  "find": "plan.args = append(slices.Clone(plan.off), plan.args...)",
+  "replace": "plan.args = slices.Clone(plan.args) /* MUTATION */",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolswitches_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestTheCheckAndTheJobTurnOffTheSameTools"
+  ]
+ },
+ {
+  "label": "a saved pass without the switches counts for a job with them.",
+  "file": "internal/peer/driver/codex/jobcheck.go",
+  "find": "d.toolArgs(), plan.off, []string{plan.model})",
+  "replace": "d.toolArgs(), []string{plan.model} /* MUTATION */)",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolswitches_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAPassCountsOnlyForTheSameSwitches"
+  ]
+ },
+ {
+  "label": "on macOS, a saved pass without the switches counts for a job with them.",
+  "file": "internal/peer/driver/codex/split_check.go",
+  "find": "toolOmissionArgs(), plan.off, s.d.sites",
+  "replace": "toolOmissionArgs() /* MUTATION */, s.d.sites",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolswitches_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAPassCountsOnlyForTheSameSwitches"
+  ]
+ },
+ {
+  "label": "an unknown tool's refusal says to run it again.",
+  "file": "internal/peer/driver/codex/split.go",
+  "find": "if errors.Is(r.Stopped, errUnknownTool) {",
+  "replace": "if false /* MUTATION */ {",
+  "runner": "go",
+  "specs": [
+   "internal/peer/driver/codex/toolswitches_test.go"
+  ],
+  "expect_fail": [
+   "github.com/peerrobots/peerrobots/internal/peer/driver/codex.TestAnUnknownToolSaysWhatToDo"
+  ]
+ }
+]

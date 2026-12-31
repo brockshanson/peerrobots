@@ -2,6 +2,7 @@ package engage
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -14,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/hidden"
+	"github.com/peerrobots/peerrobots/internal/peer/registry"
 )
 
 const AttachmentFileLimit = 1 << 20
@@ -26,6 +29,8 @@ type FrozenAttachment struct {
 	Metadata envelope.Attachment
 	data     []byte
 }
+
+func (f FrozenAttachment) Data() []byte { return f.data }
 
 // AttachmentLimitError identifies the limit which refused a synthetic input.
 // Synthetic review inputs have no source file to stat later, so the caller
@@ -159,6 +164,10 @@ func FreezeAttachments(paths []string, callerCWD, workspace string) ([]FrozenAtt
 		return nil, err
 	}
 	defer root.Close()
+	files, err := hidden.From(os.Getenv).Get()
+	if err != nil {
+		return nil, err
+	}
 	var frozen []FrozenAttachment
 	total := 0
 	for i, path := range paths {
@@ -166,6 +175,7 @@ func FreezeAttachments(paths []string, callerCWD, workspace string) ([]FrozenAtt
 		if !filepath.IsAbs(path) {
 			absolute = filepath.Join(callerCWD, path)
 		}
+		given := filepath.Clean(absolute)
 		absolute, err := filepath.EvalSymlinks(absolute)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, AttachmentNotFound{Index: i + 1, Path: path}
@@ -176,6 +186,11 @@ func FreezeAttachments(paths []string, callerCWD, workspace string) ([]FrozenAtt
 		rel, err := filepath.Rel(workspace, absolute)
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return nil, AttachmentOutsideWorkspace{Index: i + 1, Path: path, Workspace: workspace}
+		}
+		for _, at := range []string{given, absolute} {
+			if entry := files.Added(workspace, at); entry != "" {
+				return nil, attachmentHidden(path, entry)
+			}
 		}
 		before, err := root.Stat(rel)
 		if errors.Is(err, os.ErrNotExist) {
@@ -233,6 +248,23 @@ func FreezeAttachments(paths []string, callerCWD, workspace string) ([]FrozenAtt
 	return frozen, nil
 }
 
+func attachmentHidden(path, entry string) error {
+	return fmt.Errorf("%s is hidden by %q in policy.yaml, so peer does not send it; to send it, take that entry out of hidden.also", path, entry)
+}
+
+func CheckReviewPaths(workspace string, paths []string) error {
+	files, err := hidden.From(os.Getenv).Get()
+	if err != nil {
+		return err
+	}
+	for _, path := range paths {
+		if entry := files.Added(workspace, filepath.Join(workspace, filepath.FromSlash(path))); entry != "" {
+			return attachmentHidden(path, entry)
+		}
+	}
+	return nil
+}
+
 func copyAttachments(scratch string, inputs []FrozenAttachment, inPrompt bool) ([]envelope.Attachment, string, error) {
 	if len(inputs) == 0 {
 		return nil, "", nil
@@ -255,19 +287,27 @@ func copyAttachments(scratch string, inputs []FrozenAttachment, inPrompt bool) (
 		if input.Metadata.Size != int64(len(input.data)) || input.Metadata.SHA256 != hex.EncodeToString(sum[:]) {
 			return nil, "", fmt.Errorf("attachment snapshot integrity failure")
 		}
-		f, err := root.OpenFile(input.Metadata.Name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0400)
-		if err != nil {
+		if err := writeAttachment(root, input); err != nil {
 			return nil, "", err
-		}
-		n, writeErr := f.Write(input.data)
-		closeErr := f.Close()
-		if writeErr != nil || closeErr != nil || n != len(input.data) {
-			return nil, "", fmt.Errorf("write attachment failed")
 		}
 		metadata = append(metadata, input.Metadata)
 	}
 	preamble, err := attachmentPreamble(scratch, metadata, inPrompt)
 	return metadata, preamble, err
+}
+
+func writeAttachment(root *os.Root, input FrozenAttachment) error {
+	tmp := ".tmp." + rand.Text()
+	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0400)
+	if err != nil {
+		return err
+	}
+	defer root.Remove(tmp)
+	n, writeErr := f.Write(input.data)
+	if closeErr := f.Close(); writeErr != nil || closeErr != nil || n != len(input.data) {
+		return fmt.Errorf("write attachment failed")
+	}
+	return root.Link(tmp, input.Metadata.Name)
 }
 
 func verifyAttachments(scratch string, attachments []envelope.Attachment) error {
@@ -350,11 +390,11 @@ func attachmentRefusal(request string, inputs []FrozenAttachment, inPrompt bool)
 		case isText(input.data):
 			total += len(input.data)
 		default:
-			return input.Metadata.Name + " is not an image or UTF-8 text, and this seat can take only those while it searches the web here. Attach a text version, or ask gemini"
+			return input.Metadata.Name + " is not an image or UTF-8 text, and this agent can take only those while it searches the web here. Attach a text version, or ask gemini"
 		}
 	}
 	if total > promptLimit {
-		return fmt.Sprintf("the attached text and the request come to %d bytes, and this seat takes at most %d while it searches the web here. Attach fewer or shorter files, or ask gemini", total, promptLimit)
+		return fmt.Sprintf("the attached text and the request come to %d bytes, and this agent takes at most %d while it searches the web here. Attach fewer or shorter files, or ask gemini", total, promptLimit)
 	}
 	return ""
 }
@@ -376,4 +416,56 @@ func attachmentText(scratch string, metadata []envelope.Attachment) (string, err
 	}
 	p.WriteString("\n")
 	return p.String(), nil
+}
+
+// ReattachAttachments re-reads the files an earlier ask was given, so another
+// agent can be given the same bytes. A file that is gone or no longer matches
+// its recorded digest is left out and named in missing.
+func ReattachAttachments(scratch string, recorded []envelope.Attachment) (found []FrozenAttachment, missing []string) {
+	for _, a := range recorded {
+		data, err := readAttachment(scratch, a)
+		if err != nil {
+			missing = append(missing, a.Name)
+			continue
+		}
+		found = append(found, FrozenAttachment{Metadata: a, data: data})
+	}
+	return found, missing
+}
+
+func readAttachment(scratch string, a envelope.Attachment) ([]byte, error) {
+	if err := verifyAttachments(scratch, []envelope.Attachment{a}); err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(filepath.Join(scratch, "attached"))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	f, err := openAttachment(root, a.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, AttachmentFileLimit+1))
+}
+
+// OriginalRequest splits a saved request into what the caller asked and the
+// role it was asked under. It drops the text peer put in front: that names one
+// agent's own folder and would send another agent to the wrong place.
+func OriginalRequest(row *registry.Row, brief string) (request, persona string, err error) {
+	if row.Workdir != nil {
+		brief = strings.TrimPrefix(brief, assignedArtifactPreamble(artifactPath(*row.Workdir, row.EngagementID)))
+		brief = strings.TrimPrefix(brief, projectPreamble(row.Project, row.ReadLimit))
+		for _, inPrompt := range []bool{true, false} {
+			if preamble, err := attachmentPreamble(*row.Workdir, row.Attachments, inPrompt); err == nil {
+				brief = strings.TrimPrefix(brief, preamble)
+			}
+		}
+	}
+	ran, err := recordedRole(row)
+	if err != nil || ran == nil {
+		return brief, "", err
+	}
+	return strings.TrimPrefix(brief, ran.Compose("")), ran.Persona, nil
 }

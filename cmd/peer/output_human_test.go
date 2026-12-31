@@ -50,7 +50,7 @@ func TestModelProvenanceNamesTheSeatsOwnRecord(t *testing.T) {
 	}
 	unknown := "new_place"
 	writeModelProvenance(&b, "peer: ", envelope.Model{Requested: obs, Observed: &obs, Verification: envelope.Observed, Source: &unknown})
-	if !strings.Contains(b.String(), "the seat's own new_place") {
+	if !strings.Contains(b.String(), "the agent's own new_place") {
 		t.Fatalf("unknown source: %q", b.String())
 	}
 }

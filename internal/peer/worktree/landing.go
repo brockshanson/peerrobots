@@ -10,10 +10,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 // LandingProof binds a conservative content proof to immutable objects and the
@@ -213,25 +215,11 @@ func destroyLanded(ctx context.Context, path, branch, base string, archive Archi
 	if !filepath.IsAbs(lockPath) {
 		lockPath = filepath.Join(path, lockPath)
 	}
-	lock, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	lock, err := lockHead(lockPath)
 	if err != nil {
 		return fmt.Errorf("worktree: reserve lane HEAD: %w", err)
 	}
-	owned, err := lock.Stat()
-	if err != nil {
-		lock.Close()
-		return err
-	}
-	// Reservation is the owned pathname; closing permits Windows directory removal.
-	closeErr := lock.Close()
-	defer func() {
-		if current, err := os.Stat(lockPath); err == nil && os.SameFile(owned, current) {
-			_ = os.Remove(lockPath)
-		}
-	}()
-	if closeErr != nil {
-		return closeErr
-	}
+	defer lock.release()
 	head, err := runPhysicalGit(ctx, path, "rev-parse", "--verify", "HEAD")
 	if err != nil || strings.TrimSpace(head) != p.branchOID {
 		return fmt.Errorf("worktree: lane HEAD changed after landing proof")
@@ -263,7 +251,7 @@ func destroyLanded(ctx context.Context, path, branch, base string, archive Archi
 	} else if archived, err := runPhysicalGit(ctx, root, "bundle", "list-heads", archive.BundlePath, p.branchRef); err != nil || strings.TrimSpace(archived) != p.branchOID+" "+p.branchRef {
 		return fmt.Errorf("worktree: archive does not contain proved branch tip")
 	}
-	cmd := exec.CommandContext(ctx, "git", "--no-replace-objects", "-c", seatfile.NoHooks, "update-ref", "--stdin")
+	cmd := standin.Git(ctx, "--no-replace-objects", "-c", seatfile.NoHooks, "update-ref", "--stdin")
 	cmd.Dir = root
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -350,6 +338,9 @@ func destroyLanded(ctx context.Context, path, branch, base string, archive Archi
 	status, err := authoritativeStatus(ctx, path)
 	if err != nil || strings.TrimSpace(status) != "" {
 		return fmt.Errorf("worktree: lane became dirty before landing cleanup")
+	}
+	if runtime.GOOS == "windows" {
+		lock.letGo()
 	}
 	if err := remove(ctx, root); err != nil {
 		return fmt.Errorf("worktree: remove proved landed worktree: %w", err)

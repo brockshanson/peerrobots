@@ -18,6 +18,7 @@ const electionChildEnv = "PEER_TEST_ELECTION_CHILD"
 
 func TestMain(m *testing.M) {
 	procwall.CheckSaved = func() error { return nil }
+	workerStartGrace = 100 * time.Millisecond
 	maybeRunReapWorker()
 	if os.Getenv(electionChildEnv) == "1" {
 		os.Exit(runElectionChild())

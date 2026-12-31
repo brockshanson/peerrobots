@@ -1,0 +1,63 @@
+{
+  "replay_version": "peer-replay.v1",
+  "case": "deadline-before-publication",
+  "summary": "A wait deadline records a live lease without manufacturing provider text before publication.",
+  "steps": [
+    {
+      "name": "deadline receipt",
+      "permitted_next_actions": [
+        "peer_status id eng_01hzy8v2q3r4s5t6v7w8x9y0zb",
+        "peer_result id eng_01hzy8v2q3r4s5t6v7w8x9y0zb"
+      ],
+      "wire": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"event_fields_rejected\": 0,\n  \"event_log_missing\": false,\n  \"event_parse_errors\": 0,\n  \"freshness\": {\n    \"checked_at\": \"2026-12-12T16:00:00Z\",\n    \"lease_expires_at\": \"2026-12-12T16:01:00Z\",\n    \"next_check_after_seconds\": 1\n  },\n  \"harvested_hidden\": 0,\n  \"path_overlaps\": [],\n  \"path_overlaps_complete\": true,\n  \"rows\": [\n    {\n      \"changed_paths\": null,\n      \"decoded_event_count\": 0,\n      \"disposition\": \"active\",\n      \"driver_tier\": \"cli\",\n      \"engagement_id\": \"eng_01hzy8v2q3r4s5t6v7w8x9y0zb\",\n      \"lease\": {\n        \"host\": \"replay-host\",\n        \"lease_expires_at\": \"2026-12-12T16:01:00Z\",\n        \"pid\": 42,\n        \"renewal_count\": 4,\n        \"renewed_at\": \"2026-12-12T15:59:59Z\"\n      },\n      \"lease_state\": \"invoking\",\n      \"name\": \"ask-codex-deadline\",\n      \"seat\": \"codex\",\n      \"state\": \"idle\",\n      \"turns\": 0,\n      \"verb\": \"ask\"\n    }\n  ],\n  \"status_version\": \"v1:deadline-before-publication\",\n  \"wait\": {\n    \"ended\": \"deadline\",\n    \"waited_ms\": 1000\n  }\n}"
+          }
+        ],
+        "structuredContent": {
+          "event_fields_rejected": 0,
+          "event_log_missing": false,
+          "event_parse_errors": 0,
+          "freshness": {
+            "checked_at": "2026-12-12T16:00:00Z",
+            "lease_expires_at": "2026-12-12T16:01:00Z",
+            "next_check_after_seconds": 1
+          },
+          "harvested_hidden": 0,
+          "path_overlaps": [],
+          "path_overlaps_complete": true,
+          "rows": [
+            {
+              "changed_paths": null,
+              "decoded_event_count": 0,
+              "disposition": "active",
+              "driver_tier": "cli",
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0zb",
+              "lease": {
+                "host": "replay-host",
+                "lease_expires_at": "2026-12-12T16:01:00Z",
+                "pid": 42,
+                "renewal_count": 4,
+                "renewed_at": "2026-12-12T15:59:59Z"
+              },
+              "lease_state": "invoking",
+              "name": "ask-codex-deadline",
+              "seat": "codex",
+              "state": "idle",
+              "turns": 0,
+              "verb": "ask"
+            }
+          ],
+          "status_version": "v1:deadline-before-publication",
+          "wait": {
+            "ended": "deadline",
+            "waited_ms": 1000
+          }
+        }
+      },
+      "human": "engagement_id  disposition  seat   verb  lease     summary                                                    changed_paths  tool  last_event  last_event_age  inspect\nx9y0zb         active       codex  ask   invoking  state=idle·elapsed=—·diff=—·tokens=—·tool=—·next_action=—  —              —     —           —               peer status eng_01hzy8v2q3r4s5t6v7w8x9y0zb\nstatus_version: v1:deadline-before-publication\nchecked_at:     2026-12-12T16:00:00Z\nlease_expires:  in 1m0s (soonest across reported engagements)\nnext_check_after: 1s\n"
+    }
+  ]
+}

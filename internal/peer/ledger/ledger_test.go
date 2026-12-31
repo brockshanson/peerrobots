@@ -97,6 +97,29 @@ func TestAggregateCopilotKeepsCreditsPremiumCostAndTokensSeparate(t *testing.T) 
 	}
 }
 
+func TestACopilotTurnWithoutCacheOrThinkingCountsLeavesTheTotalsIncomplete(t *testing.T) {
+	turn := func(n int, value *int64) envelope.Envelope {
+		return envelope.Envelope{
+			EnvelopeVersion: envelope.Version, EngagementID: "eng_copilot_partial", Turn: n, Seat: "copilot", DriverTier: "process",
+			Status: envelope.StatusSuccess, Continuation: envelope.NoneContinuation(), Model: envelope.UnverifiedModel("auto"),
+			Usage: envelope.Usage{Availability: envelope.UsageReported, Input: int64ptr(10), Output: int64ptr(5), CacheRead: value, CacheWrite: value, Thinking: value},
+		}
+	}
+	summaries, err := Aggregate([]envelope.Envelope{turn(1, int64ptr(7)), turn(2, nil)}, defaultBook(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := summaryFor(t, summaries, "copilot")
+	for name, total := range map[string]Quantity{"cache read": got.CacheRead, "cache write": got.CacheWrite, "thinking": got.Thinking} {
+		if total.Value != 7 || total.Known() {
+			t.Errorf("%s = %+v, want 7 and incomplete", name, total)
+		}
+	}
+	if !got.InputOutput.Known() || got.InputOutput.Value != 30 {
+		t.Errorf("input and output = %+v, want a complete 30", got.InputOutput)
+	}
+}
+
 func int64ptr(v int64) *int64 { return &v }
 
 func TestAggregateExcludesHistoricalHarnessEnvelopesFromTheClaudePool(t *testing.T) {

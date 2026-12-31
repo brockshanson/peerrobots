@@ -6,9 +6,10 @@ import (
 	"strings"
 )
 
-var setupVerbNames = []string{"journey", "detect", "plan", "apply", "verify", "uninstall", "ubuntu", "windows", "apparmor", "version", "help"}
+var setupVerbNames = []string{"guide", "journey", "detect", "plan", "apply", "verify", "uninstall", "ubuntu", "windows", "apparmor", "version", "help"}
 
 var setupHelpPages = map[string]string{
+	"guide": guideUsage,
 	"detect": `usage: peer-setup detect [--probe] [--json]
 
 Report this machine's platform, peer runtime, Go toolchain, and host
@@ -32,7 +33,7 @@ Always runs the installed host CLIs, as detect --probe does.
                       (default: whatever detect recommends here)
   --out <path>        write the frozen plan artifact
   --include-host-wide when CLAUDE_CONFIG_DIR or CODEX_HOME isolates the run,
-                      still record seat paths in the host-wide file GUI-launched
+                      still record agent paths in the host-wide file GUI-launched
                       peer reads (skipped by default)
   --json              machine-readable plan
 `,
@@ -101,7 +102,10 @@ same page on stdout with exit 0, without running the verb.
 func usage(w *os.File) {
 	fmt.Fprint(w, `usage: peer-setup <verb> [flags]
 
+In a terminal, peer-setup alone runs guide.
+
 Verbs:
+  guide       set up peer here, one question at a time
   journey     choose a preset in a terminal and preview its plan
   detect      report this machine's platform, runtime, and host bridges
   plan        freeze an install plan to an artifact

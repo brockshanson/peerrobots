@@ -1,0 +1,93 @@
+[
+  {
+    "label": "a seat refused before it started keeps its reason in status --json",
+    "file": "internal/peer/status/query.go",
+    "find": "env, err = envelope.ReadTurn(root, id, refusedBeforeStartTurn)",
+    "replace": "_ = refusedBeforeStartTurn",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_StatusJSONSaysWhyItFailed"
+    ]
+  },
+  {
+    "label": "status --json says no seat answered when a panel failed",
+    "file": "internal/peer/status/hire_parent.go",
+    "find": "return \"no agent answered\"",
+    "replace": "return \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/ask_panel_refused_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAskPanel_StatusJSONSaysWhyItFailed"
+    ]
+  },
+  {
+    "label": "status --json says every copy failed when the hire has no winner",
+    "file": "internal/peer/status/hire_parent.go",
+    "find": "return \"every copy failed\"",
+    "replace": "return \"\"",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_StatusSaysWhenEveryCopyFailed"
+    ]
+  },
+  {
+    "label": "a failed hire asks for attention until it is acknowledged",
+    "file": "internal/peer/status/disposition.go",
+    "find": "if s.State == registry.StateError && !s.Harvested {",
+    "replace": "if false && s.State == registry.StateError && !s.Harvested {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_StatusSaysWhenEveryCopyFailed"
+    ]
+  },
+  {
+    "label": "a copy that failed and was put away keeps its reason",
+    "file": "internal/peer/status/hire_parent.go",
+    "find": "if vd.State == registry.StateError || vd.State == registry.StateRetired {",
+    "replace": "if vd.State == registry.StateError {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_detach_voices_e2e_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestHireDetachVoices_StatusJSONKeepsAFailedCopyBesideThePick"
+    ]
+  },
+  {
+    "label": "the view calls a run with no working seat failed",
+    "file": "internal/peer/mcpinspector/view.html",
+    "find": "bad.length&&root.failure_reason?'Failed: '+why:",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpinspector/view_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinspector.TestViewBridgeSafetyAndPaging"
+    ]
+  },
+  {
+    "label": "the view never names a failed copy as the pick",
+    "file": "internal/peer/mcpinspector/view.html",
+    "find": "row.failure_reason?null:lanes.find(",
+    "replace": "lanes.find(",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpinspector/view_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpinspector.TestViewBridgeSafetyAndPaging"
+    ]
+  }
+]

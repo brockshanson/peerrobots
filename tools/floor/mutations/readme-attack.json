@@ -158,8 +158,8 @@
   {
     "label": "a panel's printed tokens must include its synthesis.",
     "file": "cmd/peer/ask_panel.go",
-    "find": "if add(s.Result); missing \u003e before {",
-    "replace": "if missing \u003e before {",
+    "find": "if add(s.Result); missing+unpriced \u003e before {",
+    "replace": "if missing+unpriced \u003e before {",
     "runner": "go",
     "specs": [
       "cmd/peer/ask_voice_test.go"
@@ -301,7 +301,7 @@
   {
     "label": "a detached hire must check Git before it starts the seat.",
     "file": "internal/peer/engage/hire.go",
-    "find": "\t\treturn nil, fmt.Errorf(\"engage: resume hire: the seat was not started: %w\", err)\n",
+    "find": "\t\treturn nil, fmt.Errorf(\"engage: resume hire: the agent was not started: %w\", err)\n",
     "replace": "\t\t_ = err\n",
     "runner": "go",
     "specs": [
@@ -404,9 +404,9 @@
   },
   {
     "label": "a failed judge must name the finished hires.",
-    "file": "internal/peer/engage/hire.go",
-    "find": "noWinner(candidates, nil, err)",
-    "replace": "err",
+    "file": "internal/peer/engage/hire_judge.go",
+    "find": "noWinner(candidates, envs, errors.New(cause))",
+    "replace": "errors.New(cause)",
     "runner": "go",
     "specs": [
       "internal/peer/engage/hire_test.go"
@@ -418,8 +418,8 @@
   {
     "label": "peer result must explain a failed judge on a detached hire.",
     "file": "cmd/peer/result_cmd.go",
-    "find": "cause := judgeFailure(envelopeRoot, row.GateClaimedBy); cause != \"\"",
-    "replace": "cause := judgeFailure(envelopeRoot, nil); cause != \"\"",
+    "find": "cause := judgeFailure(envelopeRoot, row.GateClaimedBy)\n\t\t\t\tif judge, err := engage.LoadHireJudge(registryRoot, id); cause == \"\" \u0026\u0026 err == nil {",
+    "replace": "cause := judgeFailure(envelopeRoot, nil)\n\t\t\t\tif judge, err := engage.LoadHireJudge(registryRoot, id); false \u0026\u0026 err == nil {",
     "runner": "go",
     "specs": [
       "cmd/peer/hire_detach_voices_e2e_test.go"
@@ -457,8 +457,8 @@
   {
     "label": "a failed judge must give Claude's own reason.",
     "file": "internal/peer/gate/gate.go",
-    "find": "err, judgeReason(stdout.Bytes(), stderr.String())",
-    "replace": "err, judgeReason(nil, stderr.String())",
+    "find": "err, judgeReason(claude.HideSetupToken(stdout.Bytes(), env), ",
+    "replace": "err, judgeReason(nil, ",
     "runner": "go",
     "specs": [
       "internal/peer/gate/judge_env_test.go"
@@ -626,8 +626,8 @@
   {
     "label": "status must not call a hire done when every copy failed.",
     "file": "cmd/peer/status_human.go",
-    "find": "if everyCopyFailed(s.HireParent) {",
-    "replace": "if false \u0026\u0026 everyCopyFailed(s.HireParent) {",
+    "find": "if s.FailureReason != \"\" {",
+    "replace": "if false \u0026\u0026 s.FailureReason != \"\" {",
     "runner": "go",
     "specs": [
       "cmd/peer/hire_detach_voices_e2e_test.go"

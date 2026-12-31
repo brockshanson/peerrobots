@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 )
 
 // ClaudeMarketplace is the Claude-specific "private marketplace" wrapper
@@ -60,7 +62,7 @@ func WriteClaudeMarketplace(marketplaceRoot string, mp ClaudeMarketplace) error 
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return fmt.Errorf("pluginpkg: create marketplace dir: %w", err)
 	}
-	if err := os.WriteFile(dst, data, 0o644); err != nil {
+	if err := fsutil.WriteFile(dst, data, 0o644); err != nil {
 		return fmt.Errorf("pluginpkg: write marketplace.json: %w", err)
 	}
 	return validateEmittedNoParentRefs(marketplaceRoot)
@@ -78,7 +80,7 @@ func WriteClaudeMarketplace(marketplaceRoot string, mp ClaudeMarketplace) error 
 // Surfaces' doc comment argues against.
 func WriteClaudeMarketplaceFor(marketplaceRoot, pluginDir, name, owner string) error {
 	manifestPath := filepath.Join(pluginDir, ".claude-plugin", "plugin.json")
-	data, err := os.ReadFile(manifestPath)
+	data, err := fsutil.ReadFile(manifestPath)
 	if err != nil {
 		return fmt.Errorf("pluginpkg: read emitted manifest for marketplace entry: %w", err)
 	}

@@ -1,0 +1,22 @@
+
+; From here on PROGRAM is Claude. Its edit tools run in the process that holds
+; the sign-in, so in its own home Claude may change only the job's conversation.
+(allow network-outbound
+  (require-all
+    (require-any (remote tcp "*:443") (literal "/private/var/run/mDNSResponder"))
+    (process-path (param "PROGRAM"))))
+(allow file-read-data file-read-metadata
+  (require-all (subpath (param "WORKTREE")) (process-path (param "PROGRAM"))))
+; Claude must see a company's policy to follow it.
+(allow file-read-data
+  (require-all
+    (require-any (subpath "/Library/Application Support/ClaudeCode") (subpath "/Library/Managed Preferences"))
+    (process-path (param "PROGRAM"))))
+(deny file-write* (subpath (param "HOME_DIR")))
+; Claude and its commands share one sandbox, and Claude's environment holds its
+; token. So a command may look only at itself and at what it started.
+(deny process-info* (target same-sandbox))
+(allow process-info* (target self))
+(allow process-info* (target children))
+(allow process-info*
+  (require-all (target same-sandbox) (process-path (param "PROGRAM"))))

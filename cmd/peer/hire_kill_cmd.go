@@ -17,7 +17,6 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/bead"
 	"github.com/peerrobots/peerrobots/internal/peer/engage"
 	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
-	"github.com/peerrobots/peerrobots/internal/peer/gate"
 	"github.com/peerrobots/peerrobots/internal/peer/hireauth"
 )
 
@@ -90,7 +89,6 @@ func runHireKill(args []string, stdout, stderr *os.File) int {
 		LogDir:       logDirFromEnv(getenv),
 		SessionID:    sessionIDFromEnv(getenv),
 		RunID:        runIDFromEnv(getenv),
-		Judge:        gate.ClaudeJudge{},
 		Stderr:       stderr,
 	}
 	if repoRoot, err := gitToplevel(); err == nil {
@@ -116,6 +114,7 @@ func runHireKill(args []string, stdout, stderr *os.File) int {
 		return exitTransactionError
 	}
 
+	opts.Judge = savedHireJudge(row, opts, getenv)
 	result, err := killParentHire(context.Background(), opts, events, args[0], removeWorktrees)
 	if err != nil {
 		if hireauth.IsRefusal(err) {

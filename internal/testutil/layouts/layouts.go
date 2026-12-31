@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 )
 
 func Projects(t testing.TB, home string) map[string]string {
@@ -48,6 +51,11 @@ func volume(t testing.TB) string {
 	t.Helper()
 	image := filepath.Join(t.TempDir(), "disk.sparseimage")
 	name := fmt.Sprintf("peer test %d", os.Getpid())
+	free, err := lockfile.Acquire("/private/tmp/peer-test-one-mount-at-a-time.lock", 5*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer free()
 	run(t, "hdiutil", "create", "-quiet", "-size", "64m", "-type", "SPARSE", "-fs", "APFS", "-volname", name, image)
 	out := run(t, "hdiutil", "attach", "-nobrowse", "-owners", "on", image)
 	at := strings.TrimSpace(out[strings.LastIndex(out, "/Volumes/"):])

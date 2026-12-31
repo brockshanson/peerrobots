@@ -17,11 +17,11 @@ import (
 //go:embed storage_schema/*.json
 var storedSchemas embed.FS
 var pinnedStorageSchemaHashes = map[string]string{
-	"engagement.v1.json":       "89908312d7a6b7798e0ef4fdbbe2493061529c59a5991552eaf88ffe362149f9",
+	"engagement.v1.json":       "f4de4f34c8ca2bd53ba25294b0f327a4366395ad9a0a322006eb1a906bcd2b04",
 	"envelope.v1.json":         "4324592cae437420078813c679f69cc232b197b18ff879a582bb1ca9df2c0dfd",
 	"fence-request.v1.json":    "f848ddc76020798bd254ee5d43a9b471958faa1681c12779bfbf2684a3fd86bb",
 	"fence.v1.json":            "ad23292ca6014cbcc6f7a7e355ba2fd5d6361461c4d4af96e19b34444e95c227",
-	"mcp-admitted-row.v1.json": "dd8236b1159e68efbe13cfd06f0c62566a1a39e9307f32127c0ca923adb2cb21",
+	"mcp-admitted-row.v1.json": "57b9abd37508820ad6dcc3c273f5cb39e108f191f01e8ccfc17f838a64f1fd50",
 	"ask-plan-grant.v1.json":   "7d0afacb3a6541e435d063d29112793fd128ad7e7e6cd216690e132e5989a1de",
 }
 var storageDocuments = loadStorageDocuments()

@@ -24,6 +24,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/provstream"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 	"github.com/peerrobots/peerrobots/internal/peer/sitepipe"
 	"github.com/peerrobots/peerrobots/internal/peer/siteproxy"
 )
@@ -95,7 +96,7 @@ func (s *scopedHome) keepMachineCerts() error {
 func (s *scopedHome) startShellsWith(value string, names []string) error {
 	s.shellStart = filepath.Join(s.Root, "shell-start", ".zshenv")
 	return errors.Join(os.MkdirAll(filepath.Dir(s.shellStart), 0o700),
-		os.WriteFile(s.shellStart, []byte("export "+strings.Join(names, "='"+value+"' ")+"='"+value+"'\n"), 0o600))
+		os.WriteFile(s.shellStart, []byte("export "+strings.Join(names, "="+shelltext.POSIX(value)+" ")+"="+shelltext.POSIX(value)+"\n"), 0o600))
 }
 
 func (d *Driver) openShellSites(sh *scopedHome) (func() error, error) {
@@ -213,7 +214,7 @@ func (d *Driver) recordMissedSites(result *envelope.Envelope, stdout []byte, hel
 		return
 	}
 	result.Warnings = append(result.Warnings, helper.Missed(ranCommand(stdout), d.sites,
-		"agy runs hooks only while Google's server allows it, so try again later or use another peer.")...)
+		"agy runs hooks only while Google's server allows it, so try again later or use another agent.")...)
 }
 
 func ranCommand(stdout []byte) bool {

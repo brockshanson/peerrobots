@@ -222,7 +222,7 @@ func TestAskAtRefusesInvalidCommitAndPanels(t *testing.T) {
 		t.Fatalf("unresolvable --at exit=%d stderr=%s", code, readFile(t, stderr.Name()))
 	}
 	stdout, stderr = withFakeStdio(t, t.TempDir(), "")
-	if code := runAsk([]string{"--seats", "codex,gemini", "panel", "--at", "HEAD"}, stdout, stderr); code != exitUsage || !strings.Contains(readFile(t, stderr.Name()), "one seat only") {
+	if code := runAsk([]string{"--seats", "codex,gemini", "panel", "--at", "HEAD"}, stdout, stderr); code != exitUsage || !strings.Contains(readFile(t, stderr.Name()), "one agent only") {
 		t.Fatalf("panel --at exit=%d stderr=%s", code, readFile(t, stderr.Name()))
 	}
 }

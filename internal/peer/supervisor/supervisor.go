@@ -144,10 +144,15 @@ func (h *Handle) Stop() {
 // it again simply re-stamps a new pid, which is not a case production
 // exercises but is not unsafe either.
 func (h *Handle) SetProviderPid(pid int) {
+	h.SetProviderPidAt(pid, time.Time{})
+}
+
+// SetProviderPidAt lets the lease and durable lane share one observation.
+func (h *Handle) SetProviderPidAt(pid int, at time.Time) {
 	if h == nil || h.s == nil {
 		return
 	}
-	h.s.setProviderPid(pid)
+	h.s.setProviderPid(pid, at)
 }
 
 // SetFirstOutputAt records the first raw stdout/stream observation made by
@@ -325,7 +330,7 @@ func (s *supervisor) writeSidecar(n int) (*Lease, error) {
 	return l, nil
 }
 
-func (s *supervisor) setProviderPid(pid int) {
+func (s *supervisor) setProviderPid(pid int, at time.Time) {
 	s.mu.Lock()
 	if s.stopped {
 		s.mu.Unlock()
@@ -334,7 +339,10 @@ func (s *supervisor) setProviderPid(pid int) {
 	p := pid
 	s.providerPid = &p
 	if s.providerStartedAt == "" {
-		s.providerStartedAt = s.opts.Now().UTC().Format(time.RFC3339Nano)
+		if at.IsZero() {
+			at = s.opts.Now()
+		}
+		s.providerStartedAt = at.UTC().Format(time.RFC3339Nano)
 	}
 	n := s.renewalCount
 	s.mu.Unlock()

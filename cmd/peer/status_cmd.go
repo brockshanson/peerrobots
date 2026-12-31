@@ -83,6 +83,7 @@ func runStatusParsed(parsed statusArgs, stdout, stderr *os.File) int {
 		RegistryRoot:     registryRootFromEnv(getenv),
 		LogDir:           logDirFromEnv(getenv),
 		EnvelopeRoot:     envelopeRootFromEnv(getenv),
+		BlobRoot:         blobRootFromEnv(getenv),
 		IncludeTerminal:  all,
 		SinceCursor:      parsed.since,
 		IfVersion:        parsed.ifVersion,
@@ -148,12 +149,15 @@ func runStatusParsed(parsed statusArgs, stdout, stderr *os.File) int {
 
 	if listing {
 		if len(positional) == 1 {
-			writeStatusDetail(stdout, report, opts.RegistryRoot, resultEnvelopeRoot(getenv))
+			writeStatusDetail(stdout, report, resultEnvelopeRoot(getenv))
 			return exitOK
 		}
-		writeStatusList(stdout, report, opts.RegistryRoot, resultEnvelopeRoot(getenv))
+		writeStatusList(stdout, report, resultEnvelopeRoot(getenv))
 	} else if len(positional) == 1 {
 		fmt.Fprint(stdout, status.FormatDetail(report, true))
+		if !report.Unchanged && len(report.Snapshots) == 1 && report.Snapshots[0].Panel != nil {
+			writeLabelled(stdout, statusVoices(stdout, &report.Snapshots[0])...)
+		}
 		fmt.Fprintf(stdout, "state_root: %s\n", stateroot.Resolve())
 		return exitOK
 	} else {
@@ -189,8 +193,9 @@ const statusUsage = `usage: peer status [<id>] [--all] [--verbose] [--json]
        peer status --json [--limit <n> [--cursor <token>]]
        peer status --reconcile-line | --session-hook
 
-NEEDS YOU lists failures and finished work you have not marked as seen. RUNNING
-and FINISHED follow. Older engagements are counted, not listed.
+NEEDS YOU puts failures and lost jobs first, then recent answers you haven't
+marked as seen. RUNNING and FINISHED follow. Finished work is newest first
+within each group. JSON keeps engagement id order for paging.
 
   <id>                  show one engagement
   --all                 include older and acknowledged engagements
@@ -212,7 +217,7 @@ and FINISHED follow. Older engagements are counted, not listed.
 
 Read-only. Exits 0 when it could read the records, whatever they say.
 
-A running seat with no output after $PEER_FIRST_OUTPUT_DEADLINE (default 5m, 0
+A running agent with no output after $PEER_FIRST_OUTPUT_DEADLINE (default 5m, 0
 turns it off) is marked no_seat_output. It keeps running.
 
 Raw events: peer events <id>.

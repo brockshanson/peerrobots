@@ -88,8 +88,9 @@ import time
 script_dir = os.path.dirname(os.path.abspath(__file__))
 if script_dir not in sys.path:
     sys.path.insert(0, script_dir)
-from mutation_anchors import check_anchor
+from mutation_anchors import check_anchor, go_import_paths
 import shared_build
+import slots
 
 base_ref, repo_root, workdir, mutate_jest_cmd, allow_no_new_tests = sys.argv[1:6]
 allow_no_new_tests = allow_no_new_tests == '1'
@@ -100,6 +101,20 @@ _runner_interrupted = [False]
 _runner_signal_kinds = (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)
 
 
+def _group_still_runs(pgid):
+    for _ in range(20):
+        try:
+            listed = subprocess.run(['ps', '-axo', 'pid=,pgid=,stat='], stdout=subprocess.PIPE, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            return True
+        rows = [line.split() for line in listed.stdout.splitlines()]
+        complete = listed.returncode == 0 and any(row[0] == str(os.getpid()) for row in rows)
+        if complete and not any(row[1] == str(pgid) and not row[2].startswith('Z') for row in rows):
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def _kill_runner_process_group(process):
     """Stop a runner and every process still in its private process group."""
     if os.name == 'posix':
@@ -107,6 +122,9 @@ def _kill_runner_process_group(process):
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+        except PermissionError:
+            if sys.platform != 'darwin' or _group_still_runs(process.pid):
+                raise
     else:
         try:
             process.kill()
@@ -382,41 +400,6 @@ def go_run_pattern(expect_fail, package_paths):
     return '/'.join('^(' + '|'.join(_go_re_escape(p) for p in parts) + ')$' for parts in levels)
 
 
-def go_import_paths(pkg_dirs, _cwd=None):
-    """Import paths for package directories, from the nearest go.mod.
-
-    Deliberately not `go list`: deriving the path from go.mod's module line
-    keeps the runner invocation count (and env custody) exactly what it was —
-    the only go processes the engine starts are the test runs themselves.
-    Returns None if any directory has no go.mod above it, in which case the
-    caller runs whole packages as before.
-    """
-    paths = []
-    for d in pkg_dirs:
-        here = os.path.realpath(d)
-        mod_dir = here
-        while not os.path.isfile(os.path.join(mod_dir, 'go.mod')):
-            parent = os.path.dirname(mod_dir)
-            if parent == mod_dir:
-                return None
-            mod_dir = parent
-        module = None
-        try:
-            with open(os.path.join(mod_dir, 'go.mod')) as f:
-                for line in f:
-                    m = re.match(r'^\s*module\s+"?([^\s"]+)"?', line)
-                    if m:
-                        module = m.group(1)
-                        break
-        except OSError:
-            return None
-        if not module:
-            return None
-        rel = os.path.relpath(here, mod_dir)
-        paths.append(module if rel == '.' else module + '/' + rel.replace(os.sep, '/'))
-    return paths
-
-
 def go_tests_that_ran(stdout):
     """Fully-qualified names of every test that emitted a `run` event."""
     ran = set()
@@ -480,7 +463,8 @@ def run_go(specs, out_json, cwd=None, execution_root=None, expect_fail=None, tag
         cmd += ['-run', run_pattern]
     cmd += pkg_dirs
     env = go_test_env()
-    r = run_runner(cmd, cwd=(cwd or execution_root), timeout=600, env=env)
+    with slots.alone(run_pattern or ''):
+        r = run_runner(cmd, cwd=(cwd or execution_root), timeout=600, env=env)
     if run_pattern and not set(expect_fail) <= go_tests_that_ran(r.stdout):
         cmd = [c for c in cmd if c not in ('-run', run_pattern)]
         r = run_runner(cmd, cwd=(cwd or execution_root), timeout=600, env=env)
@@ -737,8 +721,12 @@ def _run_jest(specs, out_json, cwd, execution_root, names):
     return r.returncode, statuses, r
 
 
+_engine_started = time.monotonic()
+
+
 def progress(kind, state, **fields):
     """Emit liveness without contaminating the one JSON receipt on stdout."""
+    fields['at'] = f'{time.monotonic() - _engine_started:.0f}s'
     details = ' '.join(f'{key}={value}' for key, value in fields.items())
     print(f'floor: mutation {kind} {state}' + (f' {details}' if details else ''), file=sys.stderr, flush=True)
 
@@ -838,20 +826,60 @@ def _slot_git(checkout, *args, timeout=120):
 
 
 def _reset_slot(checkout):
-    """Bring a slot to a pristine checkout of HEAD; True only if verified clean."""
+    """Check HEAD out in a fresh clone; True only if verified clean.
+
+    `git status` rereads every file here, since they are as young as the index.
+    """
     steps = (
         ('checkout', '--quiet', '--force', '--detach', _head_sha),
-        ('reset', '--quiet', '--hard', _head_sha),
         ('clean', '-ffdxq', '-e', '/node_modules'),
     )
     for step in steps:
         if _slot_git(checkout, *step).returncode != 0:
             return False
+    return _is_clean(checkout)
+
+
+def _is_clean(checkout):
     status = _slot_git(checkout, 'status', '--porcelain', '--ignored', '--untracked-files=all')
     if status.returncode != 0:
         return False
     leftovers = [l for l in status.stdout.splitlines() if l[3:].rstrip('/') != 'node_modules']
     return not leftovers
+
+
+_pristine = {}
+_pristine_lock = threading.Lock()
+
+
+def _pristine_checkout():
+    """One verified clone of HEAD to copy from, or None when git could not make it.
+
+    A copy takes a tenth of the time of a clone, because git need not unpack and
+    reread every file. It keeps modification times, and `core.checkStat=minimal`
+    lets git accept them and the sizes as proof that a copied file is the same.
+    """
+    with _pristine_lock:
+        if _head_sha not in _pristine:
+            checkout = os.path.join(workdir, 'pristine', 'repo')
+            _pristine[_head_sha] = checkout if _clone_checkout(os.path.dirname(checkout), checkout) else None
+        return _pristine[_head_sha]
+
+
+def _clone_checkout(holder, checkout):
+    os.makedirs(holder, exist_ok=True)
+    cloned = subprocess.run(
+        ['git', 'clone', '--shared', '--quiet', '--no-checkout', '-c', 'core.checkStat=minimal',
+         '-c', 'core.trustctime=false', repo_root, checkout],
+        capture_output=True, text=True, timeout=120, env=sanitized_runner_env(),
+    )
+    if cloned.returncode != 0:
+        return False
+    module_root = find_node_modules(repo_root)
+    checkout_modules = os.path.join(checkout, 'node_modules')
+    if module_root and not os.path.lexists(checkout_modules):
+        os.symlink(module_root, checkout_modules, target_is_directory=True)
+    return _reset_slot(checkout)
 
 
 def _freshen_slot(holder, checkout):
@@ -865,17 +893,11 @@ def _freshen_slot(holder, checkout):
             except OSError:
                 return False
     os.makedirs(holder, exist_ok=True)
-    cloned = subprocess.run(
-        ['git', 'clone', '--shared', '--quiet', '--no-checkout', repo_root, checkout],
-        capture_output=True, text=True, timeout=120, env=sanitized_runner_env(),
-    )
-    if cloned.returncode != 0:
+    pristine = _pristine_checkout()
+    if pristine is None:
         return False
-    module_root = find_node_modules(repo_root)
-    checkout_modules = os.path.join(checkout, 'node_modules')
-    if module_root and not os.path.lexists(checkout_modules):
-        os.symlink(module_root, checkout_modules, target_is_directory=True)
-    return _reset_slot(checkout)
+    copied = subprocess.run(['cp', '-a', pristine, checkout], capture_output=True, timeout=120)
+    return copied.returncode == 0 and _is_clean(checkout)
 
 
 def acquire_slot():
@@ -976,6 +998,26 @@ def worker_count():
     return count, None
 
 
+class Turns:
+    """Who may run a test now: the machine's shared slots, or `workers` at once."""
+
+    def __init__(self, workers):
+        self.shared = slots.folder() is not None
+        self.free = threading.Semaphore(workers)
+
+    def acquire(self, spare=False):
+        if self.shared:
+            return slots.take(spare=spare)
+        self.free.acquire()
+        return None
+
+    def release(self, held):
+        if self.shared:
+            slots.give_back(held)
+        else:
+            self.free.release()
+
+
 def static_entry(idx, entry):
     """Validate source-only facts before grouping or making worker copies."""
     label = entry.get('label', '<unlabeled>')
@@ -1068,7 +1110,7 @@ def go_union_baseline(groups_list):
         )
     except (OSError, subprocess.SubprocessError):
         return {}
-    with open(os.path.join(workdir, 'baseline-union.json'), 'w') as f:
+    with open(os.path.join(workdir, f'baseline-union-{threading.get_ident()}.json'), 'w') as f:
         f.write(run.stdout)
     _, _, any_build_failed, _ = classify_go_events(run.stdout)
     per_package_lines = {}
@@ -1141,7 +1183,7 @@ def run_baseline(group_index, group):
     try:
         rc, failing, _, _, refused, build_failed, pkg_failed_without_test_failure = exemplar['run_specs'](
             exemplar['entry'].get('specs', []),
-            os.path.join(workdir, f'baseline-{group_index}.json'),
+            os.path.join(workdir, f'baseline-{threading.get_ident()}.json'),
             exemplar['entry_cwd'],
             repo_root,
             expect_fail=list(selection) if selection else None,
@@ -1164,29 +1206,36 @@ def run_baseline(group_index, group):
     return record, rc, failing, refused
 
 
-def run_baselines(groups_list, done, workers):
+_baseline_locks = {}
+
+
+def run_baselines(groups_list, done, workers, turns=None, settled=lambda index, outcome: None):
     """Take the remaining baselines, never two over one spec file or package.
 
     They share the source checkout, as `go test ./...` and jest already do for
-    different packages and files; one package twice at once would be new.
+    different packages and files; one package twice at once would be new. Two
+    calls can overlap, so the locks belong to the process. `settled` hears of
+    each baseline at once, so that nothing waits for the slowest.
     """
-    locks = {}
-    for _, group in groups_list:
-        for target in group['key'][1]:
-            locks.setdefault((group['key'][0], target), threading.Lock())
-
     def take(item):
         index, group = item
-        held = [locks[(group['key'][0], target)] for target in sorted(group['key'][1])]
+        held = [_baseline_locks.setdefault((group['key'][0], target), threading.Lock()) for target in sorted(group['key'][1])]
         for lock in held:
             lock.acquire()
+        turn = turns.acquire() if turns else None
         try:
-            return run_baseline(index, group)
+            outcome = run_baseline(index, group)
         finally:
+            if turns:
+                turns.release(turn)
             for lock in reversed(held):
                 lock.release()
+        settled(index, outcome)
+        return outcome
 
     results = dict(done)
+    for index, outcome in results.items():
+        settled(index, outcome)
     todo = [item for item in groups_list if item[0] not in done]
     if todo:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(todo))) as pool:
@@ -1567,24 +1616,39 @@ class SharedBuildSupport:
         self.go_tests_that_ran, self.classify_go_events = go_tests_that_ran, classify_go_events
 
 
-def prove_from_shared_build(all_contexts, workers):
-    """Settle clean kills from one shared build; return the contexts left over."""
+def shared_build_off(why):
+    why = ' '.join(why.split())
+    print(f'floor: mutation shared-build OFF, so every break gets a build of its own, which is much slower: {why}',
+          file=sys.stderr, flush=True)
+    return {'off': why}
+
+
+def prove_from_shared_build(all_contexts, workers, turns, meanwhile):
+    """Settle clean kills from one shared build; return the contexts left over.
+
+    `meanwhile` is given the contexts that no shared build can hold. It is not
+    called when there is none, and then they are left over too.
+    """
     chosen = [c for c in all_contexts if shared_build.eligible(c)]
-    if os.environ.get('FLOOR_MUTATION_REBUILD') == '1' or len(chosen) < shared_build.MIN_ENTRIES:
+    if len(chosen) < shared_build.MIN_ENTRIES:
         return all_contexts, None
+    if os.environ.get('FLOOR_MUTATION_REBUILD') == '1':
+        return all_contexts, shared_build_off('FLOOR_MUTATION_REBUILD is set to 1')
     clean, clean_error = source_tree_unmutated()
     if not clean:
-        return all_contexts, None
+        return all_contexts, shared_build_off(clean_error)
     started = time.monotonic()
     progress('shared-build', 'start', entries=len(chosen))
     build = shared_build.SharedBuild(SharedBuildSupport(), os.path.dirname(os.path.dirname(script_dir)))
     killed, returned = {}, {}
+    meanwhile([c for c in all_contexts if not shared_build.eligible(c)])
     try:
-        runnable, returned = build.prepare(chosen)
+        with slots.turn((slots.count() or 0) // 2, spare=True):
+            runnable, returned = build.prepare(chosen)
         progress('shared-build', 'compiled', entries=len(runnable), rebuild=len(returned),
                  elapsed_ms=int((time.monotonic() - started) * 1000))
         if runnable:
-            killed, unsettled = build.prove(runnable, workers)
+            killed, unsettled = build.prove(runnable, workers, turns)
             returned.update(unsettled)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         build.notes.append(f'shared build stopped: {exc}')
@@ -1607,9 +1671,11 @@ def prove_from_shared_build(all_contexts, workers):
     }
     for note in build.notes:
         print(f'floor: mutation shared-build note: {note}', file=sys.stderr, flush=True)
+    if not killed:
+        summary.update(shared_build_off((build.notes or ['it caught no break'])[-1]))
     progress('shared-build', 'finish', killed=summary['killed'], rebuild=summary['rebuilt'],
              elapsed_ms=summary['elapsed_ms'])
-    return [c for c in all_contexts if c['idx'] not in killed], summary
+    return [c for c in chosen if c['idx'] not in killed], summary
 
 
 mutation_results = [None] * len(needed_entries)
@@ -1625,70 +1691,120 @@ for idx, entry in enumerate(needed_entries):
     contexts.append(context)
 
 requested_workers, workers_error = worker_count()
-if not workers_error:
-    contexts, shared_summary = prove_from_shared_build(contexts, requested_workers)
-    if shared_summary:
-        result['shared_build'] = shared_summary
-
-groups = {}
-for context in contexts:
-    groups.setdefault(context['baseline_key'], {'key': context['baseline_key'], 'contexts': []})['contexts'].append(context)
-
 baseline_records = []
-runnable_contexts = []
-union_results = go_union_baseline(list(enumerate(groups.values())))
-baseline_results = run_baselines(list(enumerate(groups.values())), union_results, requested_workers or 1)
-for group_index, group in enumerate(groups.values()):
-    record, rc, failing, refused = baseline_results[group_index]
-    baseline_records.append(record)
-    for context in group['contexts']:
-        entry_result = context['result']
-        entry_result['baseline_group'] = group_index
-        if rc != 0:
-            entry_result.update({
-                'ok': False,
-                'error': 'baseline (unmutated) is not green — proves nothing',
-                'baseline_failing': failing,
-            })
-            overall_ok = False
-            continue
-        entry_result['baseline_green'] = True
-        if context['runner'] == 'go' and refused:
-            entry_result['baseline_refused_skips'] = refused
-        runnable_contexts.append(context)
+critical_errors = []
 
-if workers_error:
-    for context in runnable_contexts:
-        context['result'].update({'ok': False, 'error': workers_error})
-    overall_ok = False
-elif runnable_contexts:
-    executor = concurrent.futures.ThreadPoolExecutor(max_workers=min(requested_workers, len(runnable_contexts)))
+
+def prove_alone(contexts, turns):
+    """Baselines, then every mutant by its own rebuild. Returns the baseline records.
+
+    Two of these may run at once, so the caller numbers the groups.
+    """
+    groups = {}
+    for context in contexts:
+        groups.setdefault(context['baseline_key'], {'key': context['baseline_key'], 'contexts': []})['contexts'].append(context)
+    numbered = list(enumerate(groups.values()))
     futures = []
-    critical_errors = []
+
+    def take(context):
+        turn = turns.acquire()
+        try:
+            return run_mutant(context)
+        finally:
+            turns.release(turn)
+
+    def settled(index, outcome):
+        _, rc, failing, refused = outcome
+        group = groups_by_index[index]
+        for context in group['contexts']:
+            entry_result = context['result']
+            entry_result['baseline_group'] = index
+            if rc != 0:
+                entry_result.update({
+                    'ok': False,
+                    'error': 'baseline (unmutated) is not green — proves nothing',
+                    'baseline_failing': failing,
+                })
+                entry_result['failed_first'] = failing or list(group['key'][3] or group['key'][1])
+                continue
+            entry_result['baseline_green'] = True
+            if context['runner'] == 'go' and refused:
+                entry_result['baseline_refused_skips'] = refused
+            if workers_error:
+                entry_result.update({'ok': False, 'error': workers_error})
+                continue
+            futures.append(executor.submit(take, context))
+
+    groups_by_index = dict(numbered)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=requested_workers or 1) as executor:
+        try:
+            results = run_baselines(numbered, go_union_baseline(numbered), requested_workers or 1, turns, settled)
+            for future in concurrent.futures.as_completed(futures):
+                idx, entry_result, critical = future.result()
+                mutation_results[idx] = entry_result
+                if critical:
+                    critical_errors.append(critical)
+        finally:
+            for future in futures:
+                future.cancel()
+    return [results[index][0] for index, _ in numbered]
+
+
+proof_turns = Turns(requested_workers or 1)
+with concurrent.futures.ThreadPoolExecutor(max_workers=1) as aside:
     try:
-        futures = [executor.submit(run_mutant, context) for context in runnable_contexts]
-        for future in concurrent.futures.as_completed(futures):
-            idx, entry_result, critical = future.result()
-            mutation_results[idx] = entry_result
-            if not entry_result.get('ok'):
-                overall_ok = False
-            if critical:
-                critical_errors.append(critical)
+        beside = []
+        left = contexts
+        if not workers_error:
+            left, shared_summary = prove_from_shared_build(
+                contexts, requested_workers, proof_turns,
+                lambda others: beside.append((others, aside.submit(prove_alone, others, proof_turns))))
+            if shared_summary:
+                result['shared_build'] = shared_summary
+        passes = [(left, prove_alone(left, proof_turns))]
+        passes = [(others, future.result()) for others, future in beside] + passes
     finally:
-        for future in futures:
-            future.cancel()
-        executor.shutdown(wait=True, cancel_futures=True)
+        aside.shutdown(wait=True, cancel_futures=True)
         release_all_slots()
-    if critical_errors:
-        result.update({
-            'ok': False,
-            'critical': True,
-            'error': critical_errors[0],
-            'baselines': baseline_records,
-            'mutations': mutation_results,
-        })
-        print(json.dumps(result, indent=2, sort_keys=True))
-        sys.exit(3)
+
+
+def number_baselines(group_contexts, records):
+    for context in group_contexts:
+        context['result']['baseline_group'] += len(baseline_records)
+    baseline_records.extend(records)
+
+
+for group_contexts, records in passes:
+    number_baselines(group_contexts, records)
+
+again = []
+if slots.in_a_round() and not critical_errors:
+    again = [context for context in contexts if 'baseline_failing' in context['result']
+             and baseline_records[context['result']['baseline_group']]['tree_unmutated']]
+if again:
+    progress('baseline', 'waiting', reason='tests', entries=len(again))
+    slots.wait_for_tests()
+    for context in again:
+        for stale in ('ok', 'error', 'baseline_failing'):
+            del context['result'][stale]
+    try:
+        number_baselines(again, prove_alone(again, proof_turns))
+    finally:
+        release_all_slots()
+result['passed_second_try'] = sorted({
+    test for context in contexts if context['result'].get('baseline_green')
+    for test in context['result'].get('failed_first', [])})
+overall_ok = overall_ok and all(context['result'].get('ok') for context in contexts)
+if critical_errors:
+    result.update({
+        'ok': False,
+        'critical': True,
+        'error': critical_errors[0],
+        'baselines': baseline_records,
+        'mutations': mutation_results,
+    })
+    print(json.dumps(result, indent=2, sort_keys=True))
+    sys.exit(3)
 
 result.update({
     'ok': overall_ok,

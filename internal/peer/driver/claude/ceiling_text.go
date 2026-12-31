@@ -51,14 +51,14 @@ func claudeToolList() string {
 	return strings.ReplaceAll(toolsFlagValue, ",", ", ")
 }
 
-const claudeFSSummary = "Enforced: the seat cannot write files at all; it is only given read and search tools."
+const claudeFSSummary = "Enforced: the agent cannot write files at all; it is only given read and search tools."
 
 func claudeFSHow(closure, platform string) string {
 	return closure + ": the model is offered only " + claudeToolList() + ", so no write-capable tool exists to call; " +
 		claudeMeasuredFor(platform) + ". Its file tools open only the ask's folder, and every byte read is transmitted to the provider."
 }
 
-const claudeLedgerSummary = "Enforced: the seat cannot reach the issue ledger; it has no shell tool, and your user and " +
+const claudeLedgerSummary = "Enforced: the agent cannot reach the issue ledger; it has no shell tool, and your user and " +
 	"project startup hooks are switched off."
 
 func claudeLedgerHow(closure, platform string) string {
@@ -66,7 +66,7 @@ func claudeLedgerHow(closure, platform string) string {
 		"and project SessionStart hooks; hooks set by a managed policy are not suppressed; " + claudeMeasuredFor(platform)
 }
 
-const claudeServicesSummary = "Enforced: the seat cannot connect to services on this machine; it has no shell tool and " +
+const claudeServicesSummary = "Enforced: the agent cannot connect to services on this machine; it has no shell tool and " +
 	"no MCP servers."
 
 func claudeServicesHow(closure, platform string) string {
@@ -76,14 +76,14 @@ func claudeServicesHow(closure, platform string) string {
 
 func claudeNetSummary(platform string) string {
 	if sandboxEnforced(platform) {
-		return "Enforced: the seat has no web tools and any shell it could reach is network-sandboxed; the model call " +
+		return "Enforced: the agent has no web tools and any shell it could reach is network-sandboxed; the model call " +
 			"itself still goes to Anthropic."
 	}
 	if platform == "windows" {
-		return "Enforced: the seat has no shell and no web tools; the model call itself still goes to Anthropic."
+		return "Enforced: the agent has no shell and no web tools; the model call itself still goes to Anthropic."
 	}
 	return fence.UnenforcedSummary(fence.SlatNet, fmt.Sprintf(
-		"claude's network sandbox is not switched on for %s, though the seat has no shell or web tools",
+		"claude's network sandbox is not switched on for %s, though the agent has no shell or web tools",
 		fence.PlatformName(platform)))
 }
 
@@ -101,10 +101,10 @@ const claudeSandboxHow = "--settings turns on claude's in-CLI sandbox with netwo
 
 func claudeNetLocalSummary(platform string) string {
 	if sandboxEnforced(platform) {
-		return "Enforced: any shell the seat could reach runs in claude's sandbox with no network access."
+		return "Enforced: any shell the agent could reach runs in claude's sandbox with no network access."
 	}
 	if platform == "windows" {
-		return "Enforced: the seat has no shell, so it cannot run anything that opens a connection."
+		return "Enforced: the agent has no shell, so it cannot run anything that opens a connection."
 	}
 	return fence.UnenforcedSummary(fence.SlatNet, fmt.Sprintf(
 		"claude's network sandbox has not been verified on %s, so peer does not switch it on", fence.PlatformName(platform)))
@@ -117,7 +117,7 @@ func claudeNetLocalHow(platform string) string {
 	if platform == "windows" {
 		return "the closed --tools=" + toolsFlagValue + " list has no shell; claude has no sandbox of its own on native Windows; " + claudeMeasuredFor(platform)
 	}
-	return fmt.Sprintf("peer passes no sandbox --settings on %s: requiring a sandbox would break the seat on a host "+
+	return fmt.Sprintf("peer passes no sandbox --settings on %s: requiring a sandbox would break the agent on a host "+
 		"without a sandbox backend, and not requiring one would let a shell run unconfined",
 		fence.PlatformName(platform))
 }
@@ -129,13 +129,13 @@ func claudeNetMediatedHow(platform string) string {
 		"tool it does not name; " + claudeMeasuredFor(platform)
 }
 
-const claudeSecretsSummary = "Enforced: the seat starts with only an allowlist of environment variables, so tokens " +
-	"and keys in your shell environment are not passed to it."
+const claudeSecretsSummary = "Enforced: the agent starts with only an allowlist of environment variables, so tokens " +
+	"and keys in your shell environment are not passed to it, except Claude's own sign-in token."
 
 func claudeSecretsHow(platform string) string {
 	return fmt.Sprintf("peer builds claude's environment from an explicit allowlist of variable names (%s, plus "+
 		"variables the OS itself needs) and %s, and re-checks the exact environment at spawn; HOME and "+
-		"CLAUDE_CONFIG_DIR keep their real values because the seat signs in with your own claude session, and files "+
+		"CLAUDE_CONFIG_DIR keep their real values because the agent signs in with your own claude session, "+setupTokenName+" is passed only when it holds a token from claude setup-token, and files "+
 		"under HOME are governed by fs; %s", strings.Join(secretsAllowlist, ", "), forcedShellLevel, claudeMeasuredFor(platform))
 }
 

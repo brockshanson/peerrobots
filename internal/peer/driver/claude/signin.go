@@ -56,7 +56,7 @@ func execStatusProbe(ctx context.Context, name string, args []string, dir string
 		return nil, fmt.Errorf("claude auth status output too large")
 	}
 	if said, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n"); err != nil && said != "" {
-		err = fmt.Errorf("%w: %.200s", err, said)
+		err = fmt.Errorf("%w: %.200s", err, driver.RedactVendorLog(hideToken([]byte(said), sentToken(env))))
 	}
 	return stdout.Bytes(), err
 }
@@ -82,7 +82,11 @@ func (d *Driver) PreflightSignIn(ctx context.Context, e *driver.Engagement) erro
 	}
 	if json.Unmarshal(raw, &status) == nil && status.LoggedIn != nil {
 		if !*status.LoggedIn {
-			return &driver.SignInError{Seat: d.Seat(), Code: driver.SignInNotSignedIn, Message: "claude is not signed in; run `claude auth login` before retrying"}
+			notSignedIn := "claude is not signed in; run `claude auth login` before retrying"
+			if ignored := IgnoredSetupToken(d.environ()); ignored != "" {
+				notSignedIn += ". " + ignored
+			}
+			return &driver.SignInError{Seat: d.Seat(), Code: driver.SignInNotSignedIn, Message: notSignedIn}
 		}
 		if err == nil && (status.AuthMethod == "claude.ai" || status.AuthMethod == "oauth_token") {
 			return nil

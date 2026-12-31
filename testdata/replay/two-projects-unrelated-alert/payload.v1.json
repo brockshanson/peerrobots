@@ -1,0 +1,29 @@
+{
+  "replay_version": "peer-replay.v1",
+  "case": "two-projects-unrelated-alert",
+  "summary": "A read for project alpha carries an attention footer only for changed project beta; the requested delegation is not reintroduced as unrelated news.",
+  "steps": [
+    {
+      "name": "project beta changes while project alpha is read",
+      "permitted_next_actions": [
+        "peer_status id dlg_01hzy8v2q3r4s5t6v7w8x9y0zj"
+      ],
+      "wire": {
+        "content": [
+          {
+            "type": "text",
+            "text": "No verified answer text (status: ). Inspect with peer_status id ."
+          },
+          {
+            "type": "text",
+            "text": "peer: 1 other delegation changed: dlg_01hzy8v2q3r4s5t6v7w8x9y0zj result-ready. Call peer_status for details."
+          }
+        ],
+        "structuredContent": {
+          "ready": true
+        }
+      },
+      "human": "peer: 1 other delegation changed: dlg_01hzy8v2q3r4s5t6v7w8x9y0zj result-ready. Call peer_status for details."
+    }
+  ]
+}

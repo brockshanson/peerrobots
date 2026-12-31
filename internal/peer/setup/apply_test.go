@@ -87,9 +87,8 @@ func TestApplyIgnoresClaudeDesktopDriftForLegacyPlan(t *testing.T) {
 	if pl.Detection.ClaudeDesktop == nil || pl.Detection.ClaudeDesktop.State != StateAbsent {
 		t.Fatalf("planned Claude Desktop detection = %+v, want absent", pl.Detection.ClaudeDesktop)
 	}
-	// This is the JSON shape an artifact written before ClaudeDesktop was
-	// added carries. Re-load it rather than only changing a Go value: the
-	// compatibility promise is about stored plans.
+	// This is the JSON shape an artifact written before ClaudeDesktop was added carries. Re-load it
+	// rather than only changing a Go value: the compatibility promise is about stored plans.
 	pl.Detection.ClaudeDesktop = nil
 	if err := pl.Freeze(); err != nil {
 		t.Fatalf("Freeze legacy plan: %v", err)

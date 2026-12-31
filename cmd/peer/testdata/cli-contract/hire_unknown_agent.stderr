@@ -1,0 +1,3 @@
+peer hire: peer can't hire "nonesuch". Hire: codex, gemini, claude, copilot. Ask: codex, gemini, claude, copilot
+usage: peer hire <agent> "<brief>" [flags]
+peer help hire

@@ -15,8 +15,8 @@
   {
     "label": "the cassette phase must actually pass -tags cassette to go test, or the gated replay file never compiles in and the phase passes having run nothing",
     "file": "tools/floor/floor.sh",
-    "find": "          signed_out home-cassette \"$GO_BIN_RESOLVED\" test -count=1 -tags cassette -json \"${CASSETTE_PKGS[@]}\"",
-    "replace": "          signed_out home-cassette \"$GO_BIN_RESOLVED\" test -count=1 -json \"${CASSETTE_PKGS[@]}\"",
+    "find": "    signed_out home-cassette python3 -I \"$SCRIPT_DIR/go_tests.py\" -tags cassette -json \"${CASSETTE_PKGS[@]}\"",
+    "replace": "    signed_out home-cassette python3 -I \"$SCRIPT_DIR/go_tests.py\" -json \"${CASSETTE_PKGS[@]}\"",
     "runner": "jest",
     "specs": [
       "tests/unit/floor-cassette.test.js"

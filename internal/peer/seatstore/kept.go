@@ -52,33 +52,36 @@ func (s *Store) KeepPassed(seat, install, version string, src Source) error {
 			return nil
 		}
 	}
-	var e Entry
-	if stored, ok, err := ForPath(src.path()); ok {
+	var staged *Staged
+	if _, stored := seatpaths.ParseStorePath(src.path()); !stored {
+		st, err := s.Stage(seat, src)
 		if err != nil {
 			return err
 		}
-		e = stored
-	} else {
-		staged, err := s.Stage(seat, src)
-		if err != nil {
-			return err
-		}
+		staged = st
 		defer func() { _ = staged.Discard() }()
-		unlock, err := s.lock()
-		if err != nil {
-			return err
-		}
-		e, err = staged.save(version)
-		unlock()
-		if err != nil {
-			return err
-		}
 	}
-	return s.changeKept(seat, func(copies []keptCopy) []keptCopy {
-		copies = slices.DeleteFunc(copies, func(c keptCopy) bool { return c.ID == e.ID || c.Install == install })
-		s.markReplaced(copies, install)
-		return append([]keptCopy{{ID: e.ID, Install: install}}, copies...)
-	})
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	copies, err := s.kept(seat)
+	if err != nil {
+		return err
+	}
+	var e Entry
+	if staged != nil {
+		e, err = staged.save(version)
+	} else {
+		e, _, err = ForPath(src.path())
+	}
+	if err != nil {
+		return err
+	}
+	copies = slices.DeleteFunc(copies, func(c keptCopy) bool { return c.ID == e.ID || c.Install == install })
+	s.markReplaced(copies, install)
+	return s.writeKept(seat, append([]keptCopy{{ID: e.ID, Install: install}}, copies...))
 }
 
 func (s *Store) Seen(seat, install string) error {
@@ -86,10 +89,16 @@ func (s *Store) Seen(seat, install string) error {
 	if err != nil || !s.markReplaced(copies, install) {
 		return err
 	}
-	return s.changeKept(seat, func(copies []keptCopy) []keptCopy {
-		s.markReplaced(copies, install)
-		return copies
-	})
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	copies, err = s.kept(seat)
+	if err != nil || !s.markReplaced(copies, install) {
+		return err
+	}
+	return s.writeKept(seat, copies)
 }
 
 func (s *Store) markReplaced(copies []keptCopy, install string) (changed bool) {
@@ -101,17 +110,7 @@ func (s *Store) markReplaced(copies []keptCopy, install string) (changed bool) {
 	return changed
 }
 
-func (s *Store) changeKept(seat string, change func([]keptCopy) []keptCopy) error {
-	unlock, err := s.lock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	copies, err := s.kept(seat)
-	if err != nil {
-		return err
-	}
-	copies = change(copies)
+func (s *Store) writeKept(seat string, copies []keptCopy) error {
 	dropped := copies[min(keptCount, len(copies)):]
 	copies = copies[:len(copies)-len(dropped)]
 	if err := writeJSON(filepath.Join(s.seatDir(seat), keptFile), copies); err != nil || len(dropped) == 0 {
@@ -139,6 +138,25 @@ func (c keptCopy) usable(now time.Time) bool {
 }
 
 func (s *Store) Kept(seat, failed string) (Entry, error) {
+	e, err := s.keptHere(seat, failed)
+	if !errors.Is(err, ErrNoKept) {
+		return e, err
+	}
+	if old := s.oldCodex(seat); old != nil {
+		return old.Kept(seat, failed)
+	}
+	return Entry{}, ErrNoKept
+}
+
+func (s *Store) keptHere(seat, failed string) (Entry, error) {
+	if _, err := os.Stat(filepath.Join(s.seatDir(seat), keptFile)); errors.Is(err, os.ErrNotExist) {
+		return Entry{}, ErrNoKept
+	}
+	unlock, err := s.lock()
+	if err != nil {
+		return Entry{}, err
+	}
+	defer unlock()
 	copies, err := s.kept(seat)
 	if err != nil {
 		return Entry{}, err
@@ -150,9 +168,6 @@ func (s *Store) Kept(seat, failed string) (Entry, error) {
 		if e, err := Load(filepath.Join(s.seatDir(seat), c.ID)); err == nil {
 			return e, nil
 		}
-	}
-	if old := s.oldCodex(seat); old != nil {
-		return old.Kept(seat, failed)
 	}
 	return Entry{}, ErrNoKept
 }

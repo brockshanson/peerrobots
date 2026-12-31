@@ -8,6 +8,8 @@ usage: peer result <id> [flags]
   --json                 one JSON object
   --ack                  also mark it as seen
   --findings             print the findings list as JSON
+  --overview             list voices and recorded outcomes without answer text
+  --critique             a verdict's points, to send back to the agent
   --metadata-only        with --json: leave the answer out
   --max-bytes <n>        with --json: at most n bytes of the answer
   --offset <b>           with --json: start at byte b

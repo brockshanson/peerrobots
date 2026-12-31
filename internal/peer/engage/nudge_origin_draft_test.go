@@ -65,6 +65,9 @@ func TestDraftNudgeMCPOriginInitialAndCAS(t *testing.T) {
 					if e := os.WriteFile(filepath.Join(opts.RegistryRoot, row.EngagementID+".json"), raw, 0600); e != nil {
 						t.Fatal(e)
 					}
+					if _, e := registry.TrustAll(opts.RegistryRoot); e != nil {
+						t.Fatal(e)
+					}
 					expected = nudgeFixtureInventory(t, root)
 				}
 				return launcher, model, effort, nil

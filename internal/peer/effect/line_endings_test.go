@@ -31,7 +31,7 @@ func TestOnlyLineEndingsComeFromTheUsersConfig(t *testing.T) {
 	if err := os.Chtimes(filepath.Join(lane, "a"), later, later); err != nil {
 		t.Fatal(err)
 	}
-	s := New(mainOf(lane), lane, false, "", "").Observe(context.Background(), time.Now())
+	s := watch(mainOf(lane), lane, false, "", "").Observe(context.Background(), time.Now())
 	if s.Added == nil || *s.Added != 2 || *s.Deleted != 0 {
 		t.Errorf("two new one-line files count as %+v", s)
 	}

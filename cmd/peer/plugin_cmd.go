@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/peerrobots/peerrobots/internal/peer/pluginpkg"
+	"github.com/peerrobots/peerrobots/internal/peer/setup"
 )
 
 func runPlugin(args []string, stdout, stderr *os.File) int {
@@ -23,6 +25,14 @@ func runPlugin(args []string, stdout, stderr *os.File) int {
 	if parsed.host == "" || parsed.payload == "" || parsed.out == "" {
 		fmt.Fprintln(stderr, "peer plugin: emit: --host, --payload, and --out are all required")
 		return exitUsage
+	}
+
+	unlock, err := setup.LockBridgeOutput(parsed.out)
+	if err == nil {
+		defer unlock()
+	} else if !errors.Is(err, os.ErrPermission) {
+		reportCLIError(stderr, "plugin", "plugin emit: lock output", err)
+		return exitTransactionError
 	}
 
 	omitted, err := pluginpkg.Emit(parsed.payload, parsed.host, parsed.out, pluginpkg.WithHostVersion(parsed.hostVersion))

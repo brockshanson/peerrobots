@@ -54,8 +54,8 @@
   {
     "label": "the codex refusal stops naming the next step.",
     "file": "internal/peer/engage/nudge.go",
-    "find": "resume unsupported for recorded seat %q; %s\", e.Seat, steerAlternative(e.EngagementID))",
-    "replace": "resume unsupported for recorded seat %q\", e.Seat)",
+    "find": "resume unsupported for recorded agent %q; %s\", e.Seat, steerAlternative(e.EngagementID))",
+    "replace": "resume unsupported for recorded agent %q\", e.Seat)",
     "runner": "go",
     "specs": [
       "cmd/peer/nudge_cmd_test.go"

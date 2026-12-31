@@ -24,8 +24,10 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/hashutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 	"github.com/peerrobots/peerrobots/internal/peer/worktree"
@@ -103,6 +105,17 @@ type WorktreeReapResult struct {
 	WouldRemove      int
 	ReclaimedBytes   int64
 	ReclaimableBytes int64
+}
+
+// Add joins the result of a second sweep.
+func (r *WorktreeReapResult) Add(o *WorktreeReapResult) {
+	r.Entries = append(r.Entries, o.Entries...)
+	r.Removed += o.Removed
+	r.Preserved += o.Preserved
+	r.Skipped += o.Skipped
+	r.WouldRemove += o.WouldRemove
+	r.ReclaimedBytes += o.ReclaimedBytes
+	r.ReclaimableBytes += o.ReclaimableBytes
 }
 
 // ReapEngagementWorktrees walks every directory directly under
@@ -213,6 +226,27 @@ func reapOne(ctx context.Context, opts WorktreeReapOptions, engagementID, path s
 		}
 		if why := reapMCPStopUnconfirmed(opts, row); why != "" {
 			entry.Outcome, entry.Code, entry.Reason = WorktreeReapSkipped, "live", why
+			return entry
+		}
+	}
+	if _, mcp := registry.MCPAdmissionOf(row); !mcp && !opts.DryRun {
+		// peer holds this lock until the reap ends, so a missing workdir under a free lock is one that a killed reap left.
+		unlock, err := lockfile.Acquire(filepath.Join(opts.RegistryRoot, engagementID+".reap.lock"), 0)
+		if err == nil {
+			defer unlock()
+			row, err = registry.Load(opts.RegistryRoot, engagementID)
+		}
+		if err == nil && row.Workdir == nil {
+			row, err = registry.Update(opts.RegistryRoot, engagementID, func(r *registry.Row) error {
+				if r.Workdir == nil {
+					r.Workdir = &path
+				}
+				return nil
+			})
+		}
+		if err != nil {
+			entry.Outcome, entry.Code = WorktreeReapSkipped, "error"
+			entry.Reason = fmt.Sprintf("another peer reap may be working on it; worktree kept: %v", err)
 			return entry
 		}
 	}
@@ -501,7 +535,7 @@ func harvestedArtifactPath(workdir, engagementID string) string {
 }
 
 func reapGit(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks", "--no-replace-objects", "-c", seatfile.NoHooks, "-C", dir}, args...)...)
+	cmd := standin.Git(ctx, append([]string{"--no-optional-locks", "--no-replace-objects", "-c", seatfile.NoHooks, "-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_GRAFT_FILE="+os.DevNull, "GIT_NO_REPLACE_OBJECTS=1")
 	out, err := cmd.Output()
 	if err != nil {
@@ -556,7 +590,7 @@ func reapMergeEvidence(ctx context.Context, opts WorktreeReapOptions, row *regis
 var reapForceHook func(step string)
 
 func reapRefIsDirect(ctx context.Context, repoRoot, ref string) error {
-	cmd := exec.CommandContext(ctx, "git", "--no-optional-locks", "-C", repoRoot, "symbolic-ref", "-q", ref)
+	cmd := standin.Git(ctx, "--no-optional-locks", "-C", repoRoot, "symbolic-ref", "-q", ref)
 	out, err := cmd.Output()
 	if err == nil {
 		return fmt.Errorf("%s is a symbolic ref to %s", ref, strings.TrimSpace(string(out)))
@@ -632,7 +666,7 @@ func reapDeleteWithPins(ctx context.Context, repoRoot, ref, tip string, pins [][
 		fmt.Fprintf(&script, "verify %s %s\n", pin[0], pin[1])
 	}
 	fmt.Fprintf(&script, "delete %s %s\n", ref, tip)
-	cmd := exec.CommandContext(ctx, "git", "--no-optional-locks", "-c", seatfile.NoHooks, "-C", repoRoot, "update-ref", "--stdin")
+	cmd := standin.Git(ctx, "--no-optional-locks", "-c", seatfile.NoHooks, "-C", repoRoot, "update-ref", "--stdin")
 	cmd.Stdin = strings.NewReader(script.String())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("git update-ref --stdin: %w: %s", err, strings.TrimSpace(string(out)))

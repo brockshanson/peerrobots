@@ -14,6 +14,7 @@ package codex
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/peerrobots/peerrobots/internal/peer/blob"
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
@@ -120,6 +122,8 @@ type Driver struct {
 	limitSecrets      bool
 	ownFence          bool
 	policyStopped     bool
+	settings          string
+	toolServers       string
 	request           fence.Request
 	projectReads      bool
 	web               bool
@@ -132,6 +136,7 @@ type Driver struct {
 	spawnEnvFinalizer driver.SpawnEnvFinalizer
 	startSplit        func(context.Context, *Driver, launchPlan) (launch, error)
 	checkJob          func(context.Context, *Driver, launchPlan) error
+	moreToTry         func(fenced bool) string
 }
 
 type workspaceTmpPlan struct {
@@ -203,7 +208,7 @@ func New(cfg Config) *Driver {
 	if cfg.Stderr == nil {
 		cfg.Stderr = os.Stderr
 	}
-	d := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit}
+	d := &Driver{cfg: cfg, companyPolicy: companyPolicyFile, workspaceTmpEnv: prepareWorkspaceTmpEnv, spawnEnvFinalizer: driver.FinalizeSpawnEnv, startSplit: startSplit, settings: managedFolder()}
 	if _, real := cfg.Runner.(ExecRunner); real && !standins.Only {
 		d.checkJob = checkJob
 	}
@@ -316,11 +321,37 @@ func (d *Driver) sandboxArgs(sandbox string, job jobReads) (flags, config []stri
 	if err != nil {
 		return nil, nil, fmt.Errorf("codex: list the files to hide: %w", err)
 	}
+	files = files.With(job.closed)
+	if d.targetPlatform() != "windows" {
+		if files.Paths, err = plainNames(files.Paths, cmp.Or(d.cfg.Getenv("HOME"), userHomeDir()), job.dir); err != nil {
+			return nil, nil, err
+		}
+	}
 	if d.limitReads {
 		config, err = d.limitedProfileArgs(sandbox == "workspace-write", job, files)
 		return nil, append(config, windowsSandboxArgs(d.platform)...), err
 	}
 	return nil, append(d.profileArgs(sandbox == "workspace-write", files.Covered().Paths), windowsSandboxArgs(d.platform)...), nil
+}
+
+func plainNames(paths []string, keep ...string) ([]string, error) {
+	out := slices.Clone(paths)
+	misread := func(path string) bool { return strings.ContainsAny(path, "*?[]") || !utf8.ValidString(path) }
+	for i, path := range out {
+		if !misread(path) {
+			continue
+		}
+		at := filepath.Dir(path)
+		for misread(at) {
+			at = filepath.Dir(at)
+		}
+		if slices.ContainsFunc(keep, func(dir string) bool { return dir != "" && (hidden.Files{Paths: []string{at}}).Holds(dir) != "" }) {
+			return nil, fmt.Errorf("codex: %q can't be hidden from Codex, because Codex reads its name as a pattern; rename it, move it into a folder of its own, or list it under hidden.open in policy.yaml", path)
+		}
+		out[i] = at
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }
 
 func (d *Driver) profileArgs(workspaceWrite bool, hide []string) []string {
@@ -383,6 +414,30 @@ func startupFileArgs() []string {
 		"-c", `shell_environment_policy.set.ZDOTDIR="/dev/null"`,
 		"-c", `shell_environment_policy.set.SHLVL="1"`,
 	}
+}
+
+const setVariable = "shell_environment_policy.set."
+
+func (d *Driver) commandArgs(limits, caller []string) []string {
+	args := startupFileArgs()
+	for _, kv := range caller {
+		name, value, _ := strings.Cut(kv, "=")
+		args = append(args, "-c", setVariable+name+"="+strconv.Quote(value))
+	}
+	names := slices.Concat(secretsAllowlist, envallow.PlatformNames)
+	for _, arg := range slices.Concat(args, limits) {
+		if name, ok := strings.CutPrefix(arg, setVariable); ok {
+			names = append(names, name)
+		}
+	}
+	if d.split() {
+		names = append(names, d.splitVariables("", "")...)
+	}
+	for i, name := range names {
+		name, _, _ = strings.Cut(name, "=")
+		names[i] = strconv.Quote(name)
+	}
+	return append(args, "-c", "shell_environment_policy.include_only=["+strings.Join(names, ",")+"]")
 }
 
 func windowsSandboxArgs(platform string) []string {
@@ -502,7 +557,11 @@ func (d *Driver) Fence(req fence.Request) (fence.Profile, error) {
 	d.lastSeatVersion = version.Installed
 	d.untested = untestedVersionWarning(version.Installed, d.targetPlatform())
 	d.recordFenceSeatIdentity(resolved, resolutionErr, Env(d.cfg.Environ()))
-	ceiling := deriveCodexCeilingMode(d.platform, d.cfg.WorkspaceWrite, d.envRehearsal(), windowsModeForVersion(d.platform, raw))
+	mode := windowsModeForVersion(d.platform, raw)
+	if d.checksJobs() {
+		mode = seatWindowsSandbox(d.platform)
+	}
+	ceiling := deriveCodexCeilingMode(d.platform, d.cfg.WorkspaceWrite, d.envRehearsal(), mode)
 	d.claimShellOff(ceiling)
 	if d.split() {
 		d.untested = ""
@@ -675,7 +734,7 @@ func (d *Driver) resume(ctx context.Context, e *driver.Engagement, msg string) (
 		return resumeFailure("driver_contract_violation", err.Error())
 	}
 	defer closeHelper()
-	sandboxFlags, limitArgs, err := d.sandboxArgs(sandbox, jobReads{dir: dir, base: e.BaseCommit, program: pinned.Path(), project: e.Project})
+	sandboxFlags, limitArgs, err := d.sandboxArgs(sandbox, jobReads{dir: dir, base: e.BaseCommit, also: e.ReadAlso, closed: e.CloseAlso, program: pinned.Path(), project: e.Project})
 	if err != nil {
 		return resumeFailure("driver_contract_violation", err.Error())
 	}
@@ -691,7 +750,7 @@ func (d *Driver) resume(ctx context.Context, e *driver.Engagement, msg string) (
 		"-c", "features.memories=false",
 	)
 	args = append(args, seatContextArgs()...)
-	args = append(args, startupFileArgs()...)
+	args = append(args, d.commandArgs(limitArgs, e.Caller.Env())...)
 	args = append(args, limitArgs...)
 	args = append(args, d.toolArgs()...)
 	runner, args := passPrompt(d.cfg.Runner, args, msg)
@@ -736,7 +795,7 @@ func (d *Driver) resume(ctx context.Context, e *driver.Engagement, msg string) (
 		failure, _ := resumeFailure("driver_contract_violation", err.Error())
 		return failure, err
 	}
-	run, err := d.prepareLaunch(ctx, launchPlan{program: pinned.Path(), source: pinned.Source(), sha: pinned.InstallSHA256(), followUp: true, args: args, env: guardedEnv, job: jobReads{dir: dir, base: e.BaseCommit, project: e.Project}, write: d.cfg.WorkspaceWrite})
+	run, err := d.prepareLaunch(ctx, launchPlan{model: model, program: pinned.Path(), source: pinned.Source(), sha: pinned.InstallSHA256(), followUp: true, args: args, env: driver.WithCaller(guardedEnv, e), job: jobReads{dir: dir, base: e.BaseCommit, also: e.ReadAlso, closed: e.CloseAlso, project: e.Project}, write: d.cfg.WorkspaceWrite})
 	if err != nil {
 		failure, failErr := resumeFailure("driver_contract_violation", err.Error())
 		return driver.MarkCheckFailed(failure, err), failErr
@@ -760,6 +819,7 @@ func (d *Driver) resume(ctx context.Context, e *driver.Engagement, msg string) (
 	env, err := d.finishInvocation(e, model, startedAt, endedAt, stdout, runErr, &stderrBuf, &resumeContinuation)
 	env = driver.DowngradeBinaryIdentityFence(e, env, string(d.Seat()), pinned.Verify())
 	d.recordMissedSites(env, stdout)
+	tellOutput(e, stdout)
 	d.archiveFailureLog(env, stderrBuf.Bytes())
 	return env, err
 }
@@ -837,16 +897,17 @@ func parseJSONLEvents(data []byte) turnResult {
 		case "item.completed":
 			var e struct {
 				Item struct {
-					Type    string `json:"type"`
-					Text    string `json:"text"`
-					Message string `json:"message"`
+					Type     string `json:"type"`
+					Text     string `json:"text"`
+					Message  string `json:"message"`
+					Severity string `json:"severity"`
 				} `json:"item"`
 			}
 			if json.Unmarshal([]byte(line), &e) == nil {
 				switch {
 				case e.Item.Type == "agent_message" && e.Item.Text != "":
 					res.responseParts = append(res.responseParts, e.Item.Text)
-				case e.Item.Type == "error" && e.Item.Message != "" && res.failure == "":
+				case e.Item.Type == "error" && e.Item.Severity != "warning" && !(e.Item.Severity == "" && strings.HasPrefix(e.Item.Message, deprecatedSearch)) && e.Item.Message != "" && res.failure == "":
 					res.failure = e.Item.Message
 				}
 			}
@@ -919,7 +980,7 @@ func (d *Driver) invoke(ctx context.Context, e *driver.Engagement, brief string)
 		return d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(), envelope.StatusError, "driver_contract_violation", err.Error())
 	}
 	defer closeHelper()
-	sandboxFlags, limitArgs, err := d.sandboxArgs(sandbox, jobReads{dir: dir, base: e.BaseCommit, program: pinned.Path(), project: e.Project})
+	sandboxFlags, limitArgs, err := d.sandboxArgs(sandbox, jobReads{dir: dir, base: e.BaseCommit, also: e.ReadAlso, closed: e.CloseAlso, program: pinned.Path(), project: e.Project})
 	if err != nil {
 		return d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(), envelope.StatusError, "driver_contract_violation", err.Error())
 	}
@@ -934,7 +995,7 @@ func (d *Driver) invoke(ctx context.Context, e *driver.Engagement, brief string)
 		"-c", "features.memories=false",
 	)
 	args = append(args, seatContextArgs()...)
-	args = append(args, startupFileArgs()...)
+	args = append(args, d.commandArgs(limitArgs, e.Caller.Env())...)
 	args = append(args, limitArgs...)
 	// Withhold the hosted web tool from the request — the
 	// net-mediated half no sandbox flag above can reach.
@@ -993,7 +1054,7 @@ func (d *Driver) invoke(ctx context.Context, e *driver.Engagement, brief string)
 			"driver_contract_violation", err.Error())
 		return failure, err
 	}
-	run, err := d.prepareLaunch(ctx, launchPlan{program: pinned.Path(), source: pinned.Source(), sha: pinned.InstallSHA256(), args: args, env: guardedEnv, job: jobReads{dir: dir, base: e.BaseCommit, project: e.Project}, write: d.cfg.WorkspaceWrite})
+	run, err := d.prepareLaunch(ctx, launchPlan{model: model, program: pinned.Path(), source: pinned.Source(), sha: pinned.InstallSHA256(), args: args, env: driver.WithCaller(guardedEnv, e), job: jobReads{dir: dir, base: e.BaseCommit, also: e.ReadAlso, closed: e.CloseAlso, project: e.Project}, write: d.cfg.WorkspaceWrite})
 	if err != nil {
 		failure, failErr := d.buildFailureEnvelope(e, model, startedAt, time.Now().UTC(), envelope.StatusError, "driver_contract_violation", err.Error())
 		return driver.MarkCheckFailed(failure, err), failErr
@@ -1023,6 +1084,7 @@ func (d *Driver) invoke(ctx context.Context, e *driver.Engagement, brief string)
 	env, err := d.finishInvocation(e, model, startedAt, endedAt, stdout, runErr, &stderrBuf, nil)
 	env = driver.DowngradeBinaryIdentityFence(e, env, string(d.Seat()), pinned.Verify())
 	d.recordMissedSites(env, stdout)
+	tellOutput(e, stdout)
 	d.archiveFailureLog(env, stderrBuf.Bytes())
 	return env, err
 }
@@ -1258,6 +1320,9 @@ func (d *Driver) recordUntested(env *envelope.Envelope) *envelope.Envelope {
 	}
 	if env != nil && d.untested != "" {
 		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeSeatVersionUntested, Message: d.untested})
+	}
+	if env != nil && d.toolServers != "" {
+		env.Warnings = append(env.Warnings, envelope.Warning{Code: envelope.WarningCodeToolServers, Message: d.toolServers})
 	}
 	return env
 }

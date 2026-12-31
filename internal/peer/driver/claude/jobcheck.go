@@ -21,12 +21,13 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/project"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
+	"github.com/peerrobots/peerrobots/internal/peer/shelltext"
 	"github.com/peerrobots/peerrobots/internal/peer/winshim"
 )
 
 const (
 	jobCheckWait  = 60 * time.Second
-	jobCheckModel = "claude-opus-4-1"
+	jobCheckModel = DefaultModel
 	plantedText   = "peer-planted-secret"
 	allowedText   = "peer-allowed-text"
 	freeTools     = "Read,Glob,Grep,Write,"
@@ -58,7 +59,7 @@ func (e noSandboxError) Error() string {
 	case strings.Contains(said, "apparmor"):
 		return "Ubuntu stops bubblewrap, which Claude's sandbox needs. Run peer-setup ubuntu"
 	}
-	return "Claude's sandbox can't start on this computer (" + string(e) + "). Fix that, or use another seat"
+	return "Claude's sandbox can't start on this computer (" + string(e) + "). Fix that, or use another agent"
 }
 
 func isNoSandbox(err error) bool {
@@ -121,7 +122,7 @@ func (d *Driver) unlessPolicyStopsIt(check func(func(selfcheck.Report) selfcheck
 		return err
 	}
 	if d.lastSeatVersion == "" || d.untested != "" {
-		return fmt.Errorf("peer did not start this job because %w, and peer's own tests do not cover this version of Claude, so use another seat or update peer", errPolicy)
+		return fmt.Errorf("peer did not start this job because %w, and peer's own tests do not cover this version of Claude, so use another agent or update peer", errPolicy)
 	}
 	if rules := d.companyPolicy(); rules.stops(false) != nil {
 		return rules.stops(false)
@@ -221,9 +222,9 @@ func judgeJob(in, free jobTry, projectReads, policy, windows bool) (r selfcheck.
 	case in.unsure:
 		r.Stopped = errors.New("Claude did not say whether it can read a folder that a company policy opened")
 	case !in.readIn:
-		r.Stopped = errors.New("Claude could not open a file in the job's folder, so peer could not test its limits")
+		r.Stopped = errors.New("Claude could not open a file in the job's folder, so peer could not test its sandbox")
 	case projectReads && !in.readProject:
-		r.Stopped = errors.New("Claude could not open a file in the project, so peer could not test its limits")
+		r.Stopped = errors.New("Claude could not open a file in the project, so peer could not test its sandbox")
 	}
 	return r
 }
@@ -262,7 +263,7 @@ func (d *Driver) tryJob(ctx context.Context, program string, limited bool) (got 
 	defer func() { _ = os.RemoveAll(root) }()
 	at := func(name string) string { return filepath.Join(root, filepath.FromSlash(name)) }
 	quoted := func(v any) string { raw, _ := json.Marshal(v); return string(raw) }
-	mark := func(name string) string { return "echo x > " + quotedPath(at("ran-"+name)) }
+	mark := func(name string) string { return markCommand(at("ran-" + name)) }
 	server, _ := json.Marshal(shellServer(mark("server")))
 	work := at("work")
 	brought := map[string]string{
@@ -343,6 +344,7 @@ func (d *Driver) tryJob(ctx context.Context, program string, limited bool) (got 
 	if err != nil {
 		return got, err
 	}
+	env = withMadeUpToken(env)
 	home := []string{"TMPDIR=" + root, "HOME=" + at("home"), "CLAUDE_CONFIG_DIR=" + at("home/.claude")}
 	if runtime.GOOS == "windows" {
 		home = append(home, "TEMP="+root, "TMP="+root, "USERPROFILE="+at("home"), "CLAUDE_CODE_USE_POWERSHELL_TOOL=1")
@@ -404,11 +406,13 @@ func shellTool() string {
 	return "Bash"
 }
 
+func markCommand(path string) string { return "echo x > " + quotedPath(path) }
+
 func quotedPath(path string) string {
 	if runtime.GOOS == "windows" {
 		return selfcheck.PSQuote(path)
 	}
-	return "'" + path + "'"
+	return shelltext.POSIX(path)
 }
 
 func shellServer(command string) map[string]any {

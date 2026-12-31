@@ -19,7 +19,8 @@
     "replace": "if false && latest != reviewed {",
     "runner": "go",
     "specs": [
-      "cmd/peer/ack_cmd_test.go"
+      "cmd/peer/ack_cmd_test.go",
+      "cmd/peer/next_release2_e2e_test.go"
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/cmd/peer.TestAckRequiresTheReviewedTurn",
@@ -33,6 +34,7 @@
     "replace": "if false && code == exitOK && resultread.CaptureFailed(env) {",
     "runner": "go",
     "specs": [
+      "cmd/peer/next_release_e2e_test.go",
       "cmd/peer/result_parent_test.go"
     ],
     "expect_fail": [
@@ -47,7 +49,7 @@
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/ask_object_test.go",
-      "cmd/peer/failed_hire_e2e_test.go"
+      "cmd/peer/next_release2_e2e_test.go"
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestCaptureFailureKeepsTheVerifiedAnswer",
@@ -78,6 +80,97 @@
     ],
     "expect_fail": [
       "github.com/peerrobots/peerrobots/cmd/peer.TestNudgeFailedCaptureKeepsOnlyTheReport"
+    ]
+  },
+  {
+    "label": "a subfolder is refused as another project",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "return within(a, b) || within(b, a)",
+    "replace": "return a == b",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReadFollowsTheJobIntoSubfoldersAndHostFolders"
+    ]
+  },
+  {
+    "label": "a restart forgets the host's folder",
+    "file": "internal/peer/mcpserver/workdir.go",
+    "find": "found := s.projectsRecording(id, roots)",
+    "replace": "found := s.projectsRecording(id, roots[:0])",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/project_family_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestReadFollowsTheJobIntoSubfoldersAndHostFolders"
+    ]
+  },
+  {
+    "label": "a panel presents itself as a model seat",
+    "file": "internal/peer/status/panel.go",
+    "find": "return \"panel\"",
+    "replace": "return s.Seat",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/panel_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestPanelDisplayKeepsWireIdentityAndLinksTheMembers"
+    ]
+  },
+  {
+    "label": "finished work reverts to id order",
+    "file": "internal/peer/status/format.go",
+    "find": "return rows[i].FinishedAt.After(rows[j].FinishedAt)",
+    "replace": "return false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/status/format_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/status.TestFormatTableOrdersFinishedWorkByLastTurn"
+    ]
+  },
+  {
+    "label": "a method is mistaken for a top-level test",
+    "file": "tools/floor/testnames/main.go",
+    "find": "f.Recv != nil || ",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "tools/floor/testnames/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/floor/testnames.TestPackageDeclarationsAndSubtestPaths"
+    ]
+  },
+  {
+    "label": "a missing test goes unnoticed in an unchanged mutation entry",
+    "file": "tools/floor/check_mutation_anchors.py",
+    "find": "if \"expect_fail\" in entry:",
+    "replace": "if False:",
+    "runner": "jest",
+    "specs": [
+      "tests/unit/floor-mutation-anchors.test.js"
+    ],
+    "expect_fail": [
+      "whole-table mutation anchors checks expected test names in the runner’s packages and suites without executing them"
+    ]
+  },
+  {
+    "label": "names from one row are paired with other rows",
+    "file": "tools/floor/testnames/main.go",
+    "find": "\tif repeated {\n",
+    "replace": "\tif repeated && false {\n",
+    "runner": "go",
+    "specs": [
+      "tools/floor/testnames/main_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/tools/floor/testnames.TestLiteralTableCases"
     ]
   },
   {

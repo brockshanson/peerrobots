@@ -2,8 +2,8 @@
   {
     "label": "next must point at the end of the page just read",
     "file": "internal/peer/resultjson/resultjson.go",
-    "find": "o.Next = &Next{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset,",
-    "replace": "o.Next = &Next{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset + 1,",
+    "find": "operation := NextCall{Tool: \"peer_result\", Arguments: NextArguments{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset,",
+    "replace": "operation := NextCall{Tool: \"peer_result\", Arguments: NextArguments{ID: o.EngagementID, Turn: page.Turn, Offset: *page.NextOffset + 1,",
     "expect_fail": [
       "github.com/peerrobots/peerrobots/cmd/peer.TestResultPagesReassembleTheVerifiedBody"
     ],
@@ -28,8 +28,8 @@
   {
     "label": "metadata-only must not claim a verified body",
     "file": "cmd/peer/result_cmd.go",
-    "find": "\tout := baseResultJSON(id, row, env, turn, selectedByLatest)\n\tcode := exitOK\n\tif env.Response == nil {\n\t\tcode = reportNoResponse(stderr, id, env, turn, turnsWithResponse(",
-    "replace": "\tout := baseResultJSON(id, row, env, turn, selectedByLatest)\n\tif env.Response != nil {\n\t\tv := true\n\t\tout.DigestVerified = &v\n\t}\n\tcode := exitOK\n\tif env.Response == nil {\n\t\tcode = reportNoResponse(stderr, id, env, turn, turnsWithResponse(",
+    "find": "\tout := baseResultJSON(id, row, env, turn, selectedByLatest)\n\tout.Wait = wait\n\tcode := exitOK\n\tif env.Response == nil {\n\t\tcode = reportNoResponse(stderr, id, env, turn, turnsWithResponse(",
+    "replace": "\tout := baseResultJSON(id, row, env, turn, selectedByLatest)\n\tout.Wait = wait\n\tif env.Response != nil {\n\t\tv := true\n\t\tout.DigestVerified = &v\n\t}\n\tcode := exitOK\n\tif env.Response == nil {\n\t\tcode = reportNoResponse(stderr, id, env, turn, turnsWithResponse(",
     "expect_fail": [
       "github.com/peerrobots/peerrobots/cmd/peer.TestResultMetadataOnlyOpensNoBlob"
     ],

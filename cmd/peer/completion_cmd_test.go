@@ -126,12 +126,11 @@ var liveShellProbes = []liveShellProbe{
 	{
 		shell: "zsh",
 		bin:   "zsh",
-		// zsh's compadd only works inside a completion context, which a
-		// non-interactive `zsh -c` does not have. So this probe asserts
-		// the weaker but still-live claim the shell CAN make here: the
-		// script parses and defines _peer under zsh's own parser, which
-		// is what `eval "$(peer completion zsh)"` needs. Named honestly
-		// rather than dressed up as a candidate check.
+		// zsh's compadd only works inside a completion context, which a non-interactive `zsh -c`
+		// does not have. So this probe asserts the weaker but still-live claim the shell CAN make
+		// here: the script parses and defines _peer under zsh's own parser, which is what `eval
+		// "$(peer completion zsh)"` needs. Named honestly rather than dressed up as a candidate
+		// check.
 		script: func(p string) string {
 			return "autoload -Uz compinit 2>/dev/null\n" +
 				"source " + p + " 2>/dev/null\n" +
@@ -169,12 +168,11 @@ var runBashCygpath = func(bash, path string, env []string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// bashSourcePath makes the test fixture's source path meaningful to the Bash
-// selected for the probe. Windows Go emits C:\\... paths, but Bash interprets
-// their backslashes as escapes. Ask that Bash to convert the path, because a
-// cygpath independently found on PATH may belong to a different environment.
-// The pure fallback is deliberately limited to absolute drive-letter paths,
-// which are the form t.TempDir produces on Windows.
+// bashSourcePath makes the test fixture's source path meaningful to the Bash selected for the
+// probe. Windows Go emits C:\\... paths, but Bash interprets their backslashes as escapes. Ask that
+// Bash to convert the path, because a cygpath independently found on PATH may belong to a different
+// environment. The pure fallback is deliberately limited to absolute drive-letter paths, which are
+// the form t.TempDir produces on Windows.
 func bashSourcePath(bash, path string, env []string) string {
 	if !isWindowsDrivePath(path) {
 		return path
@@ -203,10 +201,9 @@ func windowsPathForBash(path string) string {
 	return "/" + strings.ToLower(path[:1]) + "/" + strings.TrimLeft(tail, "/")
 }
 
-// isWindowsSystemBash identifies Windows' bash.exe WSL launcher, which has
-// neither Git Bash's path mapping nor a native completion shell to probe.
-// Normalize separators so the predicate remains unit-testable on non-Windows
-// hosts with a synthetic Windows path.
+// isWindowsSystemBash identifies Windows' bash.exe WSL launcher, which has neither Git Bash's path
+// mapping nor a native completion shell to probe. Normalize separators so the predicate remains
+// unit-testable on non-Windows hosts with a synthetic Windows path.
 func isWindowsSystemBash(path, systemRoot string) bool {
 	path = strings.TrimRight(strings.ReplaceAll(path, "\\", "/"), "/")
 	systemRoot = strings.TrimRight(strings.ReplaceAll(systemRoot, "\\", "/"), "/")

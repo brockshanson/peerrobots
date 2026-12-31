@@ -222,17 +222,24 @@ func TestWaitJSONUsesOneCanonicalReportAndPreservesOutcomes(t *testing.T) {
 			}
 			t.Setenv("PEER_REGISTRY_ROOT", registryRoot)
 			t.Setenv("PEERROBOTS_LOG_DIR", filepath.Join(root, "events"))
-			oldQuery := queryWaitStatus
-			t.Cleanup(func() { queryWaitStatus = oldQuery })
+			oldQuery, oldProbe := queryWaitStatus, queryWaitReadiness
+			t.Cleanup(func() { queryWaitStatus, queryWaitReadiness = oldQuery, oldProbe })
 			var last *status.Report
-			queries := 0
+			queries, reports := 0, 0
+			queryWaitReadiness = func(opts status.Options) (status.Snapshot, error) {
+				queries++
+				opts.Now = func() time.Time { return now }
+				opts.Host = "fixture"
+				opts.Probe = func(int) bool { return false }
+				return oldProbe(opts)
+			}
 			queryWaitStatus = func(opts status.Options) (*status.Report, error) {
 				opts.Now = func() time.Time { return now }
 				opts.Host = "fixture"
 				opts.Probe = func(int) bool { return false }
 				report, err := status.Query(opts)
 				last = report
-				queries++
+				reports++
 				return report, err
 			}
 			out, errout := withFakeStdio(t, t.TempDir(), "")
@@ -248,8 +255,21 @@ func TestWaitJSONUsesOneCanonicalReportAndPreservesOutcomes(t *testing.T) {
 			if code != want {
 				t.Fatalf("exit=%d want=%d stderr=%s", code, want, readFile(t, errout.Name()))
 			}
+			if reports != 1 {
+				t.Fatalf("wait built %d full reports, want one", reports)
+			}
 			actual := readFile(t, out.Name())
 			oneAskJSONObject(t, actual)
+			ended := "terminal"
+			if kind == "timeout" {
+				ended = "deadline"
+			}
+			if last.Wait == nil || last.Wait.Ended != ended || last.Wait.WaitedMS < 0 {
+				t.Fatalf("wait outcome = %+v, want %s and elapsed time", last.Wait, ended)
+			}
+			if !strings.Contains(actual, `"wait"`) {
+				t.Fatalf("missing wait in %s", actual)
+			}
 			canonical, err := status.FormatJSON(last)
 			if err != nil {
 				t.Fatal(err)
@@ -342,7 +362,7 @@ func TestLedgerJSONSeparatedValuesCannotCrossFormatOption(t *testing.T) {
 	}
 	t.Chdir(root)
 	code, out, stderr = ledgerJSONRun(t, "seats", "--dir=--json")
-	if code != exitOK || out == "[]\n" || !strings.Contains(out, "seat") {
+	if code != exitOK || out == "[]\n" || !strings.Contains(out, "agent") {
 		t.Fatalf("equals value became a flag: exit=%d out=%q stderr=%s", code, out, stderr)
 	}
 	if calls != 1 {

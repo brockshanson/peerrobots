@@ -17,6 +17,7 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/jobplaces"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
+	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/selfcheck"
 	"github.com/peerrobots/peerrobots/internal/peer/siteproxy"
 )
@@ -51,6 +52,7 @@ func (d *Driver) jobFence() bool {
 type jobPlan struct {
 	home           *scopedHome
 	worktree, base string
+	also, closed   []string
 	pinned         driver.PinnedCopilotExecutable
 	args, env      []string
 	followUp       bool
@@ -189,7 +191,7 @@ func (f *jobFence) prepare(ctx context.Context, plan jobPlan) ([]string, error) 
 		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(filepath.Join(home.root, "config.json"), config, 0o600); err != nil {
+		if err := fsutil.WriteFile(filepath.Join(home.root, "config.json"), config, 0o600); err != nil {
 			return nil, err
 		}
 	}
@@ -251,6 +253,7 @@ func (f *jobFence) fence(plan jobPlan, program string) error {
 	if err != nil {
 		return fmt.Errorf("list the files to hide: %w", err)
 	}
+	files = files.With(plan.closed)
 	f.paths = outerfence.JobPaths{
 		ProxyPort: cmp.Or(home.searchPort, noProxyPort), GitDir: jobplaces.GitCommonDir(plan.worktree),
 		Copilot: &outerfence.CopilotJob{ReadAnything: !d.limitReads},
@@ -285,10 +288,10 @@ func (f *jobFence) fence(plan jobPlan, program string) error {
 	if f.settings, err = json.Marshal(map[string]any{"env": forCommands}); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(home.root, "settings.json"), f.settings, 0o600); err != nil {
+	if err := fsutil.WriteFile(filepath.Join(home.root, "settings.json"), f.settings, 0o600); err != nil {
 		return err
 	}
-	for _, place := range append(d.jobTools(home, plan.worktree, plan.base), home.cacheDir) {
+	for _, place := range append(d.jobTools(home, plan.worktree, plan.base, plan.also), home.cacheDir) {
 		if real, err := jobplaces.Resolve(place); err == nil {
 			f.paths.Readable = append(f.paths.Readable, real)
 		}

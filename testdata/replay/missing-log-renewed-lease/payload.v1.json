@@ -1,0 +1,62 @@
+{
+  "replay_version": "peer-replay.v1",
+  "case": "missing-log-renewed-lease",
+  "summary": "An absent event log is disclosed separately from a renewed live lease; neither fact is turned into a stale or terminal claim.",
+  "steps": [
+    {
+      "name": "status with missing event log",
+      "permitted_next_actions": [
+        "peer_status id eng_01hzy8v2q3r4s5t6v7w8x9y0ze"
+      ],
+      "wire": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"event_fields_rejected\": 0,\n  \"event_log_missing\": true,\n  \"event_parse_errors\": 0,\n  \"freshness\": {\n    \"checked_at\": \"2026-12-12T16:00:00Z\",\n    \"lease_expires_at\": \"2026-12-12T16:00:59Z\",\n    \"next_check_after_seconds\": 15\n  },\n  \"harvested_hidden\": 0,\n  \"path_overlaps\": [],\n  \"path_overlaps_complete\": true,\n  \"rows\": [\n    {\n      \"assessment\": \"no event log is readable, so only registry and lease state were observed\",\n      \"changed_paths\": null,\n      \"created_at\": \"2026-12-12T15:58:00Z\",\n      \"decoded_event_count\": 0,\n      \"disposition\": \"active\",\n      \"driver_tier\": \"cli\",\n      \"elapsed_seconds\": 120,\n      \"engagement_id\": \"eng_01hzy8v2q3r4s5t6v7w8x9y0ze\",\n      \"lease\": {\n        \"host\": \"replay-host\",\n        \"lease_expires_at\": \"2026-12-12T16:00:59Z\",\n        \"pid\": 4242,\n        \"renewal_count\": 7,\n        \"renewed_at\": \"2026-12-12T15:59:59Z\"\n      },\n      \"lease_state\": \"invoking\",\n      \"name\": \"replay-missing-log\",\n      \"recommendation\": \"read `peer events eng_01hzy8v2q3r4s5t6v7w8x9y0ze`: the registry has this engagement but the log does not\",\n      \"seat\": \"codex\",\n      \"state\": \"invoking\",\n      \"turns\": 0,\n      \"verb\": \"ask\"\n    }\n  ],\n  \"status_version\": \"v1:59b89e1a456c66be\"\n}"
+          }
+        ],
+        "structuredContent": {
+          "event_fields_rejected": 0,
+          "event_log_missing": true,
+          "event_parse_errors": 0,
+          "freshness": {
+            "checked_at": "2026-12-12T16:00:00Z",
+            "lease_expires_at": "2026-12-12T16:00:59Z",
+            "next_check_after_seconds": 15
+          },
+          "harvested_hidden": 0,
+          "path_overlaps": [],
+          "path_overlaps_complete": true,
+          "rows": [
+            {
+              "assessment": "no event log is readable, so only registry and lease state were observed",
+              "changed_paths": null,
+              "created_at": "2026-12-12T15:58:00Z",
+              "decoded_event_count": 0,
+              "disposition": "active",
+              "driver_tier": "cli",
+              "elapsed_seconds": 120,
+              "engagement_id": "eng_01hzy8v2q3r4s5t6v7w8x9y0ze",
+              "lease": {
+                "host": "replay-host",
+                "lease_expires_at": "2026-12-12T16:00:59Z",
+                "pid": 4242,
+                "renewal_count": 7,
+                "renewed_at": "2026-12-12T15:59:59Z"
+              },
+              "lease_state": "invoking",
+              "name": "replay-missing-log",
+              "recommendation": "read `peer events eng_01hzy8v2q3r4s5t6v7w8x9y0ze`: the registry has this engagement but the log does not",
+              "seat": "codex",
+              "state": "invoking",
+              "turns": 0,
+              "verb": "ask"
+            }
+          ],
+          "status_version": "v1:59b89e1a456c66be"
+        }
+      },
+      "human": "engagement_id  disposition  seat   verb  lease     summary                                                                                                                  changed_paths  tool  last_event  last_event_age  inspect\nx9y0ze         active       codex  ask   invoking  state=invoking·elapsed=2m0s·diff=—·tokens=—·tool=—·next_action=read·`peer·events·eng_01hzy8v2q3r4s5t6v7w8x9y0ze`:·the·…  —              —     —           —               peer status eng_01hzy8v2q3r4s5t6v7w8x9y0ze\n(no event log; last_event is blank)\nstatus_version: v1:59b89e1a456c66be\nchecked_at:     2026-12-12T16:00:00Z\nlease_expires:  in 59s (soonest across reported engagements)\nnext_check_after: 15s\n"
+    }
+  ]
+}

@@ -378,7 +378,7 @@ func hashTree(root string) (string, int64, error) {
 		if rerr != nil {
 			return rerr
 		}
-		raw, rerr := os.ReadFile(p)
+		raw, rerr := fsutil.ReadFile(p)
 		if rerr != nil {
 			return rerr
 		}

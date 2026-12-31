@@ -31,9 +31,8 @@ func writeOldFailureFooter(w io.Writer, report *status.Report, root string, now 
 		if err != nil || row.State != registry.StateError || (row.HarvestedAt != nil && *row.HarvestedAt != "") || row.LastTurnAt == nil {
 			continue
 		}
-		// A later recovery may have set error without recording a new turn.
-		// Never age an error row from its last successful capture, or from
-		// capture evidence that cannot be read.
+		// A later recovery may have set error without recording a new turn. Never age an error row
+		// from its last successful capture, or from capture evidence that cannot be read.
 		captured, _, _, captureErr := loadEnvelopeTurn(resultEnvelopeRoot(os.Getenv), row.EngagementID, 0)
 		if captureErr != nil || captured == nil || (captured.Status != envelope.StatusError && captured.Status != envelope.StatusRefused && captured.Status != envelope.StatusTruncated) {
 			continue

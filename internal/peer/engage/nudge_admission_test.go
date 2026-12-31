@@ -267,6 +267,9 @@ func TestNudgeAdmissionRejectsStaleSnapshot(t *testing.T) {
 				if err != nil {
 					return nil, "", "", err
 				}
+				if _, err := registry.TrustAll(opts.RegistryRoot); err != nil {
+					return nil, "", "", err
+				}
 				afterConcurrentChange = nudgeFixtureInventory(t, root)
 				return launcher, model, effort, nil
 			}

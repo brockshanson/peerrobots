@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -27,6 +29,9 @@ func runAck(args []string, stdout, stderr *os.File) int {
 	case parsed.turn != nil && (parsed.all || len(parsed.positional) != 1 || parsed.undo):
 		fmt.Fprintln(stderr, "peer ack: --turn takes one id and cannot undo")
 		return exitUsage
+	case parsed.json && parsed.turn == nil:
+		fmt.Fprintln(stderr, "peer ack: --json needs one id and --turn")
+		return exitUsage
 	case parsed.all && len(parsed.positional) > 0:
 		fmt.Fprintln(stderr, "peer ack: --all takes no <id>")
 		return exitUsage
@@ -48,7 +53,8 @@ func runAck(args []string, stdout, stderr *os.File) int {
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	var changed, already, skipped, newer, failed int
+	var changed, already, skipped, newer, foreign, failed int
+	var seen []string
 	for _, id := range ids {
 		resolved, _, ok := resolveCLIDelegationID(stdout, stderr, "ack", root, id, false)
 		if !ok {
@@ -64,6 +70,11 @@ func runAck(args []string, stdout, stderr *os.File) int {
 		}
 		var turn int
 		if err := row.RefuseChange(); err != nil {
+			var elsewhere *registry.ForeignRecordError
+			if parsed.all && errors.As(err, &elsewhere) {
+				foreign++
+				continue
+			}
 			if parsed.all {
 				newer++
 				continue
@@ -85,6 +96,16 @@ func runAck(args []string, stdout, stderr *os.File) int {
 			failed++
 			continue
 		}
+		if !parsed.undo && outcome != ackSkipped {
+			seen = append(seen, id)
+		}
+		if parsed.json {
+			if err := json.NewEncoder(stdout).Encode(map[string]any{"engagement_id": id, "turn": turn, "acknowledged": true, "changed": outcome == ackChanged}); err != nil {
+				reportCLIError(stderr, "ack", "could not write receipt", err)
+				return exitTransactionError
+			}
+			return exitOK
+		}
 		switch outcome {
 		case ackChanged:
 			changed++
@@ -103,6 +124,7 @@ func runAck(args []string, stdout, stderr *os.File) int {
 		}
 	}
 
+	reportStillOpen(stderr, seen)
 	if already > 0 {
 		fmt.Fprintf(stderr, "peer ack: %d unchanged\n", already)
 	}
@@ -111,6 +133,9 @@ func runAck(args []string, stdout, stderr *os.File) int {
 	}
 	if newer > 0 {
 		fmt.Fprintf(stderr, "peer ack: %d saved by a newer peer, skipped\n", newer)
+	}
+	if foreign > 0 {
+		fmt.Fprintf(stderr, "peer ack: %d not saved by this peer on this computer, skipped. If the jobs in this project are yours, run: %s\n", foreign, registry.TrustCommand)
 	}
 	if changed == 0 && failed == 0 {
 		fmt.Fprintln(stderr, "peer ack: nothing changed")
@@ -216,6 +241,7 @@ func ackListRegistry(root string) ([]string, error) {
 
 type ackArgs struct {
 	turn       *int
+	json       bool
 	help       bool
 	all        bool
 	undo       bool
@@ -223,7 +249,7 @@ type ackArgs struct {
 }
 
 const ackUsage = `usage: peer ack <id>... [--undo]
-       peer ack <id> --turn <n>
+       peer ack <id> --turn <n> [--json]
        peer ack --all [--undo]
 
 Mark finished work as seen. It leaves peer status, peer watch and the session
@@ -231,6 +257,7 @@ start line. peer status --all still lists it.
 
   <id>...     one or more engagements. A running one is refused
   --turn <n>  mark only the turn you reviewed. A newer turn stays unseen
+  --json      print a receipt with --turn
   --all       every finished engagement; running ones are skipped
   --undo      put it back on the list; --unack does the same
   -h, --help  show this message
@@ -257,6 +284,8 @@ func ackFlags(args []string) (ackArgs, error) {
 			continue
 		}
 		switch arg {
+		case "--json":
+			out.json = true
 		case "--all":
 			out.all = true
 		case "--undo", "--unack":

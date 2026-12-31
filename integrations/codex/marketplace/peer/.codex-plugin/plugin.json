@@ -1,7 +1,7 @@
 {
   "name": "peer",
   "version": "1.0.0",
-  "description": "PeerRobots Peer engagement runtime as a Codex-native surface: consult a second model, delegate implementation with a durable receipt, and observe or steer an in-flight engagement — through the host-neutral bridge contract, never as a replacement for Codex's own native subagent delegation.",
+  "description": "PeerRobots Peer engagement runtime as a Codex-native surface: consult another agent, delegate implementation with a durable receipt, and observe or steer an in-flight engagement — through the host-neutral bridge contract, never as a replacement for Codex's own native subagent delegation.",
   "author": {
     "name": "PeerRobots"
   },
@@ -28,7 +28,7 @@
     ],
     "websiteURL": "https://github.com/peerrobots/peerrobots",
     "defaultPrompt": [
-      "Consult or delegate through Peer when this task needs a second model, a durable engagement receipt, or cross-session persistence"
+      "Consult or delegate through Peer when this task needs another agent, a durable engagement receipt, or cross-session persistence"
     ],
     "brandColor": "#3E7CB1"
   }

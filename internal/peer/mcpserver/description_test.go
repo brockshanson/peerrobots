@@ -19,7 +19,7 @@ func TestAskDescriptionIsPlainLanguageWithoutTrackerResidue(t *testing.T) {
 		t.Fatalf("list=%v", responses[1])
 	}
 	tools, ok := result["tools"].([]interface{})
-	if !ok || len(tools) != 5 {
+	if !ok || len(tools) != 8 {
 		t.Fatalf("tools=%v", result)
 	}
 	tool, ok := tools[0].(map[string]interface{})

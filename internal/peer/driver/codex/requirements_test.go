@@ -5,10 +5,12 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
+	"github.com/peerrobots/peerrobots/internal/peer/envallow"
 )
 
 const requirementsArgvVerifiedAgainst = "codex-cli 0.175.0"
@@ -38,6 +40,7 @@ func TestInvoke_AdminRequirementsRetainedBySeatArgv(t *testing.T) {
 		"-c", "features.shell_snapshot=false",
 		"-c", `shell_environment_policy.set.ZDOTDIR="/dev/null"`,
 		"-c", `shell_environment_policy.set.SHLVL="1"`,
+		"-c", wantCommandVariables(),
 		"-c", `default_permissions="peer"`,
 		"-c", `permissions.peer={extends=":read-only",filesystem={},network={enabled=false}}`,
 		"-c", `web_search="disabled"`,
@@ -86,6 +89,7 @@ func TestResume_AdminRequirementsRetainedBySeatArgv(t *testing.T) {
 				"-c", "features.shell_snapshot=false",
 				"-c", `shell_environment_policy.set.ZDOTDIR="/dev/null"`,
 				"-c", `shell_environment_policy.set.SHLVL="1"`,
+				"-c", wantCommandVariables(),
 				"-c", `default_permissions="peer"`,
 				"-c", `permissions.peer={extends=":read-only",filesystem={},network={enabled=false}}`,
 				"-c", `web_search="disabled"`,
@@ -118,6 +122,7 @@ func TestResume_AdminRequirementsRetainedBySeatArgv(t *testing.T) {
 				"-c", "features.shell_snapshot=false",
 				"-c", `shell_environment_policy.set.ZDOTDIR="/dev/null"`,
 				"-c", `shell_environment_policy.set.SHLVL="1"`,
+				"-c", wantCommandVariables(),
 				"-c", `default_permissions="peer"`,
 				"-c", `permissions.peer={extends=":workspace",filesystem={":slash_tmp"="read"},network={enabled=false}}`,
 				"-c", `web_search="disabled"`,
@@ -170,4 +175,12 @@ func withHostWindowsSandbox(want []string) []string {
 		}
 	}
 	return want
+}
+
+func wantCommandVariables(more ...string) string {
+	var names []string
+	for _, name := range slices.Concat(secretsAllowlist, envallow.PlatformNames, []string{"ZDOTDIR", "SHLVL"}, more) {
+		names = append(names, strconv.Quote(name))
+	}
+	return "shell_environment_policy.include_only=[" + strings.Join(names, ",") + "]"
 }

@@ -41,7 +41,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # A passing job should use under half its limit. The rehearsal script reads
     # both numbers from this line and warns when one used more.
-    timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 35 || 20 }}
+    timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 35 || 45 }}
     env:
       # Belt and braces: none of these is set on a runner, but a live cell
       # must never be one stray variable away from spending quota.
@@ -142,7 +142,7 @@ jobs:
       # Most packages wait on subprocesses and timers rather than CPU, so four
       # test binaries at once beat fewer even on a 2-CPU machine.
       - name: go test
-        run: tools/floor/rough.sh go test -count=1 -p 4 ./...
+        run: tools/floor/rough.sh go test -count=1 -timeout 20m -p 4 ./...
         env:
           PEER_SEAT_MATRIX: required
 

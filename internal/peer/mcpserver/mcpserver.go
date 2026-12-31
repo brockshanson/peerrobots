@@ -39,6 +39,8 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/mcpinspector"
 	"github.com/peerrobots/peerrobots/internal/peer/resultjson"
 	"github.com/peerrobots/peerrobots/internal/peer/resultread"
+	"github.com/peerrobots/peerrobots/internal/peer/role"
+	"github.com/peerrobots/peerrobots/internal/peer/seats"
 )
 
 const (
@@ -82,7 +84,7 @@ func serverIdentity() map[string]interface{} {
 func serverInfo() map[string]interface{} {
 	info := serverIdentity()
 	info["title"] = "PeerRobots"
-	info["description"] = "Ask and coordinate bounded peer-model work."
+	info["description"] = "Ask and coordinate bounded work by other agents."
 	info["icons"] = []map[string]interface{}{{
 		"src":      peerIconDataURI,
 		"mimeType": "image/svg+xml",
@@ -118,6 +120,9 @@ type Config struct {
 	// Empty keeps the single state root from the server's own environment.
 	AllowWorkdirs   []string
 	AttentionFooter bool
+	// Limits is the cap this server was started with, for telling the client.
+	// The CLI enforces it.
+	Limits role.Limits
 }
 
 // Server exposes bounded asks and read-only engagement observation over stdio.
@@ -129,14 +134,15 @@ type Server struct {
 	legacyVersion     string
 	allow             []string
 	// Roots and generic server-to-client pending requests are guarded by mu.
-	rootsCapable bool
-	roots        []string
-	requestSeq   int
-	pending      map[string]*pendingRequest
-	inputClosed  bool
-	inflight     *inflight
-	attention    *attentionTracker
-	confirm      *confirmationManager
+	rootsCapable      bool
+	roots             []string
+	requestSeq        int
+	pending           map[string]*pendingRequest
+	inputClosed       bool
+	inflight          *inflight
+	attention         *attentionTracker
+	confirm           *confirmationManager
+	engagementProject map[string]string
 }
 
 // New builds a Server, defaulting Stdin/Stdout/Stderr/Getenv like the rest
@@ -155,11 +161,12 @@ func New(cfg Config) *Server {
 		cfg.Getenv = os.Getenv
 	}
 	s := &Server{
-		cfg:       cfg,
-		pending:   map[string]*pendingRequest{},
-		inflight:  newInflight(),
-		attention: newAttentionTracker(),
-		confirm:   newConfirmationManager(),
+		cfg:               cfg,
+		pending:           map[string]*pendingRequest{},
+		inflight:          newInflight(),
+		attention:         newAttentionTracker(),
+		confirm:           newConfirmationManager(),
+		engagementProject: map[string]string{},
 	}
 	s.allow = s.canonicalAllowlist()
 	return s
@@ -258,6 +265,7 @@ const (
 	peerStatusOutputSchemaRef   = "https://peerrobots/schemas/peer-status.v1.json"
 	peerResultOutputSchemaRef   = "https://peerrobots/schemas/peer-result.v1.json"
 	peerFindingsOutputSchemaRef = "https://peerrobots/schemas/findings.v1.json"
+	peerOverviewOutputSchemaRef = "https://peerrobots/schemas/peer-overview.v1.json"
 	peerDoctorOutputSchemaRef   = "https://peerrobots/schemas/doctor.v1.json"
 )
 
@@ -281,6 +289,35 @@ func cliOutputSchema(refs ...string) map[string]interface{} {
 
 const schemaIDPrefix = "https://peerrobots/schemas/"
 
+func schemaDocument(name string) map[string]interface{} {
+	id := schemaIDPrefix + name
+	raw, err := peerrobots.Schema(name)
+	if err != nil {
+		panic(fmt.Sprintf("mcpserver: outputSchema references unpublished schema %s: %v", id, err))
+	}
+	var doc map[string]interface{}
+	if err := json.Unmarshal(raw, &doc); err != nil || doc["$id"] != id {
+		panic(fmt.Sprintf("mcpserver: schema %s does not declare $id %s", name, id))
+	}
+	return doc
+}
+
+var envelopeLeaves = func() map[string]interface{} {
+	const name = "envelope.v1.json"
+	doc := schemaDocument(name)
+	leaves := map[string]interface{}{}
+	for _, group := range []string{"properties", "$defs"} {
+		fields, _ := doc[group].(map[string]interface{})
+		for field, schema := range fields {
+			raw, err := json.Marshal(schema)
+			if err == nil && !strings.Contains(string(raw), `"$`) {
+				leaves[schemaIDPrefix+name+"#/"+group+"/"+field] = schema
+			}
+		}
+	}
+	return leaves
+}()
+
 func bundleSchema(ref string, defs map[string]interface{}) {
 	id := strings.SplitN(ref, "#", 2)[0]
 	if !strings.HasPrefix(id, schemaIDPrefix) {
@@ -291,18 +328,16 @@ func bundleSchema(ref string, defs map[string]interface{}) {
 	if _, done := defs[key]; done {
 		return
 	}
-	raw, err := peerrobots.Schema(name)
-	if err != nil {
-		panic(fmt.Sprintf("mcpserver: outputSchema references unpublished schema %s: %v", id, err))
-	}
-	var doc map[string]interface{}
-	if err := json.Unmarshal(raw, &doc); err != nil || doc["$id"] != id {
-		panic(fmt.Sprintf("mcpserver: schema %s does not declare $id %s", name, id))
-	}
+	doc := schemaDocument(name)
 	var strip func(interface{}) interface{}
 	strip = func(v interface{}) interface{} {
 		switch x := v.(type) {
 		case map[string]interface{}:
+			if ref, ok := x["$ref"].(string); ok && len(x) == 1 {
+				if leaf, ok := envelopeLeaves[ref]; ok {
+					return strip(leaf)
+				}
+			}
 			out := map[string]interface{}{}
 			for k, child := range x {
 				if k == "description" || k == "$comment" || k == "examples" {
@@ -369,9 +404,9 @@ func stripCLIOnlyPanelSchema(name string, doc map[string]interface{}) {
 
 var peerAskTool = tool{
 	Name:         "peer_ask",
-	Title:        "Ask a peer model",
+	Title:        "Ask a peer or a panel",
 	Annotations:  map[string]bool{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
-	Description:  "Ask Codex, Gemini, Claude, or Copilot for a bounded second opinion. peer_ask spends the chosen provider's quota; peer_status, peer_result and peer_doctor spend none. For anything that may run longer than a minute, call peer_ask with detach=true, then check peer_status and read the answer with peer_result; the work continues if the chat closes. For seat=codex, this asks OpenAI's Codex agent using the account Codex is signed in with, usually your company ChatGPT account; it cannot see or change your ChatGPT chats, memory, Projects, or custom GPTs. By default the seat can read your project, except credential files peer hides, and what it reads goes to its provider. It can't change the project. The answer is saved with a durable engagement id. A refusal or a seat failure is returned as a tool error.",
+	Description:  "Ask Codex, Gemini, Claude, or Copilot for a bounded second opinion. peer_ask spends the chosen provider's quota; peer_status, peer_result and peer_doctor spend none. For anything that may run longer than a minute, call peer_ask with detach=true, then check peer_status and read the answer with peer_result; the work continues if the chat closes. For seat=codex, this asks OpenAI's Codex agent using the account Codex is signed in with, usually your company ChatGPT account; it cannot see or change your ChatGPT chats, memory, Projects, or custom GPTs. By default the agent can read your project, except credential files peer hides, and what it reads goes to its provider. It can't change the project. The answer is saved with a durable engagement id. A refusal or an agent failure is returned as a tool error.",
 	OutputSchema: cliOutputSchema(peerAskOutputSchemaRef),
 	InputSchema: map[string]interface{}{
 		"type": "object",
@@ -379,7 +414,7 @@ var peerAskTool = tool{
 			"seat": map[string]interface{}{
 				"type":        "string",
 				"pattern":     seatNamePattern,
-				"description": "Which model family answers: " + strings.Join(askSeatEnum, ", ") + ". For a second perspective, choose a family other than your own. Typical cost of one ask with a 4 KB request: codex $0.15 and gemini $0.03 at list price, claude $0.11 as the provider reported. Copilot uses premium requests or AI credits. Codex and gemini on a subscription are not billed per token.",
+				"description": "Which agent answers: " + strings.Join(askSeatEnum, ", ") + "; agy means gemini. For a second view, choose one other than your own. Typical cost of one ask with a 4 KB request: codex $0.15 and gemini $0.03 at list price, claude $0.11 as the provider reported. Copilot uses premium requests or AI credits. Codex and gemini on a subscription are not billed per token.",
 			},
 			"request": map[string]interface{}{
 				"type":        "string",
@@ -394,11 +429,11 @@ var peerAskTool = tool{
 			},
 			"model": map[string]interface{}{
 				"type":        "string",
-				"description": "Model for this call. Omit it to use the seat's configured default.",
+				"description": "Model for this call. Omit it to use the agent's configured default.",
 			},
 			"effort": map[string]interface{}{
 				"type":        "string",
-				"description": "Reasoning effort, codex only: low, medium, high or xhigh, depending on the model. Omit it to use the configured default. Refused for any other seat.",
+				"description": "Reasoning effort, codex only: low, medium, high or xhigh, depending on the model. Omit it to use the configured default. Refused for any other agent.",
 			},
 			"review": map[string]interface{}{
 				"type":        "string",
@@ -408,31 +443,34 @@ var peerAskTool = tool{
 				"type":        "array",
 				"items":       map[string]interface{}{"type": "string"},
 				"maxItems":    engage.AttachmentCountLimit,
-				"description": "Files to copy into the seat's scratch folder for this ask, relative to the project folder or absolute inside it. Up to 64 files, 1 MiB each, 8 MiB in total.",
+				"description": "Files to copy into the agent's scratch folder for this ask, relative to the project folder or absolute inside it. Up to 64 files, 1 MiB each, 8 MiB in total.",
 			},
 			"voices": map[string]interface{}{
 				"type": "array", "minItems": minPanelVoices, "maxItems": maxPanelVoices,
 				"items": map[string]interface{}{"type": "object", "required": []string{"seat"}, "additionalProperties": false, "properties": map[string]interface{}{
+					"role":    map[string]interface{}{"type": "string", "maxLength": 64, "description": "A role for this voice. Use instead of persona."},
 					"seat":    map[string]interface{}{"type": "string", "pattern": seatNamePattern},
 					"persona": map[string]interface{}{"type": "string", "maxLength": maxPanelPersonaLen, "description": "One line: the role this voice answers from."},
 				}},
-				"description": "A panel instead of one seat: each voice is a seat with an optional persona, and a seat may repeat with different personas. All voices answer the same request under one parent id; the answer lists every voice in order with a token total. Use instead of seat.",
+				"description": "A panel instead of one agent: each voice is an agent with an optional persona, and an agent may repeat with different personas. All voices answer the same request under one parent id; the answer lists every voice in order with a token total. Use instead of seat.",
 			},
 			"seats": map[string]interface{}{
 				"type": "array", "minItems": minPanelVoices, "maxItems": maxPanelVoices, "items": map[string]interface{}{"type": "string", "pattern": seatNamePattern},
-				"description": "A panel without personas: a list of seats. Use instead of seat.",
+				"description": "A panel of agents without personas. Use instead of seat.",
 			},
 			"context": map[string]interface{}{
 				"type":        "string",
 				"description": "A file in the project folder that every voice receives as shared, labelled context (copied when the call starts).",
 			},
+			"role":         roleArgSchema,
+			"define_roles": defineRolesArgSchema,
 			"answer_format": map[string]interface{}{
 				"type":        "string",
 				"description": "A file in the project folder with an outline every voice follows, so answers can be compared.",
 			},
 			"findings": map[string]interface{}{
 				"type":        "boolean",
-				"description": "Ask the seat to end its answer with a list of findings in JSON. Read the list with peer_result(findings=true).",
+				"description": "Ask the agent to end its answer with a list of findings in JSON. Read the list with peer_result(findings=true).",
 			},
 			"idempotency_key": map[string]interface{}{
 				"type":        "string",
@@ -532,7 +570,10 @@ func decorate(result interface{}, era requestEra) interface{} {
 		if typed.ResultType == "" {
 			typed.ResultType = resultTypeComplete
 		}
-		typed.Meta = map[string]interface{}{metaServerInfo: serverIdentity()}
+		if typed.Meta == nil {
+			typed.Meta = make(map[string]interface{})
+		}
+		typed.Meta[metaServerInfo] = serverIdentity()
 		return typed
 	case *inputRequiredResult:
 		typed.Meta = map[string]interface{}{metaServerInfo: serverIdentity()}
@@ -662,6 +703,7 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage, er
 	if err := json.Unmarshal(params, &call); err != nil {
 		return nil, &rpcError{Code: -32602, Message: fmt.Sprintf("invalid params: %v", err)}
 	}
+	originalArgs := call.Arguments
 	args, dir, err := s.takeWorkdir(call.Name, call.Arguments, era)
 	if err != nil {
 		return errorResult(call.Name + ": " + err.Error()), nil
@@ -674,6 +716,9 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage, er
 		return nil, rpcErr
 	}
 	if completed, ok := res.(*toolResult); ok {
+		if err := s.bindExplicitRead(call.Name, originalArgs, dir, completed); err != nil {
+			return errorResult(call.Name + ": " + err.Error()), nil
+		}
 		return s.withAttention(ctx, call.Name, call.Arguments, completed), nil
 	}
 	return res, nil
@@ -681,7 +726,7 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage, er
 
 func (s *Server) callTool(ctx context.Context, name string, args json.RawMessage, dir string, params json.RawMessage, era requestEra) (interface{}, *rpcError) {
 	switch name {
-	case peerStatusTool.Name, peerResultTool.Name, peerSteerTool.Name, peerDoctorTool.Name:
+	case peerStatusTool.Name, peerResultTool.Name, peerSteerTool.Name, peerDoctorTool.Name, peerAckTool.Name:
 		return s.callCLITool(ctx, name, args), nil
 	case peerHireTool.Name:
 		return s.callHire(ctx, args), nil
@@ -697,6 +742,10 @@ func (s *Server) callTool(ctx context.Context, name string, args json.RawMessage
 		return s.callInspect(ctx, args), nil
 	case peerInspectorReadTool.Name:
 		return s.callInspectorRead(ctx, args, s.appsNegotiated(params, era))
+	case peerAccessTool.Name:
+		return s.callAccess(ctx, args), nil
+	case peerJudgeTool.Name:
+		return s.callPeerJudge(ctx, args, dir), nil
 	case peerAskTool.Name:
 		res, err := s.callPeerAsk(ctx, args, dir)
 		if err != nil {
@@ -708,23 +757,26 @@ func (s *Server) callTool(ctx context.Context, name string, args json.RawMessage
 	}
 }
 
+type askToolArgs struct {
+	roleArgs
+	Seat           string          `json:"seat"`
+	Request        string          `json:"request"`
+	Model          string          `json:"model"`
+	Effort         string          `json:"effort"`
+	Detach         bool            `json:"detach"`
+	Attach         []string        `json:"attach"`
+	WaitSeconds    *int            `json:"wait_seconds"`
+	Seats          []string        `json:"seats"`
+	Voices         []panelVoiceArg `json:"voices"`
+	Context        string          `json:"context"`
+	AnswerFormat   string          `json:"answer_format"`
+	Findings       bool            `json:"findings"`
+	Review         *string         `json:"review"`
+	IdempotencyKey string          `json:"idempotency_key"`
+}
+
 func (s *Server) callPeerAsk(ctx context.Context, argsRaw json.RawMessage, dir string) (*toolResult, error) {
-	var args struct {
-		Seat           string          `json:"seat"`
-		Request        string          `json:"request"`
-		Model          string          `json:"model"`
-		Effort         string          `json:"effort"`
-		Detach         bool            `json:"detach"`
-		Attach         []string        `json:"attach"`
-		WaitSeconds    *int            `json:"wait_seconds"`
-		Seats          []string        `json:"seats"`
-		Voices         []panelVoiceArg `json:"voices"`
-		Context        string          `json:"context"`
-		AnswerFormat   string          `json:"answer_format"`
-		Findings       bool            `json:"findings"`
-		Review         *string         `json:"review"`
-		IdempotencyKey string          `json:"idempotency_key"`
-	}
+	var args askToolArgs
 	if err := decodeStrict(argsRaw, &args); err != nil {
 		return errorResult(fmt.Sprintf("peer_ask: invalid arguments: %v", err)), nil
 	}
@@ -737,6 +789,7 @@ func (s *Server) callPeerAsk(ctx context.Context, argsRaw json.RawMessage, dir s
 	if forms != 1 || args.Request == "" {
 		return errorResult(`peer_ask requires a non-empty "request" and exactly one of "seat", "seats" or "voices"`), nil
 	}
+	args.Seat = seats.Canonical(args.Seat)
 	for _, seat := range args.Seats {
 		args.Voices = append(args.Voices, panelVoiceArg{Seat: seat})
 	}
@@ -758,7 +811,7 @@ func (s *Server) callPeerAsk(ctx context.Context, argsRaw json.RawMessage, dir s
 		return errorResult(err.Error()), nil
 	}
 	if args.Seat == "claude-consult" {
-		return errorResult(`peer_ask: seat "claude-consult" was removed; use "claude" instead`), nil
+		return errorResult(`peer_ask: agent "claude-consult" was removed; use "claude" instead`), nil
 	}
 	var voiceArgv []string
 	if len(args.Voices) > 0 {
@@ -777,7 +830,7 @@ func (s *Server) callPeerAsk(ctx context.Context, argsRaw json.RawMessage, dir s
 			paths = append(paths, expandHome(path))
 		}
 	}
-	if denied := deniedStartResult(dir, paths); denied != nil {
+	if denied := deniedStartResult(peerAskTool.Name, dir, paths); denied != nil {
 		return denied, nil
 	}
 	if args.Review != nil {
@@ -824,7 +877,11 @@ func (s *Server) callPeerAsk(ctx context.Context, argsRaw json.RawMessage, dir s
 	if args.IdempotencyKey != "" {
 		argv = append(argv, "--idempotency-key", args.IdempotencyKey)
 	}
-	argv = append(argv, "--", args.Request)
+	roleArgv, err := args.roleArgs.argv()
+	if err != nil {
+		return errorResult("peer_ask: " + err.Error()), nil
+	}
+	argv = append(append(argv, roleArgv...), "--", args.Request)
 	if len(voiceArgv) > 0 {
 		return s.callPanelAsk(ctx, argv, args.Detach, wait), nil
 	}
@@ -861,7 +918,7 @@ func receiptFactsFromStructured(structured map[string]interface{}) receiptFacts 
 	}
 	warnings, _ := structured["warnings"].([]interface{})
 	for _, w := range warnings {
-		if text, _ := w.(string); strings.HasPrefix(text, resultread.UntestedVersionPrefix) || strings.HasPrefix(text, resultread.NoSandboxPrefix) || strings.HasPrefix(text, resultread.NoComparisonPrefix) {
+		if text, _ := w.(string); strings.HasPrefix(text, resultread.UntestedVersionPrefix) || strings.HasPrefix(text, resultread.NoSandboxPrefix) || strings.HasPrefix(text, resultread.SignInPrefix) || strings.HasPrefix(text, resultread.NoComparisonPrefix) {
 			facts.warnings = append(facts.warnings, text)
 		}
 	}
@@ -916,7 +973,7 @@ func (f receiptFacts) nextText(id string) string {
 	if f.steerable {
 		return fmt.Sprintf("Next: to reply in the same session, call peer_steer with id %s and your message. To read it again, call peer_result with id %s.", id, id)
 	}
-	return fmt.Sprintf("Next: to read it again, call peer_result with id %s. For a new ask, call peer_ask; the seat won't see this answer, so quote what it needs.", id)
+	return fmt.Sprintf("Next: to read it again, call peer_result with id %s. For a new ask, call peer_ask; the agent won't see this answer, so quote what it needs.", id)
 }
 
 func (f receiptFacts) answerFileText() string {
@@ -939,7 +996,7 @@ func (f receiptFacts) fenceText() string {
 		}
 		names = append(names, fmt.Sprintf("%s (%s)", fence.Label(fence.Slat(name)), reason))
 	}
-	return "not enforced on " + strings.Join(names, ", ") + "; the seat was only asked to keep to these limits. File reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy" + f.warningText()
+	return "not enforced on " + strings.Join(names, ", ") + "; the agent was only asked to keep to these limits. File reads are limited separately: an ask to the project where peer can hold it there, a hire only by a role or policy" + f.warningText()
 }
 
 func (f receiptFacts) warningText() string {
@@ -1059,7 +1116,7 @@ func (s *Server) write(resp rpcResponse) {
 }
 
 func (s *Server) listedTools(apps bool) []tool {
-	tools := []tool{s.withWorkdir(peerAskTool), s.withWorkdir(peerStatusTool), s.withWorkdir(peerResultTool), s.withWorkdir(peerSteerTool), peerDoctorTool}
+	tools := []tool{s.withWorkdir(peerAskTool), s.withWorkdir(peerStatusTool), s.withWorkdir(peerResultTool), s.withWorkdir(peerSteerTool), s.withWorkdir(peerJudgeTool), peerDoctorTool, s.withWorkdir(peerAckTool), s.withWorkdir(peerAccessTool)}
 	if s.hireListed() {
 		lifecycle := s.hireLifecycleOptedIn()
 		tools = append(tools, listedHireTool(lifecycle), peerHireReviewTool)

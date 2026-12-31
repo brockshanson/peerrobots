@@ -1,0 +1,57 @@
+[
+  {
+    "label": "an ask reports a blank answer as success",
+    "file": "internal/peer/engage/ask.go",
+    "find": "\t\trefuseBlankAnswer(opts.BlobRoot, env)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/blank_answer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABlankAnswerIsNoAnswer/ask/line_break",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABlankAnswerIsNoAnswer/ask/spaces"
+    ]
+  },
+  {
+    "label": "a hire reports a blank answer as success",
+    "file": "internal/peer/engage/hire.go",
+    "find": "\t\trefuseBlankAnswer(opts.BlobRoot, env)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/blank_answer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABlankAnswerIsNoAnswer/hire/line_break",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABlankAnswerIsNoAnswer/hire/spaces"
+    ]
+  },
+  {
+    "label": "a follow-up reports a blank answer as success",
+    "file": "internal/peer/engage/nudge.go",
+    "find": "\t\trefuseBlankAnswer(opts.BlobRoot, env)\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/blank_answer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABlankAnswerIsNoAnswer/nudge/line_break",
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABlankAnswerIsNoAnswer/nudge/spaces"
+    ]
+  },
+  {
+    "label": "a blank message hides the answer file",
+    "file": "internal/peer/engage/artifact.go",
+    "find": "\tif env.Response != nil {\n\t\tmessageBlobSHA256 = env.Response.SHA256\n\t}\n",
+    "replace": "\tif env.Response != nil {\n\t\tmessageBlobSHA256 = env.Response.SHA256\n\t}\n\trefuseBlankAnswer(blobRoot, env)\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/blank_answer_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestABlankMessageDoesNotHideTheAnswerFile"
+    ]
+  }
+]

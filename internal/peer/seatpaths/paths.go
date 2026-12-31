@@ -9,8 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 )
 
 func ConfigPath(getenv func(string) string, home func() (string, error)) (string, error) {
@@ -140,6 +142,14 @@ func KeepStored(path string, detected map[string]string) map[string]string {
 		}
 	}
 	return out
+}
+
+// Lock follows the config file. Two stores with different data roots can share it.
+func Lock(path string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	return lockfile.Acquire(path+".lock", 10*time.Second)
 }
 
 func Write(path string, paths map[string]string) error {

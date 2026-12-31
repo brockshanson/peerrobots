@@ -13,6 +13,7 @@ import (
 	"github.com/mattn/go-runewidth"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	"github.com/peerrobots/peerrobots/internal/peer/findings"
+	"github.com/peerrobots/peerrobots/internal/peer/oneline"
 )
 
 var modelSources = map[string]string{
@@ -28,7 +29,7 @@ func writeModelProvenance(w io.Writer, prefix string, m envelope.Model) {
 	}
 	where, ok := modelSources[*m.Source]
 	if !ok {
-		where = "the seat's own " + *m.Source
+		where = "the agent's own " + *m.Source
 	}
 	writeWrapped(w, prefix, "observed: from "+where+", not an independent check", outputWidth())
 }
@@ -65,18 +66,7 @@ func terminalSafe(s string) string {
 	}, s)
 }
 
-// fileName escapes what a name could use to hide or fake a line, on a pipe as well.
-func fileName(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) || r == unicode.ReplacementChar {
-			b.WriteString(strings.Trim(strconv.QuoteRuneToASCII(r), "'"))
-			continue
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
+func fileName(s string) string { return oneline.Text(s) }
 
 func seatText(w io.Writer, s string) string {
 	if f, ok := w.(*os.File); ok && isTerminal(f) {

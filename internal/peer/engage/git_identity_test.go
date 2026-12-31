@@ -10,6 +10,7 @@ import (
 
 	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 	"github.com/peerrobots/peerrobots/internal/peer/worktree"
 )
@@ -92,7 +93,7 @@ func TestEveryVoiceIsSavedWithNoGitIdentity(t *testing.T) {
 	withoutGitSettings(t, repo, false)
 	opts := testHireOpts(t, repo)
 	opts.Voices = 2
-	result, err := Hire(context.Background(), opts, freshLauncher{editingLauncher{&fakeLauncher{seat: "codex"}}, t})
+	result, err := hireAttempts(opts, freshLauncher{editingLauncher{&fakeLauncher{seat: "codex"}}, t})
 	if err != nil || len(result.Voices) != 2 {
 		t.Fatalf("%+v %v", result, err)
 	}
@@ -104,6 +105,9 @@ func TestEveryVoiceIsSavedWithNoGitIdentity(t *testing.T) {
 func TestAFollowUpWithNoGitIdentityIsSaved(t *testing.T) {
 	opts, row, repo, branch := nudgeCaptureFixture(t, "eng_nudge_no_identity", "hire")
 	withoutGitSettings(t, repo, false)
+	if _, err := registry.TrustAll(opts.RegistryRoot); err != nil {
+		t.Fatal(err)
+	}
 	opts.ResolveLauncher = resolveNudgeCapture(resumeCaptureLauncher(t.TempDir(), "second.txt", "turn two\n"))
 	result, err := Nudge(context.Background(), row.EngagementID, "continue", opts)
 	if err != nil {

@@ -111,7 +111,10 @@ func openRoot(path string, create bool) (*os.Root, string, error) {
 		return nil, "", fail("budget_io_error")
 	}
 	if create {
-		if err = stateroot.MkdirAll(abs, 0700); err != nil {
+		var linked *stateroot.LinkedError
+		if err = stateroot.MkdirAll(abs, 0700); errors.As(err, &linked) {
+			return nil, "", &Error{Code: "budget_io_error", Cause: linked}
+		} else if err != nil {
 			return nil, "", fail("budget_io_error")
 		}
 	}
@@ -168,10 +171,6 @@ func acquire(ctx context.Context, r *os.Root, wait time.Duration) (*os.File, err
 	}
 
 	for {
-		if err = check(ctx); err != nil {
-			f.Close()
-			return nil, err
-		}
 		ok, err := tryLock(f)
 		if err != nil {
 			f.Close()
@@ -180,14 +179,16 @@ func acquire(ctx context.Context, r *os.Root, wait time.Duration) (*os.File, err
 		if ok {
 			return f, nil
 		}
-		if !time.Now().Before(deadline) {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) || !time.Now().Before(deadline) {
 			f.Close()
 			return nil, fail("budget_locked")
 		}
+		if err = check(ctx); err != nil {
+			f.Close()
+			return nil, err
+		}
 		select {
 		case <-ctx.Done():
-			f.Close()
-			return nil, fail("budget_deadline_exceeded")
 		case <-time.After(5 * time.Millisecond):
 		}
 	}
@@ -554,9 +555,6 @@ func (s Service) admit(ctx context.Context, root string, q Request, plan *PlanRe
 	lock, err := acquire(ctx, r, s.limit())
 	stop()
 	if err != nil {
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			err = fail("budget_locked")
-		}
 		return Decision{}, err
 	}
 	defer s.tellIfSlow("peer: still counting this ask against the hourly limit; the disk may be slow")()

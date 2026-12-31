@@ -5,7 +5,7 @@ usage: peer nudge <id> "<message>" [--json]
   --json                   one JSON object, as peer result --json
   -h, --help               show this message
 
-Reply in the same session. The seat keeps its context.
+Reply in the same session. The agent keeps its context.
 
 More: peer help nudge --long
 Exit codes: peer help exit-codes

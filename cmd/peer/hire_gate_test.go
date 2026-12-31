@@ -8,8 +8,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -22,8 +24,20 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/seats"
+	"github.com/peerrobots/peerrobots/internal/testutil/beadtest"
 	"github.com/peerrobots/peerrobots/internal/testutil/fakecli"
 )
+
+// Without hireWorkersHere the test binary would start itself as the worker.
+func hireWorkersHere(t *testing.T) {
+	t.Helper()
+	old := startHireWorkerProcess
+	t.Cleanup(func() { startHireWorkerProcess = old })
+	startHireWorkerProcess = func(cmd *exec.Cmd) error {
+		runHireWorker(cmd.Args[len(cmd.Args)-1:], nil, cmd.Stderr.(*os.File))
+		return nil
+	}
+}
 
 func TestHireDefaultsToLocal(t *testing.T) {
 	for _, tc := range []struct {
@@ -37,13 +51,18 @@ func TestHireDefaultsToLocal(t *testing.T) {
 			t.Setenv(bead.ActorEnv, "")
 			t.Setenv("BD_ACTOR", "unrelated")
 			marker := installRecordingBD(t)
+			hireWorkersHere(t)
+			wantRows := tc.voices
+			if tc.voices > 1 {
+				wantRows++
+			}
 			runHire([]string{"codex", "local change", "--voices", strconv.Itoa(tc.voices)}, out, errout)
 			if launcher.calls != tc.voices {
 				t.Fatalf("started %d voices, want %d: %s", launcher.calls, tc.voices, readFile(t, errout.Name()))
 			}
 			requireNoBDCalls(t, marker)
 			rows, err := filepath.Glob(filepath.Join(root, "registry", "eng_*.json"))
-			if err != nil || len(rows) != tc.voices {
+			if err != nil || len(rows) != wantRows {
 				t.Fatalf("saved rows = %v, %v", rows, err)
 			}
 			for _, path := range rows {
@@ -89,10 +108,9 @@ func TestHireTrackingNeverFallsBackToLocal(t *testing.T) {
 	}
 }
 
-// hireArgs is a validly-shaped hire invocation. Every test below runs
-// with PATH set to an empty directory: the gate refuses before PATH
-// matters, and under a mutated/absent gate the flow then dies on exec
-// resolution instead of reaching a REAL bd write or codex launch.
+// hireArgs is a validly-shaped hire invocation. Every test below runs with PATH set to an empty
+// directory: the gate refuses before PATH matters, and under a mutated/absent gate the flow then
+// dies on exec resolution instead of reaching a REAL bd write or codex launch.
 var hireArgs = []string{"codex", "--actor", "team/reviewer", "test brief"}
 
 func TestHireGate_UnstampedBuildRefused(t *testing.T) {
@@ -455,6 +473,7 @@ func installRecordingBD(t *testing.T) string {
 	marker := filepath.Join(dir, "calls")
 	fakecli.Install(t, dir, "bd", fakecli.Config{Record: &fakecli.Record{Path: marker, Append: true, Text: "called\n"}})
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	beadtest.Trust(t, bead.SetTrust, ".")
 	return marker
 }
 
@@ -614,33 +633,31 @@ func TestHireGate_SkippedWhenNoBead(t *testing.T) {
 func TestHireOutsideRepoRefusesAndCreatesNothing(t *testing.T) {
 	setStamp(t, "v1.0.0", "abc123def", "false")
 	t.Setenv("PEER_HIRE_NO_BEAD", "1")
-	t.Setenv("PATH", t.TempDir())
-	cwd := t.TempDir()
-	t.Chdir(cwd)
-
-	stdout, stderr := withFakeStdio(t, t.TempDir(), "")
-	got := runHire([]string{"codex", "test brief"}, stdout, stderr)
-	if got != exitTransactionError {
-		t.Fatalf("exit = %d, want exitTransactionError %d; stderr: %s", got, exitTransactionError, readFile(t, stderr.Name()))
-	}
-	if msg := readFile(t, stderr.Name()); !strings.Contains(msg, "resolve repo root") {
-		t.Fatalf("stderr %q did not name repo-root resolution as the failure point", msg)
-	}
-
-	entries, err := os.ReadDir(cwd)
+	git, err := exec.LookPath("git")
 	if err != nil {
-		t.Fatalf("ReadDir(cwd): %v", err)
+		t.Fatal(err)
 	}
-	if len(entries) != 0 {
-		names := make([]string, len(entries))
-		for i, e := range entries {
-			names[i] = e.Name()
+	bin, home := t.TempDir(), t.TempDir()
+	fakecli.Install(t, bin, "copilot", fakecli.Config{})
+	fakecli.Install(t, bin, "codex", fakecli.Config{})
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+filepath.Dir(git))
+	t.Setenv("HOME", home)
+	signIn := filepath.Join(home, ".copilot", "config.json")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(signIn), 0o700), os.WriteFile(signIn, []byte(`{"copilotTokens":{"https://github.com:nobody":"none"},"lastLoggedInUser":{"host":"https://github.com","login":"nobody"}}`), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	for seat, more := range map[string][]string{"codex": nil, "copilot": {"--role", "no-such-role"}} {
+		cwd := t.TempDir()
+		t.Chdir(cwd)
+		stdout, stderr := withFakeStdio(t, t.TempDir(), "")
+		if got := runHire(append([]string{seat, "test brief"}, more...), stdout, stderr); got != exitTransactionError {
+			t.Errorf("%s: exit = %d, want %d", seat, got, exitTransactionError)
 		}
-		t.Errorf("hire outside a repo created %v under cwd %s; want nothing (no bead, no worktree root)", names, cwd)
-	}
-	for _, dir := range []string{".agents", ".peerrobots"} {
-		if _, err := os.Stat(filepath.Join(cwd, dir)); err == nil {
-			t.Errorf("hire outside a repo created %s under cwd %s", dir, cwd)
+		if msg := readFile(t, stderr.Name()); !strings.Contains(msg, "a hire needs a Git repository") || !strings.Contains(msg, "git init") {
+			t.Errorf("%s: stderr %q doesn't say what to do", seat, msg)
+		}
+		if entries, err := os.ReadDir(cwd); err != nil || len(entries) != 0 {
+			t.Errorf("%s: a refused hire left %v (%v)", seat, entries, err)
 		}
 	}
 }

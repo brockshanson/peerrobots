@@ -1,0 +1,255 @@
+[
+  {
+    "label": "Gemini's folder leaves a macOS temporary folder",
+    "file": "internal/peer/driver/gemini/outside_temp.go",
+    "find": "tempDirHolding(goos, abs) == \"\"",
+    "replace": "tempDirHolding(goos, abs) != \"MUTATION\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/outside_temp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiKeepsItsFolderOutOfMacOSTemporaryFolders"
+    ]
+  },
+  {
+    "label": "a folder the user named stays",
+    "file": "internal/peer/driver/gemini/outside_temp.go",
+    "find": "stateroot.Chosen(getenv)",
+    "replace": "stateroot.Chosen(getenv) && false",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/outside_temp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiKeepsItsFolderOutOfMacOSTemporaryFolders"
+    ]
+  },
+  {
+    "label": "a home folder that is temporary itself is not used",
+    "file": "internal/peer/driver/gemini/outside_temp.go",
+    "find": " || tempDirHolding(goos, home) != \"\"",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/outside_temp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiKeepsItsFolderOutOfMacOSTemporaryFolders"
+    ]
+  },
+  {
+    "label": "two projects do not share a folder",
+    "file": "internal/peer/driver/gemini/outside_temp.go",
+    "find": "fmt.Sprintf(\"%x\", project[:6])",
+    "replace": "fmt.Sprintf(\"%x\", project[:0])",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/outside_temp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiKeepsItsFolderOutOfMacOSTemporaryFolders"
+    ]
+  },
+  {
+    "label": "a second sweep counts too",
+    "file": "internal/peer/reaper/worktree_reap.go",
+    "find": "\tr.Removed += o.Removed\n",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/reaper/worktree_reap_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/reaper.TestTwoSweepsAddUp"
+    ]
+  },
+  {
+    "label": "the check before a job leaves the temporary folder too",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "rehearsalRoot := OutsideTemp(filepath.Join(stateroot.FromEnv(d.cfg.Getenv), \"fence-rehearsal\"), d.cfg.Getenv)",
+    "replace": "rehearsalRoot := filepath.Join(stateroot.FromEnv(d.cfg.Getenv), \"fence-rehearsal\")",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/jobfence_darwin_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestTheCheckBeforeAJobPassesInATemporaryFolder"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "a job starts in a temporary folder although its write limit was promised",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "verdict.HardRefuse || len(holding) == 0 ||",
+    "replace": "true || len(holding) == 0 ||",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPromisedWriteLimitStopsAJobInATemporaryFolder"
+    ]
+  },
+  {
+    "label": "a job that no write limit was promised to is refused in a temporary folder",
+    "file": "internal/peer/driver/gemini/fenceconfig.go",
+    "find": "len(holding) == 0 || granted[fence.SlatFS].Enforcement != fence.Enforced",
+    "replace": "len(holding) == 0",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPromisedWriteLimitStopsAJobInATemporaryFolder"
+    ]
+  },
+  {
+    "label": "a follow-up starts in a temporary folder although its write limit was promised",
+    "file": "internal/peer/driver/gemini/gemini.go",
+    "find": "\tverdict = keepWriteLimit(verdict, e.Fence, addDir)\n\td.lastFence, d.lastFenceSet = verdict, true\n\tif !verdict.Verified && verdict.HardRefuse {\n\t\tfail :=",
+    "replace": "\td.lastFence, d.lastFenceSet = verdict, true\n\tif !verdict.Verified && verdict.HardRefuse {\n\t\tfail :=",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/temp_deny_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestAPromisedWriteLimitStopsAJobInATemporaryFolder"
+    ]
+  },
+  {
+    "label": "doctor tries Gemini inside a temporary folder",
+    "file": "internal/peer/engage/rehearse.go",
+    "find": "launcher.Seat() == \"gemini\"",
+    "replace": "launcher.Seat() == \"MUTATION\"",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/rehearse_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestDoctorTriesGeminiWhereItsJobsRun"
+    ],
+    "goos": [
+      "darwin"
+    ]
+  },
+  {
+    "label": "peer's own folder for a worker counts as the user's",
+    "file": "internal/peer/stateroot/root.go",
+    "find": " && dir != getenv(WorkerDir)",
+    "replace": "",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/outside_temp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiKeepsItsFolderOutOfMacOSTemporaryFolders"
+    ]
+  },
+  {
+    "label": "a worker isn't told that peer chose its folder",
+    "file": "cmd/peer/main.go",
+    "find": "values[stateroot.WorkerDir] = values[\"PEERROBOTS_DIR\"]",
+    "replace": "_ = values[\"PEERROBOTS_DIR\"]",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/test_seams_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAWorkerKnowsWhoChoseItsStateFolder"
+    ]
+  },
+  {
+    "label": "a worker is told that peer chose the user's folder",
+    "file": "cmd/peer/main.go",
+    "find": "if !stateroot.Chosen(os.Getenv) {",
+    "replace": "if true {",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/test_seams_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAWorkerKnowsWhoChoseItsStateFolder"
+    ]
+  },
+  {
+    "label": "a link to a project gives Gemini a second folder",
+    "file": "internal/peer/driver/gemini/outside_temp.go",
+    "find": "realFolder(filepath.Dir(abs))",
+    "replace": "filepath.Dir(abs)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/driver/gemini/outside_temp_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/driver/gemini.TestGeminiHasOneFolderForBothNamesOfAProject"
+    ]
+  },
+  {
+    "label": "a later command can't find a moved Gemini hire",
+    "file": "internal/peer/engage/hire_authority.go",
+    "find": "cfg.GeminiWorktrees = outsideTemp(cfg.WorktreeRoot, asIfNotChosen)",
+    "replace": "_ = outsideTemp(cfg.WorktreeRoot, asIfNotChosen)",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAGeminiHireOverMCPIsFoundWhereItsWorktreeWasMoved"
+    ]
+  },
+  {
+    "label": "PEERROBOTS_DIR set later loses a moved Gemini hire",
+    "file": "internal/peer/engage/hire_authority.go",
+    "find": "if name == \"PEERROBOTS_DIR\" {",
+    "replace": "if name == \"MUTATION\" {",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAGeminiHireOverMCPIsFoundWhereItsWorktreeWasMoved"
+    ]
+  },
+  {
+    "label": "another agent's hire may be in Gemini's folder",
+    "file": "internal/peer/hireauth/runtime.go",
+    "find": "row.Seat == \"gemini\" && moved",
+    "replace": "moved",
+    "runner": "go",
+    "specs": [
+      "internal/peer/engage/hire_authority_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/engage.TestAGeminiHireOverMCPIsFoundWhereItsWorktreeWasMoved"
+    ]
+  },
+  {
+    "label": "a Gemini hire over MCP stays in a temporary folder",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "authority.Config.WorktreeRoot = outsideTemp(",
+    "replace": "_ = outsideTemp(",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAPlannedGeminiHireWorksOutsideATemporaryFolder"
+    ]
+  },
+  {
+    "label": "every hire over MCP is moved",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "authority != nil && seat == \"gemini\"",
+    "replace": "authority != nil",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/hire_planned_cmd_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAPlannedGeminiHireWorksOutsideATemporaryFolder"
+    ]
+  }
+]

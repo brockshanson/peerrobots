@@ -1,31 +1,5 @@
-// hire_detach_voices_e2e_test.go.
-//
-// Without a seam, askseat.ResolveHireLauncher has no way for either call
-// site in this file to inject a fake seat (main.go:572/726 calls it
-// directly), and spawnDetachedHireWorker has no seam a test could use to
-// make one voice's process fail to start — so no test could drive `peer
-// hire --detach --voices N` end-to-end through the REAL cobra/CLI entry
-// (runHire -> spawnDetachedHireWorker -> __hire-worker -> ResumeHire ->
-// runElectionAndMaybeFinish) without a real provider. Two small seams
-// close that gap:
-//
-//   - resolveHireLauncher (main.go): the ask/hire counterpart pair
-//     main.go:56 already has for ask. TestMain (detach_cmd_test.go)
-//     swaps this to resolveHireDetachTestLauncher, below, under the
-//     same detachHelperEnv re-exec gate the ask e2e uses.
-//   - startHireWorkerProcess (main.go): the process-spawn call
-//     spawnDetachedHireWorker makes for each admitted voice. Its production
-//     value is exactly cmd.Start() — unchanged behaviour, proved by
-//     TestHireGate_* and the existing hire/engage suites staying green with
-//     no edits. A test can substitute a fake that counts calls and fails
-//     the Nth, without touching a real process.
-//
-// Explicitly OUT OF SCOPE: a 40-trial cross-process last-finisher election
-// oracle is a separate, statistical question. What IS in scope here is
-// functional, not statistical: does N=1 and N=3 reach the terminal state
-// and pick a winner at all, and what actually happens when a voice never
-// gets a process. The last case turns out to be a real finding — see
-// TestHireDetachVoices_MidFanOutSpawnFailure's doc comment.
+// These drive `peer hire --detach --voices N` through the real CLI entry and
+// worker processes, with a fake agent and a spawn call that can be made to fail.
 package main
 
 import (
@@ -52,13 +26,13 @@ import (
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 )
 
-type hireDetachTestLauncher struct{}
+type hireDetachTestLauncher struct{ seat string }
 
 func resolveHireDetachTestLauncher(seat, model, effort string, _ func(string) string, _ io.Writer) (driver.Launcher, string, string, error) {
-	return &hireDetachTestLauncher{}, model, effort, nil
+	return &hireDetachTestLauncher{seat: seat}, model, effort, nil
 }
 
-func (l *hireDetachTestLauncher) Seat() driver.SeatID { return "codex" }
+func (l *hireDetachTestLauncher) Seat() driver.SeatID { return driver.SeatID(l.seat) }
 func (l *hireDetachTestLauncher) Tier() driver.Tier   { return driver.TierProcess }
 func (l *hireDetachTestLauncher) Capture(context.Context, io.Reader, *driver.Engagement) (*envelope.Envelope, error) {
 	return nil, nil
@@ -83,9 +57,8 @@ func (l *hireDetachTestLauncher) Invoke(_ context.Context, e *driver.Engagement,
 	releaseDir := os.Getenv("PEER_TEST_HIRE_RELEASE_DIR")
 	releasePath := filepath.Join(releaseDir, e.EngagementID+".release")
 	if os.Getenv("PEER_TEST_HIRE_GRANDCHILD") == "1" {
-		// A provider-shaped grandchild of the voice worker, for the windows
-		// job-kill e2e: killing the worker's pid alone would leave it
-		// running. Its pid goes to <id>.gcpid.
+		// A provider-shaped grandchild of the voice worker, for the windows job-kill e2e: killing
+		// the worker's pid alone would leave it running. Its pid goes to <id>.gcpid.
 		gc := exec.Command(os.Args[0], "-test.run=^$")
 		gc.Env = append(os.Environ(), sleeperEnv+"=1")
 		if err := gc.Start(); err != nil {
@@ -129,6 +102,11 @@ func (l *hireDetachTestLauncher) Invoke(_ context.Context, e *driver.Engagement,
 	}
 	if e.Workdir != nil && *e.Workdir != "" {
 		if err := os.WriteFile(filepath.Join(*e.Workdir, e.EngagementID+".result"), []byte(responseText), 0o644); err != nil {
+			return nil, err
+		}
+	}
+	if l.seat == "claude" {
+		if err := os.WriteFile(filepath.Join(*e.Workdir, "claude.txt"), []byte("by claude\n"), 0o644); err != nil {
 			return nil, err
 		}
 	}
@@ -197,10 +175,7 @@ func newHireDetachHarness(t *testing.T) *hireDetachHarness {
 	if err := os.MkdirAll(h.workerDoneDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// A terminal row can precede its worker's final capture and lease-stop
-	// writes. Every voice observed invoking is a spawned worker; join all of
-	// them before this harness's TempDir cleanup, including N=1 and a partial
-	// fan-out where some voices never spawn.
+	// Join every spawned worker before TempDir cleanup: a terminal row can precede its last writes.
 	t.Cleanup(func() {
 		for id := range h.workerIDs {
 			waitForDetachedQuiescence(t, h.registryRoot, h.workerDoneDir, id)
@@ -240,7 +215,11 @@ func gitTestRepoForHireE2E(t *testing.T) string {
 
 func (h *hireDetachHarness) runDetachedHire(t *testing.T, voices int) (engagementID string, stderr string) {
 	t.Helper()
-	cmd := exec.Command(h.bin, "-test.run=^$", "--", "hire", "--detach", "--voices", strconv.Itoa(voices), "codex", "e2e hire brief")
+	return h.runDetached(t, voices, "hire", "--detach", "--voices", strconv.Itoa(voices), "codex", "e2e hire brief")
+}
+
+func (h *hireDetachHarness) command(args ...string) *exec.Cmd {
+	cmd := exec.Command(h.bin, append([]string{"-test.run=^$", "--"}, args...)...)
 	cmd.Dir = h.repoRoot
 	cmd.Env = append(os.Environ(),
 		detachHelperEnv+"=1",
@@ -259,6 +238,12 @@ func (h *hireDetachHarness) runDetachedHire(t *testing.T, voices int) (engagemen
 	if h.spawnFailAt > 0 {
 		cmd.Env = append(cmd.Env, hireSpawnFailAtEnv+"="+strconv.Itoa(h.spawnFailAt))
 	}
+	return cmd
+}
+
+func (h *hireDetachHarness) runDetached(t *testing.T, voices int, args ...string) (engagementID string, stderr string) {
+	t.Helper()
+	cmd := h.command(args...)
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 	stdout, err := cmd.Output()
@@ -496,7 +481,7 @@ func TestHireDetachVoices_CaptureLockedVoicePersistsFailure(t *testing.T) {
 	if lockedEnv.Status != envelope.StatusError || lockedEnv.Error == nil || lockedEnv.Error.Code != "worktree_capture_failed" {
 		t.Fatalf("locked worker envelope = %+v, want worktree capture error", lockedEnv)
 	}
-	for _, want := range []string{"stale index.lock " + lockPath, "predates seat start", "not removed"} {
+	for _, want := range []string{"stale index.lock " + lockPath, "predates agent start", "not removed"} {
 		if !strings.Contains(lockedEnv.Error.Message, want) {
 			t.Fatalf("locked worker reason %q does not contain %q", lockedEnv.Error.Message, want)
 		}
@@ -506,15 +491,7 @@ func TestHireDetachVoices_CaptureLockedVoicePersistsFailure(t *testing.T) {
 func TestHireDetachVoices_MidFanOutSpawnFailure(t *testing.T) {
 	h := newHireDetachHarness(t)
 	h.spawnFailAt = 2
-	// Exactly ONE of the two really-spawned voices is released below,
-	// mirroring TestHireDetachVoices_N3's own constraint: gate.Pick shells
-	// out to a REAL `claude --print` the moment it sees two-or-more
-	// successful candidates (opts.Judge is hardcoded to gate.ClaudeJudge{}
-	// in runHire, with no fake seam), which this lane's zero-provider-calls
-	// constraint forbids. Keeping exactly one success stays on gate.Pick's
-	// "exactly one voice succeeded" branch, which never constructs or
-	// calls the judge -- so the fan-out, the parent row, the election, and
-	// the auto-terminalized voice are all still exercised for real.
+	// Only one voice may succeed: two would start a real judge.
 	h.invokeTimeoutMS = 60000
 
 	parentID, stderr := h.runDetachedHire(t, 3)
@@ -540,11 +517,7 @@ func TestHireDetachVoices_MidFanOutSpawnFailure(t *testing.T) {
 	}
 
 	waitForEventType(t, h.logDir, voices[1], pevent.EngagementFailed)
-	// Turn 0 is deliberately excluded from envelope.Turns/LoadLatest (a
-	// pre-invoke stub is never "the latest real turn") -- the intended
-	// read path for a stub is the event's own envelope_ref, exactly like
-	// ask.go's pre-invoke refusal precedent this stub follows. Read it
-	// directly with ReadTurn, the same way that path is meant to be read.
+	// A stub written before the start is turn 0, which LoadLatest leaves out.
 	stubEnv, err := envelope.ReadTurn(h.envelopeRoot, voices[1], 0)
 	if err != nil {
 		t.Fatalf("envelope.ReadTurn(voice2 stub, turn 0): %v", err)
@@ -658,9 +631,19 @@ func TestHireDetachVoices_StatusSaysWhenEveryCopyFailed(t *testing.T) {
 			t.Fatalf("peer result does not explain the failure: %s", text)
 		}
 	}
+	got := statusRow(t, parentID)
+	if got.State != "error" || got.FailureReason != "every copy failed" || got.Disposition != "needs-you" || voiceFailures(got.HireParent.VoiceDetail) != "error "+hireFakeFailure+"; error "+hireFakeFailure {
+		t.Errorf("status --json: %+v voices=%s", got, voiceFailures(got.HireParent.VoiceDetail))
+	}
 	stderr := newTestOutput(t)
 	if code := run([]string{"hire", "land", parentID, "--preview"}, newTestOutput(t), newTestOutput(t)); code == exitOK {
 		t.Fatal("offered to land a hire that no copy finished")
+	}
+	if code := run([]string{"ack", parentID}, newTestOutput(t), newTestOutput(t)); code != exitOK {
+		t.Fatalf("ack exit=%d", code)
+	}
+	if got := statusRow(t, parentID); got.FailureReason != "every copy failed" || got.Disposition != "recent" {
+		t.Errorf("after ack: %+v", got)
 	}
 	t.Setenv("PEER_ARCHIVE_ROOT", filepath.Join(h.root, "archive"))
 	t.Chdir(h.repoRoot)
@@ -675,5 +658,30 @@ func TestHireDetachVoices_StatusSaysWhenEveryCopyFailed(t *testing.T) {
 		if _, err := os.Stat(*row.Workdir); !os.IsNotExist(err) {
 			t.Fatalf("%s is still there: %v", *row.Workdir, err)
 		}
+	}
+}
+
+const hireFakeFailure = "driver_contract_violation"
+
+func TestHireDetachVoices_StatusJSONKeepsAFailedCopyBesideThePick(t *testing.T) {
+	h := newHireDetachHarness(t)
+	parentID, _ := h.runDetachedHire(t, 2)
+	parent, err := registry.Load(h.registryRoot, parentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range parent.VoiceEngagementIDs {
+		h.waitForState(t, id, registry.StateInvoking)
+	}
+	h.release(t, parent.VoiceEngagementIDs[0])
+	h.fail(t, parent.VoiceEngagementIDs[1])
+	h.waitForState(t, parentID, registry.StateIdle)
+
+	t.Setenv("PEER_REGISTRY_ROOT", h.registryRoot)
+	t.Setenv("PEER_ENVELOPE_ROOT", h.envelopeRoot)
+	t.Setenv("PEERROBOTS_LOG_DIR", h.logDir)
+	got := statusRow(t, parentID)
+	if got.FailureReason != "" || got.Disposition != "recent" || voiceFailures(got.HireParent.VoiceDetail) != "idle -; retired "+hireFakeFailure {
+		t.Errorf("status --json: %+v voices=%s", got, voiceFailures(got.HireParent.VoiceDetail))
 	}
 }

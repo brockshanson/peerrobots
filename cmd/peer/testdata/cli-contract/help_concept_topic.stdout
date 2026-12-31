@@ -1,4 +1,4 @@
-Each seat runs with five limits:
+Each agent runs with five limits:
 
   fs          readonly | worktree | live
   ledger      none | read | write
@@ -7,20 +7,18 @@ Each seat runs with five limits:
   secrets     deny | inherit
 
 HOW A LIMIT IS HELD
-  enforced      the operating system or a sandbox stops the seat
-  brokered      the seat has no access; peer acts for it
-  not enforced  the seat is asked to comply. "honor" in JSON
+  enforced      the operating system or a sandbox stops the agent
+  brokered      the agent has no access; peer acts for it
+  not enforced  the agent is asked to comply. "honor" in JSON
 
-WHAT A SEAT CAN READ
+WHAT AN AGENT CAN READ
   fs limits writes. On macOS and Linux, an ask reads your project and nothing
-  else of yours, on every seat. On Windows, a codex ask does the same, and a
-  claude or copilot ask reads only its own folder. Hires, and gemini asks on
-  Windows, start with no read limit:
-  claude and gemini stay out of your other files anyway, but
-  codex and copilot can read any file your account can read, apart from the
-  credential files that the secrets line says are hidden. "read: worktree" in a
-  role or policy.yaml keeps a seat to its own folder (peer help role). What a
-  seat reads is sent to its provider.
+  else of yours, on every agent. On Windows, a codex ask does the same, and a
+  claude or copilot ask reads only its own folder. A hire reads its worktree, the
+  Git history, installed programs, package caches and the project's installed
+  dependencies. "hire_reads: [~/work/lib]" in policy.yaml opens more to it, and
+  "read: worktree" in a role or policy.yaml keeps any agent to its own folder
+  (peer help role). What an agent reads is sent to its provider.
 
 WHAT A COMMAND ASKS FOR
   peer ask   fs=worktree (its own folder, not your repository), ledger=none,
@@ -30,14 +28,14 @@ WHAT A COMMAND ASKS FOR
              Claude receives the same fs=worktree ask request, but it and
              Copilot have no write-capable tool.
   peer hire  fs=worktree, a Git worktree of your repository.
-  --unfenced --confirm-unfenced is for a seat that cannot be write-limited.
+  --unfenced --confirm-unfenced is for an agent that cannot be write-limited.
   A Claude, Gemini or Copilot version that peer can't test here runs without
   it, and warns.
   Where the write limit is enforced, it is refused rather than lifted.
 
-BLOCKING SEATS IN A FOLDER
-  A .peerrobots.deny file blocks every seat in its folder and below. Attached
+BLOCKING AGENTS IN A FOLDER
+  A .peerrobots.deny file blocks every agent in its folder and below. Attached
   files are checked too. For a whole machine, list absolute globs, one per line,
   in /etc/peerrobots/deny.conf or %ProgramData%\peerrobots\deny.conf. A list
-  that cannot be read or trusted blocks every seat. peer doctor shows whether
+  that cannot be read or trusted blocks every agent. peer doctor shows whether
   the current folder is blocked.

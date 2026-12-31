@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/peerrobots/peerrobots/internal/peer/standin"
 )
 
 type captureStageMode uint8
@@ -136,7 +137,7 @@ func resolveCaptureStageMode(ctx context.Context, path string, mode captureStage
 
 // CheckCaptureGit reports whether the installed Git can save a seat's work, so a hire refuses before it spends anything.
 func CheckCaptureGit(ctx context.Context, path string) error {
-	if _, err := exec.LookPath("git"); err != nil {
+	if _, err := standin.Find("git"); err != nil {
 		return errors.New("Git is not installed; a hire needs Git 2.40 or newer")
 	}
 	_, err := resolveCaptureStageMode(ctx, path, captureStageAuto)

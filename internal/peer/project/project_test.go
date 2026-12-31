@@ -5,10 +5,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/peerrobots/peerrobots/internal/peer/filepattern"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
 )
 
@@ -322,6 +324,125 @@ func TestLookClosesHistoryThatHoldsAHiddenFile(t *testing.T) {
 		}
 	}
 	if path, err := Committed(filepath.Join(home, "missing"), []string{secret}); err == nil {
+		t.Errorf("a repository Git cannot read gave %q", path)
+	}
+}
+
+func patterns(t *testing.T, texts ...string) filepattern.List {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("patterns do not work on native Windows")
+	}
+	var l filepattern.List
+	for _, text := range texts {
+		p, err := filepattern.Parse(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l = append(l, p)
+	}
+	return l
+}
+
+func TestAPatternClosesItsFilesInTheProject(t *testing.T) {
+	list := patterns(t, "*.crt", "vault*")
+	home, repo := world(t)
+	secret := put(t, repo, "sub/a.CRT", "k")
+	closed := []string{secret, filepath.Dir(put(t, repo, "x/Vault-1/deep/file", "k")), put(t, repo, "node_modules/p/b.crt", "k")}
+	closed[1] = filepath.Dir(closed[1])
+	twin := filepath.Join(repo, "twin.txt")
+	if err := os.Link(secret, twin); err == nil {
+		closed = append(closed, twin)
+	}
+	p, err := Find(repo, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := LookHiding(*p, filepath.Join(repo, ".peerrobots"), list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range closed {
+		if !slices.ContainsFunc(v.Hide, func(h string) bool { return holds(h, path) }) {
+			t.Errorf("%s stays open: %v", path, v.Hide)
+		}
+	}
+	if v.Git == "" || slices.ContainsFunc(v.Hide, func(h string) bool { return holds(h, filepath.Join(repo, "sub/a.go")) }) || len(v.Patterns) != 2 {
+		t.Errorf("closed too much: %+v", v)
+	}
+	if v := look(t, home, repo); slices.Contains(v.Hide, secret) {
+		t.Error("a .crt file is closed without a pattern")
+	}
+}
+
+func TestAPatternClosesHistoryThatHoldsItsFiles(t *testing.T) {
+	patterns(t)
+	gone := func(t *testing.T, repo, name string) {
+		put(t, repo, name, "k")
+		git(t, repo, "add", "-f", ".")
+		git(t, repo, "commit", "-qm", "add")
+		git(t, repo, "rm", "-q", "-r", name)
+		git(t, repo, "commit", "-qm", "remove")
+	}
+	for name, tc := range map[string]struct {
+		pattern string
+		set     func(t *testing.T, home, repo string)
+		closed  bool
+	}{
+		"nothing":               {"*.crt", func(t *testing.T, _, repo string) { put(t, repo, "new.crt", "k") }, false},
+		"an old commit":         {"*.crt", func(t *testing.T, _, repo string) { gone(t, repo, "a/b/K.CRT") }, true},
+		"a folder's name":       {"vault*", func(t *testing.T, _, repo string) { gone(t, repo, "a/Vault/readme") }, true},
+		"a pattern's folder":    {"HOME/work/**/*.crt", func(t *testing.T, _, repo string) { gone(t, repo, "k.crt") }, true},
+		"another folder":        {"HOME/other/**/*.crt", func(t *testing.T, _, repo string) { gone(t, repo, "k.crt") }, false},
+		"a letter of two bytes": {"id_?", func(t *testing.T, _, repo string) { gone(t, repo, "id_é") }, true},
+		"another branch": {"*.crt", func(t *testing.T, _, repo string) {
+			git(t, repo, "checkout", "-q", "-b", "side")
+			put(t, repo, "k.crt", "k")
+			git(t, repo, "add", ".")
+			git(t, repo, "commit", "-qm", "side")
+			git(t, repo, "checkout", "-q", "-")
+		}, true},
+		// Git's ? is wider than the pattern's, so Git looks at both names and calls it a rename.
+		"a renamed file": {"id_?", func(t *testing.T, _, repo string) {
+			git(t, repo, "mv", "sub/a.go", "sub/id_ab")
+			git(t, repo, "commit", "-qm", "an ordinary name")
+			git(t, repo, "mv", "sub/id_ab", "sub/id_a")
+			git(t, repo, "commit", "-qm", "rename")
+			git(t, repo, "rm", "-q", "sub/id_a")
+			git(t, repo, "commit", "-qm", "remove")
+		}, true},
+		"a staged file": {"*.crt", func(t *testing.T, _, repo string) {
+			put(t, repo, "k.crt", "k")
+			git(t, repo, "add", ".")
+		}, true},
+		"staged in another worktree": {"*.crt", func(t *testing.T, home, repo string) {
+			other := filepath.Join(home, "second")
+			git(t, repo, "worktree", "add", "-q", "--detach", other)
+			put(t, other, "k.crt", "k")
+			git(t, other, "add", ".")
+		}, true},
+		"a submodule": {"*.crt", func(t *testing.T, home, repo string) {
+			other := filepath.Join(home, "other")
+			put(t, other, "x", "x")
+			git(t, other, "init", "-q")
+			gone(t, other, "k.crt")
+			git(t, repo, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", other, "part")
+		}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home, repo := world(t)
+			tc.set(t, home, repo)
+			p, err := Find(repo, home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v, err := LookHiding(*p, filepath.Join(repo, ".peerrobots"), patterns(t, strings.Replace(tc.pattern, "HOME", home, 1)))
+			if err != nil || (v.Git == "") != tc.closed || slices.Contains(v.Hide, filepath.Join(repo, ".git")) != tc.closed {
+				t.Errorf("git %q, notes %q, err %v; want closed=%t", v.Git, v.Notes, err, tc.closed)
+			}
+		})
+	}
+	if path, err := CommittedMatch(filepath.Join(t.TempDir(), "missing"), patterns(t, "*.crt")); err == nil {
 		t.Errorf("a repository Git cannot read gave %q", path)
 	}
 }

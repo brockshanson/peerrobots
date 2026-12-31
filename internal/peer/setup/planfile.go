@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
@@ -16,13 +17,15 @@ import (
 // digest can't catch that: whoever writes a plan writes its digest too.
 var ErrPlanFileUnsafe = errors.New("setup: refusing to use this plan file")
 
+var errPlanReplaced = errors.New("setup: plan replaced while opening it")
+
 func unsafePlan(path, why string) error {
 	return fmt.Errorf("%w: %s %s; write a new one with peer-setup plan --out \"$HOME/.peerrobots/plan.json\"", ErrPlanFileUnsafe, path, why)
 }
 
 // ReadPlanFile checks and reads one open file, so nobody can swap it in between.
 func ReadPlanFile(path string) (Plan, error) {
-	f, err := openPlanFile(path)
+	f, err := openCurrentPlan(func() (*os.File, error) { return openPlanFile(path) })
 	if err != nil {
 		return Plan{}, err
 	}
@@ -32,6 +35,16 @@ func ReadPlanFile(path string) (Plan, error) {
 		return Plan{}, err
 	}
 	return LoadPlan(raw)
+}
+
+// The old file can open by its name for some milliseconds after it was replaced.
+func openCurrentPlan(open func() (*os.File, error)) (*os.File, error) {
+	f, err := open()
+	for retries := 0; err == errPlanReplaced && retries < 8; retries++ {
+		time.Sleep(5 * time.Millisecond << retries)
+		f, err = open()
+	}
+	return f, err
 }
 
 func WritePlanFile(env Env, path string, pl Plan) error {

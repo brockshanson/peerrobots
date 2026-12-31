@@ -94,6 +94,9 @@ func TestEveryLimitedTurnOpensOnlyTheJobAndItsTools(t *testing.T) {
 						t.Errorf("%s %s resume=%v: no %s in %s", platform, verb, resume, want, args)
 					}
 				}
+				if strings.Contains(args, strings.Join(closedGitArgs(), " ")) != (platform == "darwin") {
+					t.Errorf("%s %s resume=%v: Git's settings: %s", platform, verb, resume, args)
+				}
 				for _, never := range []string{`":slash_tmp"="read"`, strconv.Quote(filepath.Dir(hiddenTools)) + `="read"`, strconv.Quote(home) + `="read"`, strconv.Quote(filepath.Join(root, "codex")) + `="read"`} {
 					if strings.Contains(args, never) {
 						t.Errorf("%s %s resume=%v: %s in %s", platform, verb, resume, never, args)
@@ -114,6 +117,18 @@ func TestEveryLimitedTurnOpensOnlyTheJobAndItsTools(t *testing.T) {
 	d.platform, d.limitReads = "freebsd", true
 	if _, _, err := d.sandboxArgs("read-only", jobReads{}); err == nil {
 		t.Error("a limit nobody measured was accepted")
+	}
+}
+
+func TestALimitedSplitJobKeepsGitAwayFromTheUsersSettings(t *testing.T) {
+	d := New(Config{Runner: &fakeRunner{}, BlobRoot: t.TempDir()})
+	d.platform = "darwin"
+	for _, limited := range []bool{false, true} {
+		d.limitReads = limited
+		args, err := d.splitArgs(t.TempDir())
+		if got := strings.Join(args, " "); err != nil || strings.Contains(got, `GIT_CONFIG_GLOBAL="/dev/null"`) != limited || strings.Contains(got, `GIT_CONFIG_KEY_0="core.attributesFile"`) != limited {
+			t.Errorf("limited=%v: %s, %v", limited, got, err)
+		}
 	}
 }
 

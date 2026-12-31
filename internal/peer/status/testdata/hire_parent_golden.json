@@ -11,6 +11,7 @@
   "voice_detail": [
     {
       "engagement_id": "eng_gv1",
+      "seat": "codex",
       "state": "idle",
       "terminal": true,
       "branch": "hire/codex-eng_gv1",
@@ -22,6 +23,7 @@
     },
     {
       "engagement_id": "eng_gv2",
+      "seat": "codex",
       "state": "minting",
       "terminal": false,
       "branch": "hire/codex-eng_gv2",

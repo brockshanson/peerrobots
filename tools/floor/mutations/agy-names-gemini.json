@@ -1,0 +1,94 @@
+[
+  {
+    "label": "a list with both agy and gemini is one seat asked twice; it must be refused, not charged twice",
+    "file": "cmd/peer/ask_multi.go",
+    "find": "\t\tp = seats.Canonical(p)\n",
+    "replace": "\t\t_ = seats.Canonical // MUTATION: keep the typed name\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/agy_name_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAgyNamesGeminiInEveryAskForm",
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAgyAndGeminiAreOneSeat"
+    ]
+  },
+  {
+    "label": "--synthesize agy must run and save the gemini seat",
+    "file": "cmd/peer/ask_voice.go",
+    "find": "askSynthesisSpec{Seat: seats.Canonical(seat), Model",
+    "replace": "askSynthesisSpec{Seat: seat, Model",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/agy_name_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAgyNamesGeminiInEveryAskForm"
+    ]
+  },
+  {
+    "label": "peer hire agy must hire the gemini seat",
+    "file": "cmd/peer/hire_agents.go",
+    "find": "Seat: spec.Seat, ModelRequested",
+    "replace": "Seat: part, ModelRequested",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/agy_name_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAgyNamesGeminiForAHire"
+    ]
+  },
+  {
+    "label": "the hire that MCP starts must accept agy too",
+    "file": "cmd/peer/hire_planned_cmd.go",
+    "find": "seat, brief := seats.Canonical(positional[0]), positional[1]",
+    "replace": "seat, brief := seats.Canonical(\"\")+positional[0], positional[1]",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/agy_name_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAgyNamesGeminiForAPlannedHire"
+    ]
+  },
+  {
+    "label": "peer seat add agy must store gemini's program, under gemini",
+    "file": "cmd/peer/seat_cmd.go",
+    "find": "\t\t\tp.seat = seats.Canonical(arg)\n",
+    "replace": "\t\t\tp.seat = seats.Canonical(\"\") + arg // MUTATION: keep the typed name\n",
+    "runner": "go",
+    "specs": [
+      "cmd/peer/agy_name_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/cmd/peer.TestAgyAndGeminiAreOneSeat"
+    ]
+  },
+  {
+    "label": "an MCP panel must accept agy and hand peer the name it saves",
+    "file": "internal/peer/mcpserver/panel.go",
+    "find": "\t\tvoices[i].Seat = seats.Canonical(voices[i].Seat)\n",
+    "replace": "\t\tvoices[i].Seat = seats.Canonical(\"\") + voices[i].Seat // MUTATION: keep the typed name\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/mcpserver/agy_name_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/mcpserver.TestAgyNamesGeminiOverMCP"
+    ]
+  },
+  {
+    "label": "a team file may name gemini agy; it must run and report the gemini seat",
+    "file": "internal/peer/team/team.go",
+    "find": "\tm.Seat = seats.Canonical(m.Seat)\n",
+    "replace": "\t_ = seats.Canonical // MUTATION: keep the typed name\n",
+    "runner": "go",
+    "specs": [
+      "internal/peer/team/team_test.go"
+    ],
+    "expect_fail": [
+      "github.com/peerrobots/peerrobots/internal/peer/team.TestATeamFileMayNameGeminiAgy"
+    ]
+  }
+]

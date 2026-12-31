@@ -1,12 +1,12 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/peerrobots/peerrobots/internal/peer/resultjson"
 	"github.com/peerrobots/peerrobots/internal/peer/status"
 	"github.com/peerrobots/peerrobots/internal/peer/supervisor"
 )
@@ -14,6 +14,7 @@ import (
 const waitPollInterval = 50 * time.Millisecond
 
 var queryWaitStatus = status.Query
+var queryWaitReadiness = status.WaitReadiness
 
 func runWait(args []string, stdout, stderr *os.File) int {
 	engagementID, timeout, jsonOut, err := waitFlags(args)
@@ -31,53 +32,67 @@ func runWait(args []string, stdout, stderr *os.File) int {
 	}
 	opts := status.Options{
 		RegistryRoot:     registryRoot,
+		EnvelopeRoot:     envelopeRootFromEnv(getenv),
 		LogDir:           logDirFromEnv(getenv),
 		EngagementID:     engagementID,
 		IncludeTerminal:  true,
 		SkipChangedPaths: true,
 	}
-	deadline := time.Time{}
-	if timeout > 0 {
-		deadline = time.Now().Add(timeout)
+	report, err := waitForReport(opts, timeout)
+	if err != nil {
+		reportIDCLIError(stdout, stderr, "wait", "registry unreadable", engagementID, err, jsonOut)
+		return exitTransactionError
 	}
-
-	for {
-		report, err := queryWaitStatus(opts)
+	if jsonOut {
+		data, err := status.FormatJSON(report)
 		if err != nil {
-			var notFound *status.ErrNotFound
-			if errors.As(err, &notFound) {
-				reportIDCLIError(stdout, stderr, "wait", "registry unreadable", engagementID, err, jsonOut)
-			} else {
-				reportIDCLIError(stdout, stderr, "wait", "registry unreadable", engagementID, err, jsonOut)
-			}
+			reportCLIError(stderr, "wait", "wait json", err)
 			return exitTransactionError
 		}
-		if len(report.Snapshots) == 1 && waitTerminal(report.Snapshots[0]) {
-			if jsonOut {
-				data, err := status.FormatJSON(report)
-				if err != nil {
-					reportCLIError(stderr, "wait", "wait json", err)
-					return exitTransactionError
-				}
-				fmt.Fprintln(stdout, data)
-			} else {
-				writeStatusDetail(stdout, report, registryRoot, resultEnvelopeRoot(getenv))
-			}
-			return exitOK
+		fmt.Fprintln(stdout, data)
+	}
+	if report.Wait.Ended == "deadline" {
+		writeStillRunning(stderr, "wait", engagementID, timeout)
+		return exitWaitTimeout
+	}
+	if !jsonOut {
+		writeStatusDetail(stdout, report, resultEnvelopeRoot(getenv))
+	}
+	return exitOK
+}
+
+func waitForReport(opts status.Options, timeout time.Duration) (*status.Report, error) {
+	started := time.Now()
+	deadline := started.Add(timeout)
+	for {
+		probe, err := queryWaitReadiness(opts)
+		if err != nil {
+			return nil, err
 		}
-		if !deadline.IsZero() && !time.Now().Before(deadline) {
-			if jsonOut {
-				data, err := status.FormatJSON(report)
-				if err != nil {
-					reportCLIError(stderr, "wait", "wait json", err)
-					return exitTransactionError
-				}
-				fmt.Fprintln(stdout, data)
+		expired := timeout > 0 && !time.Now().Before(deadline)
+		if waitTerminal(probe) || expired {
+			report, err := queryWaitStatus(opts)
+			if err != nil {
+				return nil, err
 			}
-			writeStillRunning(stderr, "wait", engagementID, timeout)
-			return exitWaitTimeout
+			if len(report.Snapshots) != 1 {
+				return nil, fmt.Errorf("status returned %d snapshots for %s", len(report.Snapshots), opts.EngagementID)
+			}
+			terminal := waitTerminal(report.Snapshots[0])
+			if terminal || expired {
+				reason := "deadline"
+				if terminal {
+					reason = "terminal"
+				}
+				report.Wait = &resultjson.WaitOutcome{Ended: reason, WaitedMS: time.Since(started).Milliseconds()}
+				return report, nil
+			}
 		}
-		time.Sleep(waitPollInterval)
+		delay := waitPollInterval
+		if timeout > 0 {
+			delay = min(delay, time.Until(deadline))
+		}
+		time.Sleep(delay)
 	}
 }
 

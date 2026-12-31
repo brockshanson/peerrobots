@@ -25,7 +25,18 @@ func StageAppBundleAndFreeze(bundle, dirPattern string) (TreePin, error) {
 	return stageTreeAndFreeze(bundle, dirPattern, filepath.Base(bundle))
 }
 
-func stageTreeAndFreeze(srcRoot, dirPattern, subdir string) (pin TreePin, err error) {
+func StageFilesAndFreeze(files []string, dirPattern string) (TreePin, error) {
+	return stageAndFreeze(dirPattern, "", func(dst string) error {
+		for _, src := range files {
+			if err := copyTreeFile(src, filepath.Join(dst, filepath.Base(src)), 0o755); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func stageTreeAndFreeze(srcRoot, dirPattern, subdir string) (TreePin, error) {
 	info, err := os.Stat(srcRoot)
 	if err != nil {
 		return TreePin{}, fmt.Errorf("agyfreeze: stat source tree %s: %w", srcRoot, err)
@@ -33,7 +44,10 @@ func stageTreeAndFreeze(srcRoot, dirPattern, subdir string) (pin TreePin, err er
 	if !info.IsDir() {
 		return TreePin{}, fmt.Errorf("agyfreeze: source tree %s is not a directory", srcRoot)
 	}
+	return stageAndFreeze(dirPattern, subdir, func(dst string) error { return copyTreeContents(srcRoot, dst) })
+}
 
+func stageAndFreeze(dirPattern, subdir string, fill func(dst string) error) (pin TreePin, err error) {
 	root, err := os.MkdirTemp("", dirPattern)
 	if err != nil {
 		return TreePin{}, fmt.Errorf("agyfreeze: create tree staging dir: %w", err)
@@ -55,7 +69,7 @@ func stageTreeAndFreeze(srcRoot, dirPattern, subdir string) (pin TreePin, err er
 	if err := os.WriteFile(filepath.Join(root, ownerPIDFile), []byte(fmt.Sprintf("%d", os.Getpid())), 0o600); err != nil {
 		return TreePin{}, fmt.Errorf("agyfreeze: mark tree staging owner: %w", err)
 	}
-	if err := copyTreeContents(srcRoot, dst); err != nil {
+	if err := fill(dst); err != nil {
 		return TreePin{}, err
 	}
 	files, err := hashTree(root)
@@ -182,29 +196,32 @@ func copyTreeContents(srcRoot, dstRoot string) error {
 			if _, err := os.Lstat(dst); err == nil && rel == OwnerFile {
 				return nil
 			}
-			in, err := os.Open(src)
-			if err != nil {
-				return fmt.Errorf("agyfreeze: open source tree file %s: %w", src, err)
-			}
-			out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
-			if err != nil {
-				_ = in.Close()
-				return fmt.Errorf("agyfreeze: create staged tree file %s: %w", dst, err)
-			}
-			if _, err = io.Copy(out, in); err != nil {
-				_ = in.Close()
-				_ = out.Close()
-				return fmt.Errorf("agyfreeze: copy source tree file %s: %w", src, err)
-			}
-			closeErr := errors.Join(in.Close(), out.Close())
-			if closeErr != nil {
-				return fmt.Errorf("agyfreeze: close staged tree file %s: %w", dst, closeErr)
-			}
+			return copyTreeFile(src, dst, info.Mode().Perm())
 		default:
 			return fmt.Errorf("agyfreeze: source tree contains unsupported file %s", src)
 		}
 		return nil
 	})
+}
+
+func copyTreeFile(src, dst string, mode fs.FileMode) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return fmt.Errorf("agyfreeze: open source tree file %s: %w", src, err)
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	if err != nil {
+		return fmt.Errorf("agyfreeze: create staged tree file %s: %w", dst, err)
+	}
+	if _, err = io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return fmt.Errorf("agyfreeze: copy source tree file %s: %w", src, err)
+	}
+	if err := out.Close(); err != nil {
+		return fmt.Errorf("agyfreeze: close staged tree file %s: %w", dst, err)
+	}
+	return nil
 }
 
 // HashTree returns the SHA-256 of every regular file under root, keyed by its

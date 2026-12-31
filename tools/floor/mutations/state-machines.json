@@ -28,8 +28,8 @@
   {
     "label": "SM-3: ask kill stops settling the ask-plan parent, which then stays invoking forever",
     "file": "internal/peer/engage/ask_kill.go",
-    "find": "\tfinalizeAskParent(opts.RegistryRoot, updated)\n\n\t// A durable provider receipt always wins over this terminal receipt. The\n",
-    "replace": "\t// MUTATION: plan parent is not settled after a killed child\n\n\t// A durable provider receipt always wins over this terminal receipt. The\n",
+    "find": "\tfinalizeAskParent(opts.RegistryRoot, updated)\n\tif receipt.err != nil {\n",
+    "replace": "\t// MUTATION: plan parent is not settled after a killed child\n\tif receipt.err != nil {\n",
     "runner": "go",
     "specs": [
       "internal/peer/engage/ask_plan_kill_test.go"

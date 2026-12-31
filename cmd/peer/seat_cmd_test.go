@@ -144,7 +144,7 @@ func TestSeatListReportsADamagedCopyAndUpgradeRepairsIt(t *testing.T) {
 func TestSeatUsageErrors(t *testing.T) {
 	c := newSeatCLI(t)
 	for _, args := range [][]string{
-		{}, {"nope"}, {"add"}, {"add", "agy"}, {"add", "codex", "extra"}, {"add", "codex", "--from"},
+		{}, {"nope"}, {"add"}, {"add", "grok"}, {"add", "codex", "extra"}, {"add", "codex", "--from"},
 		{"add", "codex", "--from", "--accept-untested"}, {"list", "codex"}, {"gc", "--json"},
 		{"rollback", "codex", "--dry-run"}, {"add", "codex", "--accept-untested=no"},
 	} {

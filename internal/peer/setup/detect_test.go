@@ -304,10 +304,9 @@ func plantClaudeDesktopExtension(t *testing.T, home, manifest, settings string) 
 	}
 }
 
-// desktopTreeSnapshot records the boundary Detect promises not to cross. It
-// deliberately includes directories as well as files: a detector that made a
-// missing parent directory would otherwise look read-only to a file-only
-// comparison.
+// desktopTreeSnapshot records the boundary Detect promises not to cross. It deliberately includes
+// directories as well as files: a detector that made a missing parent directory would otherwise
+// look read-only to a file-only comparison.
 type desktopTreeSnapshot struct {
 	Paths map[string]desktopPathSnapshot
 }

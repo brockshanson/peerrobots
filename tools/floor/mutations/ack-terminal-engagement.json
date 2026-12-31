@@ -68,8 +68,8 @@
   {
     "label": "the verb surface is pinned byte-for-byte by golden fixtures \u2014 `peer ack` silently disappearing from the index, or drifting in wording, must fail rather than being noticed by a reader who happened to look. ANCHOR REPOINTED: the advertisement moved from main.go's usage() to help.go's grouped index, so the original anchor named a line that no longer exists \u2014 a rotted anchor proves nothing, and this one was only discovered because the next lane to touch cli_contract_test.go had to run it",
     "file": "cmd/peer/help.go",
-    "find": "{\"ASK\", []string{\"ask\", \"nudge\", \"result\", \"ack\"}},",
-    "replace": "{\"ASK\", []string{\"ask\", \"nudge\", \"result\"}}, // MUTATION: the verb stops being advertised",
+    "find": "{\"ASK\", []string{\"ask\", \"nudge\", \"judge\", \"result\", \"ack\"}},",
+    "replace": "{\"ASK\", []string{\"ask\", \"nudge\", \"judge\", \"result\"}}, // MUTATION: the verb stops being advertised",
     "runner": "go",
     "specs": [
       "cmd/peer/cli_contract_test.go"

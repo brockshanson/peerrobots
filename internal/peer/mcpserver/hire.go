@@ -19,17 +19,19 @@ var hireSeatEnum = seats.Default().HireNames()
 
 var peerHireTool = tool{
 	Name:         "peer_hire",
-	Title:        "Hire a peer",
-	Description:  "Start detached work in the server's configured repository. Each voice gets its own worktree and worker; with more than one, a Claude judge picks a winner from their final reports without reading the code. Creates worktrees, a bead and engagement records, and spends provider quota for every voice. Check progress with peer_status and the plan id. No MCP tool finishes a hire; review and land it in a terminal: " + hireCloseoutSteps + ".",
+	Title:        "Hire an agent",
+	Description:  "Start detached work in the server's configured repository. Each voice gets its own worktree and worker; with more than one, a Claude judge reads their reports and code changes and picks a winner. Creates worktrees, a bead and engagement records, and spends provider quota for every voice. Check progress with peer_status and the plan id. No MCP tool finishes a hire; review and land it in a terminal: " + hireCloseoutSteps + ".",
 	Annotations:  map[string]bool{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
 	Meta:         map[string]interface{}{"anthropic/requiresUserInteraction": true},
 	OutputSchema: cliOutputSchema(peerHireStartOutputSchemaRef),
 	InputSchema: map[string]interface{}{"type": "object", "required": []string{"seat", "request"}, "properties": map[string]interface{}{
-		"seat":           map[string]interface{}{"type": "string", "pattern": seatNamePattern, "description": "Which seat does the work: " + strings.Join(hireSeatEnum, ", ") + "."},
+		"seat":           map[string]interface{}{"type": "string", "pattern": seatNamePattern, "description": "Which agent does the work: " + strings.Join(hireSeatEnum, ", ") + "."},
 		"request":        map[string]interface{}{"type": "string", "minLength": 1, "maxLength": 16384, "description": "The brief for the work."},
-		"model":          map[string]interface{}{"type": "string", "description": "Model for this hire. Omit it to use the seat's configured default."},
-		"effort":         map[string]interface{}{"type": "string", "description": "Reasoning effort, codex only: low, medium, high or xhigh, depending on the model. Omit it to use the configured default. Refused for any other seat."},
+		"model":          map[string]interface{}{"type": "string", "description": "Model for this hire. Omit it to use the agent's configured default."},
+		"effort":         map[string]interface{}{"type": "string", "description": "Reasoning effort, codex only: low, medium, high or xhigh, depending on the model. Omit it to use the configured default. Refused for any other agent."},
 		"voices":         map[string]interface{}{"type": "integer", "minimum": 1, "maximum": 4, "description": "Independent voices on the same brief (default 1)."},
+		"role":           roleArgSchema,
+		"define_roles":   defineRolesArgSchema,
 		"parent_bead_id": map[string]interface{}{"type": "string", "description": "Existing bead to file the work under."},
 	}, "additionalProperties": false},
 }
@@ -41,6 +43,7 @@ type hireToolArgs struct {
 	Effort string `json:"effort"`
 	Voices int    `json:"voices"`
 	Parent string `json:"parent_bead_id"`
+	roleArgs
 }
 
 func (s *Server) experimental() bool {
@@ -56,6 +59,7 @@ func (s *Server) hireArgv(raw json.RawMessage) ([]string, error) {
 	if err := decodeStrict(raw, &a); err != nil {
 		return nil, fmt.Errorf("invalid arguments: %v", err)
 	}
+	a.Seat = seats.Canonical(a.Seat)
 	if !validHireSeat(a.Seat) || strings.TrimSpace(a.Brief) == "" || len(a.Brief) > 16384 {
 		return nil, errors.New(`requires "seat" (` + strings.Join(hireSeatEnum, " or ") + `) and a non-empty "request" of at most 16 KiB`)
 	}
@@ -81,7 +85,11 @@ func (s *Server) hireArgv(raw json.RawMessage) ([]string, error) {
 	if a.Parent != "" {
 		argv = append(argv, "--parent", a.Parent)
 	}
-	return append(argv, a.Seat, "--", a.Brief), nil
+	roleArgv, err := a.roleArgs.argv()
+	if err != nil {
+		return nil, err
+	}
+	return append(append(argv, roleArgv...), a.Seat, "--", a.Brief), nil
 }
 
 func validHireSeat(seat string) bool {
@@ -94,7 +102,7 @@ func validHireSeat(seat string) bool {
 }
 
 func (s *Server) callHire(ctx context.Context, raw json.RawMessage) *toolResult {
-	if denied := deniedStartResult(CLIDir(ctx), nil); denied != nil {
+	if denied := deniedStartResult(peerHireTool.Name, CLIDir(ctx), nil); denied != nil {
 		return denied
 	}
 	if !s.hireListed() {

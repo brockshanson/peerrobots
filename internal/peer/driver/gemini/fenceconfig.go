@@ -16,9 +16,11 @@ import (
 	"strings"
 
 	"github.com/peerrobots/peerrobots/internal/peer/authloc"
+	"github.com/peerrobots/peerrobots/internal/peer/driver"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/outerfence"
 	"github.com/peerrobots/peerrobots/internal/peer/driver/signin"
 	"github.com/peerrobots/peerrobots/internal/peer/envallow"
+	"github.com/peerrobots/peerrobots/internal/peer/fence"
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
 	"github.com/peerrobots/peerrobots/internal/peer/hidden"
 	"github.com/peerrobots/peerrobots/internal/peer/seatfile"
@@ -48,10 +50,14 @@ const (
 )
 
 type scopedHome struct {
-	Root      string
-	Mode      fenceMode
-	web       bool
-	Workspace string
+	followUp   bool
+	agentsLink driver.AgentsLink
+	agentsRoot *os.Root
+	agentsRel  string
+	Root       string
+	Mode       fenceMode
+	web        bool
+	Workspace  string
 	// addDir is set in every mode; Workspace only when the seat may write.
 	addDir          string
 	markerName      string
@@ -65,6 +71,7 @@ type scopedHome struct {
 	cleanup         func()
 	hidden, signIns []string
 	job, walled     bool
+	fileRule        string
 	started         bool
 	// agy uses either proxy variable, so only its shells hear of sitesURL.
 	proxyURL, sitesURL, goModules, shellStart string
@@ -94,6 +101,9 @@ func (s *scopedHome) settings(workspace string) agySettings {
 			want.Permissions.Deny = append(want.Permissions.Deny, "read_file("+p+")")
 		}
 	}
+	if s.fileRule != "" {
+		want.Permissions.Allow = append(want.Permissions.Allow, s.fileRule)
+	}
 	for _, p := range s.hidden {
 		want.Permissions.Deny = append(want.Permissions.Deny, "read_file("+p+")")
 	}
@@ -106,6 +116,10 @@ func newScopedHome(mode fenceMode, realHome, workspace string) (*scopedHome, err
 }
 
 func newScopedHomeForVersion(mode fenceMode, realHome, workspace, agyVersion string) (*scopedHome, error) {
+	return newScopedHomeForTurn(mode, realHome, workspace, agyVersion, false, driver.AgentsLink{})
+}
+
+func newScopedHomeForTurn(mode fenceMode, realHome, workspace, agyVersion string, followUp bool, agentsLink driver.AgentsLink) (*scopedHome, error) {
 	homes, err := hidden.PrivateHomes()
 	if err != nil {
 		return nil, fmt.Errorf("gemini: %w", err)
@@ -114,7 +128,7 @@ func newScopedHomeForVersion(mode fenceMode, realHome, workspace, agyVersion str
 	if err != nil {
 		return nil, fmt.Errorf("gemini: create scoped HOME: %w", err)
 	}
-	sh := &scopedHome{Root: home.Root, Mode: mode, addDir: workspace, cleanup: home.Close}
+	sh := &scopedHome{Root: home.Root, Mode: mode, addDir: workspace, cleanup: home.Close, followUp: followUp, agentsLink: agentsLink}
 	if mode == fenceWorkspaceWrite {
 		sh.Workspace = workspace
 	}
@@ -408,17 +422,75 @@ func (s *scopedHome) writeAgent(workspace string) error {
 	if err != nil {
 		return fmt.Errorf("gemini: mint agy custom agent id: %w", err)
 	}
-	dir := filepath.Join(abs, agentsRelDir, id)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := s.openAgents(abs); err != nil {
+		return fmt.Errorf("gemini: open the folder for agy's agent file: %w", err)
+	}
+	s.agentsRel = filepath.Join(s.agentsRel, id)
+	if err := s.agentsRoot.MkdirAll(s.agentsRel, 0o700); err != nil {
 		return fmt.Errorf("gemini: create agy custom agent dir: %w", err)
 	}
-	path := filepath.Join(dir, "agent.md")
-	if err := fsutil.WriteFile(path, agentText(s.Mode, id, s.web), 0o600); err != nil {
+	dir := filepath.Join(abs, agentsRelDir, id)
+	s.AgentID, s.AgentDir, s.AgentPath = id, dir, filepath.Join(dir, "agent.md")
+	if err := s.writeAgentFile(s.web); err != nil {
 		return fmt.Errorf("gemini: write agy custom agent: %w", err)
 	}
-	s.AgentID, s.AgentDir, s.AgentPath = id, dir, path
 	excludeAgentFromGit(abs)
 	return nil
+}
+
+func (s *scopedHome) openAgents(workspace string) (err error) {
+	if err := os.MkdirAll(workspace, 0o700); err != nil {
+		return err
+	}
+	base := workspace
+	s.agentsRel = agentsRelDir
+	top, err := filepath.EvalSymlinks(workspace)
+	if err != nil {
+		return err
+	}
+	leadsOut := func(path string) bool {
+		rel, err := filepath.Rel(top, path)
+		return err != nil || !filepath.IsLocal(rel)
+	}
+	if s.followUp {
+		for _, own := range []struct{ name, link string }{{filepath.Dir(agentsRelDir), s.agentsLink.Outer}, {agentsRelDir, s.agentsLink.Inner}} {
+			target, _ := os.Readlink(filepath.Join(top, own.name))
+			sameAsBase := target != "" && target == own.link
+			if !filepath.IsAbs(target) {
+				target = filepath.Join(top, filepath.Dir(own.name), target)
+			}
+			if sameAsBase && leadsOut(target) {
+				base = target
+				s.agentsRel, _ = filepath.Rel(own.name, agentsRelDir)
+				break
+			}
+		}
+	} else {
+		for _, name := range []string{agentsRelDir, filepath.Dir(agentsRelDir)} {
+			if real, err := filepath.EvalSymlinks(filepath.Join(top, name)); err == nil && leadsOut(real) {
+				base = real
+				s.agentsRel, _ = filepath.Rel(name, agentsRelDir)
+				break
+			}
+		}
+	}
+	if s.agentsRoot, err = os.OpenRoot(base); err != nil {
+		return err
+	}
+	if err = s.agentsRoot.MkdirAll(s.agentsRel, 0o700); err != nil {
+		_ = s.agentsRoot.Close()
+		s.agentsRoot = nil
+		return fmt.Errorf("%w. If .agents, or a folder in it, is a link that leads out of the job's folder, remove it or start a new job", err)
+	}
+	return nil
+}
+
+func (s *scopedHome) writeAgentFile(web bool) error {
+	staged, path := filepath.Join(s.agentsRel, ".agent.md.tmp"), filepath.Join(s.agentsRel, "agent.md")
+	if err := s.agentsRoot.WriteFile(staged, agentText(s.Mode, s.AgentID, web), 0o600); err != nil {
+		return err
+	}
+	return s.agentsRoot.Rename(staged, path)
 }
 
 func readSoleProject(root string) (agyProject, error) {
@@ -502,14 +574,17 @@ func (s *scopedHome) Close() {
 			root.Close()
 		}
 	}
-	if s.AgentDir != "" {
-		_ = os.RemoveAll(s.AgentDir)
-		agents := filepath.Dir(s.AgentDir)
-		for _, dir := range []string{agents, filepath.Dir(agents)} {
-			if info, err := os.Lstat(dir); err == nil && info.IsDir() {
-				_ = os.Remove(dir)
+	if s.agentsRoot != nil {
+		if s.AgentID != "" {
+			_ = s.agentsRoot.RemoveAll(s.agentsRel)
+			for dir := filepath.Dir(s.agentsRel); dir != "."; dir = filepath.Dir(dir) {
+				if info, err := s.agentsRoot.Lstat(dir); err == nil && info.IsDir() {
+					_ = s.agentsRoot.Remove(dir)
+				}
 			}
 		}
+		s.agentsRoot.Close()
+		s.agentsRoot = nil
 	}
 	if s.Workspace != "" && s.TmpDir == filepath.Join(s.Workspace, peerTmpRelDir) {
 		_ = os.RemoveAll(s.TmpDir)
@@ -723,6 +798,15 @@ func shellTempDenyRules(goos, workspace string) (rules, omitted []string) {
 		rules = append(rules, "write_file("+d+")")
 	}
 	return rules, omitted
+}
+
+// tempDirHolding names the macOS temporary folder that holds dir, or nothing.
+func tempDirHolding(goos, dir string) string {
+	_, holding := shellTempDenyRules(goos, dir)
+	if len(holding) == 0 {
+		return ""
+	}
+	return holding[0]
 }
 
 // workspaceSpellings covers both spellings: /tmp and /var are symlinks on darwin.
@@ -1072,7 +1156,7 @@ func misreadNames() string {
 	return ""
 }
 
-func (d *Driver) prepareFence(addDir string) (*scopedHome, error) {
+func (d *Driver) prepareFence(addDir string, closed ...string) (*scopedHome, error) {
 	mode := d.fenceMode()
 	realHome := d.cfg.RealHome
 	if realHome == "" {
@@ -1086,10 +1170,11 @@ func (d *Driver) prepareFence(addDir string) (*scopedHome, error) {
 	if err != nil {
 		return nil, fmt.Errorf("gemini: list the files to hide: %w", err)
 	}
+	files = files.With(closed)
 	if _, err := files.Rules(misreadNames()); err != nil {
 		return nil, fmt.Errorf("gemini: %w", err)
 	}
-	sh, err := newScopedHomeForVersion(mode, realHome, addDir, d.authLocationVersion())
+	sh, err := newScopedHomeForTurn(mode, realHome, addDir, d.authLocationVersion(), d.followUp, d.agentsLink)
 	if err != nil {
 		return nil, err
 	}
@@ -1102,10 +1187,10 @@ func (d *Driver) prepareFence(addDir string) (*scopedHome, error) {
 		sh.Close()
 		return nil, err
 	}
-	if len(hide) == 0 && !d.walled() {
+	if len(hide) == 0 && !d.walled() && d.fileRule == "" {
 		return sh, nil
 	}
-	sh.hidden = hide
+	sh.hidden, sh.fileRule = hide, d.fileRule
 	if err := d.wall(sh); err != nil {
 		sh.Close()
 		return nil, err
@@ -1341,9 +1426,17 @@ func (d *Driver) finalizeFence(agyArgs []string, mode fenceMode, sh *scopedHome,
 		verdict = v
 	}
 	if !verdict.Verified {
-		fmt.Fprintf(d.cfg.Stderr, "peer: gemini limits are not enforced: %s\n", verdict.Reason)
+		fmt.Fprintf(d.cfg.Stderr, "peer: gemini's sandbox is not enforced: %s\n", verdict.Reason)
 	}
 	return env, verdict
+}
+
+func keepWriteLimit(verdict fenceVerdict, granted fence.Profile, addDir string) fenceVerdict {
+	_, holding := shellTempDenyRulesFn(tmpdirPlatform, addDir)
+	if verdict.HardRefuse || len(holding) == 0 || granted[fence.SlatFS].Enforcement != fence.Enforced {
+		return verdict
+	}
+	return fenceVerdict{Reason: "agy cannot keep this job to its folder: " + WorktreeInTempDir + " " + holding[0], HardRefuse: true}
 }
 
 func (d *Driver) finalizeFenceEnv(sh *scopedHome, platform string) []string {

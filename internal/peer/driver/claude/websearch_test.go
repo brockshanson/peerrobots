@@ -51,3 +51,13 @@ func TestWebSearchIsTheOnlyToolARoleAdds(t *testing.T) {
 		}
 	}
 }
+
+func TestTheWebSearchNoteFitsTheJob(t *testing.T) {
+	for _, hire := range []bool{false, true} {
+		d := New(Config{WorkspaceWrite: hire})
+		d.web = true
+		if text := d.searchNote(); !strings.HasSuffix(text, map[bool]string{false: "leaves out WebFetch and every shell", true: "leaves out WebFetch"}[hire]) {
+			t.Errorf("hire %t: %s", hire, text)
+		}
+	}
+}

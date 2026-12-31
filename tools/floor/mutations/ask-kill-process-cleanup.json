@@ -2,8 +2,8 @@
   {
     "label": "ask kill becomes a no-op and leaves the detached seat process alive",
     "file": "internal/peer/engage/ask_kill.go",
-    "find": "\t\tsignaled, killErr := killVoiceProcess(opts.RegistryRoot, engagementID, supervisor.DefaultPidProbe, killGraceTerminate)\n",
-    "replace": "\t\tsignaled, killErr := false, error(nil) // MUTATION: do not signal the tracked seat or provider tree\n",
+    "find": "result.Signaled, _, err = signalVoiceProcess(opts.RegistryRoot, engagementID, supervisor.DefaultPidProbe, killGraceTerminate); err != nil {",
+    "replace": "result.Signaled = false; err != nil { // MUTATION: do not signal the tracked seat or provider tree",
     "runner": "go",
     "specs": [
       "internal/peer/engage/ask_kill_test.go"
@@ -15,8 +15,8 @@
   {
     "label": "ask kill deletes a receipt already written by the seat",
     "file": "internal/peer/engage/ask_kill.go",
-    "find": "\thasReceipt, err := hasAskReceipt(opts.EnvelopeRoot, engagementID, updated.Turns+1)\n",
-    "replace": "\t_ = os.RemoveAll(filepath.Join(opts.EnvelopeRoot, engagementID)) // MUTATION: delete partial receipts\n\thasReceipt, err := hasAskReceipt(opts.EnvelopeRoot, engagementID, updated.Turns+1)\n",
+    "find": "\thasReceipt, err := hasAskReceipt(opts.EnvelopeRoot, row.EngagementID, row.Turns+1)\n",
+    "replace": "\t_ = os.RemoveAll(filepath.Join(opts.EnvelopeRoot, row.EngagementID)) // MUTATION: delete partial receipts\n\thasReceipt, err := hasAskReceipt(opts.EnvelopeRoot, row.EngagementID, row.Turns+1)\n",
     "runner": "go",
     "specs": [
       "internal/peer/engage/ask_kill_test.go"

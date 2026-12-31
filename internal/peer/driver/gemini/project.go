@@ -16,12 +16,14 @@ import (
 )
 
 var _ driver.ProjectReader = (*Driver)(nil)
+var _ driver.ProjectOpener = (*Driver)(nil)
 
-const projectSummary = "Enforced: the seat can write only inside its engagement folder, and can open only files there, the project, its git folder and Go modules, installed programs and system folders."
+const projectSummary = "Enforced: the agent can write only inside its engagement folder, and can open only files there, the project, its git folder and Go modules, installed programs and system folders."
 
 type opened struct {
 	project, git, admin, cache string
-	modules, closed            []string
+	modules, closed, also      []string
+	brief                      string
 }
 
 func (d *Driver) CanReadProject() bool {
@@ -31,6 +33,29 @@ func (d *Driver) CanReadProject() bool {
 func (d *Driver) ReadProject() bool {
 	d.projectReads = d.CanReadProject() && d.LimitReads()
 	return d.projectReads
+}
+
+func (d *Driver) OpenProject() bool {
+	d.opensProject = d.cfg.Ask && tmpdirPlatform != "windows"
+	return d.opensProject
+}
+
+// agy reads some characters in a rule as a pattern, which could open a second folder.
+const patternCharacters = "*?[]{}\\\n\r"
+
+func (d *Driver) openToFileTool(e *driver.Engagement) (o opened) {
+	d.fileRule = ""
+	switch {
+	case !d.opensProject || d.walled() || e.Project == nil:
+	case strings.ContainsAny(e.Project.Dir, patternCharacters):
+		o.brief = "You cannot open the project, because your settings would misread its folder's name. If you need a file from it, say so."
+	default:
+		d.fileRule = "read_file(" + e.Project.Dir + ")"
+		if tmpdirPlatform == "linux" {
+			o.brief = "Commands cannot open the project. Read its files with your file tool."
+		}
+	}
+	return o
 }
 
 func (d *Driver) viewScope() string {
@@ -43,11 +68,12 @@ func (d *Driver) viewScope() string {
 func (d *Driver) open(e *driver.Engagement, workspace string) (opened, error) {
 	switch {
 	case !d.walled() || d.cfg.Ask && !d.projectReads:
-		return opened{}, nil
+		return d.openToFileTool(e), nil
 	case !d.cfg.Ask:
 		o := opened{cache: jobplaces.GoModules(d.cfg.Getenv)}
 		o.git, o.admin = jobplaces.GitDirs(workspace)
 		o.modules = jobplaces.ModuleFolders(o.cache, workspace, e.BaseCommit)
+		o.also = e.ReadAlso
 		return o, nil
 	case e.Project == nil:
 		return opened{}, errors.New("this ask reads the project, and peer did not say which")
@@ -121,6 +147,9 @@ func (o opened) move(view *outerfence.LinuxView, from, to string) {
 }
 
 func (o opened) tell(brief string) string {
+	if o.brief != "" {
+		return o.brief + "\n\n" + brief
+	}
 	if root := movedRoot(); runtime.GOOS == "linux" && o.project != "" && root != "" {
 		return "Commands see the project at " + strconv.Quote(movedProject(root)) + ". Tools that read files see it at its own path.\n\n" + brief
 	}

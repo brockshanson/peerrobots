@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/peerrobots/peerrobots/internal/peer/seats"
 )
 
 type promptArg struct {
@@ -24,8 +26,8 @@ type prompt struct {
 var peerPrompts = []prompt{
 	{
 		Name:        "ask",
-		Title:       "Ask a peer for a second opinion",
-		Description: "Ask one other model family (codex, gemini, claude, or copilot) one question through peer_ask. Spends that provider's quota when the model runs it.",
+		Title:       "Ask another agent for a second opinion",
+		Description: "Ask one other agent (codex, gemini, claude, or copilot) one question through peer_ask. Spends that provider's quota when the model runs it.",
 		Arguments: []promptArg{
 			{Name: "seat", Description: "codex, gemini, claude, or copilot", Required: true},
 			{Name: "question", Description: "What to ask", Required: true},
@@ -33,10 +35,10 @@ var peerPrompts = []prompt{
 	},
 	{
 		Name:        "panel",
-		Title:       "Ask a panel of peers",
+		Title:       "Ask a panel of agents",
 		Description: "Ask several voices the same question in one peer_ask call and compare their answers. Each voice spends its provider's quota.",
 		Arguments: []promptArg{
-			{Name: "seats", Description: "Two or more seats, comma-separated, such as codex,gemini,claude,copilot. A seat may repeat with different personas.", Required: true},
+			{Name: "seats", Description: "Two or more agents, comma-separated, such as codex,gemini,claude,copilot. An agent may repeat with different personas.", Required: true},
 			{Name: "question", Description: "What every voice answers", Required: true},
 			{Name: "personas", Description: "Optional roles, separated by | in the same order as seats, such as Architect|Reviewer", Required: false},
 		},
@@ -65,20 +67,20 @@ func promptsGet(params json.RawMessage) (interface{}, *rpcError) {
 	var intro string
 	switch p.Name {
 	case "ask":
-		seat := strings.TrimSpace(p.Arguments["seat"])
+		seat := seats.Canonical(strings.TrimSpace(p.Arguments["seat"]))
 		if !validAskSeat(seat) {
 			return nil, &rpcError{Code: -32602, Message: fmt.Sprintf("invalid params: seat must be one of %s, got %q", strings.Join(askSeatEnum, ", "), seat)}
 		}
 		call = map[string]interface{}{"seat": seat, "request": question}
 		intro = fmt.Sprintf("Get a second opinion from the %s peer.", seat)
 	case "panel":
-		seats := splitList(p.Arguments["seats"], ",")
+		names := splitList(p.Arguments["seats"], ",")
 		personas := splitList(p.Arguments["personas"], "|")
-		if strings.TrimSpace(p.Arguments["personas"]) != "" && len(personas) != len(seats) {
-			return nil, &rpcError{Code: -32602, Message: fmt.Sprintf("invalid params: %d personas for %d seats; give one per seat or none", len(personas), len(seats))}
+		if strings.TrimSpace(p.Arguments["personas"]) != "" && len(personas) != len(names) {
+			return nil, &rpcError{Code: -32602, Message: fmt.Sprintf("invalid params: %d personas for %d agents; give one per agent or none", len(personas), len(names))}
 		}
-		voices := make([]panelVoiceArg, len(seats))
-		for i, seat := range seats {
+		voices := make([]panelVoiceArg, len(names))
+		for i, seat := range names {
 			voices[i] = panelVoiceArg{Seat: seat}
 			if len(personas) > 0 {
 				voices[i].Persona = personas[i]

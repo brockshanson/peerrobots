@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/peerrobots/peerrobots/internal/peer/fsutil"
+	"github.com/peerrobots/peerrobots/internal/peer/lockfile"
 	"github.com/peerrobots/peerrobots/internal/peer/siteproxy"
 )
 
@@ -135,14 +136,28 @@ func checked(file string) []string {
 }
 
 func remember(file, key string) error {
-	keys := append(checked(file), key)
+	unlock, err := lockfile.Acquire(file+".lock", 10*time.Second)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	keys := checked(file)
+	if slices.Contains(keys, key) {
+		return nil
+	}
+	keys = append(keys, key)
 	text, err := json.Marshal(keys[max(0, len(keys)-20):])
 	if err != nil {
 		return err
 	}
-	part := fmt.Sprintf("%s.%d", file, os.Getpid())
-	if err := os.WriteFile(part, text, 0o600); err != nil {
+	part, err := os.CreateTemp(filepath.Dir(file), ".checked-*")
+	if err != nil {
 		return err
 	}
-	return fsutil.RenameReplace(part, file)
+	defer os.Remove(part.Name())
+	_, err = part.Write(text)
+	if err := errors.Join(err, part.Close()); err != nil {
+		return err
+	}
+	return fsutil.RenameReplace(part.Name(), file)
 }

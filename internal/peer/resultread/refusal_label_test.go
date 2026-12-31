@@ -22,3 +22,10 @@ func TestWarningsNameWhoRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestPeersOwnWordsAreNotCalledProviderText(t *testing.T) {
+	got := Warnings(&envelope.Envelope{Status: envelope.StatusSuccess, Warnings: []envelope.Warning{{Code: envelope.WarningCodeEditsRefused, Message: "why"}}})
+	if len(got) != 1 || got[0] != "why" {
+		t.Errorf("%q", got)
+	}
+}

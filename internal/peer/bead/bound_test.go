@@ -17,7 +17,7 @@ func TestBoundRunnerPinsExecutableCwdAndRepository(t *testing.T) {
 	}
 	capture := filepath.Join(root, "argv.txt")
 	exe := fakecli.Install(t, t.TempDir(), "fake-bd", fakecli.Config{Stdout: `{"id":"fixture-bead"}`, Record: &fakecli.Record{Path: capture, Cwd: true, Args: "lines"}})
-	r, e := NewBoundCLIRunner(exe, root)
+	r, e := trustedRunner(t, exe, root)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -46,7 +46,7 @@ func TestBoundRunnerCapsAndSanitizes(t *testing.T) {
 				cfg = fakecli.Config{StderrBytes: 8193}
 			}
 			exe := fakecli.Install(t, root, "fake-bd", cfg)
-			r, e := NewBoundCLIRunner(exe, root)
+			r, e := trustedRunner(t, exe, root)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -83,7 +83,7 @@ func TestBoundInvalidIdentityNeverPerformsFollowup(t *testing.T) {
 	root := t.TempDir()
 	log := filepath.Join(root, "operations")
 	exe := fakecli.Install(t, root, "bd", fakecli.Config{Stdout: `{"id":"--unclaim"}`, Record: &fakecli.Record{Path: log, Append: true, Args: "space"}})
-	r, e := NewBoundCLIRunner(exe, root)
+	r, e := trustedRunner(t, exe, root)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -112,7 +112,7 @@ func TestBoundParentRequiresExactReadOnlyRecord(t *testing.T) {
 			root := t.TempDir()
 			log := filepath.Join(root, "operations")
 			exe := fakecli.Install(t, root, "bd", fakecli.Config{Stdout: body, Record: &fakecli.Record{Path: log, Args: "space"}})
-			r, err := NewBoundCLIRunner(exe, root)
+			r, err := trustedRunner(t, exe, root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -147,7 +147,7 @@ func TestBoundProbeLedgerIsReadOnlyAndNeedsADatabase(t *testing.T) {
 			root := t.TempDir()
 			log := filepath.Join(root, "operations")
 			exe := fakecli.Install(t, root, "bd", fakecli.Config{Stdout: tc.body, ExitCode: tc.exit, Record: &fakecli.Record{Path: log, Args: "space"}})
-			r, err := NewBoundCLIRunner(exe, root)
+			r, err := trustedRunner(t, exe, root)
 			if err != nil {
 				t.Fatal(err)
 			}

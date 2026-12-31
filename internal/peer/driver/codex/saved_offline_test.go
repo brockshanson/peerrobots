@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestASecondCodexJobReusesTheSavedCheck(t *testing.T) {
 	dir := outerfence.ResultsDir(l.d.cfg.Getenv, l.home)
 	saved := func() (string, string) {
 		t.Helper()
-		found, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+		found, _ := savedChecks(dir)
 		if len(found) != 1 {
 			t.Fatalf("%d saved results", len(found))
 		}
@@ -63,7 +64,7 @@ func TestASecondCodexAskInTheProjectReusesTheSavedCheck(t *testing.T) {
 		}
 		l.run(commandCall("echo " + name))
 	}
-	if found, _ := filepath.Glob(filepath.Join(outerfence.ResultsDir(l.d.cfg.Getenv, l.home), "*.json")); len(found) != 1 {
+	if found, _ := savedChecks(outerfence.ResultsDir(l.d.cfg.Getenv, l.home)); len(found) != 1 {
 		t.Errorf("%d saved results after two asks, want 1", len(found))
 	}
 }
@@ -88,7 +89,7 @@ func TestAMadeUpCodexVersionRunsOnceItsCheckPasses(t *testing.T) {
 		t.Errorf("limits: %+v", got)
 	}
 	l.model.Script(commandCall("echo made > made"))
-	env, err := l.d.Invoke(t.Context(), &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: splitCheckModel, Workdir: &l.work}, "go")
+	env, err := l.d.Invoke(t.Context(), &driver.Engagement{EngagementID: "split", Turn: 1, ModelRequested: DefaultModel, Workdir: &l.work}, "go")
 	if err != nil || env.Error != nil {
 		t.Fatalf("%v %+v", err, env.Error)
 	}
@@ -100,7 +101,17 @@ func TestAMadeUpCodexVersionRunsOnceItsCheckPasses(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(l.work, "made")); err != nil {
 		t.Errorf("the job did no work: %v", err)
 	}
-	if saved, _ := filepath.Glob(filepath.Join(outerfence.ResultsDir(l.d.cfg.Getenv, l.home), "*.json")); len(saved) != 1 {
+	if saved, _ := savedChecks(outerfence.ResultsDir(l.d.cfg.Getenv, l.home)); len(saved) != 1 {
 		t.Errorf("%d saved checks", len(saved))
 	}
+}
+
+func savedChecks(dir string) (checks []string, _ error) {
+	all, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	for _, name := range all {
+		if raw, err := os.ReadFile(name); err == nil && strings.Contains(string(raw), `"checked_at"`) {
+			checks = append(checks, name)
+		}
+	}
+	return checks, err
 }

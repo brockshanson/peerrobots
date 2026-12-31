@@ -1,21 +1,21 @@
 # Claude Desktop extension
 
 `peer.mcpb` adds peer's MCP tools (`peer_ask`, `peer_status`, `peer_result`,
-`peer_steer`, `peer_doctor`) to the Claude desktop app. It is a thin bundle: a
-Node launcher that runs the `peer` you already installed as `peer mcp-serve`.
+`peer_steer`, `peer_judge`, `peer_doctor`, `peer_ack`) to the Claude desktop app. It is a
+thin bundle: a Node launcher that runs the `peer` you already installed as `peer mcp-serve`.
 No binary ships inside it, so the extension and the CLI can't drift apart.
 
 Status: **experimental** and **unsigned**. Windows is listed,
-but native Windows isn't supported in v1.0.1 ([what works there](../../docs/windows/support.md)).
+but native Windows isn't supported in v1.1.0 ([what works there](../../docs/windows/support.md)).
 
 ## Install
 
 1. **Install peer** from the release packages or from source (main README,
    Install). Note the absolute path the installer prints.
-2. **Install and sign in to at least one seat CLI** (`codex`, `claude`, or
+2. **Install and sign in to at least one agent CLI** (`codex`, `claude`, or
    `agy`; main README, Prerequisites), then run `peer doctor` until it exits 0.
-3. **Record seat locations for GUI apps.** Desktop does not inherit your shell
-   `PATH`, so peer stores the absolute path of each seat CLI it finds:
+3. **Record agent locations for GUI apps.** Desktop does not inherit your shell
+   `PATH`, so peer stores the absolute path of each agent CLI it finds:
 
    ```sh
    peer-setup plan --preset standalone --out "$HOME/.peerrobots/plan.json" &&
@@ -44,25 +44,30 @@ disable and re-enable the extension.
 Each project folder becomes `peer mcp-serve --allow-workdir <folder>`. A call
 picks one folder, and the engagement is saved in that folder's Git toplevel
 `.peerrobots/` (or `$PEERROBOTS_DIR`), exactly as if you had run `peer` there.
-The folder is chosen in this order:
+For an existing job, pass the same `workdir` when you read it and when you
+mark it seen with `peer_ack`. Without a folder, peer uses the project already
+associated with that ID or looks for a unique match among allowed folders.
+If the ID occurs in multiple projects, choose one explicitly.
 
-1. The `workdir` argument, which `peer_ask`, `peer_status`, `peer_result` and
-   `peer_steer` accept. It must be inside a project folder.
+For a new ask or a call without a job ID, peer checks the following in order.
+
+1. The `workdir` argument, which `peer_ask`, `peer_status`, `peer_result`,
+   `peer_ack` and `peer_steer` accept. It must be inside a project folder.
 2. Your configured Project folders, when there is exactly one.
 3. MCP Roots, only for an older client, as a tie-breaker when several Project
    folders remain and no `workdir` was supplied.
 
 Roots never reach outside your project folders and cannot override `workdir`
 or a single configured folder. Clients on MCP revision 2026-07-28 or later never
-consult Roots: with several folders and no `workdir`, the call is refused with
-the list of choices.
+consult Roots. With several folders and no `workdir` or job ID, peer lists
+the choices and asks you to pick one.
 
-`peer_ask` lets the seat read your project, apart from the credential files
+`peer_ask` lets the agent read your project, apart from the credential files
 that peer hides. When the chosen project folder is inside a Git checkout, that
-is the whole checkout, not only the folder. What the seat reads goes to its
+is the whole checkout, not only the folder. What the agent reads goes to its
 provider. It can't change your project: it can write only in a scratch folder of
 its own. A role, or `read: worktree` in `policy.yaml`, limits it to what you
-attach. If peer can't hold a seat to the project, or can't show it the project,
+attach. If peer can't hold an agent to the project, or can't show it the project,
 the answer carries a warning.
 
 `attach` copies files into the scratch folder. Paths are relative to the chosen

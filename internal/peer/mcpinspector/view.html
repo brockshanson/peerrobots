@@ -1,29 +1,586 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"><title>Peer engagement inspector</title><style>
-:root{color-scheme:light;--field:#f5f3ed;--paper:#fffdf8;--ink:#242622;--muted:#575e55;--edge:#b8bdb1;--accent:#31534a;--warn:#87431c;--focus:#176d86;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--radius:3px;--font:ui-sans-serif,system-ui,sans-serif;--mono:ui-monospace,SFMono-Regular,monospace}
-:root[data-theme=dark]{color-scheme:dark;--field:#20251f;--paper:#282e27;--ink:#ecefe5;--muted:#bbc3b2;--edge:#677260;--accent:#a6d4c1;--warn:#f4ba8f;--focus:#8bd5ed}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;padding:var(--s3);background:var(--color-background-primary,var(--field));color:var(--color-text-primary,var(--ink));font:14px/1.5 var(--font);overflow-wrap:anywhere}main{max-width:70ch;margin:auto}header{border-bottom:1px solid var(--edge);padding-bottom:var(--s3)}.eyebrow{font:11px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}h1{font-size:18px;margin:var(--s1) 0}h2{font-size:15px;margin:0 0 var(--s2)}p{margin:var(--s2) 0}.identity,.facts{font:12px/1.6 var(--mono);color:var(--muted)}#notice{border-left:3px solid var(--accent);padding:var(--s2) var(--s3);margin:var(--s3) 0;background:var(--paper)}#notice[data-error=true]{border-color:var(--warn)}button{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--edge);border-radius:var(--radius);min-height:44px;padding:var(--s2) var(--s3);cursor:pointer;text-align:left}button:disabled{cursor:default;color:var(--muted);border-style:dashed}button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}@media(hover:hover){button:not(:disabled):hover{border-color:var(--accent);background:var(--field)}}button[aria-pressed=true]{border:2px solid var(--accent);padding:7px 11px}.toolbar{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s3) 0}#voices{display:grid;gap:var(--s2);margin:var(--s3) 0}.voice-id{display:block;font:12px/1.5 var(--mono)}section{margin-top:var(--s4)}#detail,#answer{border:1px solid var(--edge);border-radius:var(--radius);padding:var(--s3);background:var(--paper);box-shadow:0 1px 0 var(--edge)}dl{display:grid;grid-template-columns:minmax(90px,1fr) 2fr;gap:var(--s1) var(--s3);margin:var(--s2) 0}dt{color:var(--muted)}dd{margin:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:13px/1.65 var(--mono);margin:var(--s3) 0;max-height:440px;overflow:auto}#page-facts{word-break:break-all}.footnote{color:var(--muted);font-size:12px;border-top:1px solid var(--edge);padding-top:var(--s3);margin-top:var(--s4)}@media(max-width:360px){body{padding:var(--s2)}dl{grid-template-columns:1fr}dd{margin-bottom:var(--s2)}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
-</style></head><body><main><header><div class="eyebrow">Peer · evidence inspector</div><h1>Recorded consultation</h1><div id="identity" class="identity">Waiting for engagement identity</div></header><p id="notice" role="status" aria-live="polite">Connecting to the host. No consultation will be started.</p><div class="toolbar"><button id="refresh" disabled>Refresh recorded status</button></div><div id="summary" class="facts"></div><section aria-label="Recorded voices"><h2>Voices</h2><div id="voices"></div></section><section id="detail" hidden aria-labelledby="detail-title"><h2 id="detail-title" tabindex="-1">Voice evidence</h2><dl id="metadata"></dl><div class="toolbar"><button id="read" disabled>Read captured answer</button><button id="close">Close evidence</button></div></section><section id="answer" hidden aria-labelledby="answer-title"><h2 id="answer-title" tabindex="-1">Provider-authored capture</h2><div id="page-facts" class="facts"></div><pre id="answer-text" tabindex="0"></pre><div class="toolbar"><button id="next" disabled>Read next page</button></div></section><p class="footnote">Reading does not acknowledge, rank, or accept an answer. Digest verification proves captured-byte integrity, not correctness. Missing usage is not reported. Selection state is disposable; Peer records remain authoritative.</p></main><script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"><title>Peer run</title><style>
+:root{color-scheme:light;--field:#f5f3ed;--paper:#fffdf8;--ink:#242622;--muted:#575e55;--edge:#b8bdb1;--rule:#e3e3d9;--accent:#31534a;--tint:#c3d3ca;--warn:#87431c;--focus:#176d86;--name:140px;--time:72px;--mid:16px;--over:-12px}
+:root[data-theme=dark]{color-scheme:dark;--field:#20251f;--paper:#282e27;--ink:#ecefe5;--muted:#bbc3b2;--edge:#677260;--rule:#3b4339;--accent:#a6d4c1;--tint:#4d6a5e;--warn:#f4ba8f;--focus:#8bd5ed}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;padding:2px;color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,sans-serif;overflow-wrap:anywhere}
+main{background:var(--paper);border:1px solid var(--edge);border-radius:6px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,pre:focus-visible,#detail:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+#head,.lane{display:flex;align-items:center;width:100%;border:0;background:none;text-align:left}
+#head{gap:16px;padding:14px 16px;min-height:44px}
+#head>span:first-child{flex:1 1 0;min-width:0}
+#title{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#summary{display:block;margin-top:3px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bad{color:var(--warn)!important}
+#mini{flex:0 0 160px;display:flex;flex-direction:column;gap:4px}
+#mini>span{position:relative;height:4px;background:var(--rule);border-radius:2px}
+#mini i{position:absolute;top:0;bottom:0;min-width:4px;border-radius:2px;background:var(--tint)}
+#mini i.done{background:var(--accent)}
+#mini i.warn{background:var(--warn)}
+#chev{flex:none;width:16px;height:16px;color:var(--muted)}
+[aria-expanded=true] #chev{transform:rotate(180deg)}
+#notice{margin:0;padding:10px 16px;border-top:1px solid var(--rule);color:var(--muted)}
+#body{border-top:1px solid var(--rule)}
+#axis{display:flex;padding:8px 16px 0}
+#axis::before{content:"";flex:0 0 var(--name)}
+#axis::after{content:"";flex:0 0 var(--time)}
+#ticks{flex:1 1 0;position:relative;height:22px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+#ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#ticks span:first-child{transform:none}
+#ticks span:last-child{transform:translateX(-100%)}
+#lanes{padding-bottom:4px}
+.lane{padding:6px 16px;min-height:44px}
+.lane[aria-pressed=true]{background:var(--field);box-shadow:inset 3px 0 var(--accent)}
+@media(hover:hover){.lane:hover{background:var(--field)}#act button:hover{border-color:var(--accent)}}
+.who{flex:0 0 var(--name);min-width:0;padding-right:8px}
+.name{display:flex;gap:8px;font-weight:600}
+.mark{flex:0 0 14px;text-align:center;color:var(--accent)}
+.sub{display:block;padding-left:22px;font-size:13px;color:var(--muted)}
+.track{flex:1 1 0;position:relative;height:32px}
+.track i{position:absolute;top:calc(var(--mid) - 6px);height:12px;border-radius:2px}
+.track .wait{background:var(--paper);border:1px solid var(--accent)}
+.track .run{background:var(--tint)}
+.track .done{background:var(--accent)}
+.track .live{top:calc(var(--mid) - 9px);height:18px;width:3px;margin-left:-2px;background:var(--accent)}
+.track .call{top:calc(var(--mid) - 3px);height:6px;width:2px;border-radius:0;background:var(--accent)}
+.settled .call{background:var(--paper)}
+.track .point{top:calc(var(--mid) - 9px);height:18px;width:3px;margin-left:-1px;background:var(--accent)}
+.warned .wait{border-color:var(--warn)}
+.track .cap{top:calc(var(--mid) - 10px);height:20px;width:4px;margin-left:-1px;border-radius:1px;background:var(--warn)}
+.track .across{top:var(--mid);height:1px;border-radius:0;background:var(--edge)}
+.track .up,.track .down{width:1px;height:auto;border-radius:0;background:var(--edge)}
+.track .up{top:var(--over);bottom:calc(100% - var(--mid) - 1px)}
+.track .down{top:var(--mid);bottom:var(--over)}
+.dur{flex:0 0 var(--time);text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+#detail{border-top:1px solid var(--rule);padding:14px 16px 16px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,40%),1fr));gap:10px 16px}
+dl .wide{grid-column:1/-1}
+dt{font-size:13px;color:var(--muted)}
+dd{margin:0}
+pre{margin:12px 0 0;padding:12px;max-height:440px;overflow:auto;background:var(--field);border-radius:4px;font:inherit;white-space:pre-wrap}
+#proof{margin:6px 0 0;font-size:12px;color:var(--muted)}
+#act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#act button,#refresh,#whole{min-height:44px;padding:0 16px;background:transparent;border:1px solid var(--edge);border-radius:4px}
+#refresh,#whole{margin:0 16px 12px}
+button:disabled{cursor:default;color:var(--muted)}
+#identity{margin:0;padding:8px 16px;border-top:1px solid var(--rule);font:12px/1.5 ui-monospace,SFMono-Regular,monospace;color:var(--muted)}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:521px){#body[data-roles="true"]{--name:192px}}
+@media(max-width:520px){
+:root{--name:0px;--time:0px;--mid:12px;--over:-40px}
+#head[aria-expanded=false]{display:grid;grid-template-columns:minmax(0,1fr) 60px 16px;gap:3px 8px}
+#head[aria-expanded=false]>span:first-child{display:contents}
+#head[aria-expanded=false] #title{grid-area:1/1}
+#head[aria-expanded=false] #summary{grid-area:2/1/3/4;margin:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#head[aria-expanded=false] #mini{grid-area:1/2;gap:2px;max-height:22px}
+#head[aria-expanded=false] #chev{grid-area:1/3}
+.lane{flex-wrap:wrap;padding:8px 16px}
+.who{flex:1 1 0;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}
+.sub{padding-left:0}
+.dur{flex:0 0 auto}
+.track{order:3;flex:1 0 100%;height:24px}
+#ticks span:nth-child(even){display:none}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style></head><body><main aria-labelledby="title">
+<button type="button" id="head" aria-expanded="true" aria-controls="body"><span><span id="title">Peer</span><span id="summary">Connecting</span></span><span id="mini" aria-hidden="true" hidden></span><svg id="chev" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"></path></svg></button>
+<p id="notice" role="status" hidden></p>
+<button type="button" id="refresh" hidden>Refresh</button>
+<div id="body">
+<div id="axis" aria-hidden="true" hidden><div id="ticks"></div></div>
+<div id="lanes"></div>
+<section id="detail" tabindex="-1" aria-label="Selected voice" hidden>
+<dl id="facts"></dl>
+<pre id="answer" tabindex="0" aria-label="Answer" hidden></pre>
+<p id="proof" hidden></p>
+<div id="act"><button type="button" id="read" hidden>Read answer</button><button type="button" id="next" hidden>More</button></div>
+</section>
+<button type="button" id="whole" hidden>Open whole panel</button>
+<p id="identity" hidden></p>
+</div>
+<div id="say" aria-live="polite"></div>
+</main><script>
 'use strict';
 (()=>{
-const $=id=>document.getElementById(id),pending=new Map(),facts=new Map();let seq=0,ready=false,disposed=false,canRead=false,rootID=null,rootReceipt=null,selected=null,selectedRow=null,lastReceipt=null,epoch=0,trigger=null,resize=null,evidenceBusy=false,evidenceSeq=0;
-const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),validID=v=>typeof v==='string'&&v.length<=160&&/^eng_[A-Za-z0-9_-]+$/.test(v),digest=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v),integer=v=>Number.isSafeInteger(v)&&v>=0;
-function notice(text,error=false){$('notice').textContent=text;$('notice').dataset.error=String(error)}
-function receiptOf(c){if(!object(c))throw Error('Invalid tool result');if(Array.isArray(c.rows)&&typeof c.status_version==='string'){if(c.rows.some(row=>!object(row)||!validID(row.engagement_id)))throw Error('Invalid status projection');return{schema_version:'1.0.0',outcome:c.unchanged?'unchanged':'complete',engagement_id:c.rows.length===1?c.rows[0].engagement_id:null,response_text:null,warnings:[],data:c,next:null}}if(validID(c.engagement_id)&&Number.isInteger(c.turn)&&Array.isArray(c.warnings)&&(c.response_text===null||typeof c.response_text==='string')){const r={schema_version:'1.0.0',outcome:c.response_text!==null?'complete':c.status==='refused'?'refused':'unavailable',engagement_id:c.engagement_id,turn:c.turn,status:c.status,response_text:c.response_text,warnings:c.warnings,model:c.model,usage:c.usage,next:null};if(c.response_text!==null){const p=c.page,q=c.response;if(!object(p)||!object(q))throw Error('Unbounded or malformed capture');r.response={sha256:q.sha256,bytes:p.total_bytes,digest_verified:c.digest_verified,offset:p.offset,end_offset:p.end_offset};if(c.next!==undefined&&c.next!==null){const n=c.next;r.next=object(n)?{id:n.id,turn:n.turn,offset:n.offset,max_bytes:n.max_bytes,expected_sha256:n.expected_sha256}:n}}return r}throw Error('Unsupported result object')}function normalize(value){if(!object(value))throw Error('Invalid tool result');let c=value.structuredContent;if(!object(c)){const candidates=(Array.isArray(value.content)?value.content:[]).filter(x=>object(x)&&x.type==='text').flatMap(x=>{try{const v=JSON.parse(x.text);return object(v)?[v]:[]}catch{return[]}});if(candidates.length!==1)throw Error('Expected one JSON result block');c=candidates[0]}const r=receiptOf(c);if(r.schema_version!=='1.0.0'||!['complete','started','refused','failed','unavailable','unchanged','restart_required','error'].includes(r.outcome)||!Array.isArray(r.warnings)||r.warnings.some(w=>typeof w!=='string')||!(r.engagement_id===null||validID(r.engagement_id))||!(r.response_text===null||typeof r.response_text==='string'))throw Error('Unsupported receipt schema');if(r.data!==undefined&&(!object(r.data)||!Array.isArray(r.data.rows)||r.data.rows.some(row=>!object(row)||!validID(row.engagement_id))))throw Error('Invalid status projection');if(r.response_text!==null){const p=r.response;if(!object(p)||!digest(p.sha256)||p.digest_verified!==true||!integer(p.offset)||!integer(p.end_offset)||p.end_offset<p.offset||!integer(p.bytes)||p.end_offset>p.bytes||new TextEncoder().encode(r.response_text).length!==p.end_offset-p.offset||!Number.isInteger(r.turn)||r.turn<1)throw Error('Unverified or malformed capture');if(r.next!==null&&r.next!==undefined){const n=r.next;if(!object(n)||n.id!==r.engagement_id||n.turn!==r.turn||n.offset!==p.end_offset||n.expected_sha256!==p.sha256||!integer(n.max_bytes)||n.max_bytes<1||n.max_bytes>65536)throw Error('Invalid continuation')}}return r}
-function post(message){if(disposed)return;window.parent.postMessage(message,'*')}
-function request(method,params){if(disposed)return Promise.reject(Error('Inspector disconnected'));const id=++seq;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error('Host request timed out; previous data is stale'))},15000);pending.set(id,{resolve,reject,timer});post({jsonrpc:'2.0',id,method,params})})}
-async function read(operation,id,extra={}){if(!ready||!canRead)throw Error('Host tool callbacks unavailable. Use peer_status or peer_result in the conversation.');const r=normalize(await request('tools/call',{name:'peer_inspector_read',arguments:{operation,id,...extra}}));if(r.engagement_id===null&&['unavailable','error'].includes(r.outcome))throw Error('Evidence unavailable: '+r.warnings.join(' '));if(r.engagement_id!==id)throw Error('Response identity mismatch; previous data is stale');if(operation==='status'&&(!r.data||r.data.rows.length!==1||r.data.rows[0].engagement_id!==id))throw Error('Engagement is empty or missing');return r}
-function fact(label,value){const text=value===null||value===undefined||value===''?'not reported':String(value),existing=facts.get(label);if(existing?.isConnected){existing.textContent=text;return}const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=text;$('metadata').append(dt,dd);facts.set(label,dd)}
-function enable(){ $('refresh').disabled=!canRead||!rootID||disposed;$('read').disabled=!canRead||evidenceBusy||!selectedRow||!Number.isInteger(selectedRow.turns)||selectedRow.turns<1||disposed;$('next').disabled=!canRead||evidenceBusy||!lastReceipt?.next||disposed;document.querySelectorAll('#voices button').forEach(b=>b.disabled=!canRead||disposed)}
-function showRoot(r){if(!r.data||r.data.rows.length!==1)throw Error('No engagement available in the bounded status');const row=r.data.rows[0];if(row.engagement_id!==r.engagement_id)throw Error('Status identity mismatch');rootReceipt=r;rootID=r.engagement_id;$('identity').textContent=rootID;$('summary').textContent=[row.disposition||'disposition not reported',row.state||'state not reported',r.data.freshness?.checked_at?'checked '+r.data.freshness.checked_at:'freshness not reported'].join(' · ');$('voices').replaceChildren();let ids=[rootID],details=[];if(row.hire_parent){const p=row.hire_parent;if(!Array.isArray(p.voice_engagement_ids)||p.voice_engagement_ids.some(id=>!validID(id)))throw Error('Invalid recorded family');ids=p.voice_engagement_ids;details=Array.isArray(p.voice_detail)?p.voice_detail:[];$('summary').textContent+=' · '+(p.winner_engagement_id?'recorded winner '+p.winner_engagement_id:'winner not recorded')}for(const id of ids){const d=details.find(x=>x.engagement_id===id),b=document.createElement('button'),name=document.createElement('span'),state=document.createElement('span');name.className='voice-id';name.textContent=id;state.textContent=d?'Recorded state: '+d.state:'Inspect recorded evidence';b.append(name,state);b.dataset.id=id;b.setAttribute('aria-pressed',String(selected===id));b.addEventListener('click',()=>select(id,b));$('voices').append(b)}if(!ids.length)notice('No voices recorded. Use text retrieval for this engagement.');enable()}
-async function select(id,b){const token=++epoch;evidenceSeq++;evidenceBusy=false;selected=id;trigger=b;selectedRow=null;lastReceipt=null;$('answer').hidden=true;$('answer-text').textContent='';$('detail').hidden=false;$('metadata').replaceChildren();fact('Engagement',id);notice('Reading recorded voice status…');enable();try{const r=await read('status',id);if(token!==epoch||disposed)return;selectedRow=r.data.rows[0];$('metadata').replaceChildren();fact('Engagement',id);fact('State',selectedRow.state);fact('Disposition',selectedRow.disposition);fact('Recorded turns',selectedRow.turns);fact('Usage / cost',null);fact('Assessment',selectedRow.assessment);$('detail-title').focus();notice('Recorded status loaded. Read the captured answer explicitly.');document.querySelectorAll('#voices button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.id===id)))}catch(e){if(token===epoch)notice(e.message,true)}enable()}
-async function answer(next=false){if(evidenceBusy)return;const token=epoch,id=selected;if(!id||!selectedRow)return;const prior=next?lastReceipt:null,n=prior?.next;if(next&&!n)return;const op=++evidenceSeq;evidenceBusy=true;notice('Reading digest-verified captured bytes…');$('read').disabled=true;$('next').disabled=true;try{const args=n?{turn:n.turn,offset:n.offset,max_bytes:n.max_bytes,expected_sha256:n.expected_sha256}:{turn:selectedRow.turns,offset:0,max_bytes:4096};const r=await read('result',id,args);if(token!==epoch||disposed)return;if(r.turn!==args.turn)throw Error('Response turn mismatch');if(r.response_text===null){lastReceipt=null;$('answer').hidden=false;$('answer-text').textContent='No captured response. '+r.warnings.join(' ');$('page-facts').textContent=r.outcome;notice(r.outcome==='refused'?'Recorded refusal; no older answer substituted.':'No captured response available.',true);return}if(r.response.offset!==args.offset||(n&&r.response.sha256!==n.expected_sha256))throw Error('Response page identity mismatch');lastReceipt=r;$('answer').hidden=false;$('answer-text').textContent=(prior?$('answer-text').textContent:'')+r.response_text;$('page-facts').textContent='Turn '+r.turn+' · loaded bytes 0–'+r.response.end_offset+' / '+r.response.bytes+' · SHA256 '+r.response.sha256+' · '+(r.next?'more pages':r.status==='truncated'?'partial provider capture; last stored page':'last page');$('answer-title').focus();notice('Captured bytes verified. '+(r.next?'More pages are available.':'No further stored pages.'));if(r.model){fact('Requested model',r.model.requested);fact('Observed model',r.model.observed)}if(r.usage){fact('Recorded cost (micros)',r.usage.cost_micros)}}catch(e){if(token===epoch)notice(e.message+' Previous data is stale.',true)}finally{if(op===evidenceSeq)evidenceBusy=false;enable()}}
-function close(){const closedID=selected;epoch++;evidenceSeq++;evidenceBusy=false;selected=null;selectedRow=null;lastReceipt=null;$('detail').hidden=true;$('answer').hidden=true;$('answer-text').textContent='';document.querySelectorAll('#voices button').forEach(x=>x.setAttribute('aria-pressed','false'));const current=Array.from(document.querySelectorAll('#voices button')).find(x=>x.dataset.id===closedID);if(current)current.focus();else if(trigger?.isConnected)trigger.focus();enable()}
-function context(c){if(c?.theme==='dark'||c?.theme==='light')document.documentElement.dataset.theme=c.theme;const vars=c?.styles?.variables;if(object(vars))for(const k of ['--color-background-primary','--color-text-primary'])if(typeof vars[k]==='string'&&!/[;{}]|url\s*\(/i.test(vars[k]))document.documentElement.style.setProperty(k,vars[k])}
-function dispose(){disposed=true;ready=false;canRead=false;epoch++;evidenceSeq++;evidenceBusy=false;window.removeEventListener('message',receive);document.removeEventListener('keydown',key);if(resize)resize.disconnect();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Inspector disconnected'))}pending.clear();notice('Inspector disconnected. Reopen by engagement ID to reconstruct evidence.');enable()}
-function key(e){if(e.key==='Escape'&&!$('detail').hidden){e.preventDefault();close()}}
-function receive(e){if(e.source!==window.parent||disposed)return;const m=e.data;if(!object(m)||m.jsonrpc!=='2.0')return;if(Object.hasOwn(m,'id')&&!m.method){const p=pending.get(m.id);if(!p||('result'in m)===('error'in m))return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(typeof m.error.message==='string'?m.error.message:'Host error'));else p.resolve(m.result);return}if(typeof m.method!=='string')return;if(m.method==='ui/resource-teardown'&&Object.hasOwn(m,'id')){post({jsonrpc:'2.0',id:m.id,result:{}});dispose();return}if(!ready)return;if(m.method==='ui/notifications/host-context-changed'){context(m.params);return}if(m.method==='ui/notifications/tool-result'){try{const r=normalize(m.params);if(!r.engagement_id)throw Error('Engagement unavailable');if(rootID&&r.engagement_id!==rootID)throw Error('Pushed engagement identity mismatch');if(selected&&rootReceipt&&r.data?.status_version!==rootReceipt.data?.status_version)notice('Recorded status changed; displayed answer remains pinned. Refresh explicitly.',true);else notice(canRead?'Recorded consultation ready. Choose a voice.':'Tool callbacks unavailable. Use peer_status and peer_result in the conversation.');showRoot(r)}catch(err){notice(err.message+' Previous data is stale.',true)}}else if(m.method==='ui/notifications/tool-cancelled')notice('Initial inspection cancelled; no consultation started.',true)}
-// Install all handlers before the Apps ready exchange can deliver data.
-window.addEventListener('message',receive);document.addEventListener('keydown',key);$('read').addEventListener('click',()=>answer(false));$('next').addEventListener('click',()=>answer(true));$('close').addEventListener('click',close);$('refresh').addEventListener('click',async()=>{const token=epoch;notice('Refreshing recorded status…');try{const r=await read('status',rootID);if(token!==epoch||disposed)return;showRoot(r);notice(selected?'Status refreshed; displayed answer stays pinned.':'Recorded status refreshed.')}catch(e){notice(e.message+' Previous data is stale.',true)}});
-request('ui/initialize',{appInfo:{name:'Peer engagement inspector',version:'1.0.0'},appCapabilities:{availableDisplayModes:['inline']},protocolVersion:'2026-01-26'}).then(r=>{if(!object(r)||r.protocolVersion!=='2026-01-26'||!object(r.hostCapabilities)||!object(r.hostInfo))throw Error('Unsupported Apps initialization');canRead=object(r.hostCapabilities.serverTools);context(r.hostContext);ready=true;post({jsonrpc:'2.0',method:'ui/notifications/initialized',params:{}});notice('Waiting for recorded engagement data.');enable();if(typeof ResizeObserver==='function'){resize=new ResizeObserver(()=>{if(ready)post({jsonrpc:'2.0',method:'ui/notifications/size-changed',params:{height:document.documentElement.scrollHeight}})});resize.observe(document.body)}}).catch(e=>notice(e.message+' Use peer_status or peer_result for text retrieval.',true));
+const $=id=>document.getElementById(id);
+const pending=new Map(),live=new Map(),calls=new Map(),laneEls=new Map();
+const MARK={codex:'■',gemini:'▲',claude:'●',copilot:'▼'};
+const WORD={queued:'Waits for all',starting:'Starting',waiting:'No output yet',working:'Working'};
+const SETTLED=['done','fail','stopped','file'];
+let seq=0,ready=false,disposed=false,canRead=false,open=true;
+let rootID=null,root=null,checkedAt=0,receivedAt=0,run=null;
+let selected=null,chosen=false,showing=false,evidence=null,epoch=0,evidenceSeq=0,evidenceBusy=false;
+let passing=false,failures=0,updating=false,pollTimer=null,clockTimer=null,resize=null,said='';
+
+const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const validID=v=>typeof v==='string'&&v.length<=160&&/^eng_[A-Za-z0-9_-]+$/.test(v);
+const digest=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
+const integer=v=>Number.isSafeInteger(v)&&v>=0;
+const stamp=v=>{const t=typeof v==='string'?Date.parse(v):NaN;return Number.isFinite(t)?t:null};
+const count=n=>String(n).replace(/\B(?=(\d{3})+$)/g,',');
+const upper=s=>s?s[0].toUpperCase()+s.slice(1):s;
+
+function notice(text,error=false){const el=$('notice');el.textContent=text;el.hidden=!text;el.className=error?'bad':''}
+
+function receiptOf(c){
+  if(Array.isArray(c.rows)&&typeof c.status_version==='string')
+    return{outcome:c.unchanged?'unchanged':'complete',engagement_id:c.rows.length===1&&object(c.rows[0])?c.rows[0].engagement_id:null,response_text:null,warnings:[],data:c,next:null};
+  if(!validID(c.engagement_id)||!Number.isInteger(c.turn)||!Array.isArray(c.warnings)||!(c.response_text===null||typeof c.response_text==='string'))throw Error('Unsupported result.');
+  const unsaved=c.status==='error'&&c.error?.code==='worktree_capture_failed';
+  const r={unsaved,outcome:unsaved?'failed':c.response_text!==null?'complete':c.status==='refused'?'refused':'unavailable',engagement_id:c.engagement_id,turn:c.turn,status:c.status,response_text:c.response_text,warnings:c.warnings,model:c.model,usage:c.usage,cost:c.cost,next:null};
+  if(c.response_text===null)return r;
+  const p=c.page,q=c.response;
+  if(!object(p)||!object(q))throw Error('Malformed answer.');
+  r.response={sha256:q.sha256,bytes:p.total_bytes,digest_verified:c.digest_verified,offset:p.offset,end_offset:p.end_offset};
+  if(object(c.next)){const n=c.next;r.next={id:n.id,turn:n.turn,offset:n.offset,max_bytes:n.max_bytes,expected_sha256:n.expected_sha256}}
+  else if(c.next!==undefined&&c.next!==null)throw Error('Malformed next page.');
+  return r;
+}
+
+function normalize(value){
+  if(!object(value))throw Error('Invalid tool result.');
+  let c=value.structuredContent;
+  if(!object(c)){
+    const found=(Array.isArray(value.content)?value.content:[]).filter(x=>object(x)&&x.type==='text').flatMap(x=>{try{const v=JSON.parse(x.text);return object(v)?[v]:[]}catch{return[]}});
+    if(found.length!==1)throw Error(value.isError?'Peer could not read this run.':'Expected one result.');
+    c=found[0];
+  }
+  const r=receiptOf(c);
+  if(r.warnings.some(w=>typeof w!=='string')||!(r.engagement_id===null||validID(r.engagement_id)))throw Error('Unsupported result.');
+  if(r.data&&r.data.rows.some(row=>!object(row)||!validID(row.engagement_id)))throw Error('Invalid status.');
+  if(r.response_text!==null){
+    const p=r.response;
+    if(!digest(p.sha256)||p.digest_verified!==true||!integer(p.offset)||!integer(p.end_offset)||p.end_offset<p.offset||!integer(p.bytes)||p.end_offset>p.bytes||new TextEncoder().encode(r.response_text).length!==p.end_offset-p.offset||r.turn<1)throw Error('The answer failed its integrity check.');
+    if(r.next){const n=r.next;if(n.id!==r.engagement_id||n.turn!==r.turn||n.offset!==p.end_offset||n.expected_sha256!==p.sha256||!integer(n.max_bytes)||n.max_bytes<1||n.max_bytes>65536)throw Error('Malformed next page.')}
+  }
+  return r;
+}
+
+function post(message){if(!disposed)window.parent.postMessage(message,'*')}
+function request(method,params){
+  if(disposed)return Promise.reject(Error('Disconnected.'));
+  const id=++seq;
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{pending.delete(id);reject(Error('The host did not answer.'))},15000);
+    pending.set(id,{resolve,reject,timer});
+    post({jsonrpc:'2.0',id,method,params});
+  });
+}
+async function read(operation,id,extra={}){
+  if(!ready||!canRead)throw Error('Live updates are not available here.');
+  const r=normalize(await request('tools/call',{name:'peer_inspector_read',arguments:{operation,id,...extra}}));
+  if(r.engagement_id!==id)throw Error('The host answered for another run.');
+  if(operation==='status'&&!r.data)throw Error('Invalid status.');
+  return r;
+}
+
+const now=()=>updating?checkedAt+(Date.now()-receivedAt):checkedAt;
+function clock(ms){
+  const s=Math.max(0,Math.floor(ms/1000)),two=n=>String(n).padStart(2,'0');
+  if(s<60)return s+'s';
+  if(s<3600)return Math.floor(s/60)+'m '+two(s%60)+'s';
+  return Math.floor(s/3600)+'h '+two(Math.floor(s%3600/60))+'m';
+}
+
+function voiceState(v,kind,rootDone){
+  if(v.state==='supplied')return['file','From a file'];
+  if(v.state==='unreadable'||(v.state==='unknown'&&rootDone))return['fail','Unreadable'];
+  if(v.state==='idle')return['done',kind==='hire'?'Finished':'Answered'];
+  if(v.state==='retired'&&!v.failure_reason)return kind!=='hire'?['stopped','Cancelled']:[v.has_output===false?'stopped':'done','Removed'];
+  if(v.state==='error'||v.state==='retired'){
+    const why=String(v.failure_reason||'');
+    if(why==='cancelled')return['stopped','Cancelled'];
+    if(/sign[_ -]?in|auth|login/i.test(why))return['fail','Sign-in failed'];
+    if(/time_?out|deadline/i.test(why))return['fail','Timed out'];
+    return['fail',v.synthesis&&!object(v.timing)&&/^synthesis /i.test(why)?'Did not run':'Failed'];
+  }
+  if(v.state==='not_started')return rootDone?['stopped','Not started']:v.synthesis?['queued',WORD.queued]:['starting',WORD.starting];
+  if(v.lease_state==='abandoned')return['fail','Lost contact'];
+  if(v.lease_state==='suspect')return['quiet','No heartbeat'];
+  const row=live.get(v.engagement_id);
+  if(row&&row.attention_reason)return['quiet','Silent '+clock(1000*(row.attention_elapsed_seconds||0)+Math.max(0,now()-row.seenAt))];
+  if(v.state==='minting')return['starting',WORD.starting];
+  if(!object(v.timing))return['working','Running'];
+  return v.timing.first_output_at?['working',WORD.working]:['waiting',WORD.waiting];
+}
+
+function validVoices(voices){
+  return Array.isArray(voices)&&voices.every(v=>object(v)&&(v.engagement_id===null||validID(v.engagement_id)));
+}
+function build(){
+  const row=root,terminal=['idle','error','retired'].includes(row.state);
+  const hire=object(row.hire_parent)?row.hire_parent:null,panel=object(row.panel)?row.panel:null;
+  const kind=hire||row.verb==='hire'?'hire':'ask';
+  let voices;
+  if(panel){
+    if(!validVoices(panel.voices))throw Error('Invalid status.');
+    voices=[...panel.voices.filter(v=>!v.synthesis),...panel.voices.filter(v=>v.synthesis)];
+  }else if(hire){
+    const ids=hire.voice_engagement_ids,detail=Array.isArray(hire.voice_detail)?hire.voice_detail:[];
+    if(!Array.isArray(ids)||ids.some(id=>!validID(id)))throw Error('Invalid status.');
+    voices=ids.map(id=>detail.find(d=>object(d)&&d.engagement_id===id)||live.get(id)||{engagement_id:id,seat:'voice',state:'unknown'});
+  }else voices=[row];
+  const seen=new Map(),lanes=voices.map((v,i)=>{
+    const seat=String(v.seat||'voice'),[state,word]=voiceState(v,kind,terminal);
+    let name=v.synthesis?'Synthesis':v.state==='supplied'?String(v.label||'File'):upper(seat);
+    if(!v.synthesis&&v.state!=='supplied'){
+      const n=(seen.get(name)||0)+1;seen.set(name,n);
+      if(n>1)name+=' '+n;
+      if(/^@[a-z][a-z0-9-]{0,63}$/.test(v.label||''))name+=' · '+v.label;
+    }
+    const t=object(v.timing)?v.timing:{};
+    return{key:v.engagement_id||'file-'+i,id:v.engagement_id,name,seat,voice:v,state,word,join:!!v.synthesis,
+      mark:v.synthesis?'◆':v.state==='supplied'?'□':MARK[seat]||'○',from:stamp(t.started_at),first:stamp(t.first_output_at),to:stamp(t.ended_at),turn:t.turn};
+  });
+  if(hire&&lanes.length>1){
+    const won=row.failure_reason?null:lanes.find(l=>l.id===hire.winner_engagement_id),all=lanes.every(l=>SETTLED.includes(l.state)),at=stamp(hire.gate_claimed_at);
+    if(won)won.word='Picked';
+    const [state,word]=won?['done','Picked '+won.name]:row.failure_reason?['stopped','Nothing to pick']:terminal?['fail','No pick']:all||at!==null?['working','Checking']:['queued',WORD.queued];
+    lanes.push({key:'gate',id:null,name:'Gate',mark:'◆',gate:true,join:true,state,word,from:at,first:at,to:null,source:won?hire.gate_source:null});
+  }
+  const starts=lanes.filter(l=>l.from!==null&&!l.gate).map(l=>l.from),created=stamp(row.created_at);
+  const zero=created!==null&&!lanes.some(l=>l.turn>1)?created:starts.length?Math.min(...starts):created;
+  const settled=lanes.every(l=>SETTLED.includes(l.state));
+  const ends=lanes.filter(l=>l.from!==null).map(l=>l.to??(l.gate&&SETTLED.includes(l.state)?l.from:null));
+  let end=now();
+  if(settled)end=ends.length&&!ends.includes(null)?Math.max(...ends):null;
+  const known=[...ends,...lanes.flatMap(l=>[l.from,l.first])].filter(x=>x!==null&&x!==undefined);
+  const reach=zero===null?0:Math.max(0,(end??(known.length?Math.max(...known):zero))-zero);
+  let span=[60,120,240,600,1800,3600].find(s=>s*1000>=reach)||3600;
+  while(span*1000<reach)span*=2;
+  return{kind,lanes,zero,end,settled,span:span*1000,timed:zero!==null&&lanes.some(l=>l.from!==null),planError:panel&&panel.plan_error};
+}
+
+const at=(r,t)=>100*Math.min(Math.max(t-r.zero,0),r.span)/r.span;
+function bar(parent,cls,left,width){
+  const el=document.createElement('i');
+  el.className=cls;el.style.left=left+'%';
+  if(width!==undefined)el.style.width=Math.max(0,width)+'%';
+  parent.append(el);
+}
+function stopOf(l){
+  if(l.to!==null)return l.to;
+  if(SETTLED.includes(l.state)||l.word==='Lost contact')return l.gate?l.from:null;
+  return Math.max(now(),l.from??0);
+}
+function drawTrack(el,r,l,i,join,firstJoined){
+  el.replaceChildren();
+  if(!r.timed)return;
+  const bad=l.state==='fail'||l.state==='quiet';
+  el.className='track'+(bad?' warned':'')+(l.state==='done'?' settled':'');
+  if(join){
+    const x=at(r,join.from);
+    if(!l.join&&l.state==='done'&&l.to!==null)bar(el,'across',at(r,l.to),x-at(r,l.to));
+    if(firstJoined>=0&&i>firstJoined&&i<=join.index)bar(el,'up',x);
+    if(firstJoined>=0&&i>=firstJoined&&i<join.index)bar(el,'down',x);
+  }
+  if(l.from===null)return;
+  const stop=stopOf(l),x0=at(r,l.from);
+  if(l.gate&&l.state!=='working'){bar(el,'point',x0);return}
+  const last=stop??l.first??l.from,seen=l.first===null?last:Math.min(l.first,last);
+  if(!l.gate)bar(el,'wait',x0,at(r,seen)-x0);
+  if(last>seen)bar(el,l.state==='done'?'done':'run',at(r,seen),at(r,last)-at(r,seen));
+  for(const t of calls.get(l.id)?.values()||[])if(t>=l.from&&t<=last)bar(el,'call',at(r,t));
+  if(l.state==='fail')bar(el,'cap',at(r,last));
+  if(l.state==='working'&&updating)bar(el,'live',at(r,last));
+}
+
+function laneEl(l){
+  let e=laneEls.get(l.key);
+  if(e)return e;
+  const make=(tag,cls)=>{const x=document.createElement(tag);x.className=cls;return x};
+  const button=make('button','lane'),who=make('span','who'),name=make('span','name'),mark=make('span','mark'),label=make('span',''),sub=make('span','sub'),track=make('span','track'),dur=make('span','dur');
+  button.type='button';button.dataset.key=l.key;
+  mark.setAttribute('aria-hidden','true');track.setAttribute('aria-hidden','true');
+  name.append(mark,label);who.append(name,sub);button.append(who,track,dur);
+  button.addEventListener('click',()=>{chosen=true;select(selected===l.key?null:l.key);if(selected!==null)$('detail').focus()});
+  e={button,mark,label,sub,track,dur};laneEls.set(l.key,e);return e;
+}
+
+function render(){
+  if(!root)return;
+  const r=run=build(),lanes=r.lanes;
+  $('body').dataset.roles=String(lanes.some(l=>l.name.includes(' · @')));
+  const names=[...new Set(lanes.filter(l=>!l.join&&l.voice.state!=='supplied').map(l=>upper(l.seat)))];
+  $('title').textContent=(root.panel?'Panel':upper(r.kind))+' · '+names.join(', ');
+  const seats=lanes.filter(l=>!l.join&&l.state!=='file'),done=seats.filter(l=>l.state==='done').length;
+  const bad=lanes.filter(l=>l.state==='fail'||l.state==='quiet'),join=lanes.find(l=>l.join);
+  const waiting=seats.some(l=>!SETTLED.includes(l.state));
+  const words=[...new Set(seats.map(l=>l.word))],why=words.length===1&&words[0]!=='Failed'?words[0].toLowerCase():root.failure_reason;
+  const picked=r.settled&&lanes.some(l=>l.gate&&l.state==='done');
+  const head=bad.length&&root.failure_reason?'Failed: '+why:bad.length&&!picked?'Needs you: '+bad.map(l=>l.name).join(', '):r.settled?(done?'Done':'Cancelled'):!waiting&&join?(join.gate?'Checking':'Synthesizing'):'Running';
+  const parts=[head];
+  if(root.hire_parent&&lanes.length===1&&!root.hire_parent.winner_engagement_id)parts.push('winner not recorded');
+  if(lanes.length>1)parts.push(done+' of '+seats.length+' '+(r.kind==='hire'?'finished':'answered'));
+  const spoken=parts.join(', ');
+  if(r.zero!==null&&r.end!==null)parts.push(clock(r.end-r.zero));
+  $('summary').textContent=parts.map(p=>p.replace(/([dhm]) (?=\d)/g,'$1\u00a0')).join(' · ');
+  $('summary').className=bad.length&&!picked?'bad':'';
+  $('head').setAttribute('aria-expanded',String(open));
+  $('body').hidden=!open;$('mini').hidden=open||!r.timed||lanes.length>6;
+  if(spoken!==said){said=spoken;$('say').textContent=spoken}
+
+  $('axis').hidden=!r.timed;
+  const ticks=[0,1,2,3,4].map(i=>{const s=document.createElement('span');s.style.left=i*25+'%';s.textContent=i?clock(r.span*i/4).replace(/ 0+[ms]$/,''):'0';return s});
+  $('ticks').replaceChildren(...ticks);
+
+  const joinIndex=lanes.findIndex(l=>l.join&&l.from!==null),joined=joinIndex<0?null:{from:lanes[joinIndex].from,index:joinIndex};
+  const firstJoined=lanes.findIndex(l=>!l.join&&l.state==='done'&&l.to!==null);
+  const wanted=[],mini=[];
+  lanes.forEach((l,i)=>{
+    const e=laneEl(l),isBad=bad.includes(l),stop=l.from===null?null:stopOf(l);
+    const dur=l.from!==null&&stop!==null&&!(l.gate&&SETTLED.includes(l.state))?clock(stop-l.from):'';
+    e.mark.textContent=l.mark;e.mark.className='mark'+(isBad?' bad':'');
+    e.label.textContent=l.name;e.sub.textContent=l.word;e.sub.className='sub'+(isBad?' bad':'');e.dur.textContent=dur;
+    e.button.disabled=!canRead;
+    e.button.setAttribute('aria-pressed',String(selected===l.key));
+    e.button.setAttribute('aria-label',[l.name,l.word,dur].filter(Boolean).join(', '));
+    drawTrack(e.track,r,l,i,joined,firstJoined);wanted.push(e.button);
+    const line=document.createElement('span');
+    if(l.from!==null&&r.timed)bar(line,isBad?'warn':l.state==='done'?'done':'',at(r,l.from),at(r,stop??l.first??l.from)-at(r,l.from));
+    mini.push(line);
+  });
+  $('mini').replaceChildren(...mini);
+  const box=$('lanes');
+  if(box.children.length!==wanted.length||wanted.some((b,i)=>box.children[i]!==b))box.replaceChildren(...wanted);
+  if(r.planError)notice('The plan could not be read. These voices come from the run record.',true);
+  $('whole').hidden=!canRead||!panelID();
+  $('identity').textContent=rootID;$('identity').hidden=false;
+  detail();
+}
+
+function fact(list,label,value){
+  const box=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+  dt.textContent=label;dd.textContent=value===null||value===undefined||value===''?'not reported':String(value);
+  box.append(dt,dd);list.push(box);
+}
+function dollars(v){return'$'+(v/1e6).toFixed(4)}
+function step(c){return object(c)?[c.name,c.target_path||c.command_binary].filter(Boolean).join(' '):''}
+function detail(){
+  const l=run?.lanes.find(x=>x.key===selected);
+  $('detail').hidden=!l;
+  if(!l)return;
+  const list=[],row=live.get(l.id),got=evidence&&evidence.key===l.key?evidence:null,settled=SETTLED.includes(l.state);
+  if(l.gate){
+    const won=run.lanes.find(x=>x.word==='Picked');
+    fact(list,'Picked',won?won.name:l.state==='stopped'?'nothing':'nothing yet');
+    if(l.source)fact(list,'Decided by',String(l.source).replace(/_/g,' '));
+  }else{
+    fact(list,'State',l.word);
+    if(l.join&&l.voice.seat)fact(list,'Seat',upper(l.voice.seat));
+    if(l.voice.failure_reason)fact(list,'Reason',l.voice.failure_reason);
+    if(l.voice.failure_reason==='worktree_capture_failed'||got?.receipt?.unsaved)fact(list,'Files',"The files weren't saved.");
+    if(l.voice.label&&l.state!=='file')fact(list,'Role',l.voice.label);
+    if(l.state!=='file'){
+      const later=settled?null:'not reported yet',m=got?.model,u=got?.usage,ru=row?.running_usage;
+      fact(list,'Model',m?m.observed||(m.requested?m.requested+' (requested)':null):later);
+      fact(list,'Tokens',u&&integer(u.input)&&integer(u.output)?count(u.input)+' in, '+count(u.output)+' out':object(ru)&&!settled?count(ru.tokens_in||0)+' in, '+count(ru.tokens_out||0)+' out':later);
+      const c=got?.cost;
+      if(object(c)){
+        const paid=c.charged_micros,est=c.list_equivalent_micros;
+        fact(list,'Charged',typeof paid==='number'?dollars(paid)+(paid===0&&c.billing?.mode==='subscription'?' (subscription)':''):'unknown');
+        fact(list,'List-equivalent',typeof est==='number'?dollars(est)+' ('+(c.list_basis||'unattributed')+', never a charge)':c.estimate_withheld?'unavailable ('+c.estimate_withheld+')':null);
+      }
+      const recent=Array.isArray(row?.recent_calls)?row.recent_calls:[],doing=step(row?.active_tool)||step(recent[recent.length-1]);
+      if(!settled&&doing)fact(list,'Last step',doing);
+      if(run.kind==='hire'&&Array.isArray(row?.changed_paths)&&row.changed_paths.length)fact(list,'Changed',row.changed_paths.length+(row.changed_paths.length===1?' file':' files'));
+    }
+    if(l.id&&l.id!==rootID){fact(list,'ID',l.id);list[list.length-1].className='wide'}
+  }
+  $('facts').replaceChildren(...list);
+  const text=got?.text,has=typeof text==='string'&&text!=='',show=has&&showing;
+  $('read').hidden=!has;$('read').textContent=show?'Hide':run.kind==='hire'?'Read report':'Read answer';
+  $('read').setAttribute('aria-expanded',String(show));
+  $('answer').hidden=!show;
+  if(show&&$('answer').textContent!==text)$('answer').textContent=text;
+  $('proof').hidden=!show;
+  if(show){const p=got.receipt.response;$('proof').textContent='Turn '+got.receipt.turn+' · '+count(p.end_offset)+' of '+count(p.bytes)+' bytes'+(got.receipt.status==='truncated'&&!got.receipt.next?' · cut short by the provider':'')+' · SHA256 '+p.sha256}
+  $('next').hidden=!show||!got.receipt.next;$('next').disabled=evidenceBusy||!canRead||disposed||!got?.receipt?.next;
+}
+
+function select(key){
+  const last=selected;
+  epoch++;evidenceSeq++;evidenceBusy=false;evidence=null;selected=key;showing=false;
+  $('answer').textContent='';
+  if(last!==key)notice('');
+  render();
+  const l=run?.lanes.find(x=>x.key===key);
+  if(l){showing=l.join&&!l.gate;fetchAnswer(l)}
+}
+function turnOf(l){const turn=l.turn||live.get(l.id)?.turns;return Number.isInteger(turn)&&turn>0?turn:null}
+async function fetchAnswer(l){
+  if(!l.id||!canRead||!['done','fail','stopped'].includes(l.state)||l.voice.state==='unreadable')return;
+  const token=epoch;
+  try{
+    if(!turnOf(l))await readVoice(l.id);
+    if(token!==epoch||disposed)return;
+    const turn=turnOf(l);
+    if(turn)await page(l.key,l.id,{turn,offset:0,max_bytes:4096},null);
+  }catch(e){if(token===epoch&&!disposed)notice(e.message,true)}
+}
+async function page(key,id,args,prior){
+  if(evidenceBusy)return;
+  const token=epoch,op=++evidenceSeq;
+  evidenceBusy=true;$('next').disabled=true;
+  try{
+    const r=await read('result',id,args);
+    if(token!==epoch||disposed)return;
+    if(r.turn!==args.turn)throw Error('The host answered for another turn.');
+    if(r.response_text===null){
+      evidence={key,turn:r.turn,model:r.model,usage:r.usage,cost:r.cost,text:null};
+      notice(r.warnings.join(' ')||(r.outcome==='refused'?'The seat refused.':'No answer was saved.'),true);
+      return;
+    }
+    if(r.response.offset!==args.offset||(args.expected_sha256&&r.response.sha256!==args.expected_sha256))throw Error('The answer changed between pages.');
+    evidence={key,turn:r.turn,model:r.model,usage:r.usage,cost:r.cost,text:(prior?prior.text:'')+r.response_text,receipt:r};
+  }catch(e){if(token===epoch&&!disposed)notice(e.message,true)}
+  finally{if(op===evidenceSeq)evidenceBusy=false;if(!disposed)detail()}
+}
+
+async function readVoice(id){
+  const r=await read('status',id),row=r.data.rows[0];
+  row.seenAt=stamp(r.data.freshness?.checked_at)??now();
+  live.set(id,row);note(id,row);
+  return r;
+}
+function note(id,row){
+  const seen=calls.get(id)||new Map();calls.set(id,seen);
+  for(const c of[...(Array.isArray(row.recent_calls)?row.recent_calls:[]),row.active_tool]){
+    if(!object(c))continue;
+    const t=stamp(c.started_at)??stamp(c.completed_at);
+    if(t!==null&&seen.size<400)seen.set(t+' '+c.name,t);
+  }
+}
+function showRoot(r){
+  if(!r.data||r.data.rows.length!==1)throw Error('Peer has no record of this run.');
+  const row=r.data.rows[0];
+  root=row;rootID=row.engagement_id;receivedAt=Date.now();checkedAt=stamp(r.data.freshness?.checked_at)??receivedAt;
+  if(!row.panel&&!row.hire_parent){row.seenAt=checkedAt;live.set(rootID,row);note(rootID,row)}
+  render();
+}
+function settleSelection(){
+  if(!run)return;
+  const l=run.lanes.find(x=>x.key===selected);
+  if(!chosen&&!l){
+    const auto=run.lanes.length===1?run.lanes[0]:run.lanes.find(x=>x.join&&x.state==='done');
+    if(auto)select(auto.key);
+    return;
+  }
+  if(!l||!SETTLED.includes(l.state)||evidenceBusy)return;
+  if(!evidence)fetchAnswer(l);
+  else if(l.turn&&evidence.turn!==l.turn)notice('A newer turn finished. Select '+l.name+' again to read it.');
+}
+function stopClock(){clearInterval(clockTimer);clockTimer=null}
+function startClock(){
+  if(clockTimer||!updating||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  clockTimer=setInterval(()=>{if(!document.hidden)render()},1000);
+}
+function schedule(ms){clearTimeout(pollTimer);pollTimer=setTimeout(pass,ms)}
+function panelID(){
+  const a=root?.admission;
+  return root?.verb==='ask'&&!root.panel&&a?.role==='child'&&validID(a.plan_id)&&a.plan_id!==rootID?a.plan_id:null;
+}
+async function pass(panel=null){
+  if(passing||disposed||!canRead||!rootID)return;
+  if(document.hidden)return;
+  passing=true;$('whole').disabled=true;
+  let wait=60;
+  const pace=r=>{const s=r.data.freshness?.next_check_after_seconds;if(Number.isFinite(s))wait=Math.min(wait,Math.max(2,s))};
+  try{
+    const top=await read('status',panel||rootID);
+    if(disposed)return;
+    if(panel){
+      const row=top.data.rows[0],voices=row?.panel?.voices;
+      if(panel!==panelID()||row.verb!=='ask'||!validVoices(voices)||!voices.some(v=>v.engagement_id===rootID))
+        throw Error('The panel does not list this voice.');
+      notice('');
+    }
+    updating=true;pace(top);showRoot(top);
+    if(panel)$('head').focus();
+    let missing=false;
+    for(const l of run.lanes){
+      if(!l.id||l.id===rootID||['not_started','unreadable','supplied'].includes(l.voice.state))continue;
+      const over=SETTLED.includes(l.state)&&l.word!=='Lost contact',have=live.get(l.id);
+      if(over&&have&&have.state===l.voice.state)continue;
+      try{const r=await readVoice(l.id);if(!over)pace(r)}catch(e){missing=true}
+      if(disposed)return;
+    }
+    failures=0;$('refresh').hidden=true;
+    if(run.lanes.some(l=>l.voice?.state==='unknown'))render();
+    if(run.settled&&!run.lanes.some(l=>l.word==='Lost contact')){
+      updating=false;stopClock();render();
+    }
+    else{render();startClock();schedule(wait*1000)}
+    settleSelection();
+    if(!updating&&missing){$('refresh').hidden=false;notice('Some voice details could not be loaded. Refresh to try again.',true)}
+  }catch(e){
+    if(disposed)return;
+    if(panel&&rootID!==panel){
+      notice(e.message,true);
+      if(updating)schedule(wait*1000);
+      return;
+    }
+    failures++;
+    if(failures<3)schedule(10000);
+    else{updating=false;stopClock();$('refresh').hidden=false;notice(e.message+' This view stopped updating.',true);render()}
+  }finally{passing=false;$('whole').disabled=disposed}
+}
+
+function context(c){if(c?.theme==='dark'||c?.theme==='light')document.documentElement.dataset.theme=c.theme}
+function visible(){if(!document.hidden&&updating)schedule(0)}
+function dispose(){
+  disposed=true;ready=false;canRead=false;updating=false;epoch++;evidenceSeq++;evidenceBusy=false;
+  clearTimeout(pollTimer);stopClock();
+  window.removeEventListener('message',receive);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',visible);
+  if(resize)resize.disconnect();
+  for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Disconnected.'))}
+  pending.clear();$('whole').disabled=true;$('refresh').disabled=true;$('next').disabled=true;
+}
+function key(e){
+  if(e.key!=='Escape'||selected===null)return;
+  e.preventDefault();const button=laneEls.get(selected)?.button;chosen=true;select(null);button?.focus();
+}
+function receive(e){
+  if(e.source!==window.parent||disposed)return;
+  const m=e.data;
+  if(!object(m)||m.jsonrpc!=='2.0')return;
+  if(Object.hasOwn(m,'id')&&!m.method){
+    const p=pending.get(m.id);
+    if(!p||('result'in m)===('error'in m))return;
+    pending.delete(m.id);clearTimeout(p.timer);
+    if(m.error)p.reject(Error(typeof m.error.message==='string'?m.error.message:'The host reported an error.'));else p.resolve(m.result);
+    return;
+  }
+  if(typeof m.method!=='string')return;
+  if(m.method==='ui/resource-teardown'&&Object.hasOwn(m,'id')){post({jsonrpc:'2.0',id:m.id,result:{}});dispose();return}
+  if(!ready)return;
+  if(m.method==='ui/notifications/host-context-changed'){context(m.params);return}
+  if(m.method==='ui/notifications/tool-cancelled'){notice('Cancelled before the run could be read.',true);return}
+  if(m.method!=='ui/notifications/tool-result')return;
+  try{
+    const r=normalize(m.params);
+    if(!r.engagement_id)throw Error('Peer has no record of this run.');
+    if(rootID&&r.engagement_id!==rootID)throw Error('The host sent a different run. Still showing this one.');
+    showRoot(r);
+    if(canRead){failures=0;schedule(0)}
+    else notice('Live updates are not available here. Ask for the status or the answer in the chat.');
+  }catch(err){notice(err.message,true)}
+}
+
+// Listeners go in before the handshake: the host may push data straight after it.
+window.addEventListener('message',receive);document.addEventListener('keydown',key);document.addEventListener('visibilitychange',visible);
+$('head').addEventListener('click',()=>{open=!open;render()});
+$('read').addEventListener('click',()=>{showing=!showing;detail()});
+$('next').addEventListener('click',()=>{const n=evidence?.receipt?.next;if(n)page(evidence.key,n.id,{turn:n.turn,offset:n.offset,max_bytes:n.max_bytes,expected_sha256:n.expected_sha256},evidence)});
+$('whole').addEventListener('click',()=>{const panel=panelID();if(panel)pass(panel)});
+$('refresh').addEventListener('click',()=>{failures=0;notice('');schedule(0)});
+request('ui/initialize',{appInfo:{name:'Peer run',version:'2.0.0'},appCapabilities:{availableDisplayModes:['inline']},protocolVersion:'2026-01-26'}).then(r=>{
+  if(!object(r)||r.protocolVersion!=='2026-01-26'||!object(r.hostCapabilities)||!object(r.hostInfo))throw Error('This host is not supported.');
+  canRead=object(r.hostCapabilities.serverTools);context(r.hostContext);ready=true;
+  post({jsonrpc:'2.0',method:'ui/notifications/initialized',params:{}});
+  if(!root)$('summary').textContent='Waiting for the run';
+  if(typeof ResizeObserver==='function'){resize=new ResizeObserver(()=>{if(ready)post({jsonrpc:'2.0',method:'ui/notifications/size-changed',params:{height:document.body.offsetHeight}})});resize.observe(document.body)}
+}).catch(e=>{$('summary').textContent='Not connected';notice(e.message+' Ask for the status or the answer in the chat.',true)});
 })();
 </script></body></html>

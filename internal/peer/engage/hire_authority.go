@@ -3,11 +3,15 @@ package engage
 import (
 	"context"
 	"github.com/peerrobots/peerrobots/internal/peer/bead"
+	"github.com/peerrobots/peerrobots/internal/peer/driver/gemini"
 	"github.com/peerrobots/peerrobots/internal/peer/envelope"
+	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
 	"github.com/peerrobots/peerrobots/internal/peer/gate"
 	"github.com/peerrobots/peerrobots/internal/peer/hireauth"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 	"github.com/peerrobots/peerrobots/internal/peer/resultread"
+	"github.com/peerrobots/peerrobots/internal/peer/stateroot"
+	"os"
 	"reflect"
 	"sync/atomic"
 )
@@ -33,6 +37,10 @@ func PrepareRecoveredHireOptions(ctx context.Context, row *registry.Row, opts Hi
 	if opts.MCPConfig != nil {
 		cfg = *opts.MCPConfig
 	}
+	if cfg.LogDir == pevent.DefaultLogDir {
+		cfg.LogDir = stateroot.Path("events")
+	}
+	cfg.GeminiWorktrees = outsideTemp(cfg.WorktreeRoot, asIfNotChosen)
 	b, err := hireauth.Recover(ctx, cfg, row)
 	if err != nil {
 		return opts, err
@@ -58,6 +66,15 @@ func PrepareRecoveredHireOptions(ctx context.Context, row *registry.Row, opts Hi
 	opts.BaseRef = b.Runtime().Execution().BaseCommit
 	applyStoredLedgerMode(row, &opts)
 	return opts, nil
+}
+
+var outsideTemp = gemini.OutsideTemp
+
+func asIfNotChosen(name string) string {
+	if name == "PEERROBOTS_DIR" {
+		return ""
+	}
+	return os.Getenv(name)
 }
 
 func applyStoredLedgerMode(row *registry.Row, opts *HireOptions) {

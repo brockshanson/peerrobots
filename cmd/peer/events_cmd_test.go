@@ -123,7 +123,7 @@ func TestEventsIsARawPathAndSaysSo(t *testing.T) {
 	if strings.Contains(out, "not mine") {
 		t.Errorf("peer events leaked another engagement's lines:\n%s", out)
 	}
-	if !strings.Contains(errOut, "unreviewed seat and tool output") {
+	if !strings.Contains(errOut, "unreviewed agent and tool output") {
 		t.Errorf("peer events did not warn that these lines have not crossed the status boundary; stderr=%s", errOut)
 	}
 	if strings.Contains(out, "RAW —") {

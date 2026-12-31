@@ -3,10 +3,13 @@ package engage
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/peerrobots/peerrobots/internal/peer/envelope"
 	pevent "github.com/peerrobots/peerrobots/internal/peer/event"
+	"github.com/peerrobots/peerrobots/internal/peer/gate"
 	"github.com/peerrobots/peerrobots/internal/peer/registry"
 )
 
@@ -301,11 +304,60 @@ func TestMintHire_SingleVoice_NoParentRow(t *testing.T) {
 	if len(mint.Voices) != 0 {
 		t.Fatalf("expected no parent Voices slice for N=1, got %+v", mint.Voices)
 	}
-	entries, err := os.ReadDir(opts.RegistryRoot)
+	entries, err := filepath.Glob(filepath.Join(opts.RegistryRoot, "*.json"))
 	if err != nil {
 		t.Fatalf("read registry root: %v", err)
 	}
 	if len(entries) != 1 {
 		t.Fatalf("expected exactly 1 registry row (the sole voice, no parent) for N=1, found %d", len(entries))
+	}
+}
+
+func TestAChangedBriefIsNeverSent(t *testing.T) {
+	opts := testHireOpts(t, gitTestRepo(t))
+	mint, err := MintHire(context.Background(), opts, &fakeLauncher{seat: "codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := func(id string) {
+		t.Helper()
+		row, err := registry.Load(opts.RegistryRoot, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(row.Brief.Path, []byte("another file"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	change(mint.EngagementID)
+	launcher := &fakeLauncher{seat: "codex", invokeEnv: successEnvelope(t)}
+	if _, err := ResumeHire(context.Background(), mint.EngagementID, opts, launcher); err == nil || !strings.Contains(err.Error(), "not the request that was saved") || launcher.capturedBrief != "" {
+		t.Errorf("the worker: %v, sent %q", err, launcher.capturedBrief)
+	}
+
+	runner := &titleRecordingBeadRunner{}
+	opts.BeadRunner = runner
+	if opts, err = normalizeHireOptions(opts, false); err != nil {
+		t.Fatal(err)
+	}
+	events := newTestEvents(t, opts)
+	parent := mintTestParent(t, opts, "bead-1", 1)
+	voice := mintTerminalVoice(t, opts, parent, registry.StateInvoking)
+	setVoiceIDs(t, opts.RegistryRoot, parent, []string{voice})
+	if _, err := KillParentHire(context.Background(), opts, events, parent, false); err != nil {
+		t.Fatal(err)
+	}
+	change(parent)
+	if _, err := RedispatchParentHire(context.Background(), opts, launcher, events, parent); err == nil || !strings.Contains(err.Error(), "not the request that was saved") || len(runner.claims) != 0 {
+		t.Errorf("redispatch: %v, claimed %v", err, runner.claims)
+	}
+	old, err := registry.Load(opts.RegistryRoot, parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidates := []gate.Candidate{{Status: string(envelope.StatusSuccess)}}
+	attachChanges(context.Background(), opts, old, []*registry.Row{old}, candidates)
+	if candidates[0].Brief != "" {
+		t.Errorf("the judge gets %q", candidates[0].Brief)
 	}
 }

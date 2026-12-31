@@ -172,6 +172,10 @@ func TestPolicyThatDoesNotLoadIsAnError(t *testing.T) {
 	if p, err := LoadPolicy(write(openPolicy)); err != nil || p["ledger"] != "write" {
 		t.Fatalf("good file: %v, %v", p, err)
 	}
+	short := strings.NewReplacer("read: anything\n", "", "secrets: none\n", "").Replace(openPolicy)
+	if p, err := LoadPolicy(write(short)); err != nil || p["read"] != "" || p["write"] != "worktree" {
+		t.Fatalf("a file without read: %v, %v", p, err)
+	}
 	for _, text := range []string{"", "write: scratch\n", openPolicy + "extra: 1\n", openPolicy + "---\n" + openPolicy, "- read\n", "\t"} {
 		_, err := LoadPolicy(write(text))
 		var load *LoadError
@@ -288,6 +292,39 @@ func TestBuiltInRolesLeaveReadAndSecretsToThePolicy(t *testing.T) {
 			if got := r.Limits[limit]; got != "" {
 				t.Errorf("%s states %s: %s; leave it to policy.yaml, so that no policy refuses the role", name, limit, got)
 			}
+		}
+	}
+}
+
+func TestHireReadsIsAListInPolicyAlone(t *testing.T) {
+	whole := "/srv/x"
+	if runtime.GOOS == "windows" {
+		whole = "C:/srv/x"
+	}
+	for text, want := range map[string]string{
+		"hire_reads: [~/lib, " + whole + "]\n":                 "",
+		"hire_reads: [~/lib, " + whole + "]\nread: anything\n": "",
+		"hire_reads: [~/lib]\nread: worktree\n":                "take one of them out",
+		"hire_reads: [~/lib]\nread: project\n":                 "take one of them out",
+		"hire_reads: ~/lib\n":                                  "must be a list",
+		"hire_reads: [lib]\n":                                  "must be a whole path",
+		"hire_reads: ['~/**/lib']\n":                           "without a pattern",
+		"read: build\n":                                        `unknown value "build"; use worktree, project, anything`,
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "policy.yaml"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := LoadHireReads(dir)
+		if want != "" {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%q: %v", text, err)
+			}
+		} else if err != nil || !slices.Equal(got, []string{"~/lib", whole}) {
+			t.Errorf("%q: %q, %v", text, got, err)
+		}
+		if limits, err := LoadLimits(filepath.Join(dir, "policy.yaml")); strings.HasPrefix(text, "hire_reads") && (err == nil || limits != nil) {
+			t.Errorf("a caller's limits took %q", text)
 		}
 	}
 }

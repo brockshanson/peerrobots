@@ -57,8 +57,8 @@
   {
     "label": "doctor's not-ready exit is an answer, not a tool error",
     "file": "internal/peer/mcpserver/read_tools.go",
-    "find": "if err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {",
-    "replace": "if err != nil && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult {",
+    "find": "if (err != nil || askDetachDecodeFailure) && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult && !(toolName == peerDoctorTool.Name && decodeErr == nil && exitCode(err) == exitDoctorNotReady) {",
+    "replace": "if (err != nil || askDetachDecodeFailure) && !waitRanOut && !metadataOnlyRecordedResult && !findingsResult {",
     "specs": [
       "cmd/peer/mcp_wave_f_test.go"
     ],
@@ -96,10 +96,10 @@
     "runner": "go"
   },
   {
-    "label": "tools/list advertises exactly the five CLI-backed tools",
+    "label": "tools/list advertises exactly the six CLI-backed tools",
     "file": "internal/peer/mcpserver/mcpserver.go",
-    "find": "tools := []tool{s.withWorkdir(peerAskTool), s.withWorkdir(peerStatusTool), s.withWorkdir(peerResultTool), s.withWorkdir(peerSteerTool), peerDoctorTool}",
-    "replace": "tools := []tool{s.withWorkdir(peerAskTool), s.withWorkdir(peerStatusTool), s.withWorkdir(peerResultTool), s.withWorkdir(peerSteerTool)}",
+    "find": "tools := []tool{s.withWorkdir(peerAskTool), s.withWorkdir(peerStatusTool), s.withWorkdir(peerResultTool), s.withWorkdir(peerSteerTool), s.withWorkdir(peerJudgeTool), peerDoctorTool, s.withWorkdir(peerAckTool), s.withWorkdir(peerAccessTool)}",
+    "replace": "tools := []tool{s.withWorkdir(peerAskTool), s.withWorkdir(peerStatusTool), s.withWorkdir(peerResultTool), s.withWorkdir(peerSteerTool), s.withWorkdir(peerJudgeTool), s.withWorkdir(peerAckTool), s.withWorkdir(peerAccessTool)}",
     "runner": "go",
     "specs": [
       "internal/peer/mcpserver/description_test.go"
